@@ -1,6 +1,6 @@
 # Problem analysis: late answers in renewable energy projects
 
-26 December 2026 · Second draft, after desk research · User studied: project manager at an EU energy consulting firm
+26 December 2026 · Third draft, after desk research ([details](research-details.md)) · User studied: project manager at an EU energy consulting firm
 
 ## Summary
 
@@ -85,7 +85,7 @@ If she asked for the input late, record the earlier step that failed, not D.
 
 | Cause | Evidence | What the research shows |
 | --- | --- | --- |
-| A. Not seen | **Weak**, hardly studied | In two Spanish disputes, developers said they had not received or known about a grid operator's message. The regulator accepted this for [a notice posted only on a web portal](https://www.cnmc.es/sites/default/files/5707031.pdf), and held it [not proven for a message sent to a disputed contact](https://www.cnmc.es/sites/default/files/6278306.pdf). One case shows it happens, not how often. |
+| A. Not seen | **Weak**, hardly studied | In three Spanish disputes, developers said they had not received or known about a grid operator's message. The regulator accepted this for [a notice posted only on a web portal](https://www.cnmc.es/sites/default/files/5707031.pdf). It gave [the benefit of the doubt](https://www.cnmc.es/sites/default/files/5889258.pdf) in the second case, then rejected the claim for another reason. In the third, it held it [not proven for a message sent to a disputed contact](https://www.cnmc.es/sites/default/files/6278306.pdf). Single cases show it happens, not how often. |
 | B. Not recognised | **Weak**, mixed | In [15 interviews at Microsoft](https://arxiv.org/pdf/1901.04375), having several recipients commonly led to delay. A [test with 96 employees](https://iacis.org/iis/2011/189-193_AL2011_1653.pdf) found no clear effect, but was small. |
 | C. Forgotten | **Weak** | People admit it, but no study measures how often it makes a reply late. |
 | D. Input missing | **Moderate**, from comparable work | In [two US building design projects](https://eprints.hud.ac.uk/id/eprint/25688/1/Khan%20and%20Tzortzopoulos%202015%20-%20Improving%20Design%20Workflow%20With%20the%20Last%20Planner%20System_Two%20Action%20Research%20Studies.pdf), unfinished earlier work or missing information made up 67% and 63% of the listed missed tasks. The study does not say who owed it. |
@@ -108,13 +108,13 @@ If she asked for the input late, record the earlier step that failed, not D.
 | --- | --- | --- |
 | Germany | [Eight weeks](https://www.gesetze-im-internet.de/eeg_2014/__8.html) for the grid check and cost estimate, once the information is complete | Almost four months on average to assign a connection point to large solar projects, in an [industry survey of 75 planners, developers and installers](https://www.solarserver.de/2025/09/11/bsw-solar-schlechte-noten-fuer-netzbetreiberinnen-bundestag-muss-enwg-nachbessern/) |
 | Netherlands | Ten working days for an offer up to 10 MVA; longer in congested areas | [77 working days](https://www.acm.nl/nl/publicaties/geschilbesluit-teunissen-enexis-over-aansluittermijn) in one dispute about small connections |
-| Poland | [120 or 150 days](https://eli.gov.pl/api/acts/DU/2026/516/text/U/D20260516Lj.pdf) for generation plants above 1 kV, counted from payment of the advance; can be extended by up to half | No average found |
+| Poland | [120 or 150 days](https://eli.gov.pl/api/acts/DU/2026/516/text/U/D20260516Lj.pdf) for generation plants above 1 kV, counted from payment of the advance; can be extended by up to half | At one operator, TAURON, [73 to 95 days on average](<https://nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,lka~p_22_015_202207251230091658745009~id1~01,typ,kj.pdf>) for sites above 1 kV with generation or storage, and 118 to 161 days for the largest connections (2018 to June 2022, company figures). Some took longer than the basic limit, but the auditors found no breach |
 
 **Some replies have hard legal deadlines.** These are weeks, not days, and an incomplete file can cost as much as a late one.
 
-- **Spain:** a request to correct a grid application must be answered within 20 working days, and a connection offer accepted within 30. Under the general first-come rule, an application that needs correction [loses its original queue date](https://www.boe.es/buscar/act.php?id=BOE-A-2020-17278). In [one case](https://www.cnmc.es/sites/default/files/4941369_0.pdf), the developer replied in 3 days and still lost the capacity, because the first file was incomplete.
+- **Spain:** a request to correct a grid application must be answered within 20 working days, and a connection offer accepted within 30. Under the general first-come rule, an application that needs correction [loses its original queue date](https://www.boe.es/buscar/act.php?id=BOE-A-2020-17278). In [one case](https://www.cnmc.es/sites/default/files/4941369_0.pdf), the developer replied in 3 days and still lost the capacity, because the first file was incomplete. Permits also expire when a project milestone is missed, [whoever caused the delay](https://www.cnmc.es/sites/default/files/6917729.pdf).
 - **Poland:** at one grid operator, [16% of 6,960 renewable applications](https://nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,kgp~p_22_015_202207251230091658745009~id3~01,typ,kj.pdf) were not processed because of an unpaid advance, formal defects or no answer to a request. The audit does not separate the three.
-- **Germany:** more than half of the average wind permit time in 2024 passed [before the file was confirmed complete](https://www.bundesumweltministerium.de/fileadmin/Daten_BMU/Download_PDF/Naturschutz/bericht_e-evaluierung_bnatschg_bf.pdf). The report does not say who caused the wait. Total times fell clearly in 2025.
+- **Germany:** more than half of the average wind permit time in 2024 passed [before the file was confirmed complete](https://www.bundesumweltministerium.de/fileadmin/Daten_BMU/Download_PDF/Naturschutz/bericht_e-evaluierung_bnatschg_bf.pdf). In 2025 the average fell to [16.6 months in total, 7.7 of them after the file was complete](<https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Downloads/E/EEG-Kooperationsausschuss/2026/bericht-bund-laender-kooperationsausschuss-2026.pdf?__blob=publicationFile&v=2>), from 21.4 and 9.8 in 2024. A [2025 government report](<https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Downloads/E/EEG-Kooperationsausschuss/2025/bericht-bund-laender-kooperationsausschuss-2025.pdf?__blob=publicationFile&v=2>) names both sides for the slow phase before that: applicants with incomplete or late documents, and authorities with repeated requests for more. It gives no split.
 
 **A second problem to watch:** the costly failure may be an incomplete file or a missed formal deadline, not a slow email. The mailbox check should show which one she has.
 
@@ -189,6 +189,7 @@ The project manager does this herself on 3 to 5 busy projects. The filled rows s
 | Proof of cause | Such as "unread" or "asked the grid company on day 1" |
 | For D: input and dates | What was missing, who owed it, when she asked, when it came |
 | Was the client told about the wait? | Yes or no |
+| Was an incomplete file involved? | Yes or no. Yes if the request asked to correct or complete something already sent |
 | What happened next | Missed deadline, cost, complaint or nothing |
 
 Also note the hours or fee of each project, because 20 small jobs differ from 20 large ones.
@@ -263,6 +264,7 @@ Method: [Inversion](https://untools.co/inversion). Imagine the conclusion was wr
 | F is separate from A and B | It is much less served by existing tools |
 | The threshold is 15 of 20 or 38 of 60, not "at least half" | With 10 of 20, the true share could be anywhere from 30% to 70% |
 | The check covers 30 to 90 days ago, and includes portals | Recent requests may still be open, and some notices never reach the inbox |
+| The check now records incomplete files separately | They look like late replies from outside, but need a different fix |
 | Requests answered by phone or in meetings stay in the count | Removing them would exaggerate the late rate |
 
 All rule changes were made before any data was collected.
