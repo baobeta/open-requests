@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Filled-in checks hold client information and must never be committed
+*.mailbox-check.json
