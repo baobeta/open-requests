@@ -71,6 +71,23 @@ The code was restructured after this plan was written, so the original steps are
 
 ---
 
+### Result: the gate passed on 27 December 2026
+
+All tests use invented emails and Claude Haiku 5.5, three runs each.
+
+| Hidden set | Open questions caught | False alarms | Gate |
+| --- | --- | --- | --- |
+| First, 80 threads | 69, 68 and 69 of 70 | 0 | Failed 2 of 3 runs |
+| Second, 108 threads, after the fix | 92 of 92 in every run | 1, 1 and 2 of about 93 listed | Passed 3 of 3 runs |
+
+- **Why the first failed:** Claude found every question but called two of them answered, because a reply looked related.
+- **The fix:** Claude must quote the words that answer a question, and the core checks that they are in a later email. Without that proof the question stays on the list.
+- **Word rules for comparison:** 23 of 92 on the second set.
+- **What this does not prove:** AI models wrote and checked the emails, and none is real. Test on real emails with names removed before trusting the tool.
+- The first hidden set is now practice data (`--set earlier`). The second is used too, so the next change to the instructions needs a new hidden set.
+
+Tasks 10 and 11 below describe how this was done.
+
 ### Task 10: Improve the AI on the practice set (PAID)
 
 **Files:**
