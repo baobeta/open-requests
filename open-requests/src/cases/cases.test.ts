@@ -5,6 +5,7 @@ import { buildList, UNSORTED } from '../core/list.ts'
 import { checkQuestions } from '../core/questions.ts'
 import { blindCases } from './blind.ts'
 import { demoProjects, demoToday } from './demo.ts'
+import { earlierHiddenCases } from './earlierHidden.ts'
 import { practiceCases } from './practice.ts'
 
 const MINIMUM_OPEN_QUESTIONS = 60
@@ -13,6 +14,7 @@ const MINIMUM_THREADS_OF_EACH_KIND = 5
 
 const sets = [
   { name: 'practice', cases: practiceCases },
+  { name: 'earlier hidden', cases: earlierHiddenCases },
   { name: 'blind', cases: blindCases },
 ]
 
@@ -81,13 +83,13 @@ describe('blind set', () => {
     expect(threads.length).toBeGreaterThanOrEqual(MINIMUM_THREADS_OF_EACH_KIND)
   })
 
-  test('no question also appears in the practice set', () => {
-    const practiceTexts = practiceCases
+  test('no question also appears in an earlier set', () => {
+    const earlierTexts = [...practiceCases, ...earlierHiddenCases]
       .flatMap(({ thread }) => thread.emails)
       .map(({ subject, body }) => ignoringSpacesAndCapitals(`${subject}\n${body}`))
     const idsOfCopies = blindCases
       .filter(({ expected }) =>
-        expected.some(({ quote }) => practiceTexts.some((text) => text.includes(ignoringSpacesAndCapitals(quote)))),
+        expected.some(({ quote }) => earlierTexts.some((text) => text.includes(ignoringSpacesAndCapitals(quote)))),
       )
       .map(({ id }) => id)
     expect(idsOfCopies).toEqual([])
