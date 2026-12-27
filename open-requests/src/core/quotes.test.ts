@@ -25,6 +25,15 @@ test.each([
   expect(isQuotedIn(text, quote)).toBe(false)
 })
 
+test.each([
+  ['many places that cut a number', `${'1'.repeat(100_000)} 1`, '1'],
+  ['many numbers', '1.234 '.repeat(17_000), '1.234 1.234'],
+])('finds a quote in a very long text with %s without delay', (_name, longText, quote) => {
+  const start = performance.now()
+  expect(isQuotedIn(longText, quote)).toBe(true)
+  expect(performance.now() - start).toBeLessThan(1000)
+})
+
 test('works for a language without spaces', () => {
   expect(isQuotedIn('接続費用は1250円です', '費用は1250円')).toBe(true)
 })

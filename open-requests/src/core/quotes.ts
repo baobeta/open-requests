@@ -8,16 +8,24 @@ const withPlainQuotationMarks = (text: string): string =>
 
 const comparable = (text: string): string => ignoringSpacesAndCapitals(withPlainQuotationMarks(text))
 
+const LONGEST_NUMBER_JOINT = '1,'.length
+
+const endsInNumber = (text: string, end: number): boolean =>
+  /\d[.,]?$/.test(text.slice(Math.max(0, end - LONGEST_NUMBER_JOINT), end))
+
+const goesOnWithNumber = (text: string, start: number): boolean =>
+  /^[.,]?\d/.test(text.slice(start, start + LONGEST_NUMBER_JOINT))
+
 const cutsNumberAt = (text: string, start: number, end: number): boolean => {
-  const cutsStart = /\d[.,]?$/.test(text.slice(0, start)) && /^\d/.test(text.slice(start, end))
-  const cutsEnd = /\d[.,]?$/.test(text.slice(start, end)) && /^[.,]?\d/.test(text.slice(end))
+  const cutsStart = endsInNumber(text, start) && /\d/.test(text.charAt(start))
+  const cutsEnd = endsInNumber(text, end) && goesOnWithNumber(text, end)
   return cutsStart || cutsEnd
 }
 
-const hasUncutQuote = (text: string, quote: string, from = 0): boolean => {
-  const start = text.indexOf(quote, from)
-  if (start < 0) return false
-  return !cutsNumberAt(text, start, start + quote.length) || hasUncutQuote(text, quote, start + 1)
+const hasUncutQuote = (text: string, quote: string): boolean => {
+  let start = text.indexOf(quote)
+  while (start >= 0 && cutsNumberAt(text, start, start + quote.length)) start = text.indexOf(quote, start + 1)
+  return start >= 0
 }
 
 export const isQuotedIn = (text: string, quote: string): boolean => {
