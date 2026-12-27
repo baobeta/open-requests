@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { findUnknownAddresses, withoutAddresses } from './addresses.ts'
 import type { ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
-import { findUnknownNumbers } from './numbers.ts'
+import { findUnknownFacts } from './numbers.ts'
 import { contactsOf, filesOf, type Contact, type ProjectFile } from './projectFiles.ts'
 import { isQuotedIn } from './quotes.ts'
 import { wordsIn } from './words.ts'
@@ -36,7 +36,7 @@ export const draftSchema = z.strictObject({
     .array(
       z.strictObject({
         to: z.string().describe('One email address and nothing else'),
-        text: z.string().describe('The text of the message. Every number and address in it must come from the material'),
+        text: z.string().describe('The text of the message. Every number, date, period and address in it must come from the material'),
       }),
     )
     .describe(
@@ -65,6 +65,7 @@ type Material = { id: string; quotableTexts: string[]; day: string }
 type KnownMaterial = {
   asker: Person | undefined
   helperAddresses: string[]
+  names: string[]
   threadMaterial: Material[]
   sources: Material[]
   project: string
@@ -94,13 +95,14 @@ export const findPersonWhoAsked = (request: ListItem, thread: Thread | undefined
 const collectMaterial = (request: ListItem, { thread, files, contacts }: DraftContext): KnownMaterial => {
   const emails = thread?.emails ?? []
   const threadMaterial = emails.map(materialOfEmail)
-  const helperAddresses = [
+  const people = [
     ...contactsOf(contacts, request.project),
     ...emails.flatMap(({ from, to, cc }) => [from, ...to, ...cc]),
-  ].map(({ address }) => address)
+  ]
   return {
     asker: findPersonWhoAsked(request, thread),
-    helperAddresses,
+    helperAddresses: people.map(({ address }) => address),
+    names: [request.project, ...people.map(({ name }) => name)],
     threadMaterial,
     sources: [...threadMaterial, ...filesOf(files, request.project).map(materialOfFile)],
     project: request.project,
@@ -193,7 +195,8 @@ const provenMaterial = (draft: Draft, material: KnownMaterial): Material[] => {
 const checkFacts = (draft: Draft, material: KnownMaterial): string[] => {
   const proven = provenMaterial(draft, material)
   const provenTexts = proven.flatMap(({ quotableTexts }) => quotableTexts)
-  const textsWithNumbers = [...provenTexts.map(withoutAddresses), ...proven.map(({ day }) => day)]
+  const textsWithFacts = [...provenTexts, ...material.names].map(withoutAddresses)
+  const daysOfMaterial = proven.map(({ day }) => day)
   const textsWithAddresses = [...provenTexts, ...material.helperAddresses]
   const checkAddresses = (place: string, text: string): string[] =>
     findUnknownAddresses(text, textsWithAddresses).map(
@@ -201,9 +204,9 @@ const checkFacts = (draft: Draft, material: KnownMaterial): string[] => {
         `${place}: the address "${address}" is not in the thread, in a quoted source or in the contacts. Leave it out`,
     )
   const problemsOfMessages = draft.messages.flatMap(({ text }, index) => [
-    ...findUnknownNumbers(withoutAddresses(text), textsWithNumbers).map(
-      (written) =>
-        `Message ${index + 1}: "${written}" is not in the thread or in a quoted source. Quote the source that has it and write it in the same way, with the name of the month in a date, or leave it out`,
+    ...findUnknownFacts(withoutAddresses(text), textsWithFacts, daysOfMaterial).map(
+      ({ written, meaning }) =>
+        `Message ${index + 1}: "${written}"${meaning === null ? '' : ` (${meaning})`} is not in the thread or in a quoted source. Quote the source that has it and write it in the same way, with the name of the month in a date, or leave it out`,
     ),
     ...checkAddresses(`Message ${index + 1}`, text),
   ])

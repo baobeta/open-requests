@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { findUnknownNumbers } from './numbers.ts'
+import { findUnknownFacts } from './numbers.ts'
 
-const unknownIn = (message: string, ...sources: string[]): string[] => findUnknownNumbers(message, sources)
+const unknownIn = (message: string, ...sources: string[]): string[] =>
+  findUnknownFacts(message, sources).map(({ written }) => written)
 
 describe('a number that the source has', () => {
   test.each([

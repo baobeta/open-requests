@@ -195,8 +195,23 @@ describe('6. every number in a message has a source', () => {
     ['an invented date', 'You get it on 19 November', '"19 November"'],
     ['a number that only another project has', 'It costs 900 euros', '"900"'],
     ['an invented period in words', 'You get it in two weeks', '"two"'],
+    ['an invented month in French', 'Nous livrons en mars 2027', '"mars 2027" (March 2027) is not in the thread'],
+    ['an invented weekday in French', 'Nous livrons lundi prochain', '"lundi" (a Monday) is not in the thread'],
+    ['an invented week in German', 'Wir liefern nächste Woche', '"nächste Woche" (next week) is not in the thread'],
+    ['the weekday on which an email was sent', 'We deliver on Tuesday', '"Tuesday" (a Tuesday) is not in the thread'],
+    ['the month in which an email was sent', 'We deliver in November 2027', '"November 2027" is not in the thread'],
   ])('refuses %s', (_name, text, reason) => {
     expect(reasonsFor(saying(text))).toEqual([expect.stringContaining(reason)])
+  })
+
+  test('accepts the weekday of a known date', () => {
+    expect(reasonsFor(saying('Thank you for your email of Monday, 2 November 2026'))).toEqual([])
+  })
+
+  test('accepts the name of a person who is called like a month', () => {
+    const julio = { project: 'Solar A', name: 'Julio March', address: 'julio@grid.example', provides: 'Plans' }
+    const draft = { ...ask, messages: [ask.messages[1]!, { to: julio.address, text: 'Hola Julio, falta un plano.' }] }
+    expect(reasonsFor(draft, { contacts: [...contacts, julio] })).toEqual([])
   })
 
   test('refuses a number from a project file that the draft does not quote', () => {
