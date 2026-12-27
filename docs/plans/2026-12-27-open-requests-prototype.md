@@ -78,13 +78,16 @@ All tests use invented emails and Claude Haiku 5.5, three runs each.
 | Hidden set | Open questions caught | False alarms | Gate |
 | --- | --- | --- | --- |
 | First, 80 threads | 69, 68 and 69 of 70 | 0 | Failed 2 of 3 runs |
-| Second, 108 threads, after the fix | 92 of 92 in every run | 1, 1 and 2 of about 93 listed | Passed 3 of 3 runs |
+| Second, 108 threads, after the first fix | 92 of 92 in every run | 1, 1 and 2 of about 93 listed | Passed 3 of 3 runs |
+| Third, 52 threads whose replies repeat older mail, after the second fix | 31 of 31 in every run | 0 | Passed 3 of 3 runs |
 
 - **Why the first failed:** Claude found every question but called two of them answered, because a reply looked related.
-- **The fix:** Claude must quote the words that answer a question, and the core checks that they were written after the question. Without that proof the question stays on the list. This proves that the words exist, not that they answer the question.
-- **Word rules for comparison:** 23 of 92 on the second set.
+- **The first fix:** Claude must quote the words that answer a question, and the core checks that they are in a later email.
+- **The second fix:** the final review showed that a reply often repeats the client's question below it, so the question could prove its own answer. No reply in the first two hidden sets did this. Now a proof counts for nothing when it is the question itself, or four or more words in a row from older mail. Without that proof the question stays on the list. This proves that the words exist, not that they answer the question.
+- **Word rules for comparison:** 23 of 92 on the second set, 3 of 31 on the third.
+- **After the second fix,** one run on each older set still caught everything. The second set then had 3 false alarms of 95 listed.
 - **What this does not prove:** AI models wrote and checked the emails, and none is real. Test on real emails with names removed before trusting the tool.
-- The first hidden set is now practice data (`--set earlier`). The second is used too, so the next change to the instructions needs a new hidden set.
+- The first hidden set is now practice data (`--set earlier`). The other two (`--set blind` and `--set repeated`) are used too, so the next change to the instructions, the model or the answer check needs a new hidden set.
 
 Tasks 10 and 11 below describe how this was done.
 
