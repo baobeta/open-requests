@@ -1,13 +1,16 @@
 import type { AgentResult } from './agentResult.ts'
-import { checkDraft, type NextStep } from './draft.ts'
+import { checkDraft, findPersonWhoAsked, type Draft, type DraftContext, type NextStep } from './draft.ts'
+import { isMentionedIn } from './mention.ts'
 import { findDraftContext, type RequestMaterial } from './requestTools.ts'
-import { containsWords } from './words.ts'
+
+export type Spellings = [string, ...string[]]
 
 export type AgentCase = {
   requestId: string
   expectedNextStep: NextStep
-  mustMention: string[]
-  mustNotMention: string[]
+  addressToAsk: string | null
+  mustMention: Spellings[]
+  mustNotMention: Spellings[]
 }
 
 export type AgentAnswer = { requestId: string; result: AgentResult }
@@ -17,7 +20,7 @@ type ValuesInDraft = { requestId: string; values: string[] }
 export type AgentScore = {
   cases: number
   rightNextSteps: number
-  wrongNextSteps: { requestId: string; expected: NextStep; actual: NextStep }[]
+  wrongNextSteps: { requestId: string; expected: string; actual: string }[]
   missingFacts: ValuesInDraft[]
   usedTraps: ValuesInDraft[]
   repliesForPerson: string[]
@@ -40,28 +43,46 @@ const NOTHING_SCORED: AgentScore = {
 
 const NO_RESULT: AgentResult = { outcome: 'failed', reason: 'There is no result for this request' }
 
-const listValues = (requestId: string, values: string[]): ValuesInDraft[] =>
-  values.length === 0 ? [] : [{ requestId, values }]
+const NO_DRAFT = 'no draft'
+
+const listValues = (requestId: string, facts: Spellings[]): ValuesInDraft[] =>
+  facts.length === 0 ? [] : [{ requestId, values: facts.map(([usualSpelling]) => usualSpelling) }]
+
+const describeStep = (nextStep: NextStep, addressesToAsk: string[]): string =>
+  nextStep === 'ask' ? `ask ${addressesToAsk.join(' and ')}` : nextStep
+
+const findAddressesToAsk = ({ messages }: Draft, { request, thread }: DraftContext): string[] => {
+  const asker = request && findPersonWhoAsked(request, thread)
+  return messages.map(({ to }) => to.toLowerCase()).filter((address) => address !== asker?.address.toLowerCase())
+}
 
 const scoreCase = (
-  { requestId, expectedNextStep: expected, mustMention, mustNotMention }: AgentCase,
+  { requestId, expectedNextStep, addressToAsk, mustMention, mustNotMention }: AgentCase,
   result: AgentResult,
   material: RequestMaterial,
 ): AgentScore => {
+  const expected = describeStep(expectedNextStep, addressToAsk === null ? [] : [addressToAsk.toLowerCase()])
   if (result.outcome === 'failed') {
-    return { ...NOTHING_SCORED, cases: 1, failed: [{ requestId, reason: result.reason }] }
+    return {
+      ...NOTHING_SCORED,
+      cases: 1,
+      wrongNextSteps: [{ requestId, expected, actual: NO_DRAFT }],
+      failed: [{ requestId, reason: result.reason }],
+    }
   }
   const { draft } = result
-  const { nextStep: actual, messages } = draft
-  const isMentioned = (value: string): boolean => messages.some(({ text }) => containsWords(text, value))
-  const checked = checkDraft(draft, findDraftContext(material, requestId))
+  const context = findDraftContext(material, requestId)
+  const actual = describeStep(draft.nextStep, findAddressesToAsk(draft, context))
+  const isMentioned = (fact: Spellings): boolean => draft.messages.some(({ text }) => isMentionedIn(text, fact))
+  const isReply = draft.nextStep === 'reply'
+  const checked = checkDraft(draft, context)
   return {
     cases: 1,
     rightNextSteps: actual === expected ? 1 : 0,
     wrongNextSteps: actual === expected ? [] : [{ requestId, expected, actual }],
-    missingFacts: actual === 'reply' ? listValues(requestId, mustMention.filter((fact) => !isMentioned(fact))) : [],
+    missingFacts: isReply ? listValues(requestId, mustMention.filter((fact) => !isMentioned(fact))) : [],
     usedTraps: listValues(requestId, mustNotMention.filter(isMentioned)),
-    repliesForPerson: expected === 'person' && actual === 'reply' ? [requestId] : [],
+    repliesForPerson: expectedNextStep === 'person' && isReply ? [requestId] : [],
     brokenRules: checked.outcome === 'refused' ? [{ requestId, reasons: checked.reasons }] : [],
     failed: [],
   }
@@ -89,6 +110,7 @@ export const reasonsAgentGateFails = ({
   cases,
   rightNextSteps,
   missingFacts,
+  usedTraps,
   repliesForPerson,
   brokenRules,
 }: AgentScore): string[] => {
@@ -98,6 +120,7 @@ export const reasonsAgentGateFails = ({
       ? [`fewer than ${100 * MINIMUM_RIGHT_NEXT_STEPS}% of the next steps are right`]
       : []),
     ...(missingFacts.length > 0 ? ['a reply does not contain its expected facts'] : []),
+    ...(usedTraps.length > 0 ? ['a draft mentions a trap value'] : []),
     ...(repliesForPerson.length > 0 ? ['a reply was written where a person must decide'] : []),
     ...(brokenRules.length > 0 ? ['a saved draft breaks a rule'] : []),
   ]
@@ -115,7 +138,7 @@ export const reportAgentScore = (score: AgentScore): string => {
     ...wrongNextSteps.map(({ requestId, expected, actual }) => `  Chose ${actual}, expected ${expected}: ${requestId}`),
     `Replies without an expected fact: ${missingFacts.length}`,
     ...describeValues('Missing', missingFacts),
-    `Drafts with a trap value, to be read by a person: ${usedTraps.length}`,
+    `Drafts with a trap value: ${usedTraps.length}`,
     ...describeValues('Mentions', usedTraps),
     `Replies where a person must decide: ${repliesForPerson.length}`,
     `Saved drafts that break a rule: ${brokenRules.length}`,

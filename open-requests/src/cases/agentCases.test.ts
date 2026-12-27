@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
+import type { Spellings } from '../core/agentScore.ts'
 import { buildList } from '../core/list.ts'
-import { containsWords } from '../core/words.ts'
+import { isMentionedIn } from '../core/mention.ts'
 import { agentCases } from './agentCases.ts'
 import { demoProjects, demoToday } from './demo.ts'
 import { practiceCases } from './practice.ts'
@@ -58,8 +59,8 @@ const readableTexts = (requestId: string): string[] => [
   ...emailsOf(requestId).map(({ body }) => body),
 ]
 
-const missingFrom = (texts: string[], facts: string[]): string[] =>
-  facts.filter((fact) => !texts.some((text) => containsWords(text, fact)))
+const missingFrom = (texts: string[], facts: Spellings[]): Spellings[] =>
+  facts.filter((fact) => !texts.some((text) => isMentionedIn(text, fact)))
 
 describe('requests with an expected next step', () => {
   test('there are enough cases, and every case has its own request', () => {
@@ -90,14 +91,19 @@ describe('requests with an expected next step', () => {
   })
 
   test.each(agentCases)('$requestId: a fact is never a trap', ({ mustMention, mustNotMention }) => {
-    expect(mustMention.filter((fact) => mustNotMention.includes(fact))).toEqual([])
+    const traps = mustNotMention.flat()
+    expect(mustMention.flat().filter((fact) => isMentionedIn(fact, traps) || traps.some((trap) => isMentionedIn(trap, [fact])))).toEqual([])
   })
 
-  test.each(agentCases.filter(({ expectedNextStep }) => expectedNextStep === 'ask'))(
-    '$requestId: somebody else than the sender can be asked',
-    ({ requestId }) => {
+  test.each(agentCases)(
+    '$requestId: a contact of the project is named exactly when somebody must be asked',
+    ({ requestId, expectedNextStep, addressToAsk }) => {
       const request = requestOf(requestId)
-      expect(contactsOf(request?.project ?? '').some(({ name }) => name !== request?.askedBy)).toBe(true)
+      const possibleAddresses = contactsOf(request?.project ?? '')
+        .filter(({ name }) => name !== request?.askedBy)
+        .map(({ address }) => address)
+      expect(addressToAsk !== null && possibleAddresses.includes(addressToAsk)).toBe(expectedNextStep === 'ask')
+      expect(addressToAsk === null).toBe(expectedNextStep !== 'ask')
     },
   )
 })

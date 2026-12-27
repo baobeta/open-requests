@@ -25,7 +25,7 @@ test.each(['reply', 'ask', 'person', 'read_request', 'search_project_files', 'sa
 
 test.each(agentCases)('the prompt gives away nothing about $requestId', ({ requestId, mustMention, mustNotMention }) => {
   const question = requestId.slice(requestId.indexOf(' ') + 1)
-  expect([question, ...mustMention, ...mustNotMention].filter((words) => containsWords(AGENT_PROMPT, words))).toEqual([])
+  expect([question, ...mustMention.flat(), ...mustNotMention.flat()].filter((words) => containsWords(AGENT_PROMPT, words))).toEqual([])
 })
 
 test('the task names the request, the question and the day', () => {
