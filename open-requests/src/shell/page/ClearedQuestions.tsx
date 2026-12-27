@@ -7,14 +7,14 @@ export const ClearedQuestions = ({ questions, onPutBack }: ClearedQuestionsProps
     <details className="cleared">
       <summary>Cleared ({questions.length})</summary>
       <ul className="rows">
-        {questions.map(({ id, askedBy, quote, note }) => (
+        {questions.map(({ id, askedBy, question, note }) => (
           <li key={id} className="row">
             <span className="row-person">{askedBy}</span>
             <span className="row-question">
-              {quote}
+              {question}
               <span className="row-note">{note}</span>
             </span>
-            <button type="button" className="quiet-action" aria-label={`Put back: ${quote}`} onClick={() => onPutBack(id)}>
+            <button type="button" className="quiet-action" aria-label={`Put back: ${question}`} onClick={() => onPutBack(id)}>
               Put back
             </button>
           </li>

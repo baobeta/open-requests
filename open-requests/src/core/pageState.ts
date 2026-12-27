@@ -6,6 +6,7 @@ export type LastChange = { itemId: string; previousMark: Mark | null }
 export type PageState = {
   marks: Marks
   project: string | null
+  projectOrder: string[]
   selectedId: string | null
   isNaming: boolean
   lastChange: LastChange | null
@@ -16,26 +17,33 @@ export type SavedChoices = { marks: string | null; project: string | null }
 export const longestWait = (items: ListItem[]): number =>
   items.reduce((longest, { daysWaiting }) => Math.max(longest, daysWaiting), 0)
 
-export const sortForPage = (items: ListItem[]): ListItem[] => {
-  const projects = Map.groupBy(items, ({ project }) => project)
-  return [...projects.values()]
-    .toSorted((first, second) => longestWait(second) - longestWait(first))
-    .flatMap((projectItems) => projectItems.toSorted((first, second) => second.daysWaiting - first.daysWaiting))
-}
-
 export const itemsInProject = (items: ListItem[], project: string | null): ListItem[] =>
   project === null ? items : items.filter((item) => item.project === project)
 
 export const openItems = (items: ListItem[], marks: Marks): ListItem[] => items.filter(({ id }) => !marks[id])
+
+const orderProjects = (items: ListItem[], marks: Marks): string[] => {
+  const longestOpenWait = (project: string): number => longestWait(openItems(itemsInProject(items, project), marks))
+  return [...new Set(items.map(({ project }) => project))].toSorted(
+    (first, second) => longestOpenWait(second) - longestOpenWait(first),
+  )
+}
+
+export const sortForPage = (items: ListItem[], projectOrder: string[]): ListItem[] =>
+  items.toSorted(
+    (first, second) =>
+      projectOrder.indexOf(first.project) - projectOrder.indexOf(second.project) ||
+      second.daysWaiting - first.daysWaiting,
+  )
 
 const waitingItems = (items: ListItem[], marks: Marks): ListItem[] =>
   items
     .filter(({ id }) => marks[id]?.kind === 'waiting')
     .toSorted((first, second) => second.daysWaiting - first.daysWaiting)
 
-export const visibleItems = ({ items }: OpenList, { project, marks }: PageState) => {
+export const visibleItems = ({ items }: OpenList, { project, projectOrder, marks }: PageState) => {
   const shown = itemsInProject(items, project)
-  return { open: sortForPage(openItems(shown, marks)), waiting: waitingItems(shown, marks) }
+  return { open: sortForPage(openItems(shown, marks), projectOrder), waiting: waitingItems(shown, marks) }
 }
 
 const keepVisibleSelection = (list: OpenList, state: PageState): PageState => {
@@ -52,13 +60,17 @@ const chooseNext = (items: ListItem[], itemId: string): string | null => {
   return next && next.id !== itemId ? next.id : null
 }
 
-export const openPage = (list: OpenList, saved: SavedChoices): PageState => ({
-  marks: readMarks(saved.marks),
-  project: list.items.some(({ project }) => project === saved.project) ? saved.project : null,
-  selectedId: null,
-  isNaming: false,
-  lastChange: null,
-})
+export const openPage = (list: OpenList, saved: SavedChoices): PageState => {
+  const marks = readMarks(saved.marks)
+  return {
+    marks,
+    project: list.items.some(({ project }) => project === saved.project) ? saved.project : null,
+    projectOrder: orderProjects(list.items, marks),
+    selectedId: null,
+    isNaming: false,
+    lastChange: null,
+  }
+}
 
 export const selectRow = (state: PageState, rowId: string): PageState => ({
   ...state,

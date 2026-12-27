@@ -18,7 +18,7 @@ npm start
 
 Open the address that the terminal prints, normally http://127.0.0.1:4310. Press Control and C in the terminal to stop.
 
-`npm start` uses prepared answers, so it is free and needs no key.
+`npm start` uses prepared answers, so it is free and needs no key. Three threads show a problem on purpose: one unclear question, one with words that are not in the email, and one thread that could not be checked.
 
 **To use Claude,** put `ANTHROPIC_API_KEY=...` in a `.env` file at the top of the repository, not in this folder. Git ignores that file. The key stays in the server and is never sent to the browser.
 
@@ -43,7 +43,7 @@ Only a finder name that starts with `claude-` costs money. One run over the firs
 ## The page
 
 1. The top says how many people wait for you and how long. It also names the finder, so you always know where the list comes from.
-2. Each line under a question shows how long it has waited. All lines end at today.
+2. Each line under a question shows how long it has waited. All lines end at today. The project with the longest open wait comes first, and projects keep their place until you reload the page.
 3. Select a question to read its whole thread, with the question highlighted.
 4. Choose **Answered**, **Waiting on someone** or **Not a question**. The next question opens by itself. **Undo** takes back the last step, and **Put back** under "Cleared" returns any older one.
 

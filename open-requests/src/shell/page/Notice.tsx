@@ -8,7 +8,7 @@ export const Notice = ({ notice, onUndo, onDismiss }: NoticeProps) => (
       <div className="notice-content">
         <p>
           <strong>{notice.change}</strong>
-          <span className="notice-question">{notice.quote}</span>
+          <span className="notice-question">{notice.question}</span>
         </p>
         <button type="button" onClick={onUndo}>
           Undo

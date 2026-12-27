@@ -9,7 +9,7 @@ import { itemsInProject, longestWait, openItems, sortForPage, visibleItems, type
 export type RowView = {
   id: string
   askedBy: string
-  quote: string
+  question: string
   project: string
   wait: string
   shareOfLongestWait: number
@@ -28,11 +28,13 @@ export type EmailView = {
   body: MarkedText
 }
 
+export type Warning = { title: string; text: string }
+
 export type ThreadView = {
   id: string
   subject: string
   summary: string | null
-  warning: string | null
+  warning: Warning | null
   waitsOn: string
   canBeCleared: boolean
   emails: EmailView[]
@@ -48,15 +50,16 @@ export type PageView = {
   projectChoices: { project: string | null; label: string }[]
   groups: { project: string; rows: RowView[] }[]
   waiting: RowView[]
-  cleared: { id: string; askedBy: string; quote: string; note: string }[]
+  cleared: { id: string; askedBy: string; question: string; note: string }[]
   notChecked: { id: string; subject: string; reason: string; isSelected: boolean }[]
   thread: ThreadView | null
-  notice: { change: string; quote: string } | null
+  notice: { change: string; question: string } | null
   emptyMessage: string | null
   canShowAllProjects: boolean
 }
 
 const LONG_WAIT_DAYS = 14
+const CHECK_THIS = 'Check this'
 
 const count = (amount: number, singular: string, plural = `${singular}s`): string =>
   `${amount} ${amount === 1 ? singular : plural}`
@@ -71,17 +74,24 @@ const formatFullDay = (date: string): string =>
 
 const describeWait = (daysWaiting: number): string => (daysWaiting < 1 ? 'Today' : count(daysWaiting, 'day'))
 
-const describeWarning = ({ needsPersonToCheck, isConfirmed }: ListItem): string | null => {
+const quoted = (words: string): string => `“${words}”`
+
+const describeQuestion = ({ quote, isConfirmed }: ListItem): string => (isConfirmed ? quoted(quote) : quote)
+
+const describeWarning = ({ quote, needsPersonToCheck, isConfirmed }: ListItem): Warning | null => {
   if (!needsPersonToCheck) return null
-  return isConfirmed
-    ? 'It is not clear if this was answered. Read the replies and decide.'
-    : 'These exact words are not in the email. Read the thread to see what was really asked.'
+  return {
+    title: CHECK_THIS,
+    text: isConfirmed
+      ? 'It is not clear if this was answered. Read the replies and decide.'
+      : `The email does not contain ${quoted(quote)} in these exact words. Read the thread to see what was really asked.`,
+  }
 }
 
 const viewRow = (item: ListItem, note: string | null, longestDays: number, selectedId: string | null): RowView => ({
   id: item.id,
   askedBy: item.askedBy,
-  quote: item.quote,
+  question: describeQuestion(item),
   project: item.project,
   wait: describeWait(item.daysWaiting),
   shareOfLongestWait: Math.max(0, item.daysWaiting) / Math.max(1, longestDays),
@@ -104,7 +114,7 @@ const viewEmail = (email: Email, item: ListItem | undefined): EmailView => ({
 
 const describePlace = (project: string): string => (project === UNSORTED ? 'in unsorted emails' : `in ${project}`)
 
-const describeQuestion = ({ askedBy, daysWaiting, project }: ListItem, mark: Mark | undefined): string => {
+const summarizeQuestion = ({ askedBy, daysWaiting, project }: ListItem, mark: Mark | undefined): string => {
   const asked = daysWaiting < 1 ? 'today' : `${count(daysWaiting, 'day')} ago`
   return `Asked by ${askedBy} ${asked} ${describePlace(project)}${mark ? `. ${describeMark(mark)}` : ''}`
 }
@@ -112,7 +122,7 @@ const describeQuestion = ({ askedBy, daysWaiting, project }: ListItem, mark: Mar
 const viewQuestionThread = (thread: Thread, item: ListItem, mark: Mark | undefined): ThreadView => ({
   id: item.id,
   subject: thread.emails[0]?.subject ?? thread.id,
-  summary: describeQuestion(item, mark),
+  summary: summarizeQuestion(item, mark),
   warning: describeWarning(item),
   waitsOn: mark?.kind === 'waiting' ? mark.on : '',
   canBeCleared: true,
@@ -123,7 +133,10 @@ const viewUncheckedThread = (thread: Thread, reason: string): ThreadView => ({
   id: thread.id,
   subject: thread.emails[0]?.subject ?? thread.id,
   summary: null,
-  warning: `This thread could not be checked, so any question in it is missing from the list. Reason: ${reason}`,
+  warning: {
+    title: 'Could not be checked',
+    text: `Any question in this thread is missing from the list, so please read it yourself. It stays on the page until a new check works. Reason: ${reason}`,
+  },
   waitsOn: '',
   canBeCleared: false,
   emails: thread.emails.map((email) => viewEmail(email, undefined)),
@@ -163,20 +176,17 @@ const describeHeadline = (list: PageList, open: ListItem[], project: string | nu
   const place = project === null ? '' : ` ${describePlace(project)}`
   const people = countPeople(open, list.threads)
   if (people > 0) return `${count(people, 'person is', 'people are')} waiting for your answer${place}`
-  return hasCheckedNothing(list) ? 'The emails could not be checked' : `Nothing is left to answer${place}`
+  if (hasCheckedNothing(list)) return 'The emails could not be checked'
+  const unchecked = list.notChecked.length
+  return `Nothing is left to answer${place}${unchecked > 0 ? `, but ${count(unchecked, 'thread')} could not be checked` : ''}`
 }
 
-const describeEmpty = (list: PageList, openEverywhere: number): string => {
+const describeEmpty = (list: PageList, openEverywhere: number): string | null => {
   if (hasCheckedNothing(list))
     return 'Not one thread could be checked, so there may be open questions. The reasons are below.'
   if (openEverywhere > 0) return `Other projects still have ${count(openEverywhere, 'question')}.`
-  const unchecked =
-    list.notChecked.length > 0
-      ? ` ${count(list.notChecked.length, 'thread')} could not be checked, so please read ${list.notChecked.length === 1 ? 'it' : 'them'} yourself.`
-      : ''
-  return list.items.length > 0
-    ? `You have cleared every question.${unchecked}`
-    : `No open questions were found in ${count(list.threadCount, 'thread')}.${unchecked}`
+  if (list.items.length > 0) return null
+  return `No open questions were found in ${count(list.threadCount - list.notChecked.length, 'checked thread')}.`
 }
 
 const viewProjectChoices = (items: ListItem[], marks: PageState['marks']): PageView['projectChoices'] => {
@@ -195,13 +205,13 @@ const viewNotice = (items: ListItem[], { lastChange, marks }: PageState): PageVi
   const item = items.find(({ id }) => id === lastChange?.itemId)
   if (!item) return null
   const mark = marks[item.id]
-  return { change: mark ? describeMark(mark) : 'Back on the list', quote: item.quote }
+  return { change: mark ? describeMark(mark) : 'Back on the list', question: describeQuestion(item) }
 }
 
 export const viewPage = (list: PageList, state: PageState): PageView => {
-  const { marks, project, selectedId } = state
+  const { marks, project, projectOrder, selectedId } = state
   const { open, waiting } = visibleItems(list, state)
-  const cleared = itemsInProject(sortForPage(list.items), project).filter(
+  const cleared = itemsInProject(sortForPage(list.items, projectOrder), project).filter(
     ({ id }) => marks[id] && marks[id].kind !== 'waiting',
   )
   const openEverywhere = openItems(list.items, marks).length
@@ -210,14 +220,14 @@ export const viewPage = (list: PageList, state: PageState): PageView => {
     headline: describeHeadline(list, open, project),
     detail: describeDetail(open, waiting.length, cleared.length),
     finder: list.finder,
-    origin: `${count(list.threadCount, 'thread')} of ${list.mailboxName}, as of ${formatFullDay(list.checkedAt)}`,
+    origin: `${count(list.threadCount, 'thread')} of ${list.mailboxName}, as of ${formatDay(list.checkedAt)}`,
     today: `Today, ${formatDay(list.checkedAt)}`,
     earliestDay: longestDays < 1 ? '' : `${count(longestDays, 'day')} ago`,
     projectChoices: viewProjectChoices(list.items, marks),
     groups: [...Map.groupBy(open, (item) => item.project)].map(([name, projectItems]) => ({
       project: name,
       rows: projectItems.map((item) =>
-        viewRow(item, item.needsPersonToCheck ? 'Check this' : null, longestDays, selectedId),
+        viewRow(item, item.needsPersonToCheck ? CHECK_THIS : null, longestDays, selectedId),
       ),
     })),
     waiting: waiting.map((item) => {
@@ -225,9 +235,9 @@ export const viewPage = (list: PageList, state: PageState): PageView => {
       const person = mark?.kind === 'waiting' ? mark.on : ''
       return viewRow(item, `${item.project}, waiting on ${person}`, longestDays, selectedId)
     }),
-    cleared: cleared.flatMap(({ id, askedBy, quote }) => {
-      const mark = marks[id]
-      return mark ? [{ id, askedBy, quote, note: describeMark(mark) }] : []
+    cleared: cleared.flatMap((item) => {
+      const mark = marks[item.id]
+      return mark ? [{ id: item.id, askedBy: item.askedBy, question: describeQuestion(item), note: describeMark(mark) }] : []
     }),
     notChecked: list.notChecked.map(({ threadId, subject, reason }) => ({
       id: threadId,

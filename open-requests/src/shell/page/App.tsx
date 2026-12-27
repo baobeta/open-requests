@@ -20,14 +20,17 @@ export const App = () => {
   return (
     <main className="message">
       {loading.step === 'loading' ? (
-        <h1 role="status">Checking the emails</h1>
+        <div role="status">
+          <h1>Checking the emails</h1>
+          <p>This can take a minute. The list opens by itself.</p>
+        </div>
       ) : (
         <div role="alert">
           <h1>The list did not load</h1>
           <p>
             Make sure that <kbd>npm start</kbd> is still running in the terminal, then try again.
           </p>
-          <button type="button" className="main-action" onClick={load}>
+          <button type="button" className="main-action" autoFocus onClick={load}>
             Try again
           </button>
         </div>

@@ -7,6 +7,7 @@ import type { FinderAnswer, FoundQuestion, ThreadResult } from './questions.ts'
 
 const { mia, tom, anna, paul } = inventedPeople
 const VISIT = 'When is the visit?'
+const QUOTED_VISIT = `“${VISIT}”`
 
 const ask = (id: string, subject: string, day: string, from = anna): Case =>
   makeCase(id, 'direct', subject, [
@@ -56,7 +57,7 @@ describe('the first look', () => {
   test('says who found the questions, in which emails and on which day', () => {
     expect(viewPage(list, fresh)).toMatchObject({
       finder: { name: 'Word rules' },
-      origin: '4 threads of invented emails, as of Friday 20 November 2026',
+      origin: '4 threads of invented emails, as of 20 November',
       today: 'Today, 20 November',
       earliestDay: '18 days ago',
     })
@@ -97,7 +98,7 @@ describe('the rows', () => {
     expect(solar).toMatchObject({
       project: 'Solar A',
       rows: [
-        { id: a, askedBy: 'Anna Roth', quote: VISIT, wait: '18 days', shareOfLongestWait: 1, isLongWait: true },
+        { id: a, askedBy: 'Anna Roth', question: QUOTED_VISIT, wait: '18 days', shareOfLongestWait: 1, isLongWait: true },
         { id: b, wait: '9 days', shareOfLongestWait: 0.5, isLongWait: false },
       ],
     })
@@ -106,19 +107,6 @@ describe('the rows', () => {
 
   test('keep the length of their line when another question is cleared', () => {
     expect(viewPage(list, answer(fresh, a)).groups[0]?.rows).toMatchObject([{ id: b, shareOfLongestWait: 0.5 }])
-  })
-
-  test.each([
-    ['cleared', answer],
-    ['waiting on someone', waitOnTom],
-  ])('a question that is %s no longer keeps its project on top', (_name, change) => {
-    const twoProjects = listOf([
-      checked(ask('a', 'Solar A', '2026-11-02')),
-      checked(ask('b', 'Solar A', '2026-11-11')),
-      checked(ask('c', 'Wind B', '2026-11-05', paul)),
-    ])
-    const { groups } = viewPage(twoProjects, change(openPage(twoProjects, { marks: null, project: null }), a))
-    expect(groups.map(({ project }) => project)).toEqual(['Wind B', 'Solar A'])
   })
 
   test('a question from today has no line', () => {
@@ -137,7 +125,7 @@ describe('the rows', () => {
 
   test('cleared questions stay available', () => {
     expect(viewPage(list, answer(fresh, a)).cleared).toEqual([
-      { id: a, askedBy: 'Anna Roth', quote: VISIT, note: 'Answered' },
+      { id: a, askedBy: 'Anna Roth', question: QUOTED_VISIT, note: 'Answered' },
     ])
   })
 })
@@ -173,34 +161,36 @@ describe('the thread', () => {
   })
 
   test.each([
-    ['unclear', { status: 'unclear' as const }, 'It is not clear if this was answered.'],
-    ['not in the email', { quote: 'Invented words' }, 'These exact words are not in the email.'],
-  ])('says why a person must look when the question is %s', (_name, change, reason) => {
+    ['unclear', { status: 'unclear' as const }, QUOTED_VISIT, 'It is not clear if this was answered.'],
+    ['not in the email', { quote: 'Invented words' }, 'Invented words', 'The email does not contain “Invented words”'],
+  ])('says why a person must look when the question is %s', (_name, change, question, reason) => {
     const doubtful = listOf([checked(ask('a', 'Solar A', '2026-11-02'), change)])
     const [id = ''] = doubtful.items.map((item) => item.id)
     const view = viewPage(doubtful, selectRow(openPage(doubtful, { marks: null, project: null }), id))
-    expect(view.groups[0]?.rows[0]?.note).toBe('Check this')
-    expect(view.thread?.warning).toContain(reason)
+    expect(view.groups[0]?.rows[0]).toMatchObject({ question, note: 'Check this' })
+    expect(view.thread?.warning).toEqual({ title: 'Check this', text: expect.stringContaining(reason) })
   })
 
   test('opens a thread that could not be checked, without a question to clear', () => {
     const view = viewPage(list, selectRow(fresh, 'x'))
     expect(view.notChecked).toEqual([{ id: 'x', subject: 'Lease', reason: 'refusal', isSelected: true }])
-    expect(view.thread).toMatchObject({ id: 'x', canBeCleared: false, warning: expect.stringContaining('refusal') })
+    expect(view.thread).toMatchObject({ id: 'x', canBeCleared: false, warning: { title: 'Could not be checked' } })
+    expect(view.thread?.warning?.text).toContain('refusal')
+    expect(view.thread?.warning?.text).toContain('stays on the page')
     expect(view.thread?.emails).toHaveLength(2)
   })
 })
 
 describe('the notice', () => {
   test('repeats what was done and to which question', () => {
-    expect(viewPage(list, answer(fresh, a)).notice).toEqual({ change: 'Answered', quote: VISIT })
-    expect(viewPage(list, waitOnTom(fresh, a)).notice).toEqual({ change: 'Waiting on Tom Falk', quote: VISIT })
+    expect(viewPage(list, answer(fresh, a)).notice).toEqual({ change: 'Answered', question: QUOTED_VISIT })
+    expect(viewPage(list, waitOnTom(fresh, a)).notice).toEqual({ change: 'Waiting on Tom Falk', question: QUOTED_VISIT })
     expect(viewPage(list, fresh).notice).toBeNull()
   })
 
   test('says when a question is back on the list', () => {
     const state = changeQuestion(list, answer(fresh, a), a, null)
-    expect(viewPage(list, state).notice).toEqual({ change: 'Back on the list', quote: VISIT })
+    expect(viewPage(list, state).notice).toEqual({ change: 'Back on the list', question: QUOTED_VISIT })
   })
 })
 
@@ -209,10 +199,21 @@ describe('nothing left', () => {
 
   test('says so, and still points to the thread that was not checked', () => {
     expect(viewPage(list, allDone)).toMatchObject({
-      headline: 'Nothing is left to answer',
+      headline: 'Nothing is left to answer, but 1 thread could not be checked',
       detail: '3 questions cleared',
-      emptyMessage: 'You have cleared every question. 1 thread could not be checked, so please read it yourself.',
+      emptyMessage: null,
       groups: [],
+    })
+  })
+
+  test('says it only once when every thread was checked', () => {
+    const single = listOf([checked(ask('a', 'Solar A', '2026-11-02'))])
+    const [id = ''] = single.items.map((item) => item.id)
+    const state = changeQuestion(single, openPage(single, { marks: null, project: null }), id, { kind: 'answered' })
+    expect(viewPage(single, state)).toMatchObject({
+      headline: 'Nothing is left to answer',
+      detail: '1 question cleared',
+      emptyMessage: null,
     })
   })
 
@@ -224,7 +225,7 @@ describe('nothing left', () => {
   test('points to the other projects when only this one is done', () => {
     const state = chooseProject(list, answer(fresh, c), 'Wind B')
     expect(viewPage(list, state)).toMatchObject({
-      headline: 'Nothing is left to answer in Wind B',
+      headline: 'Nothing is left to answer in Wind B, but 1 thread could not be checked',
       emptyMessage: 'Other projects still have 2 questions.',
       canShowAllProjects: true,
     })
@@ -235,7 +236,18 @@ describe('nothing left', () => {
     expect(viewPage(empty, openPage(empty, { marks: null, project: null }))).toMatchObject({
       headline: 'Nothing is left to answer',
       detail: '',
-      emptyMessage: 'No open questions were found in 1 thread.',
+      emptyMessage: 'No open questions were found in 1 checked thread.',
+    })
+  })
+
+  test('does not count a thread that failed as checked', () => {
+    const partly = listOf([
+      answeredWith(ask('a', 'Solar A', '2026-11-02'), { outcome: 'checked', found: [] }),
+      answeredWith(ask('b', 'Solar A', '2026-11-03'), { outcome: 'failed', reason: 'refusal' }),
+    ])
+    expect(viewPage(partly, openPage(partly, { marks: null, project: null }))).toMatchObject({
+      headline: 'Nothing is left to answer, but 1 thread could not be checked',
+      emptyMessage: 'No open questions were found in 1 checked thread.',
     })
   })
 

@@ -9,6 +9,7 @@
   --highlighter: #f7d54a;
   --long-wait: #a3243b;
   --gutter: clamp(1.25rem, 3.5vw, 3rem);
+  --notice-height: 4.25rem;
 
   color: var(--ink);
   background: var(--ground);
@@ -177,7 +178,7 @@ kbd {
 }
 
 .project-choice select {
-  max-width: 100%;
+  max-width: min(100%, 22rem);
   font-weight: 400;
 }
 
@@ -190,8 +191,12 @@ kbd {
   font-size: 1.125rem;
 }
 
+.list-note {
+  margin-top: 1.5rem;
+}
+
 .timeline {
-  margin-top: 2rem;
+  margin-top: 1rem;
   border-right: 2px solid var(--ink);
 }
 
@@ -237,7 +242,10 @@ kbd {
   background: transparent;
   font-weight: 400;
   text-align: left;
-  scroll-margin-block: 0 7rem;
+}
+
+.page:has(.notice-content) .row {
+  scroll-margin-bottom: 8rem;
 }
 
 button.row:hover,
@@ -443,6 +451,7 @@ mark {
 
 .notice-content {
   position: fixed;
+  z-index: 1;
   bottom: 1rem;
   left: 1rem;
   display: flex;
@@ -464,12 +473,16 @@ mark {
   min-width: 0;
 }
 
+.notice-content strong,
 .notice-question {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.notice-question {
   font-size: 0.9375rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .notice-content button {
@@ -486,6 +499,28 @@ mark {
 }
 
 @media (width < 45rem) {
+  .page:has(.notice-content) .list :is(button, input, select, summary, [tabindex]) {
+    scroll-margin-top: var(--notice-height);
+  }
+
+  .notice {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+  }
+
+  .notice-content {
+    position: static;
+    width: auto;
+    height: var(--notice-height);
+    border-radius: 0;
+  }
+
+  .notice-content strong,
+  .notice-question {
+    -webkit-line-clamp: 1;
+  }
+
   .thread {
     margin-inline: calc(-1 * var(--gutter)) 0;
     border-bottom: 1px solid var(--line);
@@ -503,6 +538,14 @@ mark {
 
   .actions button {
     flex: 1 1 auto;
+  }
+}
+
+@media (width < 45rem) and (height >= 35rem) {
+  .actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
   }
 }
 

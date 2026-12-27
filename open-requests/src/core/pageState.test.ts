@@ -9,10 +9,10 @@ import {
   dismissNotice,
   openPage,
   selectRow,
-  sortForPage,
   startNaming,
   stopNaming,
   undoLastChange,
+  visibleItems,
   type PageState,
 } from './pageState.ts'
 
@@ -40,7 +40,7 @@ const mark = (state: PageState, id: string, change: Mark | null = answered): Pag
   changeQuestion(list, state, id, change)
 
 test('puts the project with the longest wait first', () => {
-  expect(sortForPage(list.items).map(({ id }) => id)).toEqual(['b1', 'b2', 'a1', 'a2'])
+  expect(visibleItems(list, fresh).open.map(({ id }) => id)).toEqual(['b1', 'b2', 'a1', 'a2'])
 })
 
 test('opens with the saved marks and project', () => {
@@ -67,13 +67,18 @@ test('clearing the only question left closes the thread', () => {
   expect(state.selectedId).toBeNull()
 })
 
-test('the next question follows the order on the page after an old question is cleared', () => {
-  const projects = {
-    items: [item('s1', 'Solar A', 20), item('s2', 'Solar A', 7), item('w1', 'Wind B', 10), item('g1', 'Grid C', 5)],
-    notChecked: [],
-  }
-  const oldestCleared = changeQuestion(projects, openPage(projects, { marks: null, project: null }), 's1', answered)
-  expect(changeQuestion(projects, oldestCleared, 'w1', answered).selectedId).toBe('s2')
+test.each([
+  ['cleared', answered],
+  ['waiting on someone', waiting],
+])('projects keep their place while questions are %s, until the page is loaded again', (_name, change) => {
+  const projectsOnPage = (state: PageState) => [...new Set(visibleItems(list, state).open.map(({ project }) => project))]
+  const state = mark(selectRow(fresh, 'b1'), 'b1', change)
+  expect(projectsOnPage(state)).toEqual(['Wind B', 'Solar A'])
+  expect(projectsOnPage(undoLastChange(list, state))).toEqual(['Wind B', 'Solar A'])
+  expect(projectsOnPage(openPage(list, { marks: JSON.stringify(state.marks), project: null }))).toEqual([
+    'Solar A',
+    'Wind B',
+  ])
 })
 
 test('the next question stays inside the chosen project', () => {

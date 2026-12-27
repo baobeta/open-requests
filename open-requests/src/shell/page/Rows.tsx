@@ -5,7 +5,7 @@ type RowsProps = { rows: RowView[]; onSelect: (id: string) => void; openThread: 
 
 export const Rows = ({ rows, onSelect, openThread }: RowsProps) => (
   <ul className="rows">
-    {rows.map(({ id, askedBy, quote, note, wait, shareOfLongestWait, isLongWait, isSelected }) => (
+    {rows.map(({ id, askedBy, question, note, wait, shareOfLongestWait, isLongWait, isSelected }) => (
       <li key={id}>
         <button
           type="button"
@@ -17,7 +17,7 @@ export const Rows = ({ rows, onSelect, openThread }: RowsProps) => (
         >
           <span className="row-person">{askedBy}</span>
           <span className="row-question">
-            {quote}
+            {question}
             {note && <span className="row-note">{note}</span>}
           </span>
           <span className="row-wait">{wait}</span>

@@ -73,7 +73,7 @@ export const Thread = ({ thread, isScrollable, onClose, ...actions }: ThreadProp
       {thread.summary && <p>{thread.summary}</p>}
       {thread.warning && (
         <p className="warning">
-          <strong>Check this.</strong> {thread.warning}
+          <strong>{thread.warning.title}.</strong> {thread.warning.text}
         </p>
       )}
     </header>

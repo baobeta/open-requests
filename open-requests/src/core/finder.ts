@@ -19,7 +19,7 @@ export const describeFinder = (choice: FinderChoice): FinderDescription => {
     case 'prepared':
       return {
         name: 'Prepared answers',
-        note: 'These are known answers with three planned problems, for trying this page. They are not an AI result.',
+        note: 'Known answers for trying this page, not an AI result.',
       }
     case 'rules':
       return {

@@ -8,7 +8,7 @@ const thread: ThreadView = {
   id: 'x',
   subject: '<img src=x>',
   summary: null,
-  warning: 'Read it yourself',
+  warning: { title: 'Check this', text: 'Read it yourself' },
   waitsOn: '',
   canBeCleared: true,
   emails: [
@@ -27,7 +27,7 @@ const thread: ThreadView = {
 const row: RowView = {
   id: 'x',
   askedBy: 'Anna Roth',
-  quote: 'When?',
+  question: '“When?”',
   project: 'Solar A',
   wait: '9 days',
   shareOfLongestWait: 0.5,

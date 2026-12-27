@@ -1,17 +1,15 @@
 import { useEffect, useRef } from 'react'
 import type { PageState } from '../../core/pageState.ts'
-
-const findRow = (id: string | null): HTMLElement | undefined =>
-  [...document.querySelectorAll<HTMLElement>('[data-row]')].find(({ dataset }) => dataset.row === id)
+import { findRow } from './findRow.ts'
 
 const hasLostFocus = () => document.activeElement === document.body
 
 export const useFocus = ({ selectedId, marks, project, lastChange }: PageState, isWide: boolean) => {
-  const previous = useRef({ selectedId, marks })
+  const previous = useRef({ selectedId, marks, lastChange })
 
   useEffect(() => {
-    const { selectedId: previousId, marks: previousMarks } = previous.current
-    previous.current = { selectedId, marks }
+    const { selectedId: previousId, marks: previousMarks, lastChange: previousChange } = previous.current
+    previous.current = { selectedId, marks, lastChange }
     const hasNewThread = selectedId !== null && (selectedId !== previousId || marks !== previousMarks)
     if (hasNewThread) {
       document.querySelector<HTMLElement>('[data-thread-title]')?.focus({ preventScroll: true })
@@ -19,8 +17,11 @@ export const useFocus = ({ selectedId, marks, project, lastChange }: PageState, 
       if (isWide) document.querySelector('mark')?.scrollIntoView({ block: 'nearest' })
       return
     }
-    const wasUsed = previousId !== null || marks !== previousMarks
+    const isNoticeDismissed = previousChange !== null && lastChange === null && marks === previousMarks
+    const wasUsed = previousId !== null || marks !== previousMarks || isNoticeDismissed
     if (wasUsed && hasLostFocus())
-      (findRow(previousId) ?? document.querySelector<HTMLElement>('[data-page-title]'))?.focus()
+      (findRow(previousId) ?? document.querySelector<HTMLElement>('[data-page-title]'))?.focus({
+        preventScroll: isNoticeDismissed,
+      })
   }, [selectedId, marks, project, lastChange, isWide])
 }
