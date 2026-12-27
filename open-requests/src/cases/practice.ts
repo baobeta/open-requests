@@ -1,4 +1,7 @@
 import { inventedPeople, makeCase, type Case } from '../core/case.ts'
+import { languageCases } from './practiceLanguages.ts'
+import { mailShapeCases } from './practiceMailShapes.ts'
+import { replyCases } from './practiceReplies.ts'
 
 const { mia, tom, anna, paul, grid, office } = inventedPeople
 
@@ -155,4 +158,8 @@ export const practiceCases: Case[] = [
     { emailNumber: 1, quote: 'which transformer size have you planned?', status: 'answered' },
     { emailNumber: 1, quote: 'Can we visit the site on 24 November?', status: 'answered' },
   ]),
+
+  ...replyCases,
+  ...mailShapeCases,
+  ...languageCases,
 ]

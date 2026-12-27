@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import { KINDS } from '../core/case.ts'
 import { isOutside } from '../core/mail.ts'
+import { buildList, UNSORTED } from '../core/list.ts'
 import { checkQuestions } from '../core/questions.ts'
+import { demoProjects, demoToday } from './demo.ts'
 import { practiceCases } from './practice.ts'
 
 const sets = [{ name: 'practice', cases: practiceCases }]
@@ -48,5 +50,23 @@ describe.each(sets)('$name set', ({ cases }) => {
     const all = cases.flatMap(({ expected }) => expected)
     const answered = all.filter(({ status }) => status === 'answered').length
     expect(answered * 2).toBeGreaterThanOrEqual(all.length - answered)
+  })
+})
+
+describe('demo list from the practice set', () => {
+  const { items } = buildList(
+    practiceCases.map(({ thread, expected }) => ({ thread, answer: { outcome: 'checked', found: expected } })),
+    demoProjects,
+    demoToday,
+  )
+
+  test('every project, and mail without a known project, has a waiting question', () => {
+    expect(new Set(items.map(({ project }) => project))).toEqual(
+      new Set([...demoProjects.map(({ name }) => name), UNSORTED]),
+    )
+  })
+
+  test('nobody has asked in the future', () => {
+    expect(items.filter(({ daysWaiting }) => daysWaiting < 0)).toEqual([])
   })
 })
