@@ -23,6 +23,13 @@ test('reports the numbers, every mistake and the reason the gate failed', () => 
   ])
 })
 
+test('never rounds a score in its own favour', () => {
+  const falseAlarms = [{ caseId: 'c1', kind: 'direct' as const, quote: 'Who?' }]
+  const report = reportScore({ open: 300, caught: 299, listed: 300, misses: [], falseAlarms, failed: [] })
+  expect(report).toContain('caught: 299 of 300 (99%)')
+  expect(report).toContain('alarms: 1 of 300 listed (1%)')
+})
+
 test('says when the gate passed', () => {
   const report = reportScore({ open: 1, caught: 1, listed: 1, misses: [], falseAlarms: [], failed: [] })
   expect(report).toContain('Gate: PASSED')

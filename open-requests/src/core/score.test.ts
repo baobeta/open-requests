@@ -86,6 +86,13 @@ test('a case without a result is reported as failed', () => {
   expect(scoreCases([caseWith('c1', [{ quote: COST }])], []).failed).toEqual([{ caseId: 'c1', reason: 'no result' }])
 })
 
+test('open questions in a thread that failed still count as not caught', () => {
+  expect(scoreCases([caseWith('c1', [{ quote: COST }, { quote: VISIT, status: 'answered' }])], [])).toMatchObject({
+    open: 1,
+    caught: 0,
+  })
+})
+
 const scoreWith = (change: Partial<Score>): Score => ({
   open: 100,
   caught: 100,

@@ -47,9 +47,11 @@ const pairMostSimilarFirst = (expected: ExpectedQuestion[], listed: FoundQuestio
 const NOTHING_SCORED: Score = { open: 0, caught: 0, listed: 0, misses: [], falseAlarms: [], failed: [] }
 
 const scoreCase = ({ id: caseId, kind, thread, expected }: Case, answer: FinderAnswer): Score => {
-  if (answer.outcome === 'failed') return { ...NOTHING_SCORED, failed: [{ caseId, reason: answer.reason }] }
-  const listed = listedQuestions(thread, answer.found)
   const open = expected.filter(({ status }) => status === 'open')
+  if (answer.outcome === 'failed') {
+    return { ...NOTHING_SCORED, open: open.length, failed: [{ caseId, reason: answer.reason }] }
+  }
+  const listed = listedQuestions(thread, answer.found)
   const caught = pairMostSimilarFirst(expected, listed).filter((pair) => pair.expected.status === 'open')
   const describe = ({ quote }: { quote: string }): ScoredQuestion => ({ caseId, kind, quote })
   return {
@@ -82,9 +84,9 @@ export const reasonsGateFails = ({ open, caught, listed, misses, falseAlarms, fa
   const missedInStrictKind = misses.some(({ kind }) => KINDS_WITHOUT_ANY_MISS.includes(kind))
   return [
     ...(open === 0 ? ['there was nothing to find'] : []),
-    ...(open > 0 && caught / open < MINIMUM_CAUGHT ? ['fewer than 95% of open questions caught'] : []),
+    ...(open > 0 && caught / open < MINIMUM_CAUGHT ? [`fewer than ${100 * MINIMUM_CAUGHT}% of open questions caught`] : []),
     ...(listed > 0 && falseAlarms.length / listed >= MAXIMUM_FALSE_ALARMS
-      ? ['20% or more of the list is false alarms']
+      ? [`${100 * MAXIMUM_FALSE_ALARMS}% or more of the list is false alarms`]
       : []),
     ...(missedInStrictKind ? ['a question was missed in copied or buried mail'] : []),
     ...(failed.length > 0 ? [`${failed.length} threads could not be checked`] : []),

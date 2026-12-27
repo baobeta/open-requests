@@ -2,8 +2,10 @@ import type { Case } from './case.ts'
 import type { OpenList } from './list.ts'
 import { reasonsGateFails, type Score, type ScoredQuestion } from './score.ts'
 
-const asPercent = (part: number, whole: number): string =>
-  whole === 0 ? 'none' : `${Math.round((100 * part) / whole)}%`
+type Rounding = (value: number) => number
+
+const asPercent = (part: number, whole: number, round: Rounding): string =>
+  whole === 0 ? 'none' : `${round((100 * part) / whole)}%`
 
 const describeQuestions = (label: string, questions: ScoredQuestion[]): string[] =>
   questions.map(({ caseId, kind, quote }) => `  ${label} ${caseId} (${kind}): "${quote}"`)
@@ -12,8 +14,8 @@ export const reportScore = (score: Score): string => {
   const { open, caught, listed, misses, falseAlarms, failed } = score
   const reasons = reasonsGateFails(score)
   return [
-    `Open questions caught: ${caught} of ${open} (${asPercent(caught, open)})`,
-    `False alarms: ${falseAlarms.length} of ${listed} listed (${asPercent(falseAlarms.length, listed)})`,
+    `Open questions caught: ${caught} of ${open} (${asPercent(caught, open, Math.floor)})`,
+    `False alarms: ${falseAlarms.length} of ${listed} listed (${asPercent(falseAlarms.length, listed, Math.ceil)})`,
     ...describeQuestions('Missed', misses),
     ...describeQuestions('False alarm', falseAlarms),
     ...failed.map(({ caseId, reason }) => `  Not checked ${caseId}: ${reason}`),
