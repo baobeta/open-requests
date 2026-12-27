@@ -1,10 +1,14 @@
 import type { DraftMessageView, DraftView } from '../../core/draftView.ts'
+import { TextWithMark } from './TextWithMark.tsx'
 
 type DraftProps = { draft: DraftView; onCopy: (message: DraftMessageView) => void }
 
 type MessageProps = { message: DraftMessageView; onCopy: () => void }
 
-const Message = ({ message: { receiver, address, text, copyLabel, copyStatus }, onCopy }: MessageProps) => (
+const Message = ({
+  message: { receiver, address, text, copyLabel, copyStatus, hasCopyFailed },
+  onCopy,
+}: MessageProps) => (
   <article className="draft-message">
     <header>
       <h4>To {receiver}</h4>
@@ -12,7 +16,9 @@ const Message = ({ message: { receiver, address, text, copyLabel, copyStatus }, 
       <button type="button" aria-label={`${copyLabel}: message to ${receiver}`} onClick={onCopy}>
         {copyLabel}
       </button>
-      <p role="status">{copyStatus}</p>
+      <p role="status" className={hasCopyFailed ? undefined : 'only-read-aloud'}>
+        {copyStatus}
+      </p>
     </header>
     <p className="email-body">{text}</p>
   </article>
@@ -32,13 +38,17 @@ export const Draft = ({ draft: { nextStep, reason, note, messages, sources }, on
       <>
         <h4>Where this comes from</h4>
         <ul className="draft-sources">
-          {sources.map(({ title, day, quote }, index) => (
+          {sources.map(({ title, day, passages }, index) => (
             <li key={index}>
               <p>
                 {title}
                 {day && `, ${day}`}
               </p>
-              <blockquote>{quote}</blockquote>
+              {passages.map((passage, position) => (
+                <blockquote key={position}>
+                  <TextWithMark {...passage} />
+                </blockquote>
+              ))}
             </li>
           ))}
         </ul>

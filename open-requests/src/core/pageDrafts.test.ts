@@ -26,7 +26,7 @@ const material: RequestMaterial = {
   items: [item],
   threads: [thread],
   files: [
-    { id: 'note', project: 'Heat Pump H', title: 'Meeting note', updatedAt: '2026-11-16', text: 'Joris Maas draws the pipe layout. Internal price: secret.' },
+    { id: 'note', project: 'Heat Pump H', title: 'Meeting note', updatedAt: '2026-11-16', text: 'We do not know if Joris Maas draws the pipe layout. He was asked.\nInternal price: secret.' },
     { id: 'other', project: 'Solar A', title: 'Cost sheet', updatedAt: '2026-11-16', text: 'Fence' },
   ],
   contacts: [{ project: 'Heat Pump H', name: 'Joris Maas', address: 'joris@pipe-planning.example', provides: 'Pipe layout' }],
@@ -61,20 +61,43 @@ test('names the receivers and says who asked', () => {
   ])
 })
 
-test('names the file or the email behind each quote, with its day', () => {
+test('names the file or the email behind each quote, with its day and everything the quoted line says', () => {
   expect(buildOne()?.sources).toEqual([
-    { title: 'Meeting note', day: '2026-11-16', quote: 'Joris Maas draws the pipe layout.' },
-    { title: 'Email from Anna Roth', day: '2026-11-02T09:00:00Z', quote: 'Please send us' },
+    {
+      title: 'Meeting note',
+      day: '2026-11-16',
+      passages: [{ before: 'We do not know if ', question: 'Joris Maas draws the pipe layout.', after: ' He was asked.' }],
+    },
+    {
+      title: 'Email from Anna Roth',
+      day: '2026-11-02T09:00:00Z',
+      passages: [{ before: '', question: 'Please send us', after: ' the pipe layout.' }],
+    },
   ])
 })
 
-test('sends only the quoted words of a file to the page', () => {
+test.each([
+  ['note', 'Meeting note', 'Meeting note'],
+  ['a-1', 'Email from Anna Roth', 'Heat Pump H'],
+])('a quote from the title of %s is shown too', (sourceId, title, quote) => {
+  expect(buildOne({ sources: [{ sourceId, quote }] })?.sources).toMatchObject([
+    { title, passages: [{ before: '', question: quote, after: '' }] },
+  ])
+})
+
+test('says when a source has changed and no longer has the quoted words', () => {
+  expect(buildOne({ sources: [{ sourceId: 'note', quote: 'Fence' }] })?.sources).toEqual([
+    { title: 'No longer in this source: Meeting note', day: '2026-11-16', passages: [{ before: '', question: 'Fence', after: '' }] },
+  ])
+})
+
+test('sends only the quoted lines of a file to the page', () => {
   expect(JSON.stringify(build())).not.toContain('secret')
 })
 
 test.each(['gone', 'other'])('says when the source "%s" is not in this project', (sourceId) => {
   expect(buildOne({ sources: [{ sourceId, quote: 'Fence' }] })?.sources).toEqual([
-    { title: `Source not found: ${sourceId}`, day: null, quote: 'Fence' },
+    { title: `Source not found: ${sourceId}`, day: null, passages: [{ before: '', question: 'Fence', after: '' }] },
   ])
 })
 
@@ -84,13 +107,14 @@ test('shows the address when nobody knows the name', () => {
   ])
 })
 
-test('leaves out a draft for a request that is not on the list', () => {
-  expect(build({ requestId: 'old' })).toEqual({ outcome: 'read', drafts: [] })
+test('counts a draft for a request that is not on the list instead of showing it', () => {
+  expect(build({ requestId: 'old' })).toEqual({ outcome: 'read', drafts: [], unlistedCount: 1 })
+  expect(build()).toMatchObject({ drafts: [{ requestId: item.id }], unlistedCount: 0 })
 })
 
-test('passes on that the drafts cannot be read', () => {
-  const broken = { outcome: 'broken' as const, reason: 'Not a list' }
-  expect(buildPageDrafts(broken, material)).toEqual(broken)
+test('says which file is broken and what to do', () => {
+  const broken = buildPageDrafts({ outcome: 'broken', reason: 'Not a list' }, material)
+  expect(broken).toEqual({ outcome: 'broken', reason: expect.stringMatching(/^Not a list\. .*delete drafts\/drafts\.json/i) })
   expect(readPageDrafts(JSON.stringify(broken))).toEqual(broken)
 })
 
@@ -99,5 +123,5 @@ test('the page reads the drafts exactly as they were sent', () => {
 })
 
 test.each(['', '{}', '<html></html>'])('the page treats an answer that is not a set of drafts as broken: "%s"', (text) => {
-  expect(readPageDrafts(text)).toEqual({ outcome: 'broken', reason: expect.any(String) })
+  expect(readPageDrafts(text)).toEqual({ outcome: 'broken', reason: expect.stringContaining('npm start') })
 })

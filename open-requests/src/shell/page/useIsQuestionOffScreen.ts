@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+import { findQuestion } from './findQuestion.ts'
 
 export const useIsQuestionOffScreen = (): boolean => {
   const [isOffScreen, setIsOffScreen] = useState(false)
 
   useEffect(() => {
-    const question = document.querySelector('mark')
+    const question = findQuestion()
     if (!question) return
     const actionsHeight = document.querySelector<HTMLElement>('.actions')?.offsetHeight ?? 0
     const observer = new IntersectionObserver(

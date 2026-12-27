@@ -1,7 +1,7 @@
 import { ignoringSpacesAndCapitals } from './questions.ts'
 import { containsWords, withoutHiddenCharacters, wordsIn } from './words.ts'
 
-const withPlainQuotationMarks = (text: string): string =>
+export const withPlainQuotationMarks = (text: string): string =>
   withoutHiddenCharacters(text)
     .replace(/[‘’ʼ]/g, "'")
     .replace(/[“”„]/g, '"')

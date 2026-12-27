@@ -308,6 +308,7 @@ describe('the drafts', () => {
   const drafts: PageDrafts = {
     outcome: 'read',
     drafts: [{ requestId: a, nextStep: 'person', messages: [], sources: [], reason: 'It needs a promise' }],
+    unlistedCount: 0,
   }
 
   test('a question with a draft gets a sign in the list and shows the draft in its thread', () => {
@@ -327,12 +328,12 @@ describe('the drafts', () => {
     const view = viewPage(list, fresh, { outcome: 'broken', reason: 'Not a list' })
     const { draftsNote, ...rest } = view
     expect(draftsNote?.title).toBe('The drafts could not be read')
-    expect(rest).toEqual({ ...viewPage(list, fresh, { outcome: 'read', drafts: [] }), draftsNote: undefined })
+    expect(rest).toEqual({ ...viewPage(list, fresh, { outcome: 'read', drafts: [], unlistedCount: 0 }), draftsNote: undefined })
   })
 
   test('there is no hint about drafts when there is no question', () => {
     const empty = listOf([answeredWith(ask('a', 'Solar A', '2026-11-02'), { outcome: 'checked', found: [] })])
-    const view = viewPage(empty, openPage(empty, { marks: null, project: null }), { outcome: 'read', drafts: [] })
+    const view = viewPage(empty, openPage(empty, { marks: null, project: null }), { outcome: 'read', drafts: [], unlistedCount: 0 })
     expect(view.draftsNote).toBeNull()
   })
 })

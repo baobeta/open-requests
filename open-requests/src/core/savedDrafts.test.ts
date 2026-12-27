@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Draft } from './draft.ts'
-import { readSavedDrafts, replaceDraft, writeSavedDrafts } from './savedDrafts.ts'
+import { describeBrokenDrafts, readSavedDrafts, replaceDraft, writeSavedDrafts } from './savedDrafts.ts'
 
 const makeDraft = (requestId: string, reason = 'It needs a decision'): Draft => ({
   requestId,
@@ -21,6 +21,13 @@ test('no file yet means no drafts', () => {
 
 test.each(['', '{', '{}', '[{"requestId":"a"}]', 'null'])('reports a broken file: %s', (text) => {
   expect(readSavedDrafts(text)).toEqual({ outcome: 'broken', reason: expect.stringContaining('not a list of drafts') })
+})
+
+test('says which file to repair or delete', () => {
+  const saved = readSavedDrafts('{')
+  expect(saved.outcome === 'broken' && describeBrokenDrafts(saved.reason)).toBe(
+    'The file with the saved drafts is not a list of drafts. Repair or delete drafts/drafts.json, then try again. Without the file you start with no drafts',
+  )
 })
 
 test('a new draft replaces the old one for the same request and keeps the others', () => {

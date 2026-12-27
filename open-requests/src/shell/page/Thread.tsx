@@ -1,8 +1,9 @@
 import type { DraftMessageView } from '../../core/draftView.ts'
 import type { Mark } from '../../core/marks.ts'
-import type { MarkedText } from '../../core/highlight.ts'
 import type { EmailView, ThreadView } from '../../core/pageView.ts'
 import { Draft } from './Draft.tsx'
+import { findQuestion } from './findQuestion.ts'
+import { TextWithMark } from './TextWithMark.tsx'
 import { useIsQuestionOffScreen } from './useIsQuestionOffScreen.ts'
 import { WaitingForm } from './WaitingForm.tsx'
 
@@ -17,14 +18,6 @@ type ThreadProps = {
   onClose: () => void
 }
 
-const TextWithQuestion = ({ before, question, after }: MarkedText) => (
-  <>
-    {before}
-    {question && <mark>{question}</mark>}
-    {after}
-  </>
-)
-
 const EmailText = ({ from, address, recipients, sentOn, isOutside, body }: EmailView) => (
   <article className={isOutside ? 'email' : 'email email-from-firm'}>
     <header>
@@ -34,12 +27,12 @@ const EmailText = ({ from, address, recipients, sentOn, isOutside, body }: Email
       <p>{recipients}</p>
     </header>
     <p className="email-body">
-      <TextWithQuestion {...body} />
+      <TextWithMark {...body} />
     </p>
   </article>
 )
 
-const scrollToQuestion = () => document.querySelector('mark')?.scrollIntoView()
+const scrollToQuestion = () => findQuestion()?.scrollIntoView()
 
 const goToDraft = (isScrollable: boolean) => {
   const emails = document.querySelector<HTMLElement>('.emails')
@@ -90,7 +83,7 @@ export const Thread = ({ thread, isScrollable, onCopy, onClose, ...actions }: Th
     <section className="thread" aria-label="Email thread">
       <header className="thread-header">
         <h2 tabIndex={-1} data-thread-title>
-          <TextWithQuestion {...thread.subject} />
+          <TextWithMark {...thread.subject} />
         </h2>
         <button type="button" className="quiet-action" onClick={onClose}>
           Close

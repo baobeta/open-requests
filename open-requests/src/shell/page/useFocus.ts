@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { PageState } from '../../core/pageState.ts'
+import { findQuestion } from './findQuestion.ts'
 import { findRow } from './findRow.ts'
 
 const hasLostFocus = () => document.activeElement === document.body
@@ -20,7 +21,7 @@ export const useFocus = ({ selectedId, marks, project, isNaming, lastChange }: P
     if (hasNewThread) {
       document.querySelector<HTMLElement>('[data-thread-title]')?.focus({ preventScroll: true })
       findRow(selectedId)?.scrollIntoView({ block: isWide ? 'nearest' : 'start' })
-      if (isWide) document.querySelector('mark')?.scrollIntoView({ block: 'nearest' })
+      if (isWide) findQuestion()?.scrollIntoView({ block: 'nearest' })
       return
     }
     if (wasNaming && !isNaming && hasLostFocus())

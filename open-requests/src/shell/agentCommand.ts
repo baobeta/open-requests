@@ -1,8 +1,9 @@
 import { parseArgs } from 'node:util'
 import Anthropic from '@anthropic-ai/sdk'
-import { chooseRequests } from '../core/agentChoice.ts'
+import { chooseRequests, DEFAULT_REQUEST_LIMIT } from '../core/agentChoice.ts'
 import { DEFAULT_AGENT_MODEL, describeModelProblem } from '../core/agentModel.ts'
 import { reportAgentRun } from '../core/agentResult.ts'
+import { describeBrokenDrafts } from '../core/savedDrafts.ts'
 import { prepareDrafts } from './agentRun.ts'
 import { checkMailbox } from './checkMailbox.ts'
 import { createDraftStore, DRAFTS_FILE } from './draftStore.ts'
@@ -17,7 +18,7 @@ const stop: (message: string) => never = (message) => {
 const { values } = parseArgs({
   options: {
     model: { type: 'string', default: DEFAULT_AGENT_MODEL },
-    limit: { type: 'string', default: '5' },
+    limit: { type: 'string', default: String(DEFAULT_REQUEST_LIMIT) },
     project: { type: 'string' },
     request: { type: 'string' },
     finder: { type: 'string', default: 'prepared' },
@@ -33,7 +34,7 @@ if (!Number.isInteger(limit) || limit < 1) stop('--limit must be a whole number 
 
 const drafts = createDraftStore(DRAFTS_FILE)
 const saved = await drafts.readDrafts()
-if (saved.outcome === 'broken') stop(saved.reason)
+if (saved.outcome === 'broken') stop(describeBrokenDrafts(saved.reason))
 
 const requests = await checkMailbox(inventedMailbox, values.finder, console.log)
 const choice = chooseRequests(requests.items, saved.drafts, { project, request, limit, again })

@@ -70,16 +70,23 @@ test('serves the page and the list, and allows only its own scripts', async () =
 test('shows a new draft without a restart', async () => {
   let saved = noDrafts
   const { port } = await start(0, async () => saved, listWithQuestion)
-  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual({ outcome: 'read', drafts: [] })
+  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual({ outcome: 'read', drafts: [], unlistedCount: 0 })
   const draft = { requestId, nextStep: 'person' as const, messages: [], sources: [], reason: 'It needs a promise' }
   saved = { outcome: 'read', drafts: [draft] }
-  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual({ outcome: 'read', drafts: [draft] })
+  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual({
+    outcome: 'read',
+    drafts: [draft],
+    unlistedCount: 0,
+  })
 })
 
 test('still serves the list when the drafts cannot be read', async () => {
   const broken: SavedDrafts = { outcome: 'broken', reason: 'Not a list' }
   const { port } = await start(0, async () => broken)
-  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual(broken)
+  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual({
+    outcome: 'broken',
+    reason: expect.stringContaining('Not a list'),
+  })
   expect(readPageList((await visit(port, LIST_PATH)).text)).toEqual(list)
 })
 

@@ -37,10 +37,11 @@ const draft: DraftView = {
       address: 'anna@client-a.example',
       text: 'Hello Anna,\n\n<img src=x onerror=alert(1)>',
       copyLabel: 'Copied',
-      copyStatus: 'Copied. Paste it.',
+      copyStatus: 'Copied',
+      hasCopyFailed: false,
     },
   ],
-  sources: [{ title: 'Schedule <b>', day: '2 November 2026', quote: '“3 December”' }],
+  sources: [{ title: 'Schedule <b>', day: '2 November 2026', passages: [{ before: 'We do not know if ', question: '3 December', after: ' is free. <b>' }] }],
 }
 
 const row: RowView = {
@@ -105,10 +106,16 @@ test('draft text can never run as part of the page and keeps its lines', () => {
 
 test('a draft shows its receiver, sources, reason and warning before the buttons', () => {
   const page = showThread({ draft })
-  for (const words of ['Anna Roth', 'anna@client-a.example', 'Schedule', '“3 December”', draft.reason, draft.note])
+  for (const words of ['Anna Roth', 'anna@client-a.example', 'Schedule', 'We do not know if <mark>3 December</mark> is free.', draft.reason, draft.note])
     expect(page).toContain(words)
   expect(page.indexOf(draft.note)).toBeLessThan(page.indexOf('Not a question'))
-  expect(page).toContain('Copied. Paste it.')
+})
+
+test('a successful copy is only read aloud, and a failed copy is shown', () => {
+  const [message] = draft.messages
+  const showCopy = (change: object) => showThread({ draft: { ...draft, messages: [{ ...message!, ...change }] } })
+  expect(showCopy({})).toContain('<p role="status" class="only-read-aloud">Copied</p>')
+  expect(showCopy({ copyStatus: 'Select the text', hasCopyFailed: true })).toContain('<p role="status">Select the text</p>')
 })
 
 test('nothing about a draft appears without one', () => {

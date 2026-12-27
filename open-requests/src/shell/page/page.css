@@ -482,6 +482,7 @@ button.row[aria-expanded='true'] {
 }
 
 .draft-message {
+  position: relative;
   margin-top: 0.5rem;
   padding: 1rem;
   border: 1px solid var(--line);
@@ -510,8 +511,16 @@ button.row[aria-expanded='true'] {
   color: var(--ink);
 }
 
-.draft-message [role='status']:not(:empty) {
+.draft-message [role='status']:not(.only-read-aloud) {
   margin-top: 0.5rem;
+}
+
+.draft-message .only-read-aloud {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .draft-sources {

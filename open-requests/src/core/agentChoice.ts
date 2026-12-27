@@ -2,6 +2,8 @@ import type { Draft } from './draft.ts'
 import type { ListItem } from './list.ts'
 import { isInProject } from './requestTools.ts'
 
+export const DEFAULT_REQUEST_LIMIT = 5
+
 export type RequestWish = { project?: string | undefined; request?: string | undefined; limit: number; again: boolean }
 
 export type RequestChoice =

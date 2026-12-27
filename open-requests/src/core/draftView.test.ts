@@ -5,11 +5,13 @@ import type { PageDraft } from './pageDrafts.ts'
 const toAnna = { name: 'Anna Roth', address: 'anna@client-a.example', hasAsked: true, text: 'Hello Anna,\n\nwe asked Joris.' }
 const toJoris = { name: 'Joris Maas', address: 'joris@pipe-planning.example', hasAsked: false, text: 'Hello Joris' }
 
+const depth = { before: '18 boreholes, each ', question: '140 metres', after: ' deep.' }
+
 const reply: PageDraft = {
   requestId: 'a',
   nextStep: 'reply',
   messages: [toAnna],
-  sources: [{ title: 'Borehole test', day: '2026-11-13', quote: '140 metres' }],
+  sources: [{ title: 'Borehole test', day: '2026-11-13', passages: [depth] }],
   reason: 'The report has the final depth',
 }
 const ask: PageDraft = { ...reply, nextStep: 'ask', messages: [toAnna, toJoris] }
@@ -46,7 +48,7 @@ test('keeps the line breaks of a message', () => {
 test('shows the reason and each source with its day', () => {
   expect(viewDraft(reply, null)).toMatchObject({
     reason: 'The report has the final depth.',
-    sources: [{ title: 'Borehole test', day: '13 November 2026', quote: '“140 metres”' }],
+    sources: [{ title: 'Borehole test', day: '13 November 2026', passages: [depth] }],
   })
 })
 
@@ -54,7 +56,7 @@ test.each([
   [null, ''],
   ['no day', ''],
 ])('a source with the day %s shows no day', (day, shown) => {
-  const draft = { ...reply, sources: [{ title: 'Note', day, quote: 'Fence' }] }
+  const draft = { ...reply, sources: [{ title: 'Note', day, passages: [depth] }] }
   expect(viewDraft(draft, null).sources[0]?.day).toBe(shown)
 })
 
@@ -66,17 +68,30 @@ test.each([reply, ask, person])('says that AI wrote it, that nothing was sent an
 })
 
 describe('copying', () => {
+  test.each([reply, ask])('the note says from the start that copying sends and clears nothing', (draft) => {
+    const { note } = viewDraft(draft, null)
+    expect(note).toMatch(/copying sends nothing/i)
+    expect(note).toMatch(/stays on the list/)
+    expect(viewDraft(draft, { requestId: 'a', address: toAnna.address, outcome: 'copied' }).note).toBe(note)
+  })
+
+  test('there is nothing about copying without a message', () => {
+    expect(viewDraft(person, null).note).not.toMatch(/copy/i)
+  })
+
   test('confirms only the message that was copied', () => {
     const { messages } = viewDraft(ask, { requestId: 'a', address: toJoris.address, outcome: 'copied' })
     expect(messages).toMatchObject([
-      { copyLabel: 'Copied', copyStatus: expect.stringContaining('stays on the list') },
-      { copyLabel: 'Copy', copyStatus: '' },
+      { copyLabel: 'Copied', copyStatus: 'Copied', hasCopyFailed: false },
+      { copyLabel: 'Copy', copyStatus: '', hasCopyFailed: false },
     ])
   })
 
   test('says what to do when the browser blocks it', () => {
     const { messages } = viewDraft(reply, { requestId: 'a', address: toAnna.address, outcome: 'failed' })
-    expect(messages).toMatchObject([{ copyLabel: 'Copy', copyStatus: expect.stringContaining('Select the text') }])
+    expect(messages).toMatchObject([
+      { copyLabel: 'Copy', copyStatus: expect.stringContaining('Select the text'), hasCopyFailed: true },
+    ])
   })
 
   test('does not confirm a message to the same person about another question', () => {
@@ -87,18 +102,29 @@ describe('copying', () => {
 
 describe('the note about drafts', () => {
   test('explains how to prepare drafts and that it costs money', () => {
-    const note = viewDraftsNote({ outcome: 'read', drafts: [] })
+    const note = viewDraftsNote({ outcome: 'read', drafts: [], unlistedCount: 0 })
     expect(note?.text).toMatch(/npm run agent.*costs money/)
   })
 
   test('disappears as soon as there is a draft', () => {
-    expect(viewDraftsNote({ outcome: 'read', drafts: [reply] })).toBeNull()
+    expect(viewDraftsNote({ outcome: 'read', drafts: [reply], unlistedCount: 0 })).toBeNull()
+    expect(viewDraftsNote({ outcome: 'read', drafts: [reply], unlistedCount: 2 })).toBeNull()
+  })
+
+  test.each([
+    [1, '1 saved draft is not shown', /^It belongs to a question that this finder does not list\./],
+    [3, '3 saved drafts are not shown', /^They belong to questions that this finder does not list\./],
+  ])('says that %i saved drafts belong to questions that are not listed', (unlistedCount, title, text) => {
+    expect(viewDraftsNote({ outcome: 'read', drafts: [], unlistedCount })).toEqual({
+      title,
+      text: expect.stringMatching(text),
+    })
   })
 
   test('says that the drafts could not be read, and why', () => {
     expect(viewDraftsNote({ outcome: 'broken', reason: 'Not a list' })).toEqual({
       title: 'The drafts could not be read',
-      text: expect.stringContaining('Reason: Not a list.'),
+      text: 'Not a list. The list below does not need the drafts.',
     })
   })
 })

@@ -10,4 +10,7 @@ export const formatFullDay = (date: string): string =>
 
 export const quoted = (words: string): string => `“${words}”`
 
-export const endWithFullStop = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`)
+export const endWithFullStop = (text: string): string => {
+  const trimmed = text.trim()
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`
+}
