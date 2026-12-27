@@ -77,6 +77,12 @@ test('says that it does not know about drafts when their file is broken', () => 
   })
 })
 
+test('says which file is broken and what to do', () => {
+  expect(describeOpenRequests(material, { outcome: 'broken', reason: 'The file is broken' })).toMatchObject({
+    content: { note: expect.stringContaining('Repair or delete drafts/drafts.json') },
+  })
+})
+
 test('shows a request with its whole thread and only the contacts of its project', () => {
   expect(describeRequest(material, COST_ID)).toMatchObject({
     outcome: 'found',

@@ -3,7 +3,7 @@ import { UNSORTED, type ListItem } from './list.ts'
 import { isOutside, type Email, type Thread } from './mail.ts'
 import { contactsOf, searchProjectFiles, type Contact, type ProjectFile } from './projectFiles.ts'
 import { ignoringSpacesAndCapitals } from './questions.ts'
-import type { SavedDraft, SavedDrafts } from './savedDrafts.ts'
+import { describeBrokenDrafts, type SavedDraft, type SavedDrafts } from './savedDrafts.ts'
 
 export type RequestMaterial = { items: ListItem[]; threads: Thread[]; files: ProjectFile[]; contacts: Contact[] }
 
@@ -60,7 +60,7 @@ export const describeOpenRequests = (
       ? [`"${chosenProject}" has no open requests. Projects with open requests: ${projects}`]
       : []),
     ...(savedDrafts.outcome === 'broken'
-      ? [`It is not known which requests have a draft. ${savedDrafts.reason}`]
+      ? [`It is not known which requests have a draft. ${describeBrokenDrafts(savedDrafts.reason)}`]
       : []),
   ])
 }
