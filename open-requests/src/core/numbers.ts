@@ -1,9 +1,11 @@
 import {
   describeMeaning,
   proofsAcceptedFor,
+  proofsFromDayOfSource,
   proofsGivenBy,
   proofsOfDay,
   type Fact,
+  type KnownDay,
   type Meaning,
 } from './facts.ts'
 import { guessLanguage, type Language } from './languages.ts'
@@ -31,6 +33,8 @@ type FoundFact = Fact & { position: number; length: number }
 type ReadMatch = (match: RegExpExecArray, text: string, features: TextFeatures) => Fact[] | null
 
 type FindFacts = (text: string, features: TextFeatures) => { position: number; length: number; facts: Fact[] }[]
+
+export type DatedText = { text: string; day: string }
 
 export type UnknownFact = { written: string; meaning: string | null }
 
@@ -270,13 +274,21 @@ const factsIn = (writtenText: string): Fact[] => {
   return inOrder.map((fact, index) => joinWeekdayWithDate(wholeText, fact, inOrder[index + 1]))
 }
 
-const readDay = (day: string): string[] => {
-  const [year = 0, month = 0, dayOfMonth = 0] = day.split('-').map(Number)
-  return proofsOfDay({ day: dayOfMonth, month, year })
+const readDay = (writtenDay: string): KnownDay => {
+  const [year = 0, month = 0, day = 0] = writtenDay.split('-').map(Number)
+  return { day, month, year }
 }
 
-export const findUnknownFacts = (message: string, texts: string[], daysOfMaterial: string[] = []): UnknownFact[] => {
-  const known = new Set([...texts.flatMap(factsIn).flatMap(proofsGivenBy), ...daysOfMaterial.flatMap(readDay)])
+const proofsOfDatedText = ({ text, day }: DatedText): string[] => {
+  const sourceDay = readDay(day)
+  return [
+    ...proofsOfDay(sourceDay),
+    ...factsIn(text).flatMap((fact) => [...proofsGivenBy(fact), ...proofsFromDayOfSource(fact, sourceDay)]),
+  ]
+}
+
+export const findUnknownFacts = (message: string, texts: string[], datedTexts: DatedText[] = []): UnknownFact[] => {
+  const known = new Set([...texts.flatMap(factsIn).flatMap(proofsGivenBy), ...datedTexts.flatMap(proofsOfDatedText)])
   const unknown = factsIn(message).filter((fact) => !proofsAcceptedFor(fact).some((proof) => known.has(proof)))
   const byWriting = new Map(unknown.toReversed().map((fact) => [fact.written.toLowerCase(), fact]))
   return unknown

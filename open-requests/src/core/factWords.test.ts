@@ -191,8 +191,8 @@ describe('an invented month, weekday or period', () => {
 })
 
 describe('the day of an email or a file', () => {
-  const sentOn = ['2026-11-02']
-  const unknownOnThatDay = (message: string) => findUnknownFacts(message, [], sentOn).map(({ written }) => written)
+  const unknownOnThatDay = (message: string, text = '') =>
+    findUnknownFacts(message, [], [{ text, day: '2026-11-02' }]).map(({ written }) => written)
 
   test('proves its whole date, also with the weekday', () => {
     expect(unknownOnThatDay('Thank you for your email of Monday, 2 November 2026')).toEqual([])
@@ -205,6 +205,26 @@ describe('the day of an email or a file', () => {
 
   test('does not prove a delivery in that month or on that weekday', () => {
     expect(unknownOnThatDay('We deliver on Monday or in November')).toEqual(['Monday', 'November'])
+  })
+
+  test.each([
+    ['Mia is back on Monday, 23 November', 'out of the office until 23 November'],
+    ['Mia is back on Monday, 23 November 2026', 'out of the office until 23 November'],
+    ['our application of 22 October 2026', 'Our application is there since 22 October'],
+    ['the board meets on Thursday, 14 January 2027', 'The board meets on 14 January'],
+  ])('shows the year of a date without a year: "%s"', (message, text) => {
+    expect(unknownOnThatDay(message, text)).toEqual([])
+  })
+
+  test.each([
+    ['Mia is back on Tuesday, 23 November', 'out of the office until 23 November', 'Tuesday'],
+    ['Mia is back on 23 November 2027', 'out of the office until 23 November', '23 November 2027'],
+    ['our application of 22 October 2025', 'Our application is there since 22 October', '22 October 2025'],
+    ['the board meets on 14 January 2026', 'The board meets on 14 January', '14 January 2026'],
+    ['the board meets on 14 January 2026', 'The board meets on 14 January 2027', '14 January 2026'],
+    ['Mia is back on Monday', 'out of the office until 23 November', 'Monday'],
+  ])('does not prove another weekday or year: "%s"', (message, text, unknown) => {
+    expect(unknownOnThatDay(message, text)).toEqual([unknown])
   })
 })
 

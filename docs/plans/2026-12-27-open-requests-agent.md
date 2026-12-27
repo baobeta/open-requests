@@ -56,6 +56,7 @@ export type CheckedDraft = { outcome: 'accepted'; draft: Draft } | { outcome: 'r
 
 - Number words up to billions, months, weekdays, and periods such as "today", "tomorrow", "this week", "next month", "first quarter" and "end of the year". It knows them in English, German, French, Spanish, Dutch and Polish and compares their meaning, so "en février" is proven by "23 February 2027".
 - A weekday is proven by the same weekday or by a full date that falls on it.
+- A date without a year in a source also proves its weekday and its full date. The year is the one that puts the date closest to the day on which the email was sent or the file was changed: "14 January" in an email of November 2026 is 14 January 2027. Other weekdays and years are refused.
 - The day on which an email was sent or a file was changed proves only that whole date and its year, not its month or weekday alone. Otherwise every email would prove a delivery "on Monday".
 - The names of the project, its contacts and the people in the thread also count as material, because a person can be called Julio or March.
 - Words with a second meaning count only when the text around them fits, such as "may", "march", "once", "morgen" and "onze". "One" and "a" count only in a period such as "in one week" or in a larger number.

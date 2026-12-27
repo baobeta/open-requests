@@ -195,8 +195,10 @@ const provenMaterial = (draft: Draft, material: KnownMaterial): Material[] => {
 const checkFacts = (draft: Draft, material: KnownMaterial): string[] => {
   const proven = provenMaterial(draft, material)
   const provenTexts = proven.flatMap(({ quotableTexts }) => quotableTexts)
-  const textsWithFacts = [...provenTexts, ...material.names].map(withoutAddresses)
-  const daysOfMaterial = proven.map(({ day }) => day)
+  const names = material.names.map(withoutAddresses)
+  const datedTexts = proven.flatMap(({ quotableTexts, day }) =>
+    quotableTexts.map((text) => ({ text: withoutAddresses(text), day })),
+  )
   const textsWithAddresses = [...provenTexts, ...material.helperAddresses]
   const checkAddresses = (place: string, text: string): string[] =>
     findUnknownAddresses(text, textsWithAddresses).map(
@@ -204,7 +206,7 @@ const checkFacts = (draft: Draft, material: KnownMaterial): string[] => {
         `${place}: the address "${address}" is not in the thread, in a quoted source or in the contacts. Leave it out`,
     )
   const problemsOfMessages = draft.messages.flatMap(({ text }, index) => [
-    ...findUnknownFacts(withoutAddresses(text), textsWithFacts, daysOfMaterial).map(
+    ...findUnknownFacts(withoutAddresses(text), names, datedTexts).map(
       ({ written, meaning }) =>
         `Message ${index + 1}: "${written}"${meaning === null ? '' : ` (${meaning})`} is not in the thread or in a quoted source. Quote the source that has it and write it in the same way, with the name of the month in a date, or leave it out`,
     ),

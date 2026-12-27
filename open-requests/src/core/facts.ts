@@ -2,6 +2,8 @@ import { englishMonth, englishWeekday, weekdayOfDate } from './timeWords.ts'
 
 export type CalendarDate = { day: number; month: number; year: number | null }
 
+export type KnownDay = CalendarDate & { year: number }
+
 export type Meaning =
   | { kind: 'text' }
   | { kind: 'number'; value: string }
@@ -33,6 +35,16 @@ export const proofsOfDay = (date: CalendarDate): string[] => [
     datedWeekdayProof(weekdayOfDate(year, date.month, date.day), date),
   ]),
 ]
+
+const timeOf = ({ day, month }: CalendarDate, year: number): number => Date.UTC(year, month - 1, day)
+
+const yearNearestTo = (sourceDay: KnownDay, date: CalendarDate): number => {
+  const distance = (year: number): number => Math.abs(timeOf(date, year) - timeOf(sourceDay, sourceDay.year))
+  return [sourceDay.year - 1, sourceDay.year + 1].reduce(
+    (nearest, year) => (distance(year) < distance(nearest) ? year : nearest),
+    sourceDay.year,
+  )
+}
 
 const proofsOfMonth = (month: number, year: number | null): string[] => [
   monthProof(month, null),
@@ -67,6 +79,12 @@ const proofsOfMeaning = (meaning: Meaning): string[] => {
 }
 
 export const proofsGivenBy = ({ written, meaning }: Fact): string[] => [asWritten(written), ...proofsOfMeaning(meaning)]
+
+export const proofsFromDayOfSource = ({ meaning }: Fact, sourceDay: KnownDay): string[] => {
+  if (meaning.kind !== 'date' || meaning.year !== null) return []
+  const year = yearNearestTo(sourceDay, meaning)
+  return [dateProof(meaning, year), datedWeekdayProof(weekdayOfDate(year, meaning.month, meaning.day), meaning)]
+}
 
 export const proofsAcceptedFor = ({ written, meaning }: Fact): string[] => {
   switch (meaning.kind) {

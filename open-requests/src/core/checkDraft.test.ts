@@ -206,6 +206,7 @@ describe('6. every number in a message has a source', () => {
 
   test('accepts the weekday of a known date', () => {
     expect(reasonsFor(saying('Thank you for your email of Monday, 2 November 2026'))).toEqual([])
+    expect(reasonsFor(saying('Pay on Wednesday, 18 November 2026, at the desk'))).toEqual([])
   })
 
   test('accepts the name of a person who is called like a month', () => {
