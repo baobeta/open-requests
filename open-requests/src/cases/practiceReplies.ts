@@ -21,7 +21,7 @@ const casesByWhatTheyTest = {
     { day: '2026-11-09', from: paul, to: [mia], body: 'Hi Mia, can you send me the fire safety report for Storage C again? I must have deleted it.' },
     { day: '2026-11-09', from: mia, to: [paul], body: 'Hi Paul, I am in a meeting and will look for it this afternoon.' },
     { day: '2026-11-09', from: paul, to: [mia], body: 'Never mind, found it in my downloads. No need to send it.' },
-  ], [{ emailNumber: 1, quote: 'can you send me the fire safety report for Storage C again?', status: 'answered' }]),
+  ], [{ emailNumber: 1, quote: 'Hi Mia, can you send me the fire safety report for Storage C again?', status: 'answered' }]),
 
   onlyOneQuestionTakenBack: makeCase('p32', 'partly-answered', 'Solar D fence and gate', [
     { day: '2026-11-10', from: lena, to: [mia], body: 'Hi Mia,\nhow high is the fence around Solar D? And on which side is the main gate?\nLena' },

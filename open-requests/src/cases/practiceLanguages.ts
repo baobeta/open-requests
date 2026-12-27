@@ -4,13 +4,13 @@ const { mia, lena, luc, carmen, sanne, piotr, grid } = inventedPeople
 
 const casesByWhatTheyTest = {
   germanWithoutReply: makeCase('p61', 'german', 'Baugenehmigung', [
-    { day: '2026-11-13', from: lena, to: [mia], body: 'Hallo Mia,\nkönntest du mir bitte den aktuellen Stand der Baugenehmigung für den Solarpark D schicken? Die Module sind schon bestellt.\nLiebe Grüße\nLena' },
-  ], [{ emailNumber: 1, quote: 'könntest du mir bitte den aktuellen Stand der Baugenehmigung für den Solarpark D schicken?' }]),
+    { day: '2026-11-13', from: lena, to: [mia], body: 'Hallo Mia,\nkönntest du mir bitte den aktuellen Stand der Baugenehmigung für den Solarpark D mitteilen? Die Module sind schon bestellt.\nLiebe Grüße\nLena' },
+  ], [{ emailNumber: 1, quote: 'könntest du mir bitte den aktuellen Stand der Baugenehmigung für den Solarpark D mitteilen?' }]),
 
   frenchWithPromiseToCheck: makeCase('p62', 'german', 'Livraison du transformateur', [
-    { day: '2026-11-04', from: luc, to: [mia], body: 'Bonjour Mia,\npouvez-vous me dire quand le transformateur du parc éolien E sera livré ?\nCordialement,\nLuc' },
-    { day: '2026-11-05', from: mia, to: [luc], body: 'Bonjour Luc,\nje me renseigne et je reviens vers vous.\nMia' },
-  ], [{ emailNumber: 1, quote: 'pouvez-vous me dire quand le transformateur du parc éolien E sera livré ?' }]),
+    { day: '2026-11-04', from: luc, to: [mia], body: 'Bonjour Mia,\nPouvez-vous me dire quand le transformateur du parc éolien E sera livré ?\nCordialement,\nLuc' },
+    { day: '2026-11-05', from: mia, to: [luc], body: 'Bonjour Luc,\nJe me renseigne et je reviens vers vous.\nMia' },
+  ], [{ emailNumber: 1, quote: 'Pouvez-vous me dire quand le transformateur du parc éolien E sera livré ?' }]),
 
   spanishPartlyAnswered: makeCase('p63', 'german', 'Datos del electrolizador', [
     { day: '2026-11-10', from: carmen, to: [mia], body: 'Hola Mia:\n¿Cuál es la potencia final del electrolizador de Hidrógeno F? También necesitamos el calendario de la obra.\nSaludos,\nCarmen' },
@@ -25,8 +25,8 @@ const casesByWhatTheyTest = {
   ], [{ emailNumber: 1, quote: 'proszę o przesłanie mapy dróg dojazdowych dla projektu Farma wiatrowa E.' }]),
 
   dutchAskedIndirectly: makeCase('p65', 'german', 'Vergunning', [
-    { day: '2026-10-22', from: sanne, to: [mia], body: 'Beste Mia,\nik hoor graag of de vergunning voor Warmtepomp H al binnen is.\nGroet,\nSanne' },
-  ], [{ emailNumber: 1, quote: 'ik hoor graag of de vergunning voor Warmtepomp H al binnen is.' }]),
+    { day: '2026-10-22', from: sanne, to: [mia], body: 'Beste Mia,\nIk hoor graag of de vergunning voor Warmtepomp H al binnen is.\nGroet,\nSanne' },
+  ], [{ emailNumber: 1, quote: 'Ik hoor graag of de vergunning voor Warmtepomp H al binnen is.' }]),
 
   germanQuestionAnsweredInEnglish: makeCase('p66', 'answered', 'Kabel Solar D', [
     { day: '2026-11-11', from: grid, to: [mia], body: 'Sehr geehrte Frau Berg,\nwelche Kabellänge haben Sie für Solar D geplant?\nMit freundlichen Grüßen\nGrid Desk' },
