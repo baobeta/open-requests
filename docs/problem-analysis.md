@@ -1,6 +1,6 @@
 # Problem analysis: late answers in renewable energy projects
 
-26 December 2026 · Third draft, after desk research ([details](research-details.md)) · User studied: project manager at an EU energy consulting firm
+26 December 2026 · Fourth draft, after desk research ([details](research-details.md)) · User studied: project manager at an EU energy consulting firm
 
 ## Summary
 
@@ -12,7 +12,67 @@ Desk research changed three things:
 2. **A list of unanswered emails is already on sale.** Several products claim it, from about $12 a month. The closest, Pidgy, costs €19. Try one before building one.
 3. **"Late" needs a better definition.** A German grid operator has eight weeks to send a cost estimate once it has the required information. Measuring full answers against two days would blame missing input by definition.
 
-**Next step:** check requests received 30 to 90 days ago by hand (section 7), and try ready-made tools on the same requests.
+**Next step:** hold one 30-minute call with the project manager, to find out if her firm prepares permit or grid files and what happens to them ([questions below](#first-step-one-30-minute-call)). If it prepares none, check requests received 30 to 90 days ago by hand (section 7), and try ready-made tools on the same requests.
+
+## Which problem to study first
+
+Method: first principles. A project moves forward only when an authority, a grid company or a lender accepts its file. So ask what stops a file from being accepted, what that costs, and who loses the money.
+
+> **Study first:** permit and grid files that come back, are refused or lose their place in the queue because something is missing, wrong or contradictory.
+
+This is a question to test, not a product to build. It holds only if her firm prepares or submits such files, which nobody has asked yet. **If it does not, late answers come first**, and the rest of this document applies as written.
+
+Confidence is **medium** that this is the right question to ask first, and **low** that it will become a business.
+
+### Why this one
+
+- **The harm is documented.** For late answers, no source gives any cost.
+- **Germany, time:** wind permits approved in 2025 took [16.6 months from first submission, but 7.7 from a complete file](<https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Downloads/E/EEG-Kooperationsausschuss/2026/bericht-bund-laender-kooperationsausschuss-2026.pdf?__blob=publicationFile&v=2>). The gap has several causes, including requests by authorities. The same report names incomplete files as a main reason for long procedures.
+- **Germany, refusals:** in 2025, files that were never completed were named for [78 of 622 refused or withdrawn wind turbines](<https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Downloads/E/EEG-Kooperationsausschuss/2026/bericht-bund-laender-kooperationsausschuss-2026.pdf?__blob=publicationFile&v=2>), about 13%. Several reasons could be given for one turbine. An older count from one state is much higher: [70 of 125 refusals](https://kleineanfragen.de/brandenburg/6/1817-genehmigung-von-windkraftanlagen-durch-das-lugv.pdf) from 2003 to 2015.
+- **Germany, frequency:** the [2023 wind permit handbook of Hesse](https://www.hlnug.de/fileadmin/downloads/luft/genehmigungsformulare/VHB_WEA_Genehmigungsverfahren_Stand_04_2023.pdf) says files are as a rule still incomplete when they arrive. It gives no percentage.
+- **Spain:** a grid application that needs correction loses its original queue date (section 5).
+- **It may fit a consultant's work.** A [2025 German report](<https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Downloads/E/EEG-Kooperationsausschuss/2025/bericht-bund-laender-kooperationsausschuss-2025.pdf?__blob=publicationFile&v=2>) says outside advice to applicants could greatly speed up the completeness check.
+- **It is quick to rule out.** One call can show that the firm does not do this work.
+
+### What it was compared with
+
+| Problem | Why it is not first | When it would move to first |
+| --- | --- | --- |
+| Late answers to clients | No cost found, and cheap tools claim to cover most causes | Her firm prepares no such files, or late answers prove costly |
+| Waiting for outside input | It is one possible cause of an incomplete file, so the same review will show it | Most gaps were already known and waiting on someone else |
+| Missed formal deadlines | The law is strict, but no source counts how often it happens. The same review will show it | Several files were lost this way |
+| Land documents failing bank checks | It has the clearest buyer, but also a strong rival, and there is no developer to study | Several developers agree to pay for a trial |
+
+### The strongest case against it
+
+1. **She did not report it.** She reported unanswered email. The evidence here is mostly about German wind developers.
+2. **The developer carries the loss.** No source shows that a consulting firm pays when a file comes back.
+3. **A checklist may not fix it.** In [one German court case](https://gerichtsentscheidungen.brandenburg.de/gerichtsentscheidung/27670), the developer knew which study was missing, but it came too late.
+4. **Free help exists or is coming**, such as official checklists, portals that block empty fields, and publicly funded checking software for authorities.
+
+### First step: one 30-minute call
+
+Do not mention incomplete files or a tool. Ask in this order, and note which problem she names first:
+
+1. "What went wrong on your projects in the last three months, and what did each problem cost?"
+2. "In the last 12 months, which files did your firm prepare or send to an authority, a grid company or a lender?"
+3. "What happened to each one after it was sent?"
+4. "For any that came back: did the team already know about the gap when it was sent? Who paid for the extra work?"
+
+If the firm does prepare permit or grid files, ask to review the last 10 with her, chosen by date and not by memory. She keeps the documents and shares only codes and counts.
+
+### When to stop
+
+| Result | Decision |
+| --- | --- |
+| No permit or grid file in the last 12 months | Stop the same day. Run the mailbox check in section 7 |
+| At most 1 of 10 files came back with a gap that nobody had noticed, that could have been found before sending, and that cost time or money | Stop. Run the mailbox check |
+| Most gaps were already known and waiting on someone else | Study late outside input instead |
+| More than that | Offer a paid check of one real file by hand. Build nothing until someone pays |
+
+The limit of 1 in 10 is our own starting point. Ten files from one firm can end this idea, but cannot prove a market.
+
+The problem statement and decision rules for late answers are unchanged.
 
 ## 1. Why the problem felt unclear
 
@@ -112,7 +172,7 @@ If she asked for the input late, record the earlier step that failed, not D.
 
 **Some replies have hard legal deadlines.** These are weeks, not days, and an incomplete file can cost as much as a late one.
 
-- **Spain:** a request to correct a grid application must be answered within 20 working days, and a connection offer accepted within 30. Under the general first-come rule, an application that needs correction [loses its original queue date](https://www.boe.es/buscar/act.php?id=BOE-A-2020-17278). In [one case](https://www.cnmc.es/sites/default/files/4941369_0.pdf), the developer replied in 3 days and still lost the capacity, because the first file was incomplete. Permits also expire when a project milestone is missed, [whoever caused the delay](https://www.cnmc.es/sites/default/files/6917729.pdf).
+- **Spain:** a request to correct a grid application must be answered within 20 working days, and a connection offer accepted within 30. Under the general first-come rule, an application that needs correction [loses its original queue date](https://www.boe.es/buscar/act.php?id=BOE-A-2020-17278). In [one case](https://www.cnmc.es/sites/default/files/4941369_0.pdf), the developer replied in 3 days and still lost the capacity, because parts of the first file were missing or contradictory. Permits also expire when a project milestone is missed, [whoever caused the delay](https://www.cnmc.es/sites/default/files/6917729.pdf).
 - **Poland:** at one grid operator, [16% of 6,960 renewable applications](https://nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,kgp~p_22_015_202207251230091658745009~id3~01,typ,kj.pdf) were not processed because of an unpaid advance, formal defects or no answer to a request. The audit does not separate the three.
 - **Germany:** more than half of the average wind permit time in 2024 passed [before the file was confirmed complete](https://www.bundesumweltministerium.de/fileadmin/Daten_BMU/Download_PDF/Naturschutz/bericht_e-evaluierung_bnatschg_bf.pdf). In 2025 the average fell to [16.6 months in total, 7.7 of them after the file was complete](<https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Downloads/E/EEG-Kooperationsausschuss/2026/bericht-bund-laender-kooperationsausschuss-2026.pdf?__blob=publicationFile&v=2>), from 21.4 and 9.8 in 2024. A [2025 government report](<https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Downloads/E/EEG-Kooperationsausschuss/2025/bericht-bund-laender-kooperationsausschuss-2025.pdf?__blob=publicationFile&v=2>) names both sides for the slow phase before that: applicants with incomplete or late documents, and authorities with repeated requests for more. It gives no split.
 
