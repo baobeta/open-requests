@@ -6,6 +6,8 @@ It is a prototype. **All people and emails in it are invented.** It never sends 
 
 Why this problem: [docs/interview-answer.md](../docs/interview-answer.md). How it is tested: [the plan](../docs/plans/2026-12-27-open-requests-prototype.md).
 
+It can also prepare the next step for each question: a reply, a message to the person who has the missing input, or a note that you must decide. See [Prepare replies](#prepare-replies).
+
 ## Set up
 
 You need Node 24 or newer.
@@ -35,10 +37,13 @@ Run them inside `open-requests/`.
 | `npm run -s list` | Prints the list in the terminal, found by the word rules | Free |
 | `npm run -s score` | Compares the word rules with the known answers and saves the result in `results/` | Free |
 | `npm run -s score -- --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
+| `npm run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
+| `npm run agent-score` | Tests the agent on 24 invented requests and saves the result in `results/`. `-- --runs 3` costs three times as much | **Paid** |
+| `npm run -s mcp` | Starts the MCP server. Claude Code or Claude Desktop normally does this for you | Free |
 | `npm run -s cases` | Prints the invented emails and their known answers | Free |
 | `npm run typecheck && npm test` | Checks the code. Run it before every commit | Free |
 
-Only a finder name that starts with `claude-` costs money. One run over the first 28 short threads with Claude Haiku 5.5 cost about half a US cent. Reloading the page costs nothing, because the server keeps the result until you stop it.
+`npm run agent` and `npm run agent-score` always cost money. In the other commands, only a finder name that starts with `claude-` does. One run over the first 28 short threads with Claude Haiku 5.5 cost about half a US cent. Reloading the page costs nothing, because the server keeps the result until you stop it.
 
 ## The page
 
@@ -46,6 +51,8 @@ Only a finder name that starts with `claude-` costs money. One run over the firs
 2. Each line under a question shows how long it has waited. All lines end at today. The project with the longest open wait comes first, and projects keep their place until you reload the page.
 3. Select a question to read its whole thread, with the question highlighted.
 4. Choose **Answered**, **Waiting on someone** or **Not a question**. The next question opens by itself. **Undo** takes back the last step, and **Put back** under "Cleared" returns any older one.
+
+If a question has a draft, the list says so under the question, for example "Reply is ready". The draft is below the emails, with its sources. **Copy** puts one message on your clipboard. It sends nothing, and the question stays on the list until you clear it.
 
 "Check this" means that a person must decide: it is unclear if the question was answered, or the quoted words are not in the email. Threads that failed are listed under "Could not be checked".
 
@@ -56,23 +63,81 @@ Your choices are saved only in this browser. They include the text of the questi
 1. The mailbox hands over threads in one fixed format.
 2. A finder lists the questions in each thread: prepared answers, word rules or Claude.
 3. Fixed rules check that each quote is really in an email from outside the firm, find the project and count the days.
-4. The server keeps the list in memory and gives it to the page. It only answers on this computer and has nothing that changes data.
+4. The server keeps the list in memory and gives it to the page. It reads the saved drafts again each time the page loads. It only answers on this computer and has nothing that changes data.
 
 | Folder | Job |
 | --- | --- |
 | `src/core/` | Decides: rules, scoring, what the page shows and what each click changes. No side effects |
-| `src/cases/` | The invented emails, their known answers and the prepared answers |
-| `src/shell/` | Does: commands, calls to Claude, the server |
+| `src/cases/` | The invented emails, project files and contacts, and their known answers |
+| `src/shell/` | Does: commands, calls to Claude, the page server, the MCP server, the drafts file |
 | `src/shell/page/` | Shows the page and saves your choices |
 
 The code rules are in [CLAUDE.md](../CLAUDE.md), and `src/codeRules.test.ts` checks two of them: no comments in TypeScript and styles, and a core without side effects.
+
+## Prepare replies
+
+Claude reads one question at a time, looks in the project files and saves one draft. There are two ways to start it.
+
+**1. With the agent command.** It needs the key in `.env`, and **every run costs money**.
+
+```bash
+npm run agent
+npm run agent -- --project "Solar A" --limit 2
+```
+
+| Option | What it does |
+| --- | --- |
+| `--limit 2` | Prepares at most 2 questions. Without it: 5 |
+| `--project "Solar A"` | Only this project |
+| `--request p01-1` | Only the questions in this email: the first email of thread p01. `npm run -s cases` shows the threads |
+| `--again` | Also replaces drafts that exist |
+| `--model NAME` | Uses another Claude model. Without it: `claude-haiku-5-5` |
+
+**2. With the MCP server, in Claude Code or Claude Desktop.** It needs no key here, and your use counts on your own Claude account. In both examples, replace `/PATH/TO/REPOSITORY` with the full path of this repository.
+
+Claude Code, in a terminal:
+
+```bash
+claude mcp add open-requests -- node /PATH/TO/REPOSITORY/open-requests/src/shell/mcpCommand.ts
+```
+
+This registers it for the folder you are in. Add `--scope user` before `open-requests` to have it everywhere.
+
+Claude Desktop: open Settings, Developer, Edit Config, add this and restart Claude Desktop. If the file already has `mcpServers`, add only the `open-requests` part. Replace `/PATH/TO/NODE` with the answer of `which node`.
+
+```json
+{
+  "mcpServers": {
+    "open-requests": {
+      "command": "/PATH/TO/NODE",
+      "args": ["/PATH/TO/REPOSITORY/open-requests/src/shell/mcpCommand.ts"]
+    }
+  }
+}
+```
+
+Then ask, for example: "List the open requests of Solar A and prepare a draft for each."
+
+**After both ways,** reload the page to see the drafts.
+
+| The tools can | The tools cannot |
+| --- | --- |
+| List open questions and read their emails | Send, change or delete an email |
+| Search the files of the same project | Read files of another project |
+| Save one draft for each question | Mark a question as answered |
+
+Fixed rules check each draft before it is saved: the receiver is known, each quote is really in its source, and each number and address comes from the emails or a quoted source. The rules cannot prove that an answer is right. **Read every draft before you send it.**
+
+The agent command gives Claude only these tools. Claude Code and Claude Desktop may have other tools, for example for email or the internet. This project does not limit those.
+
+The drafts are in `drafts/drafts.json`, which Git ignores. A new draft replaces the old one for the same question. Delete the file to remove all drafts, or if the page says that the drafts could not be read. Run only one of the two ways at a time, because a draft could be lost if both save at the same moment.
 
 ## Connect a real mailbox later
 
 First finish everything in the next section. Then:
 
-1. In `src/shell/mailbox.ts`, write a second `Mailbox` next to `inventedMailbox`. It needs a name, the list of projects, the current time and `readThreads`, which returns threads in the format of `src/core/mail.ts`. Give it read-only access to the mailbox.
-2. Use it in `src/shell/startCommand.ts`.
+1. In `src/shell/mailbox.ts`, write a second `Mailbox` next to `inventedMailbox`. It needs a name, the list of projects, their files and contacts, the current time and `readThreads`, which returns threads in the format of `src/core/mail.ts`. Give it read-only access to the mailbox.
+2. Use it in `startCommand.ts`, `agentCommand.ts` and `mcpCommand.ts` in `src/shell/`.
 3. Set `FIRM_DOMAIN` in `src/core/mail.ts` to the firm's own domain. Everyone else counts as outside.
 4. Bodies must be plain text. Turn HTML emails into text before they reach the core.
 
@@ -85,6 +150,8 @@ Prepared answers only know the invented emails. For any other email they report 
 - [ ] The firm's IT and data protection contacts have approved it in writing.
 - [x] Claude passes the blind test in the plan: at least 95% of open questions caught, under 20% false alarms. Repeat it with a new hidden set after every change to the instructions or the model, and after a change to the answer check that could hide more questions.
 - [ ] Client emails are processed in the EU, under a contract that covers personal data. The direct Claude API used here is only for invented emails.
-- [ ] It is agreed who may see the list, and how long results and saved choices are kept.
-- [ ] No real email, name, address or key is in this repository, in tests or in `results/`. `npm run score` writes quotes to `results/`, so never use it with real email.
+- [ ] The same is agreed for the drafts: `npm run agent` sends whole emails and project files to Claude, and so does the MCP server through Claude Code or Claude Desktop.
+- [ ] The agent passes its test in [its plan](../docs/plans/2026-12-27-open-requests-agent.md). Repeat it after every change to its instructions or model.
+- [ ] It is agreed who may see the list and the drafts, and how long results, drafts and saved choices are kept. `drafts/drafts.json` is not encrypted.
+- [ ] No real email, name, address or key is in this repository, in tests or in `results/`. `npm run score` and `npm run agent-score` write texts to `results/`, so never use them with real email.
 - [ ] A few project managers have compared the list with their own mailboxes, because invented emails cannot show how it does on real ones.
