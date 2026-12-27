@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 
-const COMMENT_START = /(?:^|[\s;,{}()])\/[/*]/gm
+const COMMENT_START = /(?:^|[\s;,{}()\w\]])\/[/*]/gm
 const IMPURE_CODE =
   /\basync\b|\bawait [\w.]+\(|\bPromise\b|\b(?:console|process|localStorage|window|document)\.|\b(?:fetch|setTimeout|setInterval)\(|Date\.now|new Date\(\)|Math\.random/g
 const IMPORT_PATH = /(?:from|import)\s*\(?\s*'([^']+)'/g
@@ -21,7 +21,7 @@ const pureFiles = sourceFiles.filter(({ path }) => /^(?:core|cases)\//.test(path
 describe('the checks notice broken rules', () => {
   const slash = '/'
 
-  test.each([`const a = 1 ${slash}/ why`, `${slash}* why */ const a = 1`, `{${slash}* why */}`])(
+  test.each([`const a = 1 ${slash}/ why`, `${slash}* why */ const a = 1`, `{${slash}* why */}`, `const a = 1${slash}* why */`, `[1]${slash}/ why`])(
     'comment: %s',
     (source) => {
       expect(findComments(source)).not.toEqual([])

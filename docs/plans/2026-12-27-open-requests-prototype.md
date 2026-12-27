@@ -67,7 +67,7 @@ The code was restructured after this plan was written, so the original steps are
 | Scoring | `core/score.ts` | `shell/scoreCommand.ts` |
 | List | `core/list.ts`, `core/report.ts` | `shell/listCommand.ts` |
 
-**First results on the 28 practice threads:** word rules caught 9 of 22 open questions. Claude Haiku 5.5 caught 22 of 22 with no false alarms, in two separate runs.
+**First results on the 28 practice threads:** word rules caught 9 of 22 open questions. Claude Haiku 5.5 caught 22 of 22 with no false alarms, in two separate runs. Only the second one is saved in `results/`.
 
 ---
 
@@ -81,7 +81,7 @@ All tests use invented emails and Claude Haiku 5.5, three runs each.
 | Second, 108 threads, after the fix | 92 of 92 in every run | 1, 1 and 2 of about 93 listed | Passed 3 of 3 runs |
 
 - **Why the first failed:** Claude found every question but called two of them answered, because a reply looked related.
-- **The fix:** Claude must quote the words that answer a question, and the core checks that they are in a later email. Without that proof the question stays on the list.
+- **The fix:** Claude must quote the words that answer a question, and the core checks that they were written after the question. Without that proof the question stays on the list. This proves that the words exist, not that they answer the question.
 - **Word rules for comparison:** 23 of 92 on the second set.
 - **What this does not prove:** AI models wrote and checked the emails, and none is real. Test on real emails with names removed before trusting the tool.
 - The first hidden set is now practice data (`--set earlier`). The second is used too, so the next change to the instructions needs a new hidden set.
@@ -91,7 +91,7 @@ Tasks 10 and 11 below describe how this was done.
 ### Task 10: Improve the AI on the practice set (PAID)
 
 **Files:**
-- Modify: `open-requests/src/core/claudePrompt.ts` (only `SYSTEM_PROMPT` and `effort`)
+- Modify: `SYSTEM_PROMPT` in `open-requests/src/core/claudePrompt.ts` and `THINKING_EFFORT` in `open-requests/src/shell/finders.ts`, nothing else
 - Modify: `open-requests/src/cases/practice.ts` (only if the user corrects an expected answer)
 
 **Step 1: STOP. Ask the user to approve the cost**
@@ -118,7 +118,7 @@ Decide for each one: is the prompt unclear, or is the expected answer wrong? If 
 **Step 5: Change one thing, then score again**
 
 - Improve the general rule in `SYSTEM_PROMPT`. Never copy a sentence from the practice emails into it, because that only teaches the answers.
-- Or change `effort` from `medium` to `high`.
+- Or change `THINKING_EFFORT` from `medium` to `high`.
 - Stop after 5 rounds.
 
 If Haiku still fails after 5 rounds, ask the user before trying `--finder claude-sonnet-5-6`. It costs 20 times as much per token.

@@ -57,7 +57,7 @@ const listThread = (thread: Thread, found: FoundQuestion[], projects: Project[],
   })
 
 const byProjectThenLongestWait = (first: ListItem, second: ListItem): number =>
-  first.project.localeCompare(second.project) || second.daysWaiting - first.daysWaiting
+  first.project.localeCompare(second.project, 'en', { numeric: true }) || second.daysWaiting - first.daysWaiting
 
 export const buildList = (results: ThreadResult[], projects: Project[], now: Date): OpenList => ({
   items: results

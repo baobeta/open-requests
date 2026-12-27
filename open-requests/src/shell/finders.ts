@@ -8,6 +8,9 @@ import type { QuestionFinder } from './checkThreads.ts'
 
 export type TokensUsed = { input: number; output: number }
 
+const LONGEST_REPLY_IN_TOKENS = 16000
+const THINKING_EFFORT = 'medium'
+
 type ReportTokens = (tokens: TokensUsed) => void
 
 export const createClaudeFinder =
@@ -15,10 +18,10 @@ export const createClaudeFinder =
   async (thread) => {
     const response = await client.messages.create({
       model,
-      max_tokens: 16000,
+      max_tokens: LONGEST_REPLY_IN_TOKENS,
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: describeThread(thread) }],
-      output_config: { effort: 'medium', format: zodOutputFormat(claudeAnswerSchema) },
+      output_config: { effort: THINKING_EFFORT, format: zodOutputFormat(claudeAnswerSchema) },
     })
     reportTokens({ input: response.usage.input_tokens, output: response.usage.output_tokens })
     const text = response.content.find((block) => block.type === 'text')?.text

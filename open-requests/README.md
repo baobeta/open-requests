@@ -65,7 +65,7 @@ Your choices are saved only in this browser. They include the text of the questi
 | `src/shell/` | Does: commands, calls to Claude, the server |
 | `src/shell/page/` | Shows the page and saves your choices |
 
-The code rules are in [CLAUDE.md](../CLAUDE.md), and `src/codeRules.test.ts` enforces them.
+The code rules are in [CLAUDE.md](../CLAUDE.md), and `src/codeRules.test.ts` checks two of them: no comments, and a core without side effects.
 
 ## Connect a real mailbox later
 
@@ -76,12 +76,14 @@ First finish everything in the next section. Then:
 3. Set `FIRM_DOMAIN` in `src/core/mail.ts` to the firm's own domain. Everyone else counts as outside.
 4. Bodies must be plain text. Turn HTML emails into text before they reach the core.
 
+5. Decide what happens when a client asks again. Now a question stays cleared after you clear it, even when a newer email repeats it.
+
 Prepared answers only know the invented emails. For any other email they report "could not be checked".
 
 ## Before real email is used
 
 - [ ] The firm's IT and data protection contacts have approved it in writing.
-- [ ] Claude passes the blind test in the plan: at least 95% of open questions caught, under 20% false alarms.
+- [x] Claude passes the blind test in the plan: at least 95% of open questions caught, under 20% false alarms. Repeat it with a new hidden set after every change to the instructions or the model.
 - [ ] Client emails are processed in the EU, under a contract that covers personal data. The direct Claude API used here is only for invented emails.
 - [ ] It is agreed who may see the list, and how long results and saved choices are kept.
 - [ ] No real email, name, address or key is in this repository, in tests or in `results/`. `npm run score` writes quotes to `results/`, so never use it with real email.
