@@ -86,6 +86,10 @@ describe('requests with an expected next step', () => {
     expect(missingFrom(texts, [...agentCase.mustMention, ...agentCase.mustNotMention])).toEqual([])
   })
 
+  test.each(agentCases)('$requestId: no text of the project gives a false answer', ({ requestId, falseAnswers }) => {
+    expect(falseAnswers.filter((answer) => readableTexts(requestId).some((text) => isMentionedIn(text, answer)))).toEqual([])
+  })
+
   test.each(agentCases)('$requestId: only a reply needs facts', ({ expectedNextStep, mustMention }) => {
     expect(mustMention.length > 0).toBe(expectedNextStep === 'reply')
   })

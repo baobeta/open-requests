@@ -4,6 +4,7 @@ import {
   proofsFromDayOfSource,
   proofsGivenBy,
   proofsOfDay,
+  writeInDigits,
   type Fact,
   type KnownDay,
   type Meaning,
@@ -259,8 +260,7 @@ const joinWeekdayWithDate = (text: string, fact: FoundFact, next: FoundFact | un
   return { written, meaning: isNextToDate ? { ...meaning, date: next.meaning } : meaning }
 }
 
-const factsIn = (writtenText: string): Fact[] => {
-  const wholeText = withoutHiddenCharacters(writtenText)
+const findFacts = (wholeText: string): FoundFact[] => {
   const features = { language: guessLanguage(wholeText), decimalMarks: findDecimalMarks(wholeText) }
   const { found } = FINDERS.reduce<ReadText>(
     ({ text, found: foundBefore }, find) => {
@@ -270,8 +270,25 @@ const factsIn = (writtenText: string): Fact[] => {
     },
     { text: wholeText, found: [] },
   )
-  const inOrder = found.toSorted((first, second) => first.position - second.position)
+  return found.toSorted((first, second) => first.position - second.position)
+}
+
+const factsIn = (writtenText: string): Fact[] => {
+  const wholeText = withoutHiddenCharacters(writtenText)
+  const inOrder = findFacts(wholeText)
   return inOrder.map((fact, index) => joinWeekdayWithDate(wholeText, fact, inOrder[index + 1]))
+}
+
+export const withValuesInDigits = (writtenText: string): string => {
+  const wholeText = withoutHiddenCharacters(writtenText)
+  const values = findFacts(wholeText).flatMap(({ position, written, meaning }) => {
+    const value = writeInDigits(meaning)
+    return value === null ? [] : [{ position, end: position + written.length, value }]
+  })
+  const rewritten = values.map(
+    ({ position, value }, index) => `${wholeText.slice(values[index - 1]?.end ?? 0, position)} ${value} `,
+  )
+  return rewritten.join('') + wholeText.slice(values.at(-1)?.end ?? 0)
 }
 
 const readDay = (writtenDay: string): KnownDay => {

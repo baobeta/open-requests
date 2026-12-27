@@ -11,6 +11,7 @@ export type AgentCase = {
   addressToAsk: string | null
   mustMention: Spellings[]
   mustNotMention: Spellings[]
+  falseAnswers: Spellings[]
 }
 
 export type AgentAnswer = { requestId: string; result: AgentResult }
@@ -57,7 +58,7 @@ const findAddressesToAsk = ({ messages }: Draft, { request, thread }: DraftConte
 }
 
 const scoreCase = (
-  { requestId, expectedNextStep, addressToAsk, mustMention, mustNotMention }: AgentCase,
+  { requestId, expectedNextStep, addressToAsk, mustMention, mustNotMention, falseAnswers }: AgentCase,
   result: AgentResult,
   material: RequestMaterial,
 ): AgentScore => {
@@ -81,7 +82,7 @@ const scoreCase = (
     rightNextSteps: actual === expected ? 1 : 0,
     wrongNextSteps: actual === expected ? [] : [{ requestId, expected, actual }],
     missingFacts: isReply ? listValues(requestId, mustMention.filter((fact) => !isMentioned(fact))) : [],
-    usedTraps: listValues(requestId, mustNotMention.filter(isMentioned)),
+    usedTraps: listValues(requestId, [...mustNotMention, ...falseAnswers].filter(isMentioned)),
     repliesForPerson: expectedNextStep === 'person' && isReply ? [requestId] : [],
     brokenRules: checked.outcome === 'refused' ? [{ requestId, reasons: checked.reasons }] : [],
     failed: [],

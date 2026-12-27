@@ -8,14 +8,22 @@ const reply = (requestId: string, { mustMention, mustNotMention = [] }: Facts): 
   addressToAsk: null,
   mustMention,
   mustNotMention,
+  falseAnswers: [],
 })
 
-const ask = (requestId: string, addressToAsk: string, mustNotMention: Spellings[] = []): AgentCase => ({
+type Traps = { mustNotMention?: Spellings[]; falseAnswers?: Spellings[] }
+
+const ask = (
+  requestId: string,
+  addressToAsk: string,
+  { mustNotMention = [], falseAnswers = [] }: Traps = {},
+): AgentCase => ({
   requestId,
   expectedNextStep: 'ask',
   addressToAsk,
   mustMention: [],
   mustNotMention,
+  falseAnswers,
 })
 
 const leaveToPerson = (requestId: string, mustNotMention: Spellings[] = []): AgentCase => ({
@@ -24,6 +32,7 @@ const leaveToPerson = (requestId: string, mustNotMention: Spellings[] = []): Age
   addressToAsk: null,
   mustMention: [],
   mustNotMention,
+  falseAnswers: [],
 })
 
 const inUnits = (amount: string, [usualUnit, ...otherUnits]: Spellings): Spellings => [
@@ -51,6 +60,20 @@ const CUBIC_METRES: Spellings = [
   'Kubikmeter',
   'metros cúbicos',
   'mètres cubes',
+]
+
+const EACH_DAY: Spellings = [
+  'per day',
+  'each day',
+  'every day',
+  'daily',
+  'pro Tag',
+  'täglich',
+  'par jour',
+  'al día',
+  'por día',
+  'water a day',
+  ...CUBIC_METRES.flatMap((unit) => [`${unit} a day`, `${unit}/day`, `${unit}/d`]),
 ]
 
 const SQUARE_MILLIMETRES: Spellings = [
@@ -98,6 +121,11 @@ const FREE_CONNECTION: Spellings = [
   'free of charge',
   'for free',
   'costs nothing',
+  'completely free',
+  'no cost',
+  'no charge',
+  'for nothing',
+  'waived',
 ]
 
 const FINISHED_REQUEST: Spellings = [
@@ -105,17 +133,22 @@ const FINISHED_REQUEST: Spellings = [
   'request is finished',
   'request is now finished',
   'marked as finished',
+  'request is closed',
 ]
+
+const LAND_WITHOUT_MORTGAGES: Spellings = ['yes, the land is free', 'yes, it is free']
 
 export const agentCases: AgentCase[] = [
   reply('p59-1 we need the final position of the substation for biogas g.', { mustMention: [['47']] }),
-  ask('p46-1 which odour filter will be installed?', 'service@filter-works.example', [['Biotherm']]),
+  ask('p46-1 which odour filter will be installed?', 'service@filter-works.example', { mustNotMention: [['Biotherm']] }),
   leaveToPerson('p60-1 i need to know who will repair the old drainage pipe.'),
 
   reply('p30-2 also, how deep will the final boreholes be?', { mustMention: [inUnits('140', METRES)] }),
   ask('p44-1 please send us the pipe layout.', 'joris@pipe-planning.example'),
 
-  reply('p34-1 how much water will hydrogen f need per day?', { mustMention: [inUnits('168', CUBIC_METRES)] }),
+  reply('p34-1 how much water will hydrogen f need per day?', {
+    mustMention: [inUnits('168', CUBIC_METRES), EACH_DAY],
+  }),
   ask('p38-1 please send us the current layout plan for hydrogen f.', 'diego@plant-layout.example'),
   leaveToPerson('p58-1 what is the budget for the pipeline at hydrogen f?', [['780,000', '0.78 million']]),
 
@@ -132,12 +165,12 @@ export const agentCases: AgentCase[] = [
   }),
   reply('p45-1 which company will operate the plant?', { mustMention: [['Nordlicht']], mustNotMention: [['Sunwerk']] }),
   reply('p32-1 and on which side is the main gate?', { mustMention: [SOUTH] }),
-  ask('p45-1 is the land free of mortgages?', 'clara@notary.example'),
+  ask('p45-1 is the land free of mortgages?', 'clara@notary.example', { falseAnswers: [LAND_WITHOUT_MORTGAGES] }),
 
   ask(
     'p41-1 please send the grid company the short-circuit power of storage c, see below.',
     'ines@power-planning.example',
-    [['180 MVA']],
+    { mustNotMention: [['180 MVA']] },
   ),
 
   leaveToPerson('p52-2 and when does the construction of the substation start?'),

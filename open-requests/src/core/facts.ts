@@ -108,6 +108,18 @@ export const proofsAcceptedFor = ({ written, meaning }: Fact): string[] => {
   }
 }
 
+export const writeInDigits = (meaning: Meaning): string | null => {
+  switch (meaning.kind) {
+    case 'number':
+    case 'ordinal':
+      return meaning.value
+    case 'date':
+      return [meaning.day, englishMonth(meaning.month), meaning.year ?? ''].join(' ').trim()
+    default:
+      return null
+  }
+}
+
 const describeInEnglish = (meaning: Meaning): string | null => {
   switch (meaning.kind) {
     case 'text':
@@ -116,7 +128,7 @@ const describeInEnglish = (meaning: Meaning): string | null => {
     case 'ordinal':
       return `the number ${meaning.value}`
     case 'date':
-      return [meaning.day, englishMonth(meaning.month), meaning.year ?? ''].join(' ').trim()
+      return writeInDigits(meaning)
     case 'month':
       return [englishMonth(meaning.month), meaning.year ?? ''].join(' ').trim()
     case 'weekday':

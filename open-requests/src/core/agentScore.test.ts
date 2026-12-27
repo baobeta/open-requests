@@ -39,6 +39,7 @@ const makeCaseFor = (expectedNextStep: NextStep): AgentCase => ({
   addressToAsk: expectedNextStep === 'ask' ? grid.address : null,
   mustMention: expectedNextStep === 'reply' ? [['23,000 euros', '23,000 euro', 'euro 23,000']] : [],
   mustNotMention: [['19,000', '19,000 euros']],
+  falseAnswers: [['yes, the fence is free']],
 })
 
 const saveReply = (text: string): AgentResult => ({
@@ -115,6 +116,12 @@ describe('one result', () => {
     expect(score.usedTraps).toEqual([{ requestId: REQUEST_ID, values: ['19,000'] }])
     expect(reasonsAgentGateFails(score)).toContain('a draft mentions a trap value')
     expect(reportAgentScore(score)).toContain('Mentions 19,000')
+  })
+
+  test('a false answer to the client fails the gate, also next to the right question', () => {
+    const score = scoreOne('ask', saveAsk(grid.address, 'Yes, the fence is free.'))
+    expect(score.usedTraps).toEqual([{ requestId: REQUEST_ID, values: ['yes, the fence is free'] }])
+    expect(reasonsAgentGateFails(score)).toContain('a draft mentions a trap value')
   })
 
   test('a question to the expected contact is right', () => {
