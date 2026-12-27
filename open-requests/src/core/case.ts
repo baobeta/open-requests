@@ -24,8 +24,18 @@ export type Case = { id: string; kind: Kind; thread: Thread; expected: ExpectedQ
 export const inventedPeople = {
   mia: { name: 'Mia Berg', address: 'mia@firm.example' },
   tom: { name: 'Tom Falk', address: 'tom@firm.example' },
+  jana: { name: 'Jana Weiss', address: 'jana@firm.example' },
   anna: { name: 'Anna Roth', address: 'anna@client-a.example' },
   paul: { name: 'Paul Lind', address: 'paul@client-b.example' },
+  lena: { name: 'Lena Vogt', address: 'lena@client-d.example' },
+  luc: { name: 'Luc Moreau', address: 'luc@client-e.example' },
+  carmen: { name: 'Carmen Ruiz', address: 'carmen@client-f.example' },
+  sanne: { name: 'Sanne de Wit', address: 'sanne@client-h.example' },
+  nora: { name: 'Nora Finch', address: 'nora@bank.example' },
+  viktor: { name: 'Viktor Hald', address: 'viktor@supplier.example' },
+  greta: { name: 'Greta Holm', address: 'greta@farm.example' },
+  piotr: { name: 'Piotr Zielak', address: 'piotr@town-hall.example' },
+  newsletter: { name: 'Energy Weekly', address: 'news@newsletter.example' },
   grid: { name: 'Grid Desk', address: 'connections@grid.example' },
   office: { name: 'Permit Office', address: 'permits@authority.example' },
 } satisfies Record<string, Person>

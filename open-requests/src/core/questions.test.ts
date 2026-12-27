@@ -53,6 +53,22 @@ test.each([
   expect(checked[0]?.needsPersonToCheck).toBe(true)
 })
 
+const askedInSubject: Thread = {
+  ...thread,
+  emails: thread.emails.map((email) => ({ ...email, subject: 'Can you send the yield report?', body: 'Thanks' })),
+}
+
+test('confirms a question that is only in the subject line', () => {
+  const [checked] = checkQuestions(askedInSubject, [found({ quote: 'Can you send the yield report?' })])
+  expect(checked?.needsPersonToCheck).toBe(false)
+})
+
+test('marks a question credited to an email that only repeats the subject line', () => {
+  const startedByFirm: Thread = { ...askedInSubject, emails: askedInSubject.emails.toReversed() }
+  const [checked] = checkQuestions(startedByFirm, [found({ quote: 'Can you send the yield report?' })])
+  expect(checked?.needsPersonToCheck).toBe(true)
+})
+
 test('lists everything except answered questions', () => {
   expect(isListed(found({ status: 'open' }))).toBe(true)
   expect(isListed(found({ status: 'unclear' }))).toBe(true)

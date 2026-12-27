@@ -1,10 +1,24 @@
 import { describe, expect, test } from 'vitest'
-import { KINDS } from '../core/case.ts'
+import { KINDS, type Case, type Kind } from '../core/case.ts'
 import { isOutside } from '../core/mail.ts'
+import { buildList, UNSORTED } from '../core/list.ts'
 import { checkQuestions } from '../core/questions.ts'
+import { blindCases } from './blind.ts'
+import { demoProjects, demoToday } from './demo.ts'
 import { practiceCases } from './practice.ts'
 
-const sets = [{ name: 'practice', cases: practiceCases }]
+const MINIMUM_OPEN_QUESTIONS = 60
+const MINIMUM_THREADS_WITH_NOTHING_OPEN = 15
+const MINIMUM_THREADS_OF_EACH_KIND = 5
+
+const sets = [
+  { name: 'practice', cases: practiceCases },
+  { name: 'blind', cases: blindCases },
+]
+
+const countOpen = ({ expected }: Pick<Case, 'expected'>): number => expected.filter(({ status }) => status === 'open').length
+
+const ignoringSpacesAndCapitals = (text: string): string => text.replace(/\s+/g, ' ').trim().toLowerCase()
 
 describe.each(sets)('$name set', ({ cases }) => {
   test('every case has its own id', () => {
@@ -25,7 +39,7 @@ describe.each(sets)('$name set', ({ cases }) => {
   })
 
   test.each(cases)('$id: the kind fits the expected answers', ({ kind, thread, expected }) => {
-    const open = expected.filter(({ status }) => status === 'open').length
+    const open = countOpen({ expected })
     if (kind === 'answered' || kind === 'no-question') expect(open).toBe(0)
     else expect(open).toBeGreaterThan(0)
     if (kind === 'two-questions') expect(open).toBe(2)
@@ -48,5 +62,52 @@ describe.each(sets)('$name set', ({ cases }) => {
     const all = cases.flatMap(({ expected }) => expected)
     const answered = all.filter(({ status }) => status === 'answered').length
     expect(answered * 2).toBeGreaterThanOrEqual(all.length - answered)
+  })
+})
+
+describe('blind set', () => {
+  test('has enough open questions for a final score', () => {
+    const open = blindCases.reduce((total, blindCase) => total + countOpen(blindCase), 0)
+    expect(open).toBeGreaterThanOrEqual(MINIMUM_OPEN_QUESTIONS)
+  })
+
+  test('has enough threads with nothing open to show false alarms', () => {
+    const threadsWithNothingOpen = blindCases.filter((blindCase) => countOpen(blindCase) === 0)
+    expect(threadsWithNothingOpen.length).toBeGreaterThanOrEqual(MINIMUM_THREADS_WITH_NOTHING_OPEN)
+  })
+
+  test.each(Object.keys(KINDS) as Kind[])('has enough threads of the kind %s', (kind) => {
+    const threads = blindCases.filter((blindCase) => blindCase.kind === kind)
+    expect(threads.length).toBeGreaterThanOrEqual(MINIMUM_THREADS_OF_EACH_KIND)
+  })
+
+  test('no question also appears in the practice set', () => {
+    const practiceTexts = practiceCases
+      .flatMap(({ thread }) => thread.emails)
+      .map(({ subject, body }) => ignoringSpacesAndCapitals(`${subject}\n${body}`))
+    const idsOfCopies = blindCases
+      .filter(({ expected }) =>
+        expected.some(({ quote }) => practiceTexts.some((text) => text.includes(ignoringSpacesAndCapitals(quote)))),
+      )
+      .map(({ id }) => id)
+    expect(idsOfCopies).toEqual([])
+  })
+})
+
+describe('demo list from the practice set', () => {
+  const { items } = buildList(
+    practiceCases.map(({ thread, expected }) => ({ thread, answer: { outcome: 'checked', found: expected } })),
+    demoProjects,
+    demoToday,
+  )
+
+  test('every project, and mail without a known project, has a waiting question', () => {
+    expect(new Set(items.map(({ project }) => project))).toEqual(
+      new Set([...demoProjects.map(({ name }) => name), UNSORTED]),
+    )
+  })
+
+  test('nobody has asked in the future', () => {
+    expect(items.filter(({ daysWaiting }) => daysWaiting < 0)).toEqual([])
   })
 })
