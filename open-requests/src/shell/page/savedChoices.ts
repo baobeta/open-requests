@@ -11,16 +11,19 @@ export const loadChoices = (): SavedChoices => {
   }
 }
 
-export const saveChoices = (marks: string, project: string | null): boolean => {
+const saveText = (key: string, text: string | null): boolean => {
   try {
-    localStorage.setItem(MARKS_KEY, marks)
-    if (project === null) localStorage.removeItem(PROJECT_KEY)
-    else localStorage.setItem(PROJECT_KEY, project)
+    if (text === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, text)
     return true
   } catch {
     return false
   }
 }
+
+export const saveMarks = (marks: string): boolean => saveText(MARKS_KEY, marks)
+
+export const saveProject = (project: string | null): boolean => saveText(PROJECT_KEY, project)
 
 export const watchMarksInOtherTabs = (onChange: (marks: string | null) => void): (() => void) => {
   const listen = ({ key, newValue }: StorageEvent) => {

@@ -16,7 +16,7 @@ import { ClearedQuestions } from './ClearedQuestions.tsx'
 import { Notice } from './Notice.tsx'
 import { PageHeader } from './PageHeader.tsx'
 import { Rows } from './Rows.tsx'
-import { loadChoices, saveChoices, watchMarksInOtherTabs } from './savedChoices.ts'
+import { loadChoices, saveMarks, saveProject, watchMarksInOtherTabs } from './savedChoices.ts'
 import { Thread } from './Thread.tsx'
 import { UncheckedThreads } from './UncheckedThreads.tsx'
 import { useFocus } from './useFocus.ts'
@@ -29,7 +29,8 @@ export const OpenQuestions = ({ list }: { list: PageList }) => {
   const view = useMemo(() => viewPage(list, state), [list, state])
   const { marks, project } = state
 
-  useEffect(() => setIsSaved(saveChoices(writeMarks(marks), project)), [marks, project])
+  useEffect(() => setIsSaved(saveMarks(writeMarks(marks))), [marks])
+  useEffect(() => void saveProject(project), [project])
   useEffect(
     () => watchMarksInOtherTabs((savedMarks) => setState((current) => adoptSavedMarks(list, current, savedMarks))),
     [list],
