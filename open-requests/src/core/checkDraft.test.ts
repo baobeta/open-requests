@@ -1,0 +1,235 @@
+import { describe, expect, test } from 'vitest'
+import { inventedPeople, makeCase } from './case.ts'
+import { checkDraft, type Draft } from './draft.ts'
+import { UNSORTED, type ListItem } from './list.ts'
+import type { Contact, ProjectFile } from './projectFiles.ts'
+
+const { mia, tom, anna, paul, grid } = inventedPeople
+const QUESTION = 'What is the grid connection cost?'
+
+const { thread } = makeCase('a', 'direct', 'Solar A', [
+  { day: '2026-11-02', from: anna, to: [mia], cc: [paul], body: `Hello Mia,\n${QUESTION} We meet on 14 January.` },
+  { day: '2026-11-03', from: mia, to: [anna], body: 'Hello Anna, I will ask Grid Desk.' },
+])
+
+const request: ListItem = {
+  id: 'a-1 what is the grid connection cost?',
+  threadId: 'a',
+  emailId: 'a-1',
+  project: 'Solar A',
+  askedBy: anna.name,
+  quote: QUESTION,
+  daysWaiting: 18,
+  needsPersonToCheck: false,
+  isConfirmed: true,
+}
+
+const files: ProjectFile[] = [
+  {
+    id: 'costs',
+    project: 'Solar A',
+    title: 'Offer 77',
+    updatedAt: '2026-10-30',
+    text: 'The grid connection\ncosts 1,250 euros.\nPay on 18 November at https://grid.example/pay.',
+  },
+  { id: 'wind-costs', project: 'Wind B', title: 'Offer', updatedAt: '2026-10-30', text: 'The crane costs 900 euros.' },
+]
+const contacts: Contact[] = [
+  { project: 'Solar A', ...grid, provides: 'Prices' },
+  { project: 'Wind B', name: 'Crane Desk', address: 'dates@crane.example', provides: 'Cranes' },
+]
+const context = { request, thread, files, contacts }
+
+const costSource = { sourceId: 'costs', quote: 'The grid connection costs 1,250 euros.' }
+const reply: Draft = {
+  requestId: request.id,
+  nextStep: 'reply',
+  messages: [{ to: anna.address, text: 'Hello Anna, the grid connection costs €1250.' }],
+  sources: [costSource],
+  reason: 'The offer has the price',
+}
+const ask: Draft = {
+  requestId: request.id,
+  nextStep: 'ask',
+  messages: [
+    { to: grid.address, text: 'What does the grid connection cost?' },
+    { to: anna.address, text: 'We asked Grid Desk for the price.' },
+  ],
+  sources: [],
+  reason: 'Grid Desk must name the price',
+}
+const person: Draft = { requestId: request.id, nextStep: 'person', messages: [], sources: [], reason: 'It needs a decision' }
+
+const reasonsFor = (draft: Draft, change: Partial<Parameters<typeof checkDraft>[1]> = {}): string[] => {
+  const checked = checkDraft(draft, { ...context, ...change })
+  return checked.outcome === 'refused' ? checked.reasons : []
+}
+const saying = (text: string): Draft => ({ ...reply, messages: [{ to: anna.address, text }] })
+
+test.each([reply, ask, person])('accepts a good draft with the next step $nextStep', (draft) => {
+  expect(checkDraft(draft, context)).toEqual({ outcome: 'accepted', draft })
+})
+
+describe('1. the request exists and is open', () => {
+  test('refuses an unknown request and says where to find the known ones', () => {
+    expect(reasonsFor(reply, { request: undefined, thread: undefined })).toEqual([
+      `There is no open request with the id "${request.id}". Use an id from list_open_requests`,
+    ])
+  })
+
+  test('refuses a draft for another request', () => {
+    expect(reasonsFor({ ...reply, requestId: 'b-1' })).toEqual([expect.stringContaining('"b-1"')])
+  })
+})
+
+describe('2. a reply goes to the person who asked and has a source', () => {
+  test.each([
+    ['nobody', []],
+    ['two people', [reply.messages[0]!, { to: paul.address, text: 'Hello' }]],
+  ])('refuses a reply to %s', (_name, messages) => {
+    expect(reasonsFor({ ...reply, messages })[0]).toContain('exactly one message')
+  })
+
+  test.each([
+    ['another person in the thread', paul.address],
+    ['a second recipient in the same line', `${anna.address}, eva@other.example`],
+    ['a second recipient on a new line', `${anna.address}\nBcc: eva@other.example`],
+    ['a name around the address', `Anna Roth <${anna.address}>`],
+    ['an empty address', ''],
+  ])('refuses %s', (_name, to) => {
+    const reasons = reasonsFor({ ...reply, messages: [{ ...reply.messages[0]!, to }] })
+    expect(reasons).toEqual([expect.stringContaining(`must go to ${anna.address}`)])
+  })
+
+  test('accepts the address in capitals', () => {
+    expect(reasonsFor({ ...reply, messages: [{ ...reply.messages[0]!, to: 'Anna@Client-A.example' }] })).toEqual([])
+  })
+
+  test('refuses a reply without a source', () => {
+    expect(reasonsFor({ ...saying('Hello Anna'), sources: [] })).toEqual([expect.stringContaining('at least one source')])
+  })
+
+  test('refuses a message without text', () => {
+    expect(reasonsFor(saying(' \n'))).toEqual(['Message 1 has no text'])
+  })
+
+  test('refuses every message when nobody outside the firm asked', () => {
+    const reasons = reasonsFor(reply, { request: { ...request, emailId: 'a-2' } })
+    expect(reasons).toEqual([expect.stringContaining('Use the next step person')])
+  })
+})
+
+describe('3. to ask means one message to the client and one to somebody who can help', () => {
+  const askWith = (...addresses: string[]): Draft => ({
+    ...ask,
+    messages: addresses.map((to) => ({ to, text: 'Hello' })),
+  })
+
+  test('accepts a person in the thread, and any order', () => {
+    expect(reasonsFor(askWith(anna.address, paul.address))).toEqual([])
+    expect(reasonsFor(askWith(mia.address, anna.address))).toEqual([])
+  })
+
+  test.each([
+    ['only the client', [anna.address], 'exactly two messages'],
+    ['three people', [anna.address, grid.address, paul.address], 'exactly two messages'],
+    ['the client twice', [anna.address, anna.address], 'exactly one of them'],
+    ['nobody who asked', [grid.address, paul.address], 'exactly one of them'],
+    ['a contact of another project', [anna.address, 'dates@crane.example'], 'dates@crane.example'],
+    ['somebody unknown', [anna.address, tom.address], tom.address],
+  ])('refuses %s', (_name, addresses, reason) => {
+    expect(reasonsFor(askWith(...addresses))).toEqual([expect.stringContaining(reason)])
+  })
+})
+
+describe('4. a decision is left to a person, and every step has a reason', () => {
+  test('refuses a message when a person must decide', () => {
+    expect(reasonsFor({ ...person, messages: [{ to: anna.address, text: 'Yes' }] })).toEqual([
+      expect.stringContaining('no messages'),
+    ])
+  })
+
+  test.each([reply, ask, person])('refuses $nextStep without a reason', (draft) => {
+    expect(reasonsFor({ ...draft, reason: '  ' })).toEqual([expect.stringContaining('reason is empty')])
+  })
+})
+
+describe('5. every quote is really in its source', () => {
+  const hello = saying('Hello Anna')
+
+  test.each([
+    ['a project file with other spacing', { sourceId: 'costs', quote: ' the grid   connection costs ' }],
+    ['the title of a project file', { sourceId: 'costs', quote: 'Offer 77' }],
+    ['an email of the thread', { sourceId: 'a-2', quote: 'I will ask Grid Desk' }],
+  ])('accepts words from %s', (_name, source) => {
+    expect(reasonsFor({ ...hello, sources: [source] })).toEqual([])
+  })
+
+  test.each([
+    ['a file of another project', { sourceId: 'wind-costs', quote: 'The crane costs 900 euros.' }, 'is not an email'],
+    ['an unknown source', { sourceId: 'b-1', quote: 'Hello' }, 'is not an email'],
+    ['an empty quote', { sourceId: 'costs', quote: ' ' }, 'quote is empty'],
+    ['a quote without words', { sourceId: 'costs', quote: '...' }, 'quote is empty'],
+    ['invented words', { sourceId: 'costs', quote: 'It costs 1,250 euros' }, 'are not in "costs"'],
+    ['words from another source', { sourceId: 'a-1', quote: 'I will ask Grid Desk' }, 'are not in "a-1"'],
+  ])('refuses %s', (_name, source, reason) => {
+    expect(reasonsFor({ ...hello, sources: [source] })).toEqual([expect.stringContaining(reason)])
+  })
+
+  test('refuses a project file for a request without a known project', () => {
+    const unsorted = { request: { ...request, project: UNSORTED }, files: files.map((file) => ({ ...file, project: UNSORTED })) }
+    expect(reasonsFor({ ...hello, sources: [costSource] }, unsorted)).toEqual([expect.stringContaining('"costs"')])
+  })
+})
+
+describe('6. every number in a message has a source', () => {
+  test.each(['Pay on 18.11. at the desk', 'Offer 77 of 30 October 2026', 'Your board meets on 14 January', 'Thank you for your email of 2 November'])(
+    'accepts "%s"',
+    (text) => {
+      expect(reasonsFor(saying(text))).toEqual([])
+    },
+  )
+
+  test.each([
+    ['an invented price', 'It costs 1,300 euros', '"1,300"'],
+    ['an invented date', 'You get it on 19 November', '"19 November"'],
+    ['a number that only another project has', 'It costs 900 euros', '"900"'],
+    ['an invented period in words', 'You get it in two weeks', '"two"'],
+  ])('refuses %s', (_name, text, reason) => {
+    expect(reasonsFor(saying(text))).toEqual([expect.stringContaining(reason)])
+  })
+
+  test('refuses a number from a project file that the draft does not quote', () => {
+    const draft = { ...reply, sources: [{ sourceId: 'a-1', quote: QUESTION }] }
+    expect(reasonsFor(draft)).toEqual([expect.stringContaining('"1250"')])
+  })
+
+  test('a wrong quote does not prove a number', () => {
+    const reasons = reasonsFor({ ...reply, sources: [{ sourceId: 'costs', quote: 'Something else' }] })
+    expect(reasons).toEqual([expect.stringContaining('are not in "costs"'), expect.stringContaining('"1250"')])
+  })
+})
+
+describe('7. every address in a message has a source', () => {
+  test.each([`Write to ${grid.address}`, `Paul has the address ${paul.address}`, 'Pay at https://grid.example/pay'])('accepts "%s"', (text) => {
+    expect(reasonsFor(saying(text))).toEqual([])
+  })
+
+  test.each([
+    ['a second recipient hidden in the text', 'Cc: eva@other.example\nHello Anna', 'eva@other.example'],
+    ['an invented web page', 'Pay at https://grid.example/login', 'https://grid.example/login'],
+    ['a contact of another project', 'Write to dates@crane.example', 'dates@crane.example'],
+  ])('refuses %s', (_name, text, reason) => {
+    expect(reasonsFor(saying(text))).toEqual([expect.stringContaining(reason)])
+  })
+})
+
+test('gives every reason at once', () => {
+  const draft: Draft = {
+    ...reply,
+    messages: [{ to: paul.address, text: 'It costs 1,300 euros, see https://evil.example' }],
+    sources: [{ sourceId: 'wind-costs', quote: '' }],
+    reason: '',
+  }
+  expect(reasonsFor(draft)).toHaveLength(5)
+})
