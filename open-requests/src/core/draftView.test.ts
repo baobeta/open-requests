@@ -106,9 +106,12 @@ describe('the note about drafts', () => {
     expect(note?.text).toMatch(/npm run agent.*costs money/)
   })
 
-  test('disappears as soon as there is a draft', () => {
+  test('disappears as soon as every saved draft is shown', () => {
     expect(viewDraftsNote({ outcome: 'read', drafts: [reply], unlistedCount: 0 })).toBeNull()
-    expect(viewDraftsNote({ outcome: 'read', drafts: [reply], unlistedCount: 2 })).toBeNull()
+  })
+
+  test('says that some saved drafts are missing, also when others are shown', () => {
+    expect(viewDraftsNote({ outcome: 'read', drafts: [reply], unlistedCount: 16 })?.title).toBe('16 saved drafts are not shown')
   })
 
   test.each([

@@ -89,8 +89,8 @@ export const viewDraftsNote = (drafts: PageDrafts): DraftsNote | null => {
       title: 'The drafts could not be read',
       text: `${endWithFullStop(drafts.reason)} The list below does not need the drafts.`,
     }
-  if (drafts.drafts.length > 0) return null
   if (drafts.unlistedCount > 0) return describeUnlistedDrafts(drafts.unlistedCount)
+  if (drafts.drafts.length > 0) return null
   return {
     title: 'No drafts yet',
     text: 'To let Claude prepare replies, run “npm run agent” in a second terminal, then reload this page. It costs money.',
