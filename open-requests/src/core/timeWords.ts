@@ -113,41 +113,91 @@ export const ANY_DAY_IN_WORDS = longestFirst([...DAYS_BY_WORDS.keys()]).join('|'
 export const dayOfWords = (words: string): number =>
   DAYS_BY_WORDS.get(words.toLowerCase().replace(/[\s-]+/g, ' ')) ?? Number.NaN
 
+export const ANY_DAY_WITHOUT_MONTH = longestFirst([
+  ...ENGLISH_ORDINALS,
+  ...GERMAN_ORDINALS.map((ordinal) => `${ordinal}n`),
+  ...DUTCH_ORDINALS,
+  ...POLISH_ORDINALS,
+])
+  .join('|')
+  .replaceAll(' ', '[\\s-]+')
+
+const WORDS_BEFORE_DAY =
+  /(?<!\p{L})(?:(?:on|by|until|till|before|after|since|from)\s+the|am|bis\s+zum|vom|(?:op|tot|voor|vanaf|sinds)\s+de|do|od|dnia)\s+$/iu
+const GERMAN_WORDS_BEFORE_DAY = /(?<!\p{L})(?:am|bis\s+zum|vom)\s+$/iu
+const END_OF_CLAUSE = /^\s*(?:$|[.,;:!?)])/u
+const GERMAN_WORD_THAT_IS_NO_NOUN = /^\s+(?!(?:und|oder)\s)\p{Ll}/u
+
+export const isDayWithoutMonth = (before: string, after: string): boolean =>
+  (WORDS_BEFORE_DAY.test(before) && END_OF_CLAUSE.test(after)) ||
+  (GERMAN_WORDS_BEFORE_DAY.test(before) && GERMAN_WORD_THAT_IS_NO_NOUN.test(after))
+
+const SPANISH_END = 'fin(?:al(?:es)?)?\\s+de\\s+'
+
 const UNITS = [
-  { name: 'week', words: 'week woche semaine semana tydzień tygodniu tygodnia' },
-  { name: 'month', words: 'month monat monats mois mes maand miesiąc miesiącu miesiąca' },
-  { name: 'quarter', words: 'quarter quartal quartals trimestre kwartaal kwartał kwartale kwartału' },
-  { name: 'year', words: 'year jahr jahres an année annee año jaar rok roku' },
+  { name: 'week', words: 'week woche semaine semana tydzień tygodniu tygodnia', wordsForEnd: [] },
+  {
+    name: 'month',
+    words: 'month monat monats mois mes maand miesiąc miesiącu miesiąca',
+    wordsForEnd: ['month-end', 'monatsendes?', `${SPANISH_END}mes`],
+  },
+  {
+    name: 'quarter',
+    words: 'quarter quartal quartals trimestre kwartaal kwartał kwartale kwartału',
+    wordsForEnd: ['quarter-end', 'quartalsendes?', `${SPANISH_END}trimestre`],
+  },
+  {
+    name: 'year',
+    words: 'year jahr jahres an année annee año jaar rok roku',
+    wordsForEnd: ['year-end', 'jahresendes?', `${SPANISH_END}año`],
+  },
 ]
+
+const QUARTERS_OF_YEAR = [
+  { name: 'first', number: 1, words: 'first erste ersten erster erstes premier primer eerste pierwszy pierwszym pierwszego' },
+  { name: 'second', number: 2, words: 'second zweite zweiten zweiter zweites deuxième segundo tweede drugi drugim drugiego' },
+  { name: 'third', number: 3, words: 'third dritte dritten dritter drittes troisième tercer derde trzeci trzecim trzeciego' },
+  { name: 'fourth', number: 4, words: 'fourth vierte vierten vierter viertes quatrième cuarto vierde czwarty czwartym czwartego' },
+]
+
 const NEXT_BEFORE_UNIT =
   'next|following|coming|upcoming|n(?:ä|ae)chste[nrsm]?|kommende[nrsm]?|folgende[nrsm]?|volgende?|komende?|aanstaande|pr[oó]xim[oa]|prochaine?|przyszły|przyszłym|przyszłego|następny|następnym|następnego'
 const NEXT_AFTER_UNIT = 'prochaine?|suivante?|pr[oó]xim[oa]|siguiente|que\\s+viene'
 const THIS_BEFORE_UNIT = 'this|diese[nrsm]?|cette|ce|esta|este|deze|dit|tym|tego'
 const END_BEFORE_UNIT =
-  "end[\\s-]+of[\\s-]+(?:the[\\s-]+)?|ende\\s+(?:der|des)\\s+|fin\\s+(?:de\\s+la|du|de\\s+l'|del)\\s*|final(?:es)?\\s+(?:de\\s+la|del)\\s+|einde?\\s+van\\s+(?:de|het)\\s+|(?:koniec|końca|końcem|końcu)\\s+"
+  "end[\\s-]+of[\\s-]+(?:the[\\s-]+)?|ende\\s+(?:der|des)\\s+|fin\\s+(?:de\\s+la|du|de\\s+l['’]|del)\\s*|final(?:es)?\\s+(?:de\\s+la|del)\\s+|einde?\\s+van\\s+(?:de|het)\\s+|(?:koniec|końca|końcem|końcu)\\s+"
 
 const MORNING_BEFORE =
   'guten|gute|gutem|schönen|am|heute|gestern|jeden|diesen|den|vom|goede|goeie|deze|de|elke'
 const MORNING_BEFORE_IN_SPANISH = 'la|esta|una|cada|buena|media'
 
-const periodsOfUnit = ({ name, words }: { name: string; words: string }): NamedPeriod[] => {
+const periodsOfUnit = ({ name, words, wordsForEnd }: (typeof UNITS)[number]): NamedPeriod[] => {
   const unit = `(?:${anyOf(wordsOf(words))})`
   return [
     { name: `next ${name}`, pattern: `(?:${NEXT_BEFORE_UNIT})\\s+${unit}|${unit}\\s+(?:${NEXT_AFTER_UNIT})` },
     { name: `this ${name}`, pattern: `(?:${THIS_BEFORE_UNIT})\\s+${unit}` },
-    { name: `the end of the ${name}`, pattern: `(?:${END_BEFORE_UNIT})${unit}` },
+    { name: `the end of the ${name}`, pattern: [`(?:${END_BEFORE_UNIT})${unit}`, ...wordsForEnd].join('|') },
   ]
 }
 
+const QUARTER = anyOf(UNITS.filter(({ name }) => name === 'quarter').flatMap(({ words }) => wordsOf(words)))
+
+const periodOfQuarter = ({ name, number, words }: (typeof QUARTERS_OF_YEAR)[number]): NamedPeriod => ({
+  name: `the ${name} quarter`,
+  pattern: `(?:${anyOf(wordsOf(words))}|(?<!\\d)${number}(?:\\.o?|st|nd|rd|th|er|e|ème|o))\\s+(?:${QUARTER})|(?<!\\d)Q${number}(?!\\d)`,
+})
+
 export const PERIODS: NamedPeriod[] = [
   ...UNITS.flatMap(periodsOfUnit),
+  ...QUARTERS_OF_YEAR.map(periodOfQuarter),
+  { name: 'today', pattern: "today|heute(?!\\s+morgen)|aujourd['’]hui|hoy|vandaag|dziś|dzisiaj" },
   {
     name: 'the day after tomorrow',
     pattern: 'day\\s+after\\s+tomorrow|(?:ü|ue)bermorgen|après[\\s-]demain|pasado\\s+mañana|overmorgen|pojutrze',
   },
   {
     name: 'tomorrow',
-    pattern: `tomorrow|demain|jutro|jutra|(?<!(?<!\\p{L})(?:${MORNING_BEFORE_IN_SPANISH})\\s)mañana|(?<!(?:(?<!\\p{L})(?:${MORNING_BEFORE})|\\|)\\s)morgen`,
+    pattern: `tomorrow|morgen(?:ochtend|middag|namiddag|avond)|demain|jutro|jutra|(?<!(?<!\\p{L})(?:${MORNING_BEFORE_IN_SPANISH})\\s)mañana|(?<!(?:(?<!\\p{L})(?:${MORNING_BEFORE})|\\|)\\s)morgen`,
   },
 ]
 

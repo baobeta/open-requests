@@ -10,9 +10,11 @@ import { guessLanguage, type Language } from './languages.ts'
 import { ALREADY_READ, ANY_SCALE_AFTER_DIGITS, readNumbersInWords, scaleOfWord } from './numberWords.ts'
 import {
   ANY_DAY_IN_WORDS,
+  ANY_DAY_WITHOUT_MONTH,
   ANY_FULL_MONTH,
   ANY_MONTH,
   dayOfWords,
+  isDayWithoutMonth,
   isMonthName,
   isMorningGreeting,
   monthNumber,
@@ -138,6 +140,11 @@ const readDayInWords: ReadMatch = ([written, day = '', month = '', year], _text,
   return isNumberBeforeMonth ? null : readDate(written, dayOfWords(day), monthNumber(month), readYear(year))
 }
 
+const readDayWithoutMonth: ReadMatch = ({ 0: written, index }, text) =>
+  isDayWithoutMonth(textBefore(text, index), textAfter(text, index + written.length))
+    ? readNumber(written, String(dayOfWords(written)), 'ordinal')
+    : null
+
 const readMonth: ReadMatch = ({ 0: written, 1: name = '', 2: year, index }, text, { language }) => {
   const isMonth =
     year !== undefined ||
@@ -204,6 +211,7 @@ const FINDERS: FindFacts[] = [
     factOf(written, { kind: 'weekday', weekday: weekdayNumber(name), date: null }),
   ),
   ...findPeriods,
+  facts(new RegExp(`(?<!\\p{L})(?:${ANY_DAY_WITHOUT_MONTH})(?!\\p{L})`, 'giu'), readDayWithoutMonth),
   facts(/(?<![\d:.,])0?(\d{1,2}:\d{2})(?![\d:])/g, ([, time = '']) => onlyAsWritten(time)),
   facts(
     /(?<![\p{L}\p{N}])(?!(?:EUR|USD|CHF|GBP|PLN|ca)\d)[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]+\d+(?:[.,]\d+)*[\p{L}\d]*/giu,

@@ -142,9 +142,9 @@ const TIME: Record<Language, TimeLanguage> = {
   },
   german: {
     surelyOne: [],
-    articles: wordsOf('ein eine einer einem einen'),
+    articles: wordsOf('ein eine einer eines einem einen'),
     before: wordsOf('in innerhalb binnen nach für noch etwa circa ca ungefähr rund dauert mindestens höchstens um seit vor'),
-    units: wordsOf('tag tages woche monat monats quartal jahr jahres stunde minute werktag werktages arbeitstag arbeitstages'),
+    units: wordsOf('tag tages woche monat monats quartal quartals jahr jahres stunde minute werktag werktages arbeitstag arbeitstages'),
     plurals: wordsOf('tage tagen wochen monate monaten quartale jahre jahren stunden minuten werktage werktagen arbeitstage arbeitstagen'),
   },
   french: {

@@ -54,7 +54,7 @@ export type CheckedDraft = { outcome: 'accepted'; draft: Draft } | { outcome: 'r
 
 ### What rule 6 compares
 
-- Number words up to billions, months, weekdays, and periods such as "tomorrow", "this week", "next month" and "end of the year". It knows them in English, German, French, Spanish, Dutch and Polish and compares their meaning, so "en février" is proven by "23 February 2027".
+- Number words up to billions, months, weekdays, and periods such as "today", "tomorrow", "this week", "next month", "first quarter" and "end of the year". It knows them in English, German, French, Spanish, Dutch and Polish and compares their meaning, so "en février" is proven by "23 February 2027".
 - A weekday is proven by the same weekday or by a full date that falls on it.
 - The day on which an email was sent or a file was changed proves only that whole date and its year, not its month or weekday alone. Otherwise every email would prove a delivery "on Monday".
 - The names of the project, its contacts and the people in the thread also count as material, because a person can be called Julio or March.
@@ -64,7 +64,8 @@ export type CheckedDraft = { outcome: 'accepted'; draft: Draft } | { outcome: 'r
 
 - **Units and signs.** "480 MW" passes when the source says "480 kW", and "5" passes when the source says "-5".
 - **What a number or date belongs to.** The price of one thing can prove the same number for another thing.
-- **Other languages and other forms.** Number and time words in other languages, short weekdays ("Mon"), fractions in words ("half", "zweieinhalb"), seasons, joined words ("zweiwöchig", "Märztermin"), and "neuf" before a word that is not a unit.
+- **Other languages and other forms.** Number and time words in other languages, short weekdays ("Mon"), fractions in words ("half a year", "zweieinhalb"), joined words ("zweiwöchig", "Märztermin"), and "neuf" before a word that is not a unit.
+- **Times that have no fixed rule here.** Holidays ("by Christmas"), seasons, "fortnight", "tonight", "noon", weekends, "the week after next", "the middle of the month", and a day in words without its month ("the fifth"), unless a word such as "by" or "am" stands before it and the sentence shows that it is a day.
 - **Vague times**, such as "soon" or "in the next few days".
 - **Numbers and dates in the reason.** Nobody sends the reason, but the project manager reads it.
 

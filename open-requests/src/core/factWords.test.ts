@@ -102,6 +102,17 @@ describe('a month, a weekday or a period that the source has', () => {
     ['el quince de marzo', '15 March'],
     ['op vijftien maart', '15 March'],
     ['pierwszego marca', '1 March'],
+    ['am fünften', '5 March 2027'],
+    ['d’ici la fin de l’année', 'by the end of the year'],
+    ['bis Monatsende', 'a fin de mes'],
+    ['bis Jahresende', 'antes de fin de año'],
+    ['bis Quartalsende', 'by the end of the quarter'],
+    ['im ersten Quartal', 'in the first quarter'],
+    ['au deuxième trimestre', 'w drugim kwartale'],
+    ['en el tercer trimestre', 'in Q3 2027'],
+    ['in het vierde kwartaal', 'im 4. Quartal'],
+    ['heute', 'aujourd’hui'],
+    ['morgenochtend', 'tomorrow'],
   ])('%s is in "%s"', (message, source) => {
     expect(unknownIn(message, source)).toEqual([])
   })
@@ -129,6 +140,35 @@ describe('an invented month, weekday or period', () => {
     ['Wyślemy to w maju.', 'maju'],
     ['Wyślemy to do maja.', 'maja'],
     ['Wyślemy to w przyszłym miesiącu.', 'przyszłym miesiącu'],
+    ['Vous recevrez les plans d’ici la fin de l’année.', 'fin de l’année'],
+    ['Nous le livrons au premier trimestre.', 'premier trimestre'],
+    ['Vous le recevrez aujourd’hui.', 'aujourd’hui'],
+    ['Sie bekommen es innerhalb eines Monats.', 'eines Monats'],
+    ['Sie bekommen es binnen eines Jahres.', 'eines Jahres'],
+    ['Sie bekommen es innerhalb eines Tages.', 'eines Tages'],
+    ['Sie bekommen es innerhalb eines Quartals.', 'eines Quartals'],
+    ['Sie bekommen es bis Monatsende.', 'Monatsende'],
+    ['Sie bekommen es bis Jahresende.', 'Jahresende'],
+    ['Sie bekommen es im ersten Quartal.', 'ersten Quartal'],
+    ['Sie bekommen es noch heute.', 'heute'],
+    ['Sie bekommen es am fünften.', 'fünften'],
+    ['Am fünften bekommen Sie die Pläne.', 'fünften'],
+    ['You get it in the first quarter.', 'first quarter'],
+    ['You get it today.', 'today'],
+    ['You get it by the fifth.', 'fifth'],
+    ['You get it by month-end.', 'month-end'],
+    ['Los planos llegan a finales de mes.', 'finales de mes'],
+    ['Los planos llegan a fin de mes.', 'fin de mes'],
+    ['Los planos llegan antes de fin de año.', 'fin de año'],
+    ['Los planos llegan hoy.', 'hoy'],
+    ['We sturen het morgenochtend.', 'morgenochtend'],
+    ['We sturen het morgenmiddag.', 'morgenmiddag'],
+    ['We sturen het vandaag.', 'vandaag'],
+    ['We sturen het op de vijfde.', 'vijfde'],
+    ['Wyślemy to dziś.', 'dziś'],
+    ['Wyślemy to dzisiaj.', 'dzisiaj'],
+    ['Wyślemy to do piątego.', 'piątego'],
+    ['Wyślemy to w pierwszym kwartale.', 'pierwszym kwartale'],
   ])('%s', (message, written) => {
     expect(unknownIn(message, 'The file says that nobody named a day.')).toEqual([written])
   })
@@ -141,6 +181,10 @@ describe('an invented month, weekday or period', () => {
     ['next week', 'next month'],
     ['tomorrow', 'the day after tomorrow'],
     ['the first of March', '2 March'],
+    ['am fünften', '6 March'],
+    ['in the first quarter', 'in the second quarter'],
+    ['bis Monatsende', 'bis Jahresende'],
+    ['today', 'tomorrow'],
   ])('%s is not in "%s"', (message, source) => {
     expect(unknownIn(message, source)).toHaveLength(1)
   })
@@ -210,6 +254,12 @@ describe('a normal polite sentence', () => {
     'Życzę miłego dnia i dobrego tygodnia.',
     'Option A may be cheaper. We will send the marked plan as soon as we have it.',
     'El parque eólico en el mar es un proyecto de nuestra empresa.',
+    'You are one of the first clients to ask. Please see the note on the second page.',
+    'Wir sprechen am zweiten Standort weiter und prüfen das am ersten Bauteil.',
+    'U vindt het op de tweede pagina, en u bent de eerste.',
+    'Buen fin de semana, y gracias por su mensaje.',
+    'Je vous souhaite de belles fêtes de fin d’année.',
+    'Wir melden uns am besten mit einem Plan bei Ihnen.',
   ])('accepts "%s"', (sentence) => {
     expect(unknownIn(sentence)).toEqual([])
   })
