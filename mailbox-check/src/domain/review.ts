@@ -3,14 +3,12 @@ import { judgeFirstReply, judgeFullAnswer } from './judge'
 import type { ClientRequest, Settings } from './types'
 
 export interface Review {
-  /** The next thing to fill in or correct. Null when the request is finished. */
-  todo: string | null
-  /** Points to look at again. They do not block the results. */
-  notes: string[]
+  nextRequiredField: string | null
+  nonBlockingNotes: string[]
 }
 
 export function reviewRequest(request: ClientRequest, settings: Settings): Review {
-  return { todo: findTodo(request, settings), notes: request.received ? findNotes(request, settings) : [] }
+  return { nextRequiredField: findTodo(request, settings), nonBlockingNotes: request.received ? findNotes(request, settings) : [] }
 }
 
 const waitedForInput = (request: ClientRequest) => request.fullAnswerCause === 'D1' || request.fullAnswerCause === 'D2'

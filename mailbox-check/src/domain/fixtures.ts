@@ -6,8 +6,7 @@ export const settings = (over: Partial<Settings> = {}): Settings => ({
   ...over,
 })
 
-/** Answered the next day and in time: nothing is late. */
-export const request = (over: Partial<ClientRequest> = {}): ClientRequest => ({
+export const onTimeRequest = (over: Partial<ClientRequest> = {}): ClientRequest => ({
   ...emptyRequest('r1'),
   project: 'P1',
   title: 'Cost of the grid connection',

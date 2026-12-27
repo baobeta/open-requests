@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { parseStudy } from './domain/study'
+import { parseAndValidateStudy } from './domain/study'
 import type { Study } from './domain/types'
 import { showDays } from './format'
 import { RequestsView } from './RequestsView'
 import { ResultsView } from './ResultsView'
 import { SetupView } from './SetupView'
-import { downloadStudy, isUntouched, loadStudy, onOtherTabSave, saveStudy } from './storage'
+import { downloadStudy, isUntouched, loadStudy, listenForOtherTabSaves, saveStudy } from './storage'
 
 const VIEWS = ['Set up', 'Requests', 'Results'] as const
 type View = (typeof VIEWS)[number]
@@ -18,13 +18,12 @@ export function App() {
   const [saved, setSaved] = useState(true)
   const fileInput = useRef<HTMLInputElement>(null)
 
-  // Work from another tab is already stored. Writing it back could undo newer typing there.
-  const fromOtherTab = useRef<Study | null>(null)
+  const studyLoadedFromOtherTab = useRef<Study | null>(null)
   useEffect(() => {
-    if (study !== fromOtherTab.current) setSaved(saveStudy(study))
+    if (study !== studyLoadedFromOtherTab.current) setSaved(saveStudy(study))
   }, [study])
-  useEffect(() => onOtherTabSave((other) => {
-    fromOtherTab.current = other
+  useEffect(() => listenForOtherTabSaves((other) => {
+    studyLoadedFromOtherTab.current = other
     setStudy(other)
   }), [])
   useEffect(() => {
@@ -39,14 +38,14 @@ export function App() {
     const file = input.files?.[0]
     if (!file) return
     try {
-      const opened = parseStudy(await file.text())
+      const opened = parseAndValidateStudy(await file.text())
       if (isUntouched(study) || window.confirm(`Replace everything on this page with the file? This includes ${showDays(study.requests.length, 'request')}, the projects and all settings.`)) {
         setStudy(opened)
         setProblem(null)
         setView('Requests')
       }
     } catch {
-      setProblem(`“${file.name}” is not a mailbox check file. Nothing was changed.`)
+      setProblem(`"${file.name}" is not a mailbox check file. Nothing was changed.`)
     } finally {
       input.value = ''
     }
@@ -70,7 +69,7 @@ export function App() {
         </div>
       </header>
       {problem && <p role="alert" className="alert">{problem}</p>}
-      {!saved && <p role="alert" className="alert">This browser is blocking storage, so your work is not being saved. Use “Save file” before you close the page.</p>}
+      {!saved && <p role="alert" className="alert">This browser is blocking storage, so your work is not being saved. Use "Save file" before you close the page.</p>}
       <main>
         {view === 'Set up' && <SetupView study={study} onChange={setStudy} onDone={() => setView('Requests')} />}
         {view === 'Requests' && <RequestsView study={study} onChange={setStudy} />}

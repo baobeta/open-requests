@@ -1,9 +1,8 @@
-// @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
-import { request } from './domain/fixtures'
+import { onTimeRequest } from './domain/fixtures'
 import { newStudy, serialiseStudy } from './domain/study'
 import { STORAGE_KEY } from './storage'
 
@@ -48,7 +47,7 @@ test('keeps the work after the page is closed', async () => {
 })
 
 test('shows counts on the results page', async () => {
-  store({ settings: { ...newStudy('2026-12-26').settings, stopShare: 0.1 }, requests: [request({ fullAnswer: '2026-11-18', fullAnswerCause: 'E', proof: 'x', consequence: 'Complaint' })] })
+  store({ settings: { ...newStudy('2026-12-26').settings, stopShare: 0.1 }, requests: [onTimeRequest({ fullAnswer: '2026-11-18', fullAnswerCause: 'E', proof: 'x', consequence: 'Complaint' })] })
   const user = userEvent.setup()
   render(<App />)
   await user.click(screen.getByRole('button', { name: 'Results' }))
@@ -59,7 +58,7 @@ test('shows counts on the results page', async () => {
 })
 
 test('hides every number until the stop limit is agreed', async () => {
-  store({ requests: [request()] })
+  store({ requests: [onTimeRequest()] })
   const user = userEvent.setup()
   render(<App />)
   await user.click(screen.getByRole('button', { name: 'Results' }))
@@ -87,7 +86,7 @@ test('says so when the browser cannot save', () => {
 test('takes over changes made in another tab', () => {
   store()
   render(<App />)
-  const other = serialiseStudy({ ...newStudy('2026-12-26'), requests: [request({ title: 'From the other tab' })] })
+  const other = serialiseStudy({ ...newStudy('2026-12-26'), requests: [onTimeRequest({ title: 'From the other tab' })] })
   localStorage.setItem(STORAGE_KEY, other)
   fireEvent(window, new StorageEvent('storage', { key: STORAGE_KEY, newValue: other }))
   fireEvent.click(screen.getByRole('button', { name: 'Requests' }))
@@ -98,7 +97,7 @@ test('takes over changes made in another tab', () => {
 test('does not write an older change from another tab back over a newer one', () => {
   store()
   render(<App />)
-  const saved = (title: string) => serialiseStudy({ ...newStudy('2026-12-26'), requests: [request({ title })] })
+  const saved = (title: string) => serialiseStudy({ ...newStudy('2026-12-26'), requests: [onTimeRequest({ title })] })
   localStorage.setItem(STORAGE_KEY, saved('newer'))
   fireEvent(window, new StorageEvent('storage', { key: STORAGE_KEY, newValue: saved('older') }))
   expect(localStorage.getItem(STORAGE_KEY)).toBe(saved('newer'))
@@ -127,7 +126,7 @@ test('asks before a file replaces settings, even without requests', async () => 
 })
 
 test('says that changing a limit judges existing requests again', async () => {
-  store({ requests: [request()] })
+  store({ requests: [onTimeRequest()] })
   render(<App />)
   await userEvent.setup().click(screen.getByRole('button', { name: 'Set up' }))
   expect(screen.getAllByText(/judges your 1 request again/)).toHaveLength(2)

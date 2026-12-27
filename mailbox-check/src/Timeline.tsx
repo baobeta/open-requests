@@ -1,7 +1,6 @@
 import { daysBetween } from './domain/dates'
 import type { ClientRequest, Settings } from './domain/types'
 
-/** Calendar days from arrival to the last thing that happened, for one shared scale. */
 export function spanOf(request: ClientRequest, settings: Settings): number {
   if (!request.received) return 0
   const end = request.fullAnswer || settings.checkDate || request.received
@@ -9,10 +8,6 @@ export function spanOf(request: ClientRequest, settings: Settings): number {
   return Math.max(0, daysBetween(request.received, last))
 }
 
-/**
- * One request as a line from arrival to answer. Every line starts at the same
- * place, so the lengths of all requests can be compared by eye.
- */
 export function Timeline({ request, settings, scale }: { request: ClientRequest; settings: Settings; scale: number }) {
   if (!request.received || !settings.checkDate) return <div className="timeline" aria-hidden="true" />
   const end = request.fullAnswer || settings.checkDate

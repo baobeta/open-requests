@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { request, settings } from './fixtures'
+import { onTimeRequest, settings } from './fixtures'
 import { reviewRequest } from './review'
 import type { ClientRequest } from './types'
 
@@ -9,14 +9,14 @@ const lateFull: Partial<ClientRequest> = {
   proof: 'Calendar',
   consequence: 'Nothing',
 }
-const todo = (over: Partial<ClientRequest>) => reviewRequest(request(over), settings()).todo
+const nextRequiredField = (over: Partial<ClientRequest>) => reviewRequest(onTimeRequest(over), settings()).nextRequiredField
 
 describe('reviewRequest', () => {
   test('has nothing to do for a complete, punctual request', () => {
-    expect(reviewRequest(request(), settings())).toEqual({ todo: null, notes: [] })
+    expect(reviewRequest(onTimeRequest(), settings())).toEqual({ nextRequiredField: null, nonBlockingNotes: [] })
   })
   test('has nothing to do for a complete late request', () => {
-    expect(todo(lateFull)).toBeNull()
+    expect(nextRequiredField(lateFull)).toBeNull()
   })
   test.each<[string, Partial<ClientRequest>, string]>([
     ['no date received', { received: '' }, 'Add the date it arrived'],
@@ -32,18 +32,18 @@ describe('reviewRequest', () => {
     ['incomplete file not answered', { incompleteFile: '' }, 'Say if it asked you to fix something already sent'],
     ['incomplete file without consequence', { incompleteFile: 'Yes' }, 'Choose what happened next'],
   ])('%s', (_name, over, message) => {
-    expect(todo(over)).toBe(message)
+    expect(nextRequiredField(over)).toBe(message)
   })
 
   test('questions cause D when she asked for the input late', () => {
-    const notes = reviewRequest(request({ ...lateFull, fullAnswerCause: 'D1', inputAsked: '2026-10-20' }), settings()).notes
-    expect(notes).toEqual(['You asked for the input late. Did an earlier step fail first?'])
+    const nonBlockingNotes = reviewRequest(onTimeRequest({ ...lateFull, fullAnswerCause: 'D1', inputAsked: '2026-10-20' }), settings()).nonBlockingNotes
+    expect(nonBlockingNotes).toEqual(['You asked for the input late. Did an earlier step fail first?'])
   })
   test('notes a request outside the 30 to 90 day period', () => {
-    const r = request({ received: '2026-12-10', firstReply: '2026-12-11', needed: '2026-12-20', fullAnswer: '2026-12-15' })
-    expect(reviewRequest(r, settings()).notes).toEqual(['It arrived outside the 30 to 90 day period'])
+    const r = onTimeRequest({ received: '2026-12-10', firstReply: '2026-12-11', needed: '2026-12-20', fullAnswer: '2026-12-15' })
+    expect(reviewRequest(r, settings()).nonBlockingNotes).toEqual(['It arrived outside the 30 to 90 day period'])
   })
   test('notes a missing date to judge the full answer', () => {
-    expect(reviewRequest(request({ needed: '' }), settings()).notes).toEqual(['No date to judge the full answer'])
+    expect(reviewRequest(onTimeRequest({ needed: '' }), settings()).nonBlockingNotes).toEqual(['No date to judge the full answer'])
   })
 })

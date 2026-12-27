@@ -14,11 +14,10 @@ export function RequestsView({ study, onChange }: { study: Study; onChange: (stu
   const form = useRef<HTMLDivElement>(null)
   const shownId = useRef(selectedId)
 
-  // On a narrow screen the form is below the list, so bring it into view.
   useEffect(() => {
     if (selectedId === shownId.current) return
     shownId.current = selectedId
-    if (window.matchMedia?.('(max-width: 60rem)').matches) form.current?.scrollIntoView({ block: 'start' })
+    scrollFormIntoViewOnNarrowScreens(form.current)
   }, [selectedId])
 
   const scale = Math.max(14, ...requests.map((request) => spanOf(request, settings)))
@@ -83,15 +82,19 @@ export function RequestsView({ study, onChange }: { study: Study; onChange: (stu
   )
 }
 
+function scrollFormIntoViewOnNarrowScreens(formElement: HTMLDivElement | null) {
+  if (window.matchMedia?.('(max-width: 60rem)').matches) formElement?.scrollIntoView({ block: 'start' })
+}
+
 function RowStatus({ request, settings }: { request: ClientRequest; settings: Settings }) {
-  const { todo } = reviewRequest(request, settings)
+  const { nextRequiredField } = reviewRequest(request, settings)
   const first = judgeFirstReply(request, settings)
   const full = judgeFullAnswer(request, settings)
   const late = [first.status === 'late' && 'first reply', full === 'late' && 'full answer'].filter(Boolean).join(' and ')
   return (
     <span className="row-status">
       <span className={late ? 'is-late' : undefined}>{late ? `Late ${late}` : first.status === 'unknown' ? 'Not dated yet' : 'Nothing late'}</span>
-      {todo && <span className="todo">{todo}</span>}
+      {nextRequiredField && <span className="todo">{nextRequiredField}</span>}
     </span>
   )
 }

@@ -13,7 +13,7 @@ interface Props {
 
 export function RequestForm({ study, request, onChange, onDelete }: Props) {
   const { settings, projects } = study
-  const { todo, notes } = reviewRequest(request, settings)
+  const { nextRequiredField, nonBlockingNotes } = reviewRequest(request, settings)
   const first = judgeFirstReply(request, settings)
   const lateFirst = first.status === 'late'
   const lateFull = judgeFullAnswer(request, settings) === 'late'
@@ -27,8 +27,8 @@ export function RequestForm({ study, request, onChange, onDelete }: Props) {
 
   return (
     <form className="panel request-form" aria-label="Request details" onSubmit={(event) => event.preventDefault()}>
-      <p className={todo ? 'next' : 'next done'} role="status">{todo ?? 'Finished'}</p>
-      {notes.map((note) => <p key={note} className="note">{note}</p>)}
+      <p className={nextRequiredField ? 'next' : 'next done'} role="status">{nextRequiredField ?? 'Finished'}</p>
+      {nonBlockingNotes.map((note) => <p key={note} className="note">{note}</p>)}
 
       <TextField label="Request, without names" {...field('title')} />
       <div className="pair">
@@ -47,7 +47,7 @@ export function RequestForm({ study, request, onChange, onDelete }: Props) {
       {lateFirst && (
         <CausePicker
           question="Why was the first reply late?" causes={FIRST_REPLY_CAUSES} {...field('firstReplyCause')}
-          fact={request.firstReply ? `It took ${showDays(first.days, 'working day')}.` : `None after ${showDays(first.days, 'working day')}.`}
+          fact={request.firstReply ? `It took ${showDays(first.workingDaysElapsed, 'working day')}.` : `None after ${showDays(first.workingDaysElapsed, 'working day')}.`}
         />
       )}
       {lateFull && (

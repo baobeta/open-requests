@@ -30,3 +30,25 @@ The rules are plain functions in `src/domain`, separate from the screens:
 | `judge.ts` | Which first replies and full answers were late |
 | `review.ts` | What is still missing or contradictory in a request |
 | `results.ts` | Counts, the main cause and the stop rule |
+
+## Why it works this way
+
+**`DateText` empty string.** An empty string means "not filled in yet". It is stored as a string rather than `null` so that every date field can be a plain string and comparisons like `date > checkDate` work without null guards.
+
+**`FIRST_REPLY_CAUSES` excludes D and F.** Causes D (waiting for input) and F (partly answered) cannot explain a late first reply because the person can always acknowledge the request and say when she will follow up, regardless of missing input or incomplete work.
+
+**Dates use UTC midnight.** `toUtcDay` parses each date as `T00:00:00Z` so the day number never shifts when the browser crosses a daylight-saving boundary.
+
+**`workingDaysBetween` starts counting the day after arrival.** The day the request arrives is day 0, so a reply sent the same day counts as 0 working days elapsed.
+
+**Results page hidden until the stop limit is agreed.** The user sets the stop threshold in Set up before seeing any numbers, so the numbers cannot influence where the threshold is placed.
+
+**`measures` ordered harmful-first.** The two harmful measures come before the totals so the most decision-relevant columns are read first in the results table.
+
+**`wilsonLowerBound` uses the 95% Wilson interval.** The lower bound first passes 0.5 at 15 of 20 cases and at 38 of 60 cases, the limits set in `docs/problem-analysis.md`.
+
+**`resultsAsShareableCounts` strips all identifying detail.** The text it produces holds only aggregate numbers, never request titles, project codes or proof text, so it is safe to paste into a shared document.
+
+**`vite-plugin-singlefile` and the Content-Security-Policy.** The build produces one self-contained HTML file so the project manager can open it by double-clicking with no server. The CSP (`connect-src 'none'`) enforces at the browser level that the page never contacts any server, even if future code accidentally tries to.
+
+**`*.mailbox-check.json` in `.gitignore`.** Filled-in check files hold client information and must never be committed to this repository.

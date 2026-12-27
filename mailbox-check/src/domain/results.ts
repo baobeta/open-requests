@@ -2,7 +2,6 @@ import { judgeFirstReply, judgeFullAnswer } from './judge'
 import { reviewRequest } from './review'
 import { FIRST_REPLY_CAUSES, type Cause, type ClientRequest, type Study } from './types'
 
-/** Causes that lead to the same decision are counted together. */
 export const GROUPS = [
   { id: 'AB', causes: ['A', 'B'], label: 'Not seen or not recognised', decision: 'Use an existing list. Build only if the trials miss real requests.' },
   { id: 'C', causes: ['C'], label: 'Forgotten', decision: 'Use Outlook reminders or a cheap tool. Do not build.' },
@@ -22,8 +21,7 @@ export type Verdict =
 
 export interface Measure {
   label: string
-  /** Groups that can explain this kind of lateness. */
-  possible: readonly GroupId[]
+  eligibleGroups: readonly GroupId[]
   cases: number
   counts: Record<GroupId, number>
   verdict: Verdict
@@ -38,8 +36,7 @@ export interface Overview {
   judgedFull: number
   noDate: number
   lateHarmful: number
-  /** Late, but nobody knows whether it did harm. Not counted as harmful. */
-  lateNotKnown: number
+  lateWithUnknownHarm: number
   incompleteFiles: number
   incompleteHarmful: number
 }
@@ -48,16 +45,11 @@ export type WorthIt = 'no-limit' | 'unfinished' | 'too-few' | 'stop' | 'continue
 
 export interface Results {
   overview: Overview
-  /** Harmful late full answers, harmful late first replies, then all of each. */
   measures: Measure[]
   worthIt: WorthIt
 }
 
-/**
- * Lower end of the 95% Wilson range for a share. It first passes one half at
- * 15 of 20 and at 38 of 60, the limits set in docs/problem-analysis.md.
- */
-export function lowerBound(hits: number, total: number): number {
+export function wilsonLowerBound(hits: number, total: number): number {
   if (total === 0) return 0
   const z = 1.96
   const share = hits / total
@@ -74,7 +66,7 @@ export function summarise({ requests, settings }: Study): Results {
     first: judgeFirstReply(request, settings).status,
     full: judgeFullAnswer(request, settings),
     harmful: isHarmful(request),
-    unfinished: reviewRequest(request, settings).todo !== null,
+    unfinished: reviewRequest(request, settings).nextRequiredField !== null,
   }))
   type Row = (typeof rows)[number]
   const count = (test: (row: Row) => boolean) => rows.filter(test).length
@@ -91,19 +83,19 @@ export function summarise({ requests, settings }: Study): Results {
     judgedFull: count((row) => judged(row.full)),
     noDate: count((row) => row.full === 'no-date'),
     lateHarmful: count((row) => row.harmful && (lateFirst(row) || lateFull(row))),
-    lateNotKnown: count((row) => row.request.consequence === 'Not known' && (lateFirst(row) || lateFull(row))),
+    lateWithUnknownHarm: count((row) => row.request.consequence === 'Not known' && (lateFirst(row) || lateFull(row))),
     incompleteFiles: count((row) => row.request.incompleteFile === 'Yes'),
     incompleteHarmful: count((row) => row.request.incompleteFile === 'Yes' && row.harmful),
   }
 
   const allGroups = GROUPS.map((group) => group.id)
   const firstReplyGroups = GROUPS.filter((group) => group.causes.some((cause) => (FIRST_REPLY_CAUSES as readonly Cause[]).includes(cause))).map((group) => group.id)
-  const measure = (label: string, possible: readonly GroupId[], included: (row: Row) => boolean, causeOf: (request: ClientRequest) => Cause | ''): Measure => {
+  const measure = (label: string, eligibleGroups: readonly GroupId[], included: (row: Row) => boolean, causeOf: (request: ClientRequest) => Cause | ''): Measure => {
     const causes = rows.filter(included).map((row) => causeOf(row.request)).filter((cause) => cause !== '')
     const counts = Object.fromEntries(
       GROUPS.map((group) => [group.id, causes.filter((cause) => (group.causes as readonly Cause[]).includes(cause)).length]),
     ) as Record<GroupId, number>
-    return { label, possible, cases: causes.length, counts, verdict: decide(counts, causes.length, overview.unfinished, settings.minCases) }
+    return { label, eligibleGroups, cases: causes.length, counts, verdict: decide(counts, causes.length, overview.unfinished, settings.minCases) }
   }
   const fullCause = (request: ClientRequest) => request.fullAnswerCause
   const firstCause = (request: ClientRequest) => request.firstReplyCause
@@ -123,7 +115,7 @@ export function summarise({ requests, settings }: Study): Results {
 function decide(counts: Record<GroupId, number>, cases: number, unfinished: number, needed: number): Verdict {
   if (unfinished > 0) return { kind: 'unfinished', count: unfinished }
   if (cases === 0 || cases < needed) return { kind: 'too-few', cases, needed }
-  const main = GROUPS.find((group) => lowerBound(counts[group.id], cases) > 0.5)
+  const main = GROUPS.find((group) => wilsonLowerBound(counts[group.id], cases) > 0.5)
   return main ? { kind: 'main', group: main.id } : { kind: 'unclear' }
 }
 
@@ -155,15 +147,14 @@ export const WORTH_IT_TEXT: Record<WorthIt, string> = {
   continue: 'Continue',
 }
 
-/** Counts only. Request titles, projects and proof must never appear here. */
-export function resultsAsText({ overview: o, measures, worthIt }: Results): string {
+export function resultsAsShareableCounts({ overview: o, measures, worthIt }: Results): string {
   return [
     'Mailbox check: counts only',
     '',
     `Requests: ${o.total} (${o.unfinished} unfinished)`,
     `Late first replies: ${o.lateFirst} of ${o.judgedFirst}`,
     `Late full answers: ${o.lateFull} of ${o.judgedFull} (${o.noDate} more had no date to judge)`,
-    `Late requests that caused harm: ${o.lateHarmful} (${o.lateNotKnown} more not known)`,
+    `Late requests that caused harm: ${o.lateHarmful} (${o.lateWithUnknownHarm} more not known)`,
     `Requests to fix something already sent: ${o.incompleteFiles} (${o.incompleteHarmful} caused harm)`,
     `Worth working on: ${WORTH_IT_TEXT[worthIt]}`,
     ...measures.flatMap((m) => [

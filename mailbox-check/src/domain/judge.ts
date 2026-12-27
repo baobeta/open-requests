@@ -6,16 +6,15 @@ export type FullAnswerStatus = FirstReplyStatus | 'no-date'
 
 export interface FirstReplyJudgement {
   status: FirstReplyStatus
-  /** Working days until the first reply, or until the check date when there is none. */
-  days: number
+  workingDaysElapsed: number
 }
 
 export function judgeFirstReply(request: ClientRequest, settings: Settings): FirstReplyJudgement {
   const end = request.firstReply || settings.checkDate
-  if (!request.received || !end) return { status: 'unknown', days: 0 }
-  const days = workingDaysBetween(request.received, end, settings.holidays)
-  if (days > settings.firstReplyLimit) return { status: 'late', days }
-  return { status: request.firstReply ? 'on-time' : 'open', days }
+  if (!request.received || !end) return { status: 'unknown', workingDaysElapsed: 0 }
+  const workingDaysElapsed = workingDaysBetween(request.received, end, settings.holidays)
+  if (workingDaysElapsed > settings.firstReplyLimit) return { status: 'late', workingDaysElapsed }
+  return { status: request.firstReply ? 'on-time' : 'open', workingDaysElapsed }
 }
 
 export function judgeFullAnswer(request: ClientRequest, settings: Settings): FullAnswerStatus {

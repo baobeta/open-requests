@@ -48,8 +48,7 @@ const isStudy = shape({
   requests: listOf(shape(requestChecks)),
 })
 
-/** Files can be edited or damaged outside the app, so every field is checked. */
-export function parseStudy(content: string): Study {
+export function parseAndValidateStudy(content: string): Study {
   let value: unknown
   try {
     value = JSON.parse(content)

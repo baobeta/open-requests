@@ -1,13 +1,8 @@
-/** A calendar date as YYYY-MM-DD. An empty string means "not filled in". */
 export type DateText = string
 
 export const CAUSES = ['A', 'B', 'C', 'D1', 'D2', 'E', 'F'] as const
 export type Cause = (typeof CAUSES)[number]
 
-/**
- * D and F cannot explain a late first reply: she can always say what she is
- * waiting for and when she will report next.
- */
 export const FIRST_REPLY_CAUSES = ['A', 'B', 'C', 'E'] as const satisfies readonly Cause[]
 export type FirstReplyCause = (typeof FIRST_REPLY_CAUSES)[number]
 
@@ -44,13 +39,9 @@ export interface ClientRequest {
 }
 
 export interface Settings {
-  /** Requests without an answer are judged on this date. */
   checkDate: DateText
-  /** A first reply is late after this many working days. */
   firstReplyLimit: number
-  /** Fewest late cases before a main cause may be named. */
   minCases: number
-  /** Stop when a smaller share of requests than this was late and caused harm. Null until agreed. */
   stopShare: number | null
   holidays: DateText[]
 }
