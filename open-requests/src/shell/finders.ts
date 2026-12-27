@@ -22,7 +22,7 @@ export const createClaudeFinder =
     })
     reportTokens({ input: response.usage.input_tokens, output: response.usage.output_tokens })
     const text = response.content.find((block) => block.type === 'text')?.text
-    return readClaudeReply({ stopReason: response.stop_reason, text })
+    return readClaudeReply(thread, { stopReason: response.stop_reason, text })
   }
 
 const wordRulesFinder: QuestionFinder = async (thread) => ({ outcome: 'checked', found: findWithWordRules(thread) })

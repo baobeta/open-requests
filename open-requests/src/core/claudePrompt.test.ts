@@ -3,8 +3,17 @@ import { inventedPeople, makeCase } from './case.ts'
 import { describeThread, readClaudeReply } from './claudePrompt.ts'
 
 const { mia, anna } = inventedPeople
-const question = { emailId: 'x-1', quote: 'When is the visit?', status: 'open' }
-const goodText = JSON.stringify({ questions: [question] })
+const { thread } = makeCase('x', 'direct', 'Visit', [
+  { day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit? And who pays?' },
+  { day: '2026-11-03', from: mia, to: [anna], body: 'The visit is on\n18 November.' },
+])
+const openQuestion = { emailId: 'x-1', quote: 'When is the visit?', answer: null, status: 'open' }
+const answeredWith = (emailId: string, quote: string) => ({
+  ...openQuestion,
+  answer: { emailId, quote },
+  status: 'answered',
+})
+const replyWith = (question: object) => ({ stopReason: 'end_turn', text: JSON.stringify({ questions: [question] }) })
 
 test('tells Claude who is outside the firm', () => {
   const { thread } = makeCase('x', 'direct', 'Visit', [
@@ -27,17 +36,38 @@ test('tells Claude which recipients are outside the firm', () => {
   ])
 })
 
+const found = (status: string) => ({
+  outcome: 'checked',
+  found: [{ emailId: 'x-1', quote: 'When is the visit?', status }],
+})
+
 test('reads the questions from a complete reply', () => {
-  expect(readClaudeReply({ stopReason: 'end_turn', text: goodText })).toEqual({ outcome: 'checked', found: [question] })
+  expect(readClaudeReply(thread, replyWith(openQuestion))).toEqual(found('open'))
+})
+
+test('accepts an answer whose words are in a later email', () => {
+  expect(readClaudeReply(thread, replyWith(answeredWith('x-2', 'the visit is on 18 November.')))).toEqual(
+    found('answered'),
+  )
+})
+
+test.each([
+  ['the answer has no words', { ...openQuestion, status: 'answered' }],
+  ['the words are empty', answeredWith('x-2', ' ')],
+  ['nobody wrote the words', answeredWith('x-2', 'The visit is on Monday.')],
+  ['the words are in the question itself', answeredWith('x-1', 'And who pays?')],
+  ['the email does not exist', answeredWith('x-9', 'The visit is on 18 November.')],
+])('keeps an answered question on the list when %s', (_name, question) => {
+  expect(readClaudeReply(thread, replyWith(question))).toEqual(found('unclear'))
 })
 
 test.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])('fails with the reason on %s', (stopReason) => {
-  expect(readClaudeReply({ stopReason, text: goodText })).toEqual({
+  expect(readClaudeReply(thread, { ...replyWith(openQuestion), stopReason })).toEqual({
     outcome: 'failed',
     reason: `Claude did not finish reading this thread: ${stopReason}`,
   })
 })
 
 test.each([undefined, '', '{"questions": [', '{"questions": [{"quote": 1}]}'])('fails on the unusable text %j', (text) => {
-  expect(readClaudeReply({ stopReason: 'end_turn', text }).outcome).toBe('failed')
+  expect(readClaudeReply(thread, { stopReason: 'end_turn', text }).outcome).toBe('failed')
 })

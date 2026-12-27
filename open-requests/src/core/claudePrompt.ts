@@ -1,13 +1,14 @@
 import { z } from 'zod'
 import { parseJson } from './json.ts'
 import { isOutside, type Person, type Thread } from './mail.ts'
-import type { FinderAnswer } from './questions.ts'
+import { ignoringSpacesAndCapitals, type FinderAnswer, type FoundQuestion } from './questions.ts'
 
 export const claudeAnswerSchema = z.object({
   questions: z.array(
     z.object({
       emailId: z.string(),
       quote: z.string(),
+      answer: z.object({ emailId: z.string(), quote: z.string() }).nullable(),
       status: z.enum(['open', 'answered', 'unclear']),
     }),
   ),
@@ -30,8 +31,9 @@ What counts as a question or request:
 For each one, return:
 - emailId: the id of the email it is in.
 - quote: the whole sentence, copied exactly from that email in its original language.
+- answer: the exact words, from one later email, that give what was asked, with the id of that email. Use null when there are none. Compare them with the question before you accept them: a thank-you, a promise, a related fact or the answer to another question does not give what was asked.
 - status:
-  - "answered" when a later email from the firm gives the answer or sends the item, or when the sender takes the question back or no longer needs it.
+  - "answered" only when you have such words: a later email from the firm gives the answer or sends the item, or when the sender takes the question back or no longer needs it.
   - "open" when there is no reply, or the reply only promises to check, asks for time, or answers a different question.
   - "unclear" when you cannot tell.
 
@@ -58,10 +60,26 @@ export const describeThread = ({ emails }: Thread): string =>
 
 export type ClaudeReply = { stopReason: string | null; text: string | undefined }
 
-export const readClaudeReply = ({ stopReason, text }: ClaudeReply): FinderAnswer => {
+type ClaudeQuestion = z.infer<typeof claudeAnswerSchema>['questions'][number]
+
+const isAnswerInLaterEmail = ({ emails }: Thread, { emailId, answer }: ClaudeQuestion): boolean => {
+  if (answer === null) return false
+  const laterEmails = emails.slice(emails.findIndex(({ id }) => id === emailId) + 1)
+  const answerEmail = laterEmails.find(({ id }) => id === answer.emailId)
+  const words = ignoringSpacesAndCapitals(answer.quote)
+  return answerEmail !== undefined && words !== '' && ignoringSpacesAndCapitals(answerEmail.body).includes(words)
+}
+
+const acceptOnlyProvenAnswers = (thread: Thread, question: ClaudeQuestion): FoundQuestion => {
+  const { emailId, quote, status } = question
+  const isUnproven = status === 'answered' && !isAnswerInLaterEmail(thread, question)
+  return { emailId, quote, status: isUnproven ? 'unclear' : status }
+}
+
+export const readClaudeReply = (thread: Thread, { stopReason, text }: ClaudeReply): FinderAnswer => {
   if (stopReason !== 'end_turn') return { outcome: 'failed', reason: `Claude did not finish reading this thread: ${stopReason}` }
   const answer = claudeAnswerSchema.safeParse(parseJson(text ?? ''))
   return answer.success
-    ? { outcome: 'checked', found: answer.data.questions }
+    ? { outcome: 'checked', found: answer.data.questions.map((question) => acceptOnlyProvenAnswers(thread, question)) }
     : { outcome: 'failed', reason: 'Claude sent an answer in the wrong format' }
 }

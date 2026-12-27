@@ -8,6 +8,7 @@ const { thread } = makeCase('x', 'direct', 'Visit', [
   { day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit?' },
 ])
 const question = { emailId: 'x-1', quote: 'When is the visit?', status: 'open' }
+const claudeQuestion = { ...question, answer: null }
 
 const fakeClient = (stopReason: string, text: string) => {
   const create = vi.fn(async () => ({
@@ -19,7 +20,7 @@ const fakeClient = (stopReason: string, text: string) => {
 }
 
 test('sends the thread to the chosen model and returns its questions', async () => {
-  const { client, create } = fakeClient('end_turn', JSON.stringify({ questions: [question] }))
+  const { client, create } = fakeClient('end_turn', JSON.stringify({ questions: [claudeQuestion] }))
   const answer = await createClaudeFinder(client, 'some-model', vi.fn())(thread)
   expect(answer).toEqual({ outcome: 'checked', found: [question] })
   expect(create).toHaveBeenCalledWith(expect.objectContaining({ model: 'some-model' }))
