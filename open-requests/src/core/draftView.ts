@@ -80,7 +80,7 @@ export const viewDraft = (draft: PageDraft, copyResult: CopyResult | null): Draf
 
 const describeUnlistedDrafts = (count: number): DraftsNote => ({
   title: count === 1 ? '1 saved draft is not shown' : `${count} saved drafts are not shown`,
-  text: `${count === 1 ? 'It belongs to a question' : 'They belong to questions'} that this finder does not list. The agent may have used another finder. A restart with that finder shows the drafts again.`,
+  text: `${count === 1 ? 'It belongs to a question' : 'They belong to questions'} that this finder does not list. The agent may have used another finder. If so, restart the page with the same one.`,
 })
 
 export const viewDraftsNote = (drafts: PageDrafts): DraftsNote | null => {

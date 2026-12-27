@@ -293,6 +293,10 @@ button.row[aria-expanded='true'] {
   white-space: pre-line;
 }
 
+.draft blockquote + blockquote {
+  margin-top: 0.5rem;
+}
+
 .row-note {
   display: block;
   color: var(--quiet-ink);
