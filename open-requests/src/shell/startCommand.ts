@@ -1,9 +1,8 @@
 import { parseArgs } from 'node:util'
-import { describeUnknownFinder, readFinderChoice, type FinderChoice } from '../core/finder.ts'
+import { describeUnknownFinder, readFinderChoice } from '../core/finder.ts'
 import { DEFAULT_PORT, describeStartFailure, LOCAL_ADDRESS, readPort } from '../core/localServer.ts'
-import { buildPageList, type PageList } from '../core/pageList.ts'
-import { checkThreads } from './checkThreads.ts'
-import { createFinder, type TokensUsed } from './finders.ts'
+import type { PageList } from '../core/pageList.ts'
+import { checkMailbox } from './checkMailbox.ts'
 import { inventedMailbox } from './mailbox.ts'
 import { readPageFiles } from './pageFiles.ts'
 import { createPageServer, startServer } from './pageServer.ts'
@@ -11,26 +10,6 @@ import { createPageServer, startServer } from './pageServer.ts'
 const stop: (message: string) => never = (message) => {
   console.error(message)
   process.exit(1)
-}
-
-const checkMail = async (finder: FinderChoice, finderName: string): Promise<PageList> => {
-  const tokens: TokensUsed = { input: 0, output: 0 }
-  const findQuestions = createFinder(finderName, ({ input, output }) => {
-    tokens.input += input
-    tokens.output += output
-  })
-  const { name: mailboxName, projects, readNow, readThreads } = inventedMailbox
-  const threads = await readThreads()
-  console.log(`Checking ${threads.length} threads of ${mailboxName}`)
-  const list = buildPageList(await checkThreads(threads, findQuestions), {
-    finder,
-    mailboxName,
-    projects,
-    now: readNow(),
-  })
-  console.log(`Finder: ${list.finder.name}\nOpen questions: ${list.items.length}\nThreads not checked: ${list.notChecked.length}`)
-  if (finder.kind === 'claude') console.log(`Tokens: ${tokens.input} in, ${tokens.output} out`)
-  return list
 }
 
 const { values } = parseArgs({
@@ -50,7 +29,7 @@ if (outcome !== 'started') stop(describeStartFailure(outcome, port))
 console.log(`Open http://${LOCAL_ADDRESS}:${port}\nPress Control and C to stop`)
 
 try {
-  checkedMail.resolve(await checkMail(finder, values.finder))
+  checkedMail.resolve(await checkMailbox(inventedMailbox, values.finder, console.log))
 } catch (error) {
   stop(`The emails could not be checked: ${error instanceof Error ? error.message : String(error)}`)
 }
