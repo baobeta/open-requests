@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Thread } from './mail.ts'
-import { checkQuestions, isListed, type FoundQuestion } from './questions.ts'
+import { checkQuestions, isListed, listedQuestions, type FoundQuestion } from './questions.ts'
 
 const client = { name: 'Anna', address: 'anna@client.example' }
 const manager = { name: 'Mia', address: 'mia@firm.example' }
@@ -37,7 +37,7 @@ const found = (change: Partial<FoundQuestion> = {}): FoundQuestion => ({
 })
 
 test('confirms a quote even when line breaks and capitals differ', () => {
-  expect(checkQuestions(thread, [found()])[0]?.checkThis).toBe(false)
+  expect(checkQuestions(thread, [found()])[0]?.needsPersonToCheck).toBe(false)
 })
 
 test.each([
@@ -50,11 +50,15 @@ test.each([
 ])('keeps but marks %s', (_name, change) => {
   const checked = checkQuestions(thread, [found(change)])
   expect(checked.filter(isListed)).toHaveLength(1)
-  expect(checked[0]?.checkThis).toBe(true)
+  expect(checked[0]?.needsPersonToCheck).toBe(true)
 })
 
 test('lists everything except answered questions', () => {
   expect(isListed(found({ status: 'open' }))).toBe(true)
   expect(isListed(found({ status: 'unclear' }))).toBe(true)
   expect(isListed(found({ status: 'answered' }))).toBe(false)
+})
+
+test('hides a confirmed answered question', () => {
+  expect(listedQuestions(thread, [found({ status: 'answered' })])).toEqual([])
 })

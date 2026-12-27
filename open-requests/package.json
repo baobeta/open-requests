@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "cases": "node src/showCases.ts",
-    "score": "node src/runScore.ts",
-    "list": "node src/runList.ts"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json",
+    "cases": "node src/shell/casesCommand.ts",
+    "score": "node --env-file-if-exists=../.env src/shell/scoreCommand.ts",
+    "list": "node --env-file-if-exists=../.env src/shell/listCommand.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
@@ -18,5 +18,8 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

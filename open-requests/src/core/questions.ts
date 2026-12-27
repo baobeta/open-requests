@@ -1,0 +1,39 @@
+import { isOutside, type Thread } from './mail.ts'
+
+export type Status = 'open' | 'answered' | 'unclear'
+
+export type FoundQuestion = { emailId: string; quote: string; status: Status }
+
+export type CheckedQuestion = FoundQuestion & { needsPersonToCheck: boolean }
+
+export type FinderAnswer =
+  | { outcome: 'checked'; found: FoundQuestion[] }
+  | { outcome: 'failed'; reason: string }
+
+export type ThreadResult = { thread: Thread; answer: FinderAnswer }
+
+const ignoringSpacesAndCapitals = (text: string): string => text.replace(/\s+/g, ' ').trim().toLowerCase()
+
+const isQuotedFromOutsideEmail = (thread: Thread, { emailId, quote }: FoundQuestion): boolean => {
+  const email = thread.emails.find(({ id }) => id === emailId)
+  const words = ignoringSpacesAndCapitals(quote)
+  return (
+    email !== undefined &&
+    isOutside(email.from) &&
+    words !== '' &&
+    ignoringSpacesAndCapitals(email.body).includes(words)
+  )
+}
+
+export const checkQuestions = (thread: Thread, found: FoundQuestion[]): CheckedQuestion[] =>
+  found.map((question) => {
+    const isConfirmed = isQuotedFromOutsideEmail(thread, question)
+    const isUnconfirmedAnswer = !isConfirmed && question.status === 'answered'
+    const status = isUnconfirmedAnswer ? 'unclear' : question.status
+    return { ...question, status, needsPersonToCheck: !isConfirmed || status === 'unclear' }
+  })
+
+export const isListed = ({ status }: FoundQuestion): boolean => status !== 'answered'
+
+export const listedQuestions = (thread: Thread, found: FoundQuestion[]): CheckedQuestion[] =>
+  checkQuestions(thread, found).filter(isListed)
