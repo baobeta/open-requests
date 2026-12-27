@@ -5,3 +5,5 @@ export const wordsIn = (text: string): string[] => text.normalize('NFC').toLower
 
 export const containsWords = (text: string, words: string): boolean =>
   ` ${wordsIn(text).join(' ')} `.includes(` ${wordsIn(words).join(' ')} `)
+
+export const withoutHiddenCharacters = (text: string): string => text.replace(/\p{Cf}/gu, '').normalize('NFKC')
