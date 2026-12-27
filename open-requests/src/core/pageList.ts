@@ -1,0 +1,69 @@
+import { z } from 'zod'
+import { describeFinder, type FinderChoice, type FinderDescription } from './finder.ts'
+import { parseJson } from './json.ts'
+import { buildList, type OpenList, type Project } from './list.ts'
+import type { Thread } from './mail.ts'
+import type { ThreadResult } from './questions.ts'
+
+export type PageList = OpenList & {
+  finder: FinderDescription
+  mailboxName: string
+  checkedAt: string
+  threadCount: number
+  threads: Thread[]
+}
+
+const personSchema = z.object({ name: z.string(), address: z.string() })
+
+const emailSchema = z.object({
+  id: z.string(),
+  sentAt: z.string(),
+  from: personSchema,
+  to: z.array(personSchema),
+  cc: z.array(personSchema),
+  subject: z.string(),
+  body: z.string(),
+})
+
+const pageListSchema: z.ZodType<PageList> = z.object({
+  finder: z.object({ name: z.string(), note: z.string() }),
+  mailboxName: z.string(),
+  checkedAt: z.string(),
+  threadCount: z.number(),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      threadId: z.string(),
+      emailId: z.string(),
+      project: z.string(),
+      askedBy: z.string(),
+      quote: z.string(),
+      daysWaiting: z.number(),
+      needsPersonToCheck: z.boolean(),
+      isConfirmed: z.boolean(),
+    }),
+  ),
+  notChecked: z.array(z.object({ threadId: z.string(), subject: z.string(), reason: z.string() })),
+  threads: z.array(z.object({ id: z.string(), emails: z.array(emailSchema) })),
+})
+
+export type ListSettings = { finder: FinderChoice; mailboxName: string; projects: Project[]; now: Date }
+
+export const buildPageList = (
+  results: ThreadResult[],
+  { finder, mailboxName, projects, now }: ListSettings,
+): PageList => {
+  const { items, notChecked } = buildList(results, projects, now)
+  const shownThreadIds = new Set([...items, ...notChecked].map(({ threadId }) => threadId))
+  return {
+    finder: describeFinder(finder),
+    mailboxName,
+    checkedAt: now.toISOString(),
+    threadCount: results.length,
+    items,
+    notChecked,
+    threads: results.map(({ thread }) => thread).filter(({ id }) => shownThreadIds.has(id)),
+  }
+}
+
+export const readPageList = (text: string): PageList | null => pageListSchema.safeParse(parseJson(text)).data ?? null

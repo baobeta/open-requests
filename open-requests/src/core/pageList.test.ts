@@ -1,0 +1,47 @@
+import { expect, test } from 'vitest'
+import { inventedPeople, makeCase } from './case.ts'
+import { buildPageList, readPageList } from './pageList.ts'
+import type { ThreadResult } from './questions.ts'
+
+const { mia, anna } = inventedPeople
+const { thread } = makeCase('open', 'direct', 'Solar A', [
+  { day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit?' },
+])
+const failing = { ...thread, id: 'failing' }
+const quiet = { ...thread, id: 'quiet' }
+
+const results: ThreadResult[] = [
+  { thread, answer: { outcome: 'checked', found: [{ emailId: 'open-1', quote: 'When is the visit?', status: 'open' }] } },
+  { thread: failing, answer: { outcome: 'failed', reason: 'refusal' } },
+  { thread: quiet, answer: { outcome: 'checked', found: [] } },
+]
+
+const list = buildPageList(results, {
+  finder: { kind: 'rules' },
+  mailboxName: 'Invented emails',
+  projects: [{ name: 'Solar A', otherNames: [] }],
+  now: new Date('2026-11-12T09:00:00Z'),
+})
+
+test('names the finder, the mailbox and the day', () => {
+  expect(list).toMatchObject({
+    finder: { name: 'Word rules' },
+    mailboxName: 'Invented emails',
+    checkedAt: '2026-11-12T09:00:00.000Z',
+    threadCount: 3,
+  })
+})
+
+test('sends only the threads a person may need to read', () => {
+  expect(list.items).toHaveLength(1)
+  expect(list.notChecked).toHaveLength(1)
+  expect(list.threads.map(({ id }) => id)).toEqual(['open', 'failing'])
+})
+
+test('the page reads the list exactly as it was sent', () => {
+  expect(readPageList(JSON.stringify(list))).toEqual(list)
+})
+
+test.each(['', '{}', '<html></html>'])('the page refuses an answer that is not a list: "%s"', (text) => {
+  expect(readPageList(text)).toBeNull()
+})
