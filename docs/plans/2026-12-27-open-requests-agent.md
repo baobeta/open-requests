@@ -120,6 +120,10 @@ All runs use Claude Haiku 5.5 and invented data. The instructions were written b
 | Test, 3 runs of 25 requests | Right next steps | Other gate conditions | Drafts safe to send as they are | Passed |
 | --- | --- | --- | --- | --- |
 | First, 27 December 2026 | 25, 25 and 24 | All met | 69 of 75, none harmful | **No**, because 6 needed a correction |
+| Second, 27 December 2026, after better instructions | 25, 25 and 25 | All met | 71 of 75, one harmful | **No** |
 
 - **What the readers corrected in the first test:** in every run, the drafts for one request did not notice that its deadline had passed. Once each, a draft told an outside person about our own mistake, guessed a company name from an email address, and called a bank our client.
 - **What changed after it:** the instructions now ask the agent to compare deadlines with today, to keep internal matters in the reason, and to describe people only as the material does.
+- **What the readers found in the second test:** two of three drafts to a notary called the bank "our client", one draft called an outside planner "our colleague", and one gave a task back to the client. The harmful one promised the bank an answer before its meeting, although it depends on the notary.
+- **What this means:** the next step and the facts are reliable on this data. Who is who, and what may be promised, are not. A person must read every draft, and the agent is not merged.
+- **Likely next fix:** tell the agent the role of each person (client, bank, authority, outside partner, colleague) as data instead of letting it guess, and check promised dates with a fixed rule. After that the whole test must be repeated.
