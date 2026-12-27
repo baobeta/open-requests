@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import type { Draft } from '../core/draft.ts'
 import {
@@ -10,6 +9,7 @@ import {
   type SavedDraft,
   type SavedDrafts,
 } from '../core/savedDrafts.ts'
+import { takeLock } from './fileLock.ts'
 
 export const DRAFTS_FILE = fileURLToPath(new URL('../../drafts/drafts.json', import.meta.url))
 
@@ -32,16 +32,20 @@ const readDraftsFile = async (path: string): Promise<SavedDrafts> => {
   }
 }
 
+const cannotBeWritten = (error: unknown): SavedDraft => ({
+  outcome: 'failed',
+  reason: `The file with the saved drafts cannot be written (${errorCodeOf(error)})`,
+})
+
 const replaceFile = async (path: string, text: string): Promise<SavedDraft> => {
   const temporaryPath = `${path}.${randomUUID()}.tmp`
   try {
-    await mkdir(dirname(path), { recursive: true })
     await writeFile(temporaryPath, text)
     await rename(temporaryPath, path)
     return { outcome: 'saved' }
   } catch (error) {
     await rm(temporaryPath, { force: true }).catch(() => {})
-    return { outcome: 'failed', reason: `The file with the saved drafts cannot be written (${errorCodeOf(error)})` }
+    return cannotBeWritten(error)
   }
 }
 
@@ -52,12 +56,31 @@ const addDraftToFile = async (path: string, draft: Draft): Promise<SavedDraft> =
     : { outcome: 'failed', reason: `${saved.reason}. A person must repair or remove ${path} first` }
 }
 
+const addDraftWhileLocked = async (path: string, draft: Draft): Promise<SavedDraft> => {
+  const lockPath = `${path}.lock`
+  try {
+    const lock = await takeLock(lockPath)
+    if (lock === null)
+      return {
+        outcome: 'failed',
+        reason: `Another program is saving a draft at this moment. Save it again in a few seconds. If this does not help, a person must remove ${lockPath}`,
+      }
+    try {
+      return await addDraftToFile(path, draft)
+    } finally {
+      await lock.release()
+    }
+  } catch (error) {
+    return cannotBeWritten(error)
+  }
+}
+
 export const createDraftStore = (path: string): DraftStore => {
   let lastSave: Promise<unknown> = Promise.resolve()
   return {
     readDrafts: () => readDraftsFile(path),
     saveDraft: (draft) => {
-      const save = lastSave.then(() => addDraftToFile(path, draft))
+      const save = lastSave.then(() => addDraftWhileLocked(path, draft))
       lastSave = save
       return save
     },
