@@ -83,7 +83,7 @@ Prepared answers only know the invented emails. For any other email they report 
 ## Before real email is used
 
 - [ ] The firm's IT and data protection contacts have approved it in writing.
-- [x] Claude passes the blind test in the plan: at least 95% of open questions caught, under 20% false alarms. Repeat it with a new hidden set after every change to the instructions, the model or the answer check.
+- [x] Claude passes the blind test in the plan: at least 95% of open questions caught, under 20% false alarms. Repeat it with a new hidden set after every change to the instructions or the model, and after a change to the answer check that could hide more questions.
 - [ ] Client emails are processed in the EU, under a contract that covers personal data. The direct Claude API used here is only for invented emails.
 - [ ] It is agreed who may see the list, and how long results and saved choices are kept.
 - [ ] No real email, name, address or key is in this repository, in tests or in `results/`. `npm run score` writes quotes to `results/`, so never use it with real email.

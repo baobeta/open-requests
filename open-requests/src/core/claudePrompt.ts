@@ -64,6 +64,7 @@ export type ClaudeReply = { stopReason: string | null; text: string | undefined 
 type ClaudeQuestion = z.infer<typeof claudeAnswerSchema>['questions'][number]
 
 const FEWEST_WORDS_THAT_SHOW_A_COPY = 4
+const ENDS_AS_A_QUESTION = /[?？؟][^\p{L}\p{N}]*$/u
 
 const isCopiedFrom = (olderTexts: string[], question: string, proof: string): boolean => {
   const proofWords = wordsIn(proof)
@@ -73,14 +74,19 @@ const isCopiedFrom = (olderTexts: string[], question: string, proof: string): bo
 }
 
 const isProvenByLaterEmail = ({ emails }: Thread, { emailId, quote, answer }: ClaudeQuestion): boolean => {
-  if (answer === null || wordsIn(answer.quote).length === 0) return false
-  const firstLaterEmail = emails.findIndex(({ id }) => id === emailId) + 1
-  const answerEmail = emails.slice(firstLaterEmail).find(({ id }) => id === answer.emailId)
-  const textsUpToTheQuestion = emails.slice(0, firstLaterEmail).flatMap(({ subject, body }) => [subject, body])
+  if (answer === null || wordsIn(answer.quote).length === 0 || ENDS_AS_A_QUESTION.test(answer.quote)) return false
+  const questionPosition = emails.findIndex(({ id }) => id === emailId)
+  const answerPosition = emails.findIndex(({ id }) => id === answer.emailId)
+  const answerEmail = emails[answerPosition]
+  const textsThatProveNothing = emails
+    .slice(0, answerPosition)
+    .filter(({ from }, position) => position <= questionPosition || isOutside(from))
+    .flatMap(({ subject, body }) => [subject, body])
   return (
     answerEmail !== undefined &&
+    answerPosition > questionPosition &&
     containsWords(answerEmail.body, answer.quote) &&
-    !isCopiedFrom(textsUpToTheQuestion, quote, answer.quote)
+    !isCopiedFrom(textsThatProveNothing, quote, answer.quote)
   )
 }
 

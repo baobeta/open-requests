@@ -99,6 +99,36 @@ test('a very short question does not prove its own answer', () => {
   expect(readClaudeReply(thread, replyWith(shortQuestion))).toMatchObject({ found: [{ status: 'unclear' }] })
 })
 
+test.each([
+  ['part of the question', 'who pays?', 'Hi Mia, who pays?', 'I will ask.\n> Hi Mia, who pays?'],
+  ['the question after its sender', 'Anna Roth wrote: who pays?', 'Who pays?', 'I will ask.\nAnna Roth wrote:\n> Who pays?'],
+  ['the question as a subject', 'Subject: RE: Who pays?', 'Who pays?', 'I will ask.\nSubject: RE: Who pays?'],
+  ['a question in Chinese', '并网费用是多少？', '您好，并网费用是多少？', '我会查一下。\n> 您好，并网费用是多少？'],
+  ['an older fact in Japanese', '前回の計画は三月でした。', '前回の計画は三月でした。訪問はいつですか。', '確認します。\n> 前回の計画は三月でした。訪問はいつですか。'],
+])('%s does not prove an answer', (_name, proof, question, reply) => {
+  expect(statusWhenProvenBy(proof, 'Costs', question, reply)).toBe('unclear')
+})
+
+test('a reminder from the client, repeated below a reply, does not prove an answer', () => {
+  const reminder = 'Reminder: we still need the visit date from you please.'
+  const { thread } = makeCase('x', 'holding-reply', 'Visit', [
+    { day: '2026-11-02', from: anna, to: [mia], body: VISIT_QUESTION },
+    { day: '2026-11-05', from: anna, to: [mia], body: reminder },
+    { day: '2026-11-06', from: mia, to: [anna], body: `I will check.\n> ${reminder}` },
+  ])
+  const answer = readClaudeReply(thread, replyWith(answeredWith('x-3', 'we still need the visit date from you')))
+  expect(answer).toEqual(found('unclear'))
+})
+
+test('accepts that the client no longer needs an answer', () => {
+  const { thread } = makeCase('x', 'answered', 'Visit', [
+    { day: '2026-11-02', from: anna, to: [mia], body: VISIT_QUESTION },
+    { day: '2026-11-05', from: anna, to: [mia], body: 'Never mind, I found the visit date.' },
+  ])
+  const answer = readClaudeReply(thread, replyWith(answeredWith('x-2', 'Never mind, I found the visit date.')))
+  expect(answer).toEqual(found('answered'))
+})
+
 test('older facts repeated below a reply do not prove an answer', () => {
   const question = 'When is the visit? The old plan was 3 October at nine.'
   expect(statusWhenProvenBy('The old plan was 3 October', 'Visit', question, `I will check.\n> ${question}`)).toBe('unclear')
