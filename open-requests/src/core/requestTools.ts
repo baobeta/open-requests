@@ -32,7 +32,7 @@ export const findDraftContext = (
   return { request, thread: threads.find(({ id }) => id === request?.threadId), files, contacts }
 }
 
-const isInProject = ({ project }: ListItem, chosenProject: string | undefined): boolean =>
+export const isInProject = ({ project }: ListItem, chosenProject: string | undefined): boolean =>
   chosenProject === undefined || ignoringSpacesAndCapitals(project) === ignoringSpacesAndCapitals(chosenProject)
 
 const describeListedRequest = (

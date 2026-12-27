@@ -70,7 +70,7 @@ type KnownMaterial = {
   project: string
 }
 
-const LENGTH_OF_DAY = 'YYYY-MM-DD'.length
+export const LENGTH_OF_DAY = 'YYYY-MM-DD'.length
 
 const isSameAddress = (first: string, second: string): boolean => first.toLowerCase() === second.toLowerCase()
 
@@ -195,16 +195,19 @@ const checkFacts = (draft: Draft, material: KnownMaterial): string[] => {
   const provenTexts = proven.flatMap(({ quotableTexts }) => quotableTexts)
   const textsWithNumbers = [...provenTexts.map(withoutAddresses), ...proven.map(({ day }) => day)]
   const textsWithAddresses = [...provenTexts, ...material.helperAddresses]
-  return draft.messages.flatMap(({ text }, index) => [
+  const checkAddresses = (place: string, text: string): string[] =>
+    findUnknownAddresses(text, textsWithAddresses).map(
+      (address) =>
+        `${place}: the address "${address}" is not in the thread, in a quoted source or in the contacts. Leave it out`,
+    )
+  const problemsOfMessages = draft.messages.flatMap(({ text }, index) => [
     ...findUnknownNumbers(withoutAddresses(text), textsWithNumbers).map(
       (written) =>
         `Message ${index + 1}: "${written}" is not in the thread or in a quoted source. Quote the source that has it and write it in the same way, with the name of the month in a date, or leave it out`,
     ),
-    ...findUnknownAddresses(text, textsWithAddresses).map(
-      (address) =>
-        `Message ${index + 1}: the address "${address}" is not in the thread, in a quoted source or in the contacts. Leave it out`,
-    ),
+    ...checkAddresses(`Message ${index + 1}`, text),
   ])
+  return [...problemsOfMessages, ...checkAddresses('The reason', draft.reason)]
 }
 
 export const describeUnknownRequest = (requestId: string): string =>

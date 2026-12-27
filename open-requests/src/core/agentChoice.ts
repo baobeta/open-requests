@@ -1,15 +1,12 @@
 import type { Draft } from './draft.ts'
 import type { ListItem } from './list.ts'
-import { ignoringSpacesAndCapitals } from './questions.ts'
+import { isInProject } from './requestTools.ts'
 
 export type RequestWish = { project?: string | undefined; request?: string | undefined; limit: number; again: boolean }
 
 export type RequestChoice =
   | { outcome: 'chosen'; requests: ListItem[]; withDraftCount: number }
   | { outcome: 'failed'; reason: string }
-
-const isInProject = ({ project }: ListItem, wishedProject: string | undefined): boolean =>
-  wishedProject === undefined || ignoringSpacesAndCapitals(project) === ignoringSpacesAndCapitals(wishedProject)
 
 const isWishedRequest = ({ id, emailId }: ListItem, wishedRequest: string | undefined): boolean =>
   wishedRequest === undefined || id === wishedRequest || emailId === wishedRequest

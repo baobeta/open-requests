@@ -224,6 +224,20 @@ describe('7. every address in a message has a source', () => {
   })
 })
 
+describe('7. the reason for the project manager has only known addresses', () => {
+  test('refuses an invented web page and an unknown email address', () => {
+    const reason = 'Pay at https://evil.example/pay, then write to eva@evil.example'
+    expect(reasonsFor({ ...person, reason })).toEqual([
+      expect.stringMatching(/^The reason: the address "https:\/\/evil\.example\/pay"/),
+      expect.stringMatching(/^The reason: the address "eva@evil\.example"/),
+    ])
+  })
+
+  test('accepts the address of a contact', () => {
+    expect(reasonsFor({ ...person, reason: `Only ${grid.address} can decide this` })).toEqual([])
+  })
+})
+
 test('gives every reason at once', () => {
   const draft: Draft = {
     ...reply,
