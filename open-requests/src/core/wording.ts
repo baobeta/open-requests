@@ -1,0 +1,13 @@
+const formatDate = (date: string, options: Intl.DateTimeFormatOptions): string =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(new Date(date))
+
+export const formatDay = (date: string): string => formatDate(date, { day: 'numeric', month: 'long' })
+
+export const formatDayWithYear = (date: string): string => `${formatDay(date)} ${formatDate(date, { year: 'numeric' })}`
+
+export const formatFullDay = (date: string): string =>
+  `${formatDate(date, { weekday: 'long' })} ${formatDayWithYear(date)}`
+
+export const quoted = (words: string): string => `“${words}”`
+
+export const endWithFullStop = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`)

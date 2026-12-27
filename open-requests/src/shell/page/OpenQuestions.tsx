@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { DraftMessageView } from '../../core/draftView.ts'
 import { writeMarks, type Mark } from '../../core/marks.ts'
+import type { PageDrafts } from '../../core/pageDrafts.ts'
 import type { PageList } from '../../core/pageList.ts'
 import {
   adoptSavedMarks,
@@ -8,6 +10,7 @@ import {
   closeThread,
   dismissNotice,
   openPage,
+  rememberCopy,
   selectRow,
   startNaming,
   stopNaming,
@@ -16,6 +19,7 @@ import {
 } from '../../core/pageState.ts'
 import { viewPage } from '../../core/pageView.ts'
 import { ClearedQuestions } from './ClearedQuestions.tsx'
+import { copyText } from './copyText.ts'
 import { Notice } from './Notice.tsx'
 import { PageHeader } from './PageHeader.tsx'
 import { Rows } from './Rows.tsx'
@@ -26,11 +30,13 @@ import { useFocus } from './useFocus.ts'
 import { useSteadyRow } from './useSteadyRow.ts'
 import { useWideScreen } from './useWideScreen.ts'
 
-export const OpenQuestions = ({ list }: { list: PageList }) => {
+type OpenQuestionsProps = { list: PageList; drafts: PageDrafts }
+
+export const OpenQuestions = ({ list, drafts }: OpenQuestionsProps) => {
   const [state, setState] = useState(() => openPage(list, loadChoices()))
   const [isSaved, setIsSaved] = useState(true)
   const isWide = useWideScreen()
-  const view = useMemo(() => viewPage(list, state), [list, state])
+  const view = useMemo(() => viewPage(list, state, drafts), [list, state, drafts])
   const { marks, project } = state
 
   const rememberRowPlaces = useSteadyRow(state.selectedId, isWide)
@@ -61,6 +67,11 @@ export const OpenQuestions = ({ list }: { list: PageList }) => {
   const mark = (id: string, change: Mark | null) => changeState((current) => changeQuestion(list, current, id, change))
   const showProject = (name: string | null) => changeState((current) => chooseProject(list, current, name))
 
+  const copy = async (requestId: string, { address, text }: DraftMessageView) => {
+    const outcome = await copyText(text)
+    changeState((current) => rememberCopy(current, { requestId, address, outcome }))
+  }
+
   const { thread } = view
   const openThread = thread && (
     <Thread
@@ -71,6 +82,7 @@ export const OpenQuestions = ({ list }: { list: PageList }) => {
       onStartNaming={() => changeState(startNaming)}
       onStopNaming={() => changeState(stopNaming)}
       onMark={(change) => mark(thread.id, change)}
+      onCopy={(message) => copy(thread.id, message)}
       onClose={() => changeState(closeThread)}
     />
   )

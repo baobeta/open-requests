@@ -1,6 +1,8 @@
+import type { DraftMessageView } from '../../core/draftView.ts'
 import type { Mark } from '../../core/marks.ts'
 import type { MarkedText } from '../../core/highlight.ts'
 import type { EmailView, ThreadView } from '../../core/pageView.ts'
+import { Draft } from './Draft.tsx'
 import { useIsQuestionOffScreen } from './useIsQuestionOffScreen.ts'
 import { WaitingForm } from './WaitingForm.tsx'
 
@@ -11,6 +13,7 @@ type ThreadProps = {
   onStartNaming: () => void
   onStopNaming: () => void
   onMark: (mark: Mark | null) => void
+  onCopy: (message: DraftMessageView) => void
   onClose: () => void
 }
 
@@ -38,7 +41,16 @@ const EmailText = ({ from, address, recipients, sentOn, isOutside, body }: Email
 
 const scrollToQuestion = () => document.querySelector('mark')?.scrollIntoView()
 
-type ActionsProps = Omit<ThreadProps, 'isScrollable' | 'onClose'>
+const goToDraft = (isScrollable: boolean) => {
+  const emails = document.querySelector<HTMLElement>('.emails')
+  const draft = document.querySelector<HTMLElement>('.draft')
+  if (!emails || !draft) return
+  if (isScrollable) emails.scrollTo({ top: draft.offsetTop - emails.offsetTop })
+  else draft.scrollIntoView()
+  draft.querySelector<HTMLElement>('[data-draft-title]')?.focus({ preventScroll: true })
+}
+
+type ActionsProps = Omit<ThreadProps, 'isScrollable' | 'onCopy' | 'onClose'>
 
 const Actions = ({ thread, isNaming, onStartNaming, onStopNaming, onMark }: ActionsProps) => {
   const isWaiting = thread.waitsOn !== ''
@@ -71,8 +83,9 @@ const Actions = ({ thread, isNaming, onStartNaming, onStopNaming, onMark }: Acti
   )
 }
 
-export const Thread = ({ thread, isScrollable, onClose, ...actions }: ThreadProps) => {
+export const Thread = ({ thread, isScrollable, onCopy, onClose, ...actions }: ThreadProps) => {
   const isQuestionOffScreen = useIsQuestionOffScreen()
+  const { draft } = thread
   return (
     <section className="thread" aria-label="Email thread">
       <header className="thread-header">
@@ -89,15 +102,21 @@ export const Thread = ({ thread, isScrollable, onClose, ...actions }: ThreadProp
           </p>
         )}
         {!isScrollable && isQuestionOffScreen && (
-          <button type="button" className="quiet-action show-question" onClick={scrollToQuestion}>
+          <button type="button" className="quiet-action jump" onClick={scrollToQuestion}>
             Show the question in the email
           </button>
         )}
+        {draft && (
+          <button type="button" className="quiet-action jump" onClick={() => goToDraft(isScrollable)}>
+            {draft.jumpLabel}
+          </button>
+        )}
       </header>
-      <div className="emails" role="group" aria-label="Emails" tabIndex={isScrollable ? 0 : undefined}>
+      <div className="emails" role="group" aria-label={draft ? 'Emails and draft' : 'Emails'} tabIndex={isScrollable ? 0 : undefined}>
         {thread.emails.map((email) => (
           <EmailText key={email.id} {...email} />
         ))}
+        {draft && <Draft draft={draft} onCopy={onCopy} />}
       </div>
       {thread.canBeCleared && <Actions thread={thread} {...actions} />}
     </section>

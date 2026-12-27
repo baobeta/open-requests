@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import type { ListItem } from './list.ts'
 import type { Mark } from './marks.ts'
 import {
@@ -8,6 +8,7 @@ import {
   closeThread,
   dismissNotice,
   openPage,
+  rememberCopy,
   selectRow,
   startNaming,
   stopNaming,
@@ -167,4 +168,26 @@ test('closing the thread or the notice keeps the marks', () => {
 test('marks from another tab replace the marks here', () => {
   const state = adoptSavedMarks(list, selectRow(fresh, 'b1'), JSON.stringify({ b1: answered }))
   expect(state).toMatchObject({ marks: { b1: answered }, selectedId: null, lastChange: null })
+})
+
+describe('copying a draft', () => {
+  const copied = { requestId: 'b1', address: 'anna@client-a.example', outcome: 'copied' as const }
+  const selected = selectRow(fresh, 'b1')
+
+  test('is remembered and does not clear the question', () => {
+    const state = rememberCopy(selected, copied)
+    expect(state).toEqual({ ...selected, copyResult: copied })
+    expect(visibleItems(list, state).open).toHaveLength(4)
+  })
+
+  test('is ignored when another question was opened in the meantime', () => {
+    expect(rememberCopy(selectRow(fresh, 'a1'), copied).copyResult).toBeNull()
+  })
+
+  test('is forgotten when the question is closed, cleared or opened again', () => {
+    const state = rememberCopy(selected, copied)
+    expect(selectRow(state, 'a1').copyResult).toBeNull()
+    expect(closeThread(state).copyResult).toBeNull()
+    expect(mark(state, 'b1').copyResult).toBeNull()
+  })
 })

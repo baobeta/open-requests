@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
+import type { DraftView } from '../../core/draftView.ts'
 import type { RowView, ThreadView } from '../../core/pageView.ts'
 import { Rows } from './Rows.tsx'
 import { Thread } from './Thread.tsx'
@@ -22,6 +23,24 @@ const thread: ThreadView = {
       body: { before: '<script>alert(1)</script> ', question: 'When?', after: '' },
     },
   ],
+  draft: null,
+}
+
+const draft: DraftView = {
+  nextStep: 'Reply is ready',
+  jumpLabel: 'Reply is ready. Show the draft',
+  reason: 'The sheet has the day.',
+  note: 'AI wrote this and it was not sent.',
+  messages: [
+    {
+      receiver: 'Anna Roth',
+      address: 'anna@client-a.example',
+      text: 'Hello Anna,\n\n<img src=x onerror=alert(1)>',
+      copyLabel: 'Copied',
+      copyStatus: 'Copied. Paste it.',
+    },
+  ],
+  sources: [{ title: 'Schedule <b>', day: '2 November 2026', quote: '“3 December”' }],
 }
 
 const row: RowView = {
@@ -33,6 +52,7 @@ const row: RowView = {
   shareOfLongestWait: 0.5,
   isLongWait: false,
   note: 'Check this',
+  draftSign: 'Reply is ready',
   isSelected: true,
 }
 
@@ -45,6 +65,7 @@ const showThread = (change: Partial<ThreadView> = {}, isNaming = false): string 
       onStartNaming={vi.fn()}
       onStopNaming={vi.fn()}
       onMark={vi.fn()}
+      onCopy={vi.fn()}
       onClose={vi.fn()}
     />,
   )
@@ -73,4 +94,23 @@ test('only the selected row opens its thread', () => {
   )
   expect(page.match(/The thread/g)).toHaveLength(1)
   expect(page).toContain('Check this')
+  expect(page).toContain('Reply is ready')
+})
+
+test('draft text can never run as part of the page and keeps its lines', () => {
+  const page = showThread({ draft })
+  expect(page).not.toMatch(/<script|<img|<b>/)
+  expect(page).toContain('Hello Anna,\n\n&lt;img src=x onerror=alert(1)&gt;')
+})
+
+test('a draft shows its receiver, sources, reason and warning before the buttons', () => {
+  const page = showThread({ draft })
+  for (const words of ['Anna Roth', 'anna@client-a.example', 'Schedule', '“3 December”', draft.reason, draft.note])
+    expect(page).toContain(words)
+  expect(page.indexOf(draft.note)).toBeLessThan(page.indexOf('Not a question'))
+  expect(page).toContain('Copied. Paste it.')
+})
+
+test('nothing about a draft appears without one', () => {
+  expect(showThread()).not.toMatch(/draft|AI wrote/i)
 })

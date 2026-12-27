@@ -3,6 +3,8 @@ import { changeMark, readMarks, type Mark, type Marks } from './marks.ts'
 
 export type LastChange = { itemId: string; previousMark: Mark | null }
 
+export type CopyResult = { requestId: string; address: string; outcome: 'copied' | 'failed' }
+
 export type PageState = {
   marks: Marks
   project: string | null
@@ -10,6 +12,7 @@ export type PageState = {
   selectedId: string | null
   isNaming: boolean
   lastChange: LastChange | null
+  copyResult: CopyResult | null
 }
 
 export type SavedChoices = { marks: string | null; project: string | null }
@@ -69,6 +72,7 @@ export const openPage = (list: OpenList, saved: SavedChoices): PageState => {
     selectedId: null,
     isNaming: false,
     lastChange: null,
+    copyResult: null,
   }
 }
 
@@ -76,13 +80,21 @@ export const selectRow = (state: PageState, rowId: string): PageState => ({
   ...state,
   selectedId: rowId === state.selectedId ? null : rowId,
   isNaming: false,
+  copyResult: null,
 })
 
 export const startNaming = (state: PageState): PageState => ({ ...state, isNaming: true })
 
 export const stopNaming = (state: PageState): PageState => ({ ...state, isNaming: false })
 
-export const closeThread = (state: PageState): PageState => ({ ...state, selectedId: null })
+export const closeThread = (state: PageState): PageState => ({
+  ...state,
+  selectedId: null,
+  copyResult: null,
+})
+
+export const rememberCopy = (state: PageState, copyResult: CopyResult): PageState =>
+  state.selectedId === copyResult.requestId ? { ...state, copyResult } : state
 
 export const dismissNotice = (state: PageState): PageState => ({ ...state, lastChange: null })
 
@@ -99,6 +111,7 @@ export const changeQuestion = (list: OpenList, state: PageState, itemId: string,
     selectedId: staysInPlace ? itemId : chooseNext(previousMark?.kind === 'waiting' ? waiting : open, itemId),
     isNaming: false,
     lastChange: { itemId, previousMark },
+    copyResult: null,
   }
 }
 

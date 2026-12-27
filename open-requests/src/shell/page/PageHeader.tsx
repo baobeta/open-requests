@@ -16,6 +16,11 @@ export const PageHeader = ({ view, project, isSaved, onChooseProject }: PageHead
     <p className="origin">
       <strong>Finder: {view.finder.name}.</strong> {view.finder.note} {view.origin}.
     </p>
+    {view.draftsNote && (
+      <p className="origin">
+        <strong>{view.draftsNote.title}.</strong> {view.draftsNote.text}
+      </p>
+    )}
     {!isSaved && (
       <p className="origin">
         <strong>Your choices are not saved.</strong> This browser blocks saving, so they are lost when you close the page.

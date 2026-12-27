@@ -1,10 +1,13 @@
+import { describeNextStep, viewDraft, viewDraftsNote, type DraftsNote, type DraftView } from './draftView.ts'
 import type { FinderDescription } from './finder.ts'
 import { splitAtQuote, type MarkedText } from './highlight.ts'
 import { UNSORTED, type ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
 import { describeMark, type Mark } from './marks.ts'
+import { NO_DRAFTS, type PageDraft, type PageDrafts } from './pageDrafts.ts'
 import type { PageList } from './pageList.ts'
 import { itemsInProject, longestWait, openItems, sortForPage, visibleItems, type PageState } from './pageState.ts'
+import { endWithFullStop, formatDay, formatFullDay, quoted } from './wording.ts'
 
 export type RowView = {
   id: string
@@ -15,6 +18,7 @@ export type RowView = {
   shareOfLongestWait: number
   isLongWait: boolean
   note: string | null
+  draftSign: string | null
   isSelected: boolean
 }
 
@@ -38,6 +42,7 @@ export type ThreadView = {
   waitsOn: string
   canBeCleared: boolean
   emails: EmailView[]
+  draft: DraftView | null
 }
 
 export type PageView = {
@@ -45,6 +50,7 @@ export type PageView = {
   detail: string
   finder: FinderDescription
   origin: string
+  draftsNote: DraftsNote | null
   today: string
   earliestDay: string
   projectChoices: { project: string | null; label: string }[]
@@ -64,19 +70,7 @@ const CHECK_THIS = 'Check this'
 const count = (amount: number, singular: string, plural = `${singular}s`): string =>
   `${amount} ${amount === 1 ? singular : plural}`
 
-const formatDate = (date: string, options: Intl.DateTimeFormatOptions): string =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(new Date(date))
-
-const formatDay = (date: string): string => formatDate(date, { day: 'numeric', month: 'long' })
-
-const formatFullDay = (date: string): string =>
-  `${formatDate(date, { weekday: 'long' })} ${formatDay(date)} ${formatDate(date, { year: 'numeric' })}`
-
 const describeWait = (daysWaiting: number): string => (daysWaiting < 1 ? 'Today' : count(daysWaiting, 'day'))
-
-const quoted = (words: string): string => `“${words}”`
-
-const endWithFullStop = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`)
 
 const describeQuestion = ({ quote, isConfirmed }: ListItem): string => (isConfirmed ? quoted(quote) : quote)
 
@@ -90,7 +84,17 @@ const describeWarning = ({ quote, needsPersonToCheck, isConfirmed }: ListItem): 
   }
 }
 
-const viewRow = (item: ListItem, note: string | null, longestDays: number, selectedId: string | null): RowView => ({
+type FindDraft = (requestId: string) => PageDraft | undefined
+
+type RowSettings = { longestDays: number; selectedId: string | null; findDraft: FindDraft }
+
+const signOf = (draft: PageDraft | undefined): string | null => (draft ? describeNextStep(draft) : null)
+
+const viewRow = (
+  item: ListItem,
+  note: string | null,
+  { longestDays, selectedId, findDraft }: RowSettings,
+): RowView => ({
   id: item.id,
   askedBy: item.askedBy,
   question: describeQuestion(item),
@@ -99,6 +103,7 @@ const viewRow = (item: ListItem, note: string | null, longestDays: number, selec
   shareOfLongestWait: Math.max(0, item.daysWaiting) / Math.max(1, longestDays),
   isLongWait: item.daysWaiting >= LONG_WAIT_DAYS,
   note,
+  draftSign: signOf(findDraft(item.id)),
   isSelected: item.id === selectedId,
 })
 
@@ -128,7 +133,12 @@ const summarizeQuestion = ({ askedBy, daysWaiting, project }: ListItem, mark: Ma
   return `Asked by ${askedBy} ${asked} ${describePlace(project)}${mark ? `. ${describeMark(mark)}` : ''}`
 }
 
-const viewQuestionThread = (thread: Thread, item: ListItem, mark: Mark | undefined): ThreadView => ({
+const viewQuestionThread = (
+  thread: Thread,
+  item: ListItem,
+  mark: Mark | undefined,
+  draft: DraftView | null,
+): ThreadView => ({
   id: item.id,
   subject: viewSubject(thread, item),
   summary: summarizeQuestion(item, mark),
@@ -136,6 +146,7 @@ const viewQuestionThread = (thread: Thread, item: ListItem, mark: Mark | undefin
   waitsOn: mark?.kind === 'waiting' ? mark.on : '',
   canBeCleared: true,
   emails: thread.emails.map((email) => viewEmail(email, item)),
+  draft,
 })
 
 const viewUncheckedThread = (thread: Thread, reason: string): ThreadView => ({
@@ -149,14 +160,22 @@ const viewUncheckedThread = (thread: Thread, reason: string): ThreadView => ({
   waitsOn: '',
   canBeCleared: false,
   emails: thread.emails.map((email) => viewEmail(email, undefined)),
+  draft: null,
 })
 
-const viewThread = ({ items, notChecked, threads }: PageList, { selectedId, marks }: PageState): ThreadView | null => {
+const viewThread = (
+  { items, notChecked, threads }: PageList,
+  { selectedId, marks, copyResult }: PageState,
+  findDraft: FindDraft,
+): ThreadView | null => {
   const item = items.find(({ id }) => id === selectedId)
   const unchecked = notChecked.find(({ threadId }) => threadId === selectedId)
   const thread = threads.find(({ id }) => id === (item?.threadId ?? unchecked?.threadId))
   if (!thread) return null
-  if (item) return viewQuestionThread(thread, item, marks[item.id])
+  if (item) {
+    const draft = findDraft(item.id)
+    return viewQuestionThread(thread, item, marks[item.id], draft ? viewDraft(draft, copyResult) : null)
+  }
   return unchecked ? viewUncheckedThread(thread, unchecked.reason) : null
 }
 
@@ -221,7 +240,14 @@ const viewNotice = (items: ListItem[], { lastChange, marks }: PageState): PageVi
   return { change: mark ? describeMark(mark) : 'Back on the list', question: describeQuestion(item) }
 }
 
-export const viewPage = (list: PageList, state: PageState): PageView => {
+const createFindDraft = (drafts: PageDrafts): FindDraft => {
+  const draftsByRequest = new Map(
+    drafts.outcome === 'read' ? drafts.drafts.map((draft) => [draft.requestId, draft]) : [],
+  )
+  return (requestId) => draftsByRequest.get(requestId)
+}
+
+export const viewPage = (list: PageList, state: PageState, drafts: PageDrafts = NO_DRAFTS): PageView => {
   const { marks, project, projectOrder, selectedId } = state
   const { open, waiting } = visibleItems(list, state)
   const cleared = itemsInProject(sortForPage(list.items, projectOrder), project).filter(
@@ -229,24 +255,25 @@ export const viewPage = (list: PageList, state: PageState): PageView => {
   )
   const openEverywhere = openItems(list.items, marks).length
   const longestDays = longestWait(list.items)
+  const findDraft = createFindDraft(drafts)
+  const rowSettings: RowSettings = { longestDays, selectedId, findDraft }
   return {
     headline: describeHeadline(list, open, project),
     detail: describeDetail(open, waiting.length, cleared.length),
     finder: list.finder,
     origin: `${count(list.threadCount, 'thread')} of ${list.mailboxName}, as of ${formatDay(list.checkedAt)}`,
+    draftsNote: list.items.length > 0 ? viewDraftsNote(drafts) : null,
     today: `Today, ${formatDay(list.checkedAt)}`,
     earliestDay: longestDays < 1 ? '' : `${count(longestDays, 'day')} ago`,
     projectChoices: viewProjectChoices(list.items, marks),
     groups: [...Map.groupBy(open, (item) => item.project)].map(([name, projectItems]) => ({
       project: name,
-      rows: projectItems.map((item) =>
-        viewRow(item, item.needsPersonToCheck ? CHECK_THIS : null, longestDays, selectedId),
-      ),
+      rows: projectItems.map((item) => viewRow(item, item.needsPersonToCheck ? CHECK_THIS : null, rowSettings)),
     })),
     waiting: waiting.map((item) => {
       const mark = marks[item.id]
       const person = mark?.kind === 'waiting' ? mark.on : ''
-      return viewRow(item, `${item.project}, waiting on ${person}`, longestDays, selectedId)
+      return viewRow(item, `${item.project}, waiting on ${person}`, rowSettings)
     }),
     cleared: cleared.flatMap((item) => {
       const mark = marks[item.id]
@@ -260,7 +287,7 @@ export const viewPage = (list: PageList, state: PageState): PageView => {
       reason,
       isSelected: threadId === selectedId,
     })),
-    thread: viewThread(list, state),
+    thread: viewThread(list, state, findDraft),
     notice: viewNotice(list.items, state),
     emptyMessage: open.length === 0 ? describeEmpty(list, openEverywhere) : null,
     canShowAllProjects: open.length === 0 && openEverywhere > 0,

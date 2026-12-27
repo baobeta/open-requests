@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { inventedPeople, makeCase, type Case } from './case.ts'
+import type { PageDrafts } from './pageDrafts.ts'
 import { buildPageList, type PageList } from './pageList.ts'
 import { changeQuestion, chooseProject, openPage, selectRow, type PageState } from './pageState.ts'
 import { viewPage } from './pageView.ts'
@@ -300,5 +301,38 @@ describe('nothing left', () => {
       headline: 'The emails could not be checked',
       emptyMessage: 'Not one thread could be checked, so there may be open questions. The reasons are below.',
     })
+  })
+})
+
+describe('the drafts', () => {
+  const drafts: PageDrafts = {
+    outcome: 'read',
+    drafts: [{ requestId: a, nextStep: 'person', messages: [], sources: [], reason: 'It needs a promise' }],
+  }
+
+  test('a question with a draft gets a sign in the list and shows the draft in its thread', () => {
+    const view = viewPage(list, selectRow(fresh, a), drafts)
+    expect(view.groups[0]?.rows).toMatchObject([{ id: a, draftSign: 'You decide' }, { id: b, draftSign: null }])
+    expect(view.thread?.draft).toMatchObject({ nextStep: 'You decide', reason: 'It needs a promise.' })
+    expect(viewPage(list, selectRow(fresh, b), drafts).thread?.draft).toBeNull()
+  })
+
+  test('a question that waits on someone keeps its draft', () => {
+    const view = viewPage(list, selectRow(waitOnTom(fresh, a), a), drafts)
+    expect(view.waiting).toMatchObject([{ id: a, draftSign: 'You decide' }])
+    expect(view.thread?.draft).not.toBeNull()
+  })
+
+  test('the list is complete when the drafts cannot be read', () => {
+    const view = viewPage(list, fresh, { outcome: 'broken', reason: 'Not a list' })
+    const { draftsNote, ...rest } = view
+    expect(draftsNote?.title).toBe('The drafts could not be read')
+    expect(rest).toEqual({ ...viewPage(list, fresh, { outcome: 'read', drafts: [] }), draftsNote: undefined })
+  })
+
+  test('there is no hint about drafts when there is no question', () => {
+    const empty = listOf([answeredWith(ask('a', 'Solar A', '2026-11-02'), { outcome: 'checked', found: [] })])
+    const view = viewPage(empty, openPage(empty, { marks: null, project: null }), { outcome: 'read', drafts: [] })
+    expect(view.draftsNote).toBeNull()
   })
 })
