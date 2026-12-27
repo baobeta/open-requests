@@ -1,0 +1,47 @@
+import { z } from 'zod'
+import { parseJson } from './json.ts'
+
+export const LONGEST_PERSON_NAME = 80
+
+const markSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('answered') }),
+  z.object({ kind: z.literal('waiting'), on: z.string().trim().min(1).max(LONGEST_PERSON_NAME) }),
+  z.object({ kind: z.literal('not-a-question') }),
+])
+
+const savedEntriesSchema = z.record(z.string(), z.unknown())
+
+export type Mark = z.infer<typeof markSchema>
+
+export type Marks = Record<string, Mark>
+
+export const readMarks = (savedText: string | null): Marks => {
+  const saved = savedEntriesSchema.safeParse(parseJson(savedText ?? ''))
+  return Object.fromEntries(
+    Object.entries(saved.data ?? {}).flatMap(([itemId, value]) => {
+      const mark = markSchema.safeParse(value)
+      return mark.success ? [[itemId, mark.data]] : []
+    }),
+  )
+}
+
+export const writeMarks = (marks: Marks): string => JSON.stringify(marks)
+
+export const changeMark = (marks: Marks, itemId: string, mark: Mark | null): Marks => {
+  const otherMarks = Object.fromEntries(Object.entries(marks).filter(([id]) => id !== itemId))
+  return mark ? { ...otherMarks, [itemId]: mark } : otherMarks
+}
+
+export const describeMark = (mark: Mark): string => {
+  switch (mark.kind) {
+    case 'answered':
+      return 'Answered'
+    case 'waiting':
+      return `Waiting on ${mark.on}`
+    case 'not-a-question':
+      return 'Not a question'
+  }
+}
+
+export const readPersonName = (text: string): string | null =>
+  text.replace(/\s+/g, ' ').trim().slice(0, LONGEST_PERSON_NAME).trim() || null

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { parseJson } from './json.ts'
 import { isOutside, type Thread } from './mail.ts'
 import type { FinderAnswer } from './questions.ts'
 
@@ -53,14 +54,6 @@ export const describeThread = ({ emails }: Thread): string =>
   )
 
 export type ClaudeReply = { stopReason: string | null; text: string | undefined }
-
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
 
 export const readClaudeReply = ({ stopReason, text }: ClaudeReply): FinderAnswer => {
   if (stopReason !== 'end_turn') return { outcome: 'failed', reason: `Claude stopped early: ${stopReason}` }
