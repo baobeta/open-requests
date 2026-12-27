@@ -32,3 +32,10 @@ test('removes addresses, so that numbers in them do not count', () => {
   expect(withoutAddresses('See https://grid.example/2026/7 on page 3')).not.toMatch(/2026|7/)
   expect(withoutAddresses('See https://grid.example/2026/7 on page 3')).toContain('on page 3')
 })
+
+test('reads very long text without delay', () => {
+  const longText = `${'a'.repeat(50_000)} ${'a.'.repeat(50_000)}`
+  const start = performance.now()
+  findUnknownAddresses(longText, [])
+  expect(performance.now() - start).toBeLessThan(1000)
+})

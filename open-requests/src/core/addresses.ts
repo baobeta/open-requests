@@ -1,9 +1,9 @@
 import { withoutHiddenCharacters } from './words.ts'
 
 const ADDRESS_CHARACTER = '[^\\s<>()"\\[\\]]'
-const EMAIL_ADDRESS = "[\\p{L}\\p{N}._%+'-]+@[\\p{L}\\p{N}.-]*[\\p{L}\\p{N}]"
-const ADDRESS_WITH_SCHEME = `[a-z][a-z0-9+.-]*://${ADDRESS_CHARACTER}+`
-const ADDRESS_WITHOUT_SCHEME = `(?:[\\p{L}\\p{N}-]+\\.)+\\p{L}{2,}(?::\\d+)?(?:[/?#]${ADDRESS_CHARACTER}*)?`
+const EMAIL_ADDRESS = "(?<![\\p{L}\\p{N}._%+'-])[\\p{L}\\p{N}._%+'-]+@[\\p{L}\\p{N}.-]*[\\p{L}\\p{N}]"
+const ADDRESS_WITH_SCHEME = `(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*://${ADDRESS_CHARACTER}+`
+const ADDRESS_WITHOUT_SCHEME = `(?<![\\p{L}\\p{N}.-])(?:[\\p{L}\\p{N}-]+\\.)+\\p{L}{2,}(?::\\d+)?(?:[/?#]${ADDRESS_CHARACTER}*)?`
 const ADDRESS = new RegExp(`${EMAIL_ADDRESS}|${ADDRESS_WITH_SCHEME}|${ADDRESS_WITHOUT_SCHEME}`, 'giu')
 
 const PUNCTUATION_AFTER_ADDRESS = /[.,;:!?'*_]+$/
