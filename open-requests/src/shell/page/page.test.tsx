@@ -36,9 +36,17 @@ const row: RowView = {
   isSelected: true,
 }
 
-const showThread = (change: Partial<ThreadView> = {}): string =>
+const showThread = (change: Partial<ThreadView> = {}, isNaming = false): string =>
   renderToStaticMarkup(
-    <Thread thread={{ ...thread, ...change }} isScrollable={false} onMark={vi.fn()} onClose={vi.fn()} />,
+    <Thread
+      thread={{ ...thread, ...change }}
+      isScrollable={false}
+      isNaming={isNaming}
+      onStartNaming={vi.fn()}
+      onStopNaming={vi.fn()}
+      onMark={vi.fn()}
+      onClose={vi.fn()}
+    />,
   )
 
 test('email text can never run as part of the page', () => {
@@ -50,6 +58,13 @@ test('email text can never run as part of the page', () => {
 test('a thread that could not be checked has nothing to clear', () => {
   expect(showThread()).toContain('Not a question')
   expect(showThread({ canBeCleared: false })).not.toContain('Not a question')
+})
+
+test('the form shows the current name, and the actions return when it closes', () => {
+  const form = showThread({ waitsOn: 'Tom Falk' }, true)
+  expect(form).toContain('value="Tom Falk"')
+  expect(form).not.toContain('Put back')
+  expect(showThread({ waitsOn: 'Tom Falk' })).toContain('Put back')
 })
 
 test('only the selected row opens its thread', () => {

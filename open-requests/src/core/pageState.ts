@@ -7,6 +7,7 @@ export type PageState = {
   marks: Marks
   project: string | null
   selectedId: string | null
+  isNaming: boolean
   lastChange: LastChange | null
 }
 
@@ -55,13 +56,19 @@ export const openPage = (list: OpenList, saved: SavedChoices): PageState => ({
   marks: readMarks(saved.marks),
   project: list.items.some(({ project }) => project === saved.project) ? saved.project : null,
   selectedId: null,
+  isNaming: false,
   lastChange: null,
 })
 
 export const selectRow = (state: PageState, rowId: string): PageState => ({
   ...state,
   selectedId: rowId === state.selectedId ? null : rowId,
+  isNaming: false,
 })
+
+export const startNaming = (state: PageState): PageState => ({ ...state, isNaming: true })
+
+export const stopNaming = (state: PageState): PageState => ({ ...state, isNaming: false })
 
 export const closeThread = (state: PageState): PageState => ({ ...state, selectedId: null })
 
@@ -78,6 +85,7 @@ export const changeQuestion = (list: OpenList, state: PageState, itemId: string,
     ...state,
     marks: changeMark(state.marks, itemId, mark),
     selectedId: staysInPlace ? itemId : chooseNext(previousMark?.kind === 'waiting' ? waiting : open, itemId),
+    isNaming: false,
     lastChange: { itemId, previousMark },
   }
 }
@@ -89,6 +97,7 @@ export const undoLastChange = (list: OpenList, state: PageState): PageState => {
     ...state,
     marks: changeMark(state.marks, itemId, previousMark),
     selectedId: itemId,
+    isNaming: false,
     lastChange: null,
   })
 }

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { Mark } from '../../core/marks.ts'
 import type { EmailView, ThreadView } from '../../core/pageView.ts'
 import { WaitingForm } from './WaitingForm.tsx'
@@ -6,6 +5,9 @@ import { WaitingForm } from './WaitingForm.tsx'
 type ThreadProps = {
   thread: ThreadView
   isScrollable: boolean
+  isNaming: boolean
+  onStartNaming: () => void
+  onStopNaming: () => void
   onMark: (mark: Mark | null) => void
   onClose: () => void
 }
@@ -26,15 +28,17 @@ const EmailText = ({ from, address, recipients, sentOn, isOutside, body }: Email
   </article>
 )
 
-const Actions = ({ thread, onMark }: Pick<ThreadProps, 'thread' | 'onMark'>) => {
-  const [isNaming, setIsNaming] = useState(false)
+type ActionsProps = Omit<ThreadProps, 'isScrollable' | 'onClose'>
+
+const Actions = ({ thread, isNaming, onStartNaming, onStopNaming, onMark }: ActionsProps) => {
   const isWaiting = thread.waitsOn !== ''
   if (isNaming)
     return (
       <WaitingForm
+        key={thread.waitsOn}
         person={thread.waitsOn}
         onSave={(on) => onMark({ kind: 'waiting', on })}
-        onCancel={() => setIsNaming(false)}
+        onCancel={onStopNaming}
       />
     )
   return (
@@ -42,7 +46,7 @@ const Actions = ({ thread, onMark }: Pick<ThreadProps, 'thread' | 'onMark'>) => 
       <button type="button" className="main-action" onClick={() => onMark({ kind: 'answered' })}>
         Answered
       </button>
-      <button type="button" onClick={() => setIsNaming(true)}>
+      <button type="button" onClick={onStartNaming}>
         {isWaiting ? 'Change person' : 'Waiting on someone'}
       </button>
       <button type="button" onClick={() => onMark({ kind: 'not-a-question' })}>
@@ -57,7 +61,7 @@ const Actions = ({ thread, onMark }: Pick<ThreadProps, 'thread' | 'onMark'>) => 
   )
 }
 
-export const Thread = ({ thread, isScrollable, onMark, onClose }: ThreadProps) => (
+export const Thread = ({ thread, isScrollable, onClose, ...actions }: ThreadProps) => (
   <section className="thread" aria-label="Email thread">
     <header className="thread-header">
       <h2 tabIndex={-1} data-thread-title>
@@ -78,6 +82,6 @@ export const Thread = ({ thread, isScrollable, onMark, onClose }: ThreadProps) =
         <EmailText key={email.id} {...email} />
       ))}
     </div>
-    {thread.canBeCleared && <Actions thread={thread} onMark={onMark} />}
+    {thread.canBeCleared && <Actions thread={thread} {...actions} />}
   </section>
 )

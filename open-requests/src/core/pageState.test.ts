@@ -10,6 +10,8 @@ import {
   openPage,
   selectRow,
   sortForPage,
+  startNaming,
+  stopNaming,
   undoLastChange,
   type PageState,
 } from './pageState.ts'
@@ -87,6 +89,23 @@ test('clearing a question that waits on someone goes to the next one that waits'
 test('changing the person keeps the question open on the screen', () => {
   const state = selectRow(mark(fresh, 'b1', waiting), 'b1')
   expect(mark(state, 'b1', { kind: 'waiting', on: 'Grid Desk' }).selectedId).toBe('b1')
+})
+
+test('saving a changed name closes the form', () => {
+  const naming = startNaming(selectRow(mark(fresh, 'b1', waiting), 'b1'))
+  expect(naming).toMatchObject({ selectedId: 'b1', isNaming: true })
+  expect(mark(naming, 'b1', { kind: 'waiting', on: 'Lea Winter' })).toMatchObject({ selectedId: 'b1', isNaming: false })
+})
+
+test('undo closes the form, so an old name cannot be saved again', () => {
+  const changed = mark(mark(fresh, 'b1', waiting), 'b1', { kind: 'waiting', on: 'Lea Winter' })
+  expect(undoLastChange(list, startNaming(changed))).toMatchObject({ marks: { b1: waiting }, isNaming: false })
+})
+
+test('cancelling the form or opening another question closes the form', () => {
+  const naming = startNaming(selectRow(fresh, 'b1'))
+  expect(stopNaming(naming)).toEqual(selectRow(fresh, 'b1'))
+  expect(selectRow(naming, 'a1').isNaming).toBe(false)
 })
 
 test('undo brings the question back and opens it', () => {

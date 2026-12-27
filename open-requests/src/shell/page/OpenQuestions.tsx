@@ -9,6 +9,8 @@ import {
   dismissNotice,
   openPage,
   selectRow,
+  startNaming,
+  stopNaming,
   undoLastChange,
 } from '../../core/pageState.ts'
 import { viewPage } from '../../core/pageView.ts'
@@ -54,6 +56,9 @@ export const OpenQuestions = ({ list }: { list: PageList }) => {
       key={thread.id}
       thread={thread}
       isScrollable={isWide}
+      isNaming={state.isNaming}
+      onStartNaming={() => setState(startNaming)}
+      onStopNaming={() => setState(stopNaming)}
       onMark={(change) => mark(thread.id, change)}
       onClose={() => setState(closeThread)}
     />
