@@ -27,14 +27,14 @@ export const itemsInProject = (items: ListItem[], project: string | null): ListI
 
 export const openItems = (items: ListItem[], marks: Marks): ListItem[] => items.filter(({ id }) => !marks[id])
 
-export const waitingItems = (items: ListItem[], marks: Marks): ListItem[] =>
+const waitingItems = (items: ListItem[], marks: Marks): ListItem[] =>
   items
     .filter(({ id }) => marks[id]?.kind === 'waiting')
     .toSorted((first, second) => second.daysWaiting - first.daysWaiting)
 
-const visibleItems = ({ items }: OpenList, { project, marks }: PageState) => {
-  const sorted = itemsInProject(sortForPage(items), project)
-  return { open: openItems(sorted, marks), waiting: waitingItems(sorted, marks) }
+export const visibleItems = ({ items }: OpenList, { project, marks }: PageState) => {
+  const shown = itemsInProject(items, project)
+  return { open: sortForPage(openItems(shown, marks)), waiting: waitingItems(shown, marks) }
 }
 
 const keepVisibleSelection = (list: OpenList, state: PageState): PageState => {

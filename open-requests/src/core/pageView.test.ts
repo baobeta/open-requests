@@ -108,6 +108,19 @@ describe('the rows', () => {
     expect(viewPage(list, answer(fresh, a)).groups[0]?.rows).toMatchObject([{ id: b, shareOfLongestWait: 0.5 }])
   })
 
+  test.each([
+    ['cleared', answer],
+    ['waiting on someone', waitOnTom],
+  ])('a question that is %s no longer keeps its project on top', (_name, change) => {
+    const twoProjects = listOf([
+      checked(ask('a', 'Solar A', '2026-11-02')),
+      checked(ask('b', 'Solar A', '2026-11-11')),
+      checked(ask('c', 'Wind B', '2026-11-05', paul)),
+    ])
+    const { groups } = viewPage(twoProjects, change(openPage(twoProjects, { marks: null, project: null }), a))
+    expect(groups.map(({ project }) => project)).toEqual(['Wind B', 'Solar A'])
+  })
+
   test('a question from today has no line', () => {
     const today = listOf([checked(ask('a', 'Solar A', '2026-11-20'))])
     const view = viewPage(today, openPage(today, { marks: null, project: null }))

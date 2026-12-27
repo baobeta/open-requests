@@ -65,6 +65,15 @@ test('clearing the only question left closes the thread', () => {
   expect(state.selectedId).toBeNull()
 })
 
+test('the next question follows the order on the page after an old question is cleared', () => {
+  const projects = {
+    items: [item('s1', 'Solar A', 20), item('s2', 'Solar A', 7), item('w1', 'Wind B', 10), item('g1', 'Grid C', 5)],
+    notChecked: [],
+  }
+  const oldestCleared = changeQuestion(projects, openPage(projects, { marks: null, project: null }), 's1', answered)
+  expect(changeQuestion(projects, oldestCleared, 'w1', answered).selectedId).toBe('s2')
+})
+
 test('the next question stays inside the chosen project', () => {
   const state = chooseProject(list, fresh, 'Solar A')
   expect(mark(selectRow(state, 'a2'), 'a2').selectedId).toBe('a1')

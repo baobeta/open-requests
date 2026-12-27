@@ -4,7 +4,7 @@ import { UNSORTED, type ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
 import { describeMark, type Mark } from './marks.ts'
 import type { PageList } from './pageList.ts'
-import { itemsInProject, longestWait, openItems, sortForPage, waitingItems, type PageState } from './pageState.ts'
+import { itemsInProject, longestWait, openItems, sortForPage, visibleItems, type PageState } from './pageState.ts'
 
 export type RowView = {
   id: string
@@ -200,10 +200,10 @@ const viewNotice = (items: ListItem[], { lastChange, marks }: PageState): PageVi
 
 export const viewPage = (list: PageList, state: PageState): PageView => {
   const { marks, project, selectedId } = state
-  const items = itemsInProject(sortForPage(list.items), project)
-  const open = openItems(items, marks)
-  const waiting = waitingItems(items, marks)
-  const cleared = items.filter(({ id }) => marks[id] && marks[id].kind !== 'waiting')
+  const { open, waiting } = visibleItems(list, state)
+  const cleared = itemsInProject(sortForPage(list.items), project).filter(
+    ({ id }) => marks[id] && marks[id].kind !== 'waiting',
+  )
   const openEverywhere = openItems(list.items, marks).length
   const longestDays = longestWait(list.items)
   return {
