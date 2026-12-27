@@ -1,18 +1,35 @@
 import { createServer, type Server } from 'node:http'
 import { chooseReply, LOCAL_ADDRESS, SECURITY_HEADERS } from '../core/localServer.ts'
+import { buildPageDrafts, type PageDrafts } from '../core/pageDrafts.ts'
 import type { PageList } from '../core/pageList.ts'
+import type { Contact, ProjectFile } from '../core/projectFiles.ts'
+import type { SavedDrafts } from '../core/savedDrafts.ts'
 
 export type PageFile = { type: string; content: Buffer }
 
-export const createPageServer = (files: Map<string, PageFile>, list: Promise<PageList>): Server =>
+export type PageServerParts = {
+  pageFiles: Map<string, PageFile>
+  list: Promise<PageList>
+  readDrafts: () => Promise<SavedDrafts>
+  projectFiles: ProjectFile[]
+  contacts: Contact[]
+}
+
+export const createPageServer = ({ pageFiles, list, readDrafts, projectFiles, contacts }: PageServerParts): Server =>
   createServer(async ({ method, headers, url }, response) => {
     const send = (status: number, type: string, content: string | Buffer) =>
       response.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': type }).end(content)
+    const sendJson = (value: PageList | PageDrafts) =>
+      send(200, 'application/json; charset=utf-8', JSON.stringify(value))
 
-    const reply = chooseReply({ method, host: headers.host, url }, [...files.keys()])
+    const reply = chooseReply({ method, host: headers.host, url }, [...pageFiles.keys()])
     if (reply.kind === 'refused') return send(reply.status, 'text/plain; charset=utf-8', reply.text)
-    if (reply.kind === 'list') return send(200, 'application/json; charset=utf-8', JSON.stringify(await list))
-    const file = files.get(reply.path)
+    if (reply.kind === 'list') return sendJson(await list)
+    if (reply.kind === 'drafts') {
+      const { items, threads } = await list
+      return sendJson(buildPageDrafts(await readDrafts(), { items, threads, files: projectFiles, contacts }))
+    }
+    const file = pageFiles.get(reply.path)
     if (file) send(200, file.type, file.content)
   })
 

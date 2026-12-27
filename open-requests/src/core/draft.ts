@@ -7,7 +7,7 @@ import { contactsOf, filesOf, type Contact, type ProjectFile } from './projectFi
 import { isQuotedIn } from './quotes.ts'
 import { wordsIn } from './words.ts'
 
-const NEXT_STEPS = ['reply', 'ask', 'person'] as const
+export const NEXT_STEPS = ['reply', 'ask', 'person'] as const
 
 export type NextStep = (typeof NEXT_STEPS)[number]
 

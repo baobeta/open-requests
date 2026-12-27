@@ -2,8 +2,10 @@ import { request, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, expect, test } from 'vitest'
 import { inventedPeople, makeCase } from '../core/case.ts'
-import { LIST_PATH } from '../core/localServer.ts'
+import { DRAFTS_PATH, LIST_PATH } from '../core/localServer.ts'
+import { readPageDrafts } from '../core/pageDrafts.ts'
 import { buildPageList, readPageList } from '../core/pageList.ts'
+import type { SavedDrafts } from '../core/savedDrafts.ts'
 import { createPageServer, startServer } from './pageServer.ts'
 
 const { mia, anna } = inventedPeople
@@ -16,11 +18,24 @@ const list = buildPageList([{ thread, answer: { outcome: 'failed', reason: 'refu
   projects: [],
   now: new Date('2026-11-20T09:00:00Z'),
 })
-const files = new Map([['/index.html', { type: 'text/html; charset=utf-8', content: Buffer.from('<h1>Page</h1>') }]])
+const listWithQuestion = buildPageList(
+  [{ thread, answer: { outcome: 'checked', found: [{ emailId: 'x-1', quote: 'When is the visit?', status: 'open' }] } }],
+  { finder: { kind: 'prepared' }, mailboxName: 'invented emails', projects: [], now: new Date('2026-11-20T09:00:00Z') },
+)
+const [requestId = ''] = listWithQuestion.items.map(({ id }) => id)
+const noDrafts: SavedDrafts = { outcome: 'read', drafts: [] }
+
+const pageFiles = new Map([['/index.html', { type: 'text/html; charset=utf-8', content: Buffer.from('<h1>Page</h1>') }]])
 
 const servers: Server[] = []
-const start = async (port = 0) => {
-  const server = createPageServer(files, Promise.resolve(list))
+const start = async (port = 0, readDrafts = async (): Promise<SavedDrafts> => noDrafts, shownList = list) => {
+  const server = createPageServer({
+    pageFiles,
+    list: Promise.resolve(shownList),
+    readDrafts,
+    projectFiles: [],
+    contacts: [],
+  })
   servers.push(server)
   return { outcome: await startServer(server, port), port: (server.address() as AddressInfo | null)?.port ?? 0 }
 }
@@ -52,9 +67,25 @@ test('serves the page and the list, and allows only its own scripts', async () =
   expect(readPageList(answer.text)).toEqual(list)
 })
 
-test('gives nothing to a web address that only pretends to be this computer', async () => {
+test('shows a new draft without a restart', async () => {
+  let saved = noDrafts
+  const { port } = await start(0, async () => saved, listWithQuestion)
+  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual({ outcome: 'read', drafts: [] })
+  const draft = { requestId, nextStep: 'person' as const, messages: [], sources: [], reason: 'It needs a promise' }
+  saved = { outcome: 'read', drafts: [draft] }
+  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual({ outcome: 'read', drafts: [draft] })
+})
+
+test('still serves the list when the drafts cannot be read', async () => {
+  const broken: SavedDrafts = { outcome: 'broken', reason: 'Not a list' }
+  const { port } = await start(0, async () => broken)
+  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual(broken)
+  expect(readPageList((await visit(port, LIST_PATH)).text)).toEqual(list)
+})
+
+test.each([LIST_PATH, DRAFTS_PATH])('gives nothing at %s to a web address that only pretends to be this computer', async (path) => {
   const { port } = await start()
-  const answer = await visit(port, LIST_PATH, 'attacker.example')
+  const answer = await visit(port, path, 'attacker.example')
   expect(answer.status).toBe(403)
   expect(answer.text).not.toContain('Visit')
 })

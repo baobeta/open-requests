@@ -1,25 +1,27 @@
 import { expect, test } from 'vitest'
-import { chooseReply, contentTypeOf, describeStartFailure, LIST_PATH, readPort } from './localServer.ts'
+import { chooseReply, contentTypeOf, describeStartFailure, DRAFTS_PATH, LIST_PATH, readPort } from './localServer.ts'
 
 const files = ['/index.html', '/assets/page.js']
 const ask = (change: Partial<{ method: string; host: string; url: string }> = {}) =>
   chooseReply({ method: 'GET', host: '127.0.0.1:4310', url: '/', ...change }, files)
 
-test('serves the page, its files and the list', () => {
+test('serves the page, its files, the list and the drafts', () => {
   expect(ask()).toEqual({ kind: 'file', path: '/index.html' })
   expect(ask({ url: '/assets/page.js?version=1' })).toEqual({ kind: 'file', path: '/assets/page.js' })
   expect(ask({ url: LIST_PATH, host: 'localhost:4310' })).toEqual({ kind: 'list' })
+  expect(ask({ url: DRAFTS_PATH })).toEqual({ kind: 'drafts' })
 })
 
 test.each(['firm.example', 'localhost.firm.example:4310', '127.0.0.1.firm.example', '', undefined])(
-  'refuses a request for the host %s, even for the list',
+  'refuses a request for the host %s, even for the list and the drafts',
   (host) => {
-    expect(chooseReply({ method: 'GET', host, url: LIST_PATH }, files)).toMatchObject({ kind: 'refused', status: 403 })
+    for (const url of [LIST_PATH, DRAFTS_PATH])
+      expect(chooseReply({ method: 'GET', host, url }, files)).toMatchObject({ kind: 'refused', status: 403 })
   },
 )
 
-test('refuses to change anything', () => {
-  expect(ask({ method: 'POST', url: LIST_PATH })).toMatchObject({ kind: 'refused', status: 405 })
+test.each([LIST_PATH, DRAFTS_PATH])('refuses to change anything at %s', (url) => {
+  expect(ask({ method: 'POST', url })).toMatchObject({ kind: 'refused', status: 405 })
 })
 
 test.each(['/../.env', '/.env', '/assets/', '/other'])('does not serve %s', (url) => {
