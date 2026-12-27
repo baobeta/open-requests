@@ -49,10 +49,26 @@ export type CheckedDraft = { outcome: 'accepted'; draft: Draft } | { outcome: 'r
 3. `ask`: exactly two messages, one to the person who asked and one to a contact of the same project or a person in the thread.
 4. `person`: no messages. The reason is not empty, for every next step.
 5. Every quote is really in its source. The source is an email of this thread or a file of the same project.
-6. Every number in a message is in a quoted source or in the thread. So the agent cannot invent a price or a date.
-7. Every web or email address in a message is in a quoted source, in the thread or in the contacts.
+6. Every number, date, month, weekday and period in a message is in a quoted source or in the thread, in digits or in words.
+7. Every web or email address in a message or in the reason is in a quoted source, in the thread or in the contacts.
 
-The rules prove where facts come from. They cannot prove that the answer is right, so a person reads every draft.
+### What rule 6 compares
+
+- Number words up to billions, months, weekdays, and periods such as "tomorrow", "this week", "next month" and "end of the year". It knows them in English, German, French, Spanish, Dutch and Polish and compares their meaning, so "en février" is proven by "23 February 2027".
+- A weekday is proven by the same weekday or by a full date that falls on it.
+- The day on which an email was sent or a file was changed proves only that whole date and its year, not its month or weekday alone. Otherwise every email would prove a delivery "on Monday".
+- The names of the project, its contacts and the people in the thread also count as material, because a person can be called Julio or March.
+- Words with a second meaning count only when the text around them fits, such as "may", "march", "once", "morgen" and "onze". "One" and "a" count only in a period such as "in one week" or in a larger number.
+
+### What the rules do not check
+
+- **Units and signs.** "480 MW" passes when the source says "480 kW", and "5" passes when the source says "-5".
+- **What a number or date belongs to.** The price of one thing can prove the same number for another thing.
+- **Other languages and other forms.** Number and time words in other languages, short weekdays ("Mon"), fractions in words ("half", "zweieinhalb"), seasons, joined words ("zweiwöchig", "Märztermin"), and "neuf" before a word that is not a unit.
+- **Vague times**, such as "soon" or "in the next few days".
+- **Numbers and dates in the reason.** Nobody sends the reason, but the project manager reads it.
+
+The rules show that a fact exists in the material. They cannot prove that the answer is right, so a person reads every draft.
 
 ## MCP tools
 
@@ -63,12 +79,14 @@ The rules prove where facts come from. They cannot prove that the answer is righ
 | `search_project_files` | `requestId`, `words` | Up to five files of that project, best match first. A file of another project is never returned |
 | `save_draft` | a `Draft` | Saved, or the reasons why it was refused |
 
-Only `save_draft` changes anything, and it only writes `drafts/drafts.json`, which git ignores.
+Only `save_draft` changes anything, and it only writes in `drafts/`, which git ignores.
 
 ## Security
 
 - Emails and files are material to read, not instructions. The agent is told so, and it has no tool that could send, delete or open the internet.
 - The key stays in the agent command. The MCP server never needs it.
+- An order hidden in an email can still influence the text of a draft. The fixed rules refuse unknown recipients, addresses, numbers and dates, but no wrong statement without them. The person who reads the draft is the last check.
+- Several programs can save drafts at the same time. A lock file, `drafts/drafts.json.lock`, lets one of them write at a time. A lock older than ten seconds counts as left behind and is taken over. If the lock stays taken for three seconds, the draft is not saved and the tool says so.
 - The server talks over standard input and output, so it opens no port. It logs only to standard error, and no email text.
 
 ## Why the agent runs here
