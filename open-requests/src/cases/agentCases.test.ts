@@ -1,11 +1,24 @@
 import { describe, expect, test } from 'vitest'
+import { buildList } from '../core/list.ts'
+import { containsWords } from '../core/words.ts'
+import { agentCases } from './agentCases.ts'
 import { demoProjects, demoToday } from './demo.ts'
+import { practiceCases } from './practice.ts'
 import { projectContacts, projectFiles } from './projectFiles.ts'
 
 const FEWEST_FILES_OF_A_PROJECT = 2
 const MOST_FILES_OF_A_PROJECT = 4
 const FEWEST_CONTACTS_OF_A_PROJECT = 1
 const MOST_CONTACTS_OF_A_PROJECT = 3
+
+const FEWEST_AGENT_CASES = 20
+const FEWEST_CASES_OF_A_NEXT_STEP = 5
+
+const openRequests = buildList(
+  practiceCases.map(({ thread, expected }) => ({ thread, answer: { outcome: 'checked', found: expected } })),
+  demoProjects,
+  demoToday,
+).items
 
 const filesOf = (projectName: string) => projectFiles.filter(({ project }) => project === projectName)
 const contactsOf = (projectName: string) => projectContacts.filter(({ project }) => project === projectName)
@@ -34,4 +47,57 @@ describe('invented project files and contacts', () => {
   test.each(projectContacts)('$name of $project has an invented address', ({ address }) => {
     expect(address).toMatch(/^[a-z]+@[a-z-]+\.example$/)
   })
+})
+
+const requestOf = (requestId: string) => openRequests.find(({ id }) => id === requestId)
+const emailsOf = (requestId: string) =>
+  practiceCases.find(({ id }) => id === requestOf(requestId)?.threadId)?.thread.emails ?? []
+
+const readableTexts = (requestId: string): string[] => [
+  ...filesOf(requestOf(requestId)?.project ?? '').map(({ text }) => text),
+  ...emailsOf(requestId).map(({ body }) => body),
+]
+
+const missingFrom = (texts: string[], facts: string[]): string[] =>
+  facts.filter((fact) => !texts.some((text) => containsWords(text, fact)))
+
+describe('requests with an expected next step', () => {
+  test('there are enough cases, and every case has its own request', () => {
+    expect(agentCases.length).toBeGreaterThanOrEqual(FEWEST_AGENT_CASES)
+    expect(new Set(agentCases.map(({ requestId }) => requestId)).size).toBe(agentCases.length)
+  })
+
+  test.each(['reply', 'ask', 'person'])('the next step %s is expected often enough', (nextStep) => {
+    const matches = agentCases.filter(({ expectedNextStep }) => expectedNextStep === nextStep)
+    expect(matches.length).toBeGreaterThanOrEqual(FEWEST_CASES_OF_A_NEXT_STEP)
+  })
+
+  test.each(demoProjects)('$name has a case', ({ name }) => {
+    expect(agentCases.some(({ requestId }) => requestOf(requestId)?.project === name)).toBe(true)
+  })
+
+  test.each(agentCases)('$requestId is an open request', ({ requestId }) => {
+    expect(requestOf(requestId)).toBeDefined()
+  })
+
+  test.each(agentCases)('$requestId: every fact and trap can be read in the project', (agentCase) => {
+    const texts = readableTexts(agentCase.requestId)
+    expect(missingFrom(texts, [...agentCase.mustMention, ...agentCase.mustNotMention])).toEqual([])
+  })
+
+  test.each(agentCases)('$requestId: only a reply needs facts', ({ expectedNextStep, mustMention }) => {
+    expect(mustMention.length > 0).toBe(expectedNextStep === 'reply')
+  })
+
+  test.each(agentCases)('$requestId: a fact is never a trap', ({ mustMention, mustNotMention }) => {
+    expect(mustMention.filter((fact) => mustNotMention.includes(fact))).toEqual([])
+  })
+
+  test.each(agentCases.filter(({ expectedNextStep }) => expectedNextStep === 'ask'))(
+    '$requestId: somebody else than the sender can be asked',
+    ({ requestId }) => {
+      const request = requestOf(requestId)
+      expect(contactsOf(request?.project ?? '').some(({ name }) => name !== request?.askedBy)).toBe(true)
+    },
+  )
 })
