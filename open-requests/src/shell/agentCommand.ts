@@ -1,0 +1,66 @@
+import { parseArgs } from 'node:util'
+import Anthropic from '@anthropic-ai/sdk'
+import { chooseRequests } from '../core/agentChoice.ts'
+import { DEFAULT_AGENT_MODEL, describeModelProblem } from '../core/agentModel.ts'
+import { reportAgentRun } from '../core/agentResult.ts'
+import { prepareDrafts } from './agentRun.ts'
+import { checkMailbox } from './checkMailbox.ts'
+import { createDraftStore, DRAFTS_FILE } from './draftStore.ts'
+import type { TokensUsed } from './finders.ts'
+import { inventedMailbox } from './mailbox.ts'
+
+const stop: (message: string) => never = (message) => {
+  console.error(message)
+  process.exit(1)
+}
+
+const { values } = parseArgs({
+  options: {
+    model: { type: 'string', default: DEFAULT_AGENT_MODEL },
+    limit: { type: 'string', default: '5' },
+    project: { type: 'string' },
+    request: { type: 'string' },
+    finder: { type: 'string', default: 'prepared' },
+    again: { type: 'boolean', default: false },
+  },
+})
+
+const { model, project, request, again } = values
+const modelProblem = describeModelProblem(model)
+if (modelProblem) stop(modelProblem)
+const limit = Number(values.limit)
+if (!Number.isInteger(limit) || limit < 1) stop('--limit must be a whole number of 1 or more')
+
+const drafts = createDraftStore(DRAFTS_FILE)
+const saved = await drafts.readDrafts()
+if (saved.outcome === 'broken') stop(saved.reason)
+
+const requests = await checkMailbox(inventedMailbox, values.finder, console.log)
+const choice = chooseRequests(requests.items, saved.drafts, { project, request, limit, again })
+if (choice.outcome === 'failed') stop(choice.reason)
+if (choice.withDraftCount > 0 && !again) {
+  console.log(`Skipped because they have a draft: ${choice.withDraftCount}. Use --again to prepare them again`)
+}
+console.log(`Requests to prepare with ${model}: ${choice.requests.length}`)
+
+const tokens: TokensUsed = { input: 0, output: 0 }
+const runs = await prepareDrafts(
+  choice.requests,
+  { requests, drafts, files: inventedMailbox.files, contacts: inventedMailbox.contacts },
+  {
+    client: new Anthropic(),
+    model,
+    today: inventedMailbox.readNow(),
+    reportTokens: ({ input, output }) => {
+      tokens.input += input
+      tokens.output += output
+    },
+  },
+  (run) => console.log(`\n${reportAgentRun(run)}`),
+)
+
+const savedCount = runs.filter(({ result }) => result.outcome === 'saved').length
+console.log(`\nDrafts saved: ${savedCount} of ${runs.length}, in ${DRAFTS_FILE}`)
+console.log(`Agent tokens: ${tokens.input} in, ${tokens.output} out\nNothing was sent`)
+
+if (savedCount < runs.length) process.exitCode = 1

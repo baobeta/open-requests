@@ -1,0 +1,26 @@
+import { spawnSync } from 'node:child_process'
+import { expect, test } from 'vitest'
+
+const NOBODY_LISTENS_HERE = 'http://127.0.0.1:9'
+
+const runCommand = (file: string, options: string[]) => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [`src/shell/${file}`, ...options], {
+    encoding: 'utf8',
+    env: { ...process.env, ANTHROPIC_API_KEY: 'invented-key', ANTHROPIC_BASE_URL: NOBODY_LISTENS_HERE },
+  })
+  return { status, output: `${stdout}${stderr}` }
+}
+
+test.each([
+  ['agentCommand.ts', ['--model', 'haiku'], 'Unknown model: haiku'],
+  ['agentCommand.ts', ['--limit', '0'], '--limit must be a whole number'],
+  ['agentCommand.ts', ['--project', 'Solar X'], 'no open requests in "Solar X"'],
+  ['agentCommand.ts', ['--request', 'x-1'], 'no open request "x-1"'],
+  ['agentScoreCommand.ts', ['--model', 'haiku'], 'Unknown model: haiku'],
+  ['agentScoreCommand.ts', ['--runs', 'many'], '--runs must be a whole number'],
+])('%s stops before it asks Claude: %s', (file, options, message) => {
+  const { status, output } = runCommand(file, options)
+  expect(status).toBe(1)
+  expect(output).toContain(message)
+  expect(output).not.toContain('ECONNREFUSED')
+})

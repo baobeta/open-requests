@@ -11,7 +11,9 @@
     "cases": "node src/shell/casesCommand.ts",
     "score": "node --env-file-if-exists=../.env src/shell/scoreCommand.ts",
     "list": "node --env-file-if-exists=../.env src/shell/listCommand.ts",
-    "mcp": "node src/shell/mcpCommand.ts"
+    "mcp": "node src/shell/mcpCommand.ts",
+    "agent": "node --env-file-if-exists=../.env src/shell/agentCommand.ts",
+    "agent-score": "node --env-file-if-exists=../.env src/shell/agentScoreCommand.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
