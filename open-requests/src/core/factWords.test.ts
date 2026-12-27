@@ -207,6 +207,11 @@ describe('the day of an email or a file', () => {
     expect(unknownOnThatDay('We deliver on Monday or in November')).toEqual(['Monday', 'November'])
   })
 
+  test('does not prove a delivery on that day of any month', () => {
+    expect(unknownOnThatDay('We deliver on the 2nd')).toEqual(['2nd'])
+    expect(unknownOnThatDay('Wir liefern am zweiten')).toEqual(['zweiten'])
+  })
+
   test.each([
     ['Mia is back on Monday, 23 November', 'out of the office until 23 November'],
     ['Mia is back on Monday, 23 November 2026', 'out of the office until 23 November'],

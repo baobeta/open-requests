@@ -28,7 +28,6 @@ const whenYearIsKnown = (year: number | null, proofs: (year: number) => string[]
 
 export const proofsOfDay = (date: CalendarDate): string[] => [
   dateProof(date, null),
-  dayOfMonthProof(date.day),
   ...whenYearIsKnown(date.year, (year) => [
     dateProof(date, year),
     valueProof(year),
@@ -62,6 +61,7 @@ const proofsOfMeaning = (meaning: Meaning): string[] => {
       const { day, month, year } = meaning
       return [
         ...proofsOfDay(meaning),
+        dayOfMonthProof(day),
         ...proofsOfMonth(month, year),
         ...whenYearIsKnown(year, (knownYear) => [weekdayProof(weekdayOfDate(knownYear, month, day))]),
       ]
