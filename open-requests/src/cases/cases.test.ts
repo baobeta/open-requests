@@ -3,10 +3,12 @@ import { KINDS, type Case, type Kind } from '../core/case.ts'
 import { isOutside } from '../core/mail.ts'
 import { buildList, UNSORTED } from '../core/list.ts'
 import { checkQuestions } from '../core/questions.ts'
+import { containsWords, wordsIn } from '../core/words.ts'
 import { blindCases } from './blind.ts'
 import { demoProjects, demoToday } from './demo.ts'
 import { earlierHiddenCases } from './earlierHidden.ts'
 import { practiceCases } from './practice.ts'
+import { repeatedMailCases } from './repeatedMail.ts'
 
 const MINIMUM_OPEN_QUESTIONS = 60
 const MINIMUM_THREADS_WITH_NOTHING_OPEN = 15
@@ -18,17 +20,33 @@ const sets = [
   { name: 'blind', cases: blindCases },
 ]
 
+const setsWithRepeatedMail = [...sets, { name: 'repeated mail', cases: repeatedMailCases }]
+
 const countOpen = ({ expected }: Pick<Case, 'expected'>): number => expected.filter(({ status }) => status === 'open').length
+
+const FEWEST_WORDS_IN_A_REPEATED_LINE = 4
+
+const sharesALine = (older: string, newer: string): boolean =>
+  older
+    .split(/[\n.?!]/)
+    .some((line) => wordsIn(line).length >= FEWEST_WORDS_IN_A_REPEATED_LINE && containsWords(newer, line))
 
 const ignoringSpacesAndCapitals = (text: string): string => text.replace(/\s+/g, ' ').trim().toLowerCase()
 
-describe.each(sets)('$name set', ({ cases }) => {
+test.each(sets)('$name set: every kind of email is covered', ({ cases }) => {
+  expect(new Set(cases.map(({ kind }) => kind))).toEqual(new Set(Object.keys(KINDS)))
+})
+
+test.each(repeatedMailCases)('$id: a later email repeats older mail', ({ thread: { emails } }) => {
+  const isRepeated = emails.some(({ body }, index) =>
+    emails.slice(0, index).some((older) => sharesALine(older.body, body)),
+  )
+  expect(isRepeated).toBe(true)
+})
+
+describe.each(setsWithRepeatedMail)('$name set', ({ cases }) => {
   test('every case has its own id', () => {
     expect(new Set(cases.map(({ id }) => id)).size).toBe(cases.length)
-  })
-
-  test('every kind of email is covered', () => {
-    expect(new Set(cases.map(({ kind }) => kind))).toEqual(new Set(Object.keys(KINDS)))
   })
 
   test.each(cases)('$id: every expected quote is really in an email from outside', ({ thread, expected }) => {
