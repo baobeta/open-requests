@@ -1,1 +1,8 @@
 .omc/
+
+# Installed packages and built pages
+node_modules/
+dist/
+
+# Filled-in mailbox checks hold client information and must never be committed
+*.mailbox-check.json
