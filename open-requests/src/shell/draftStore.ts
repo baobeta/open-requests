@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Draft } from '../core/draft.ts'
 import {
   readSavedDrafts,
@@ -9,6 +10,8 @@ import {
   type SavedDraft,
   type SavedDrafts,
 } from '../core/savedDrafts.ts'
+
+export const DRAFTS_FILE = fileURLToPath(new URL('../../drafts/drafts.json', import.meta.url))
 
 export type DraftStore = {
   readDrafts: () => Promise<SavedDrafts>

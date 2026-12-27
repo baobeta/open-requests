@@ -1,12 +1,9 @@
-import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { checkMailbox } from './checkMailbox.ts'
-import { createDraftStore } from './draftStore.ts'
+import { createDraftStore, DRAFTS_FILE } from './draftStore.ts'
 import { inventedMailbox } from './mailbox.ts'
 import { createRequestServer } from './mcpServer.ts'
-
-const DRAFTS_FILE = fileURLToPath(new URL('../../drafts/drafts.json', import.meta.url))
 
 const log = (message: string): void => console.error(message)
 
