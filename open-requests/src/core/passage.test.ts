@@ -30,6 +30,28 @@ test('a long line that breaks before a capital letter still belongs to the next 
   expect(findPassages(email, 'Ms Holm owns it')[0]?.after).toBe('.')
 })
 
+test.each([
+  ['a short line before a capital letter', 'We do not know yet if\nSolar D is free of mortgages.', 'Solar D is free of mortgages', 'We do not know yet if\n'],
+  ['a line that ends with a date', 'Es kommt sicher nicht am\n12. November bei Ihnen an.', '12. November', 'Es kommt sicher nicht am\n'],
+  ['a heading above a normal line', 'No longer valid:\nSubstation on plot 52.', 'Substation on plot 52', 'No longer valid:\n'],
+  ['a heading above a list', 'No longer valid:\n- substation on plot 52', 'substation on plot 52', 'No longer valid:\n- '],
+  ['a heading and an empty line above a list', 'No longer valid:\n\n1. Substation on plot 52', 'Substation on plot 52', 'No longer valid:\n\n1. '],
+  ['a line without a colon above a list', 'These plans are no longer valid\n* Substation on plot 52', 'Substation on plot 52', 'These plans are no longer valid\n* '],
+])('shows the words in front of the quote after %s', (_name, text, quote, before) => {
+  expect(findPassages(text, quote)).toMatchObject([{ before }])
+})
+
+test('a later point of a list is shown with its heading and without the other points', () => {
+  const text = 'Hello Mia,\n\nNo longer valid:\n- fence on plot 9\n- substation on\n  plot 52\n- gate on plot 3\n\nBest regards'
+  expect(findPassages(text, 'substation')).toEqual([
+    { before: 'No longer valid:\n…\n- ', question: 'substation', after: ' on\n  plot 52' },
+  ])
+})
+
+test('a list below a complete sentence is shown without that sentence', () => {
+  expect(findPassages('The visit was good.\n- Substation on plot 47', 'plot 47')).toMatchObject([{ before: '- Substation on ' }])
+})
+
 test('a quote over two lines shows both', () => {
   expect(findPassages(LAND, 'signed. Mortgages: we')).toMatchObject([
     { before: 'Land lease: ', question: 'signed.\nMortgages: we', after: expect.stringContaining('do not know') },
@@ -68,8 +90,11 @@ test.each(['Something nobody wrote', '', ' ', '[a-z]+'])('finds nothing for "%s"
   expect(findPassages(LAND, quote)).toEqual([])
 })
 
-test('reads a very long text without delay', () => {
+test.each([
+  ['lines', 'The fence costs 1.234 euros and\n'.repeat(5_000)],
+  ['points of a list', `Prices:\n${'- The fence costs 1.234 euros\n'.repeat(5_000)}`],
+])('reads a very long text with many %s without delay', (_name, text) => {
   const start = performance.now()
-  expect(findPassages('The fence costs 1.234 euros and\n'.repeat(5_000), 'fence costs').length).toBeGreaterThan(0)
+  expect(findPassages(text, 'fence costs').length).toBeGreaterThan(0)
   expect(performance.now() - start).toBeLessThan(1000)
 })

@@ -1,16 +1,23 @@
 import type { MarkedText } from './highlight.ts'
 import { ignoringSpacesAndCapitals } from './questions.ts'
 import { withPlainQuotationMarks } from './quotes.ts'
+import { ANY_MONTH } from './timeWords.ts'
 
 type Place = { start: number; end: number }
 
+type Paragraph = Place & { introduction: Place | null }
+
 type ComparableText = { text: string; places: Place[] }
 
-const SHORTEST_WRAPPED_LINE = 60
 const LETTER_WITH_ACCENTS = /\P{M}\p{M}*|\p{M}+/gu
 const LINE = /[^\n]+/g
-const SENTENCE_END = /[.!?:;][^\p{L}\p{N}]*$/u
-const STARTS_SMALL = /^[^\p{L}\p{N}]*\p{Ll}/u
+const SENTENCE_END = /[.!?;][^\p{L}\p{N}]*$/u
+const HEADING_END = /:[^\p{L}\p{N}]*$/u
+const LIST_MARK = new RegExp(
+  `^[\\s>]*(?:[-–—*+•‣◦·]|\\(?\\d{1,2}\\)|\\(?\\p{L}\\)|\\d{1,2}\\.(?!\\s*(?:${ANY_MONTH})(?!\\p{L})))\\s`,
+  'iu',
+)
+const LEFT_OUT = '\n…\n'
 const NOT_INSIDE_WORD_BEFORE = '(?<![\\p{L}\\p{N}]|\\d[.,])'
 const NOT_INSIDE_WORD_AFTER = '(?![\\p{L}\\p{N}]|[.,]\\d)'
 
@@ -52,7 +59,7 @@ const findQuotes = (written: string, quote: string): Place[] => {
 }
 
 const goesOnInNextLine = (line: string, nextLine: string): boolean =>
-  !SENTENCE_END.test(line) && (STARTS_SMALL.test(nextLine) || line.length >= SHORTEST_WRAPPED_LINE)
+  !SENTENCE_END.test(line) && !LIST_MARK.test(nextLine)
 
 const findParagraphs = (written: string): Place[] => {
   const lines = [...written.matchAll(LINE)]
@@ -69,16 +76,46 @@ const findParagraphs = (written: string): Place[] => {
   return starts.map((start, position) => ({ start, end: ends[position] ?? written.length }))
 }
 
+const laterOf = (first: Place | null, second: Place | null): Place | null =>
+  first && second ? (first.start > second.start ? first : second) : (first ?? second)
+
+const addIntroductions = (written: string, paragraphs: Place[]): Paragraph[] => {
+  let heading: Place | null = null
+  let unfinishedText: Place | null = null
+  return paragraphs.map((paragraph) => {
+    const text = written.slice(paragraph.start, paragraph.end)
+    const isListItem = LIST_MARK.test(text)
+    const introduction = isListItem ? laterOf(heading, unfinishedText) : null
+    if (HEADING_END.test(text)) heading = paragraph
+    if (!isListItem) unfinishedText = SENTENCE_END.test(text) ? null : paragraph
+    return { ...paragraph, introduction }
+  })
+}
+
+const writeBefore = (written: string, introduction: Place | null, from: number, start: number): string => {
+  if (introduction === null) return written.slice(from, start)
+  const isDirectlyAbove = written.slice(introduction.end, from).trim() === ''
+  return isDirectlyAbove
+    ? written.slice(introduction.start, start)
+    : written.slice(introduction.start, introduction.end) + LEFT_OUT + written.slice(from, start)
+}
+
 export const findPassages = (written: string, quote: string): MarkedText[] => {
-  const paragraphs = findParagraphs(written)
+  const paragraphs = addIntroductions(written, findParagraphs(written))
   const passages = findQuotes(written, quote).map((place) => {
     const touched = paragraphs.filter(({ start, end }) => start < place.end && end > place.start)
-    return { ...place, from: touched[0]?.start ?? place.start, to: touched.at(-1)?.end ?? place.end }
+    const [first] = touched
+    return {
+      ...place,
+      from: first?.start ?? place.start,
+      to: touched.at(-1)?.end ?? place.end,
+      introduction: first?.introduction ?? null,
+    }
   })
   return passages
     .filter(({ from }, index) => from !== passages[index - 1]?.from)
-    .map(({ start, end, from, to }) => ({
-      before: written.slice(from, start),
+    .map(({ start, end, from, to, introduction }) => ({
+      before: writeBefore(written, introduction, from, start),
       question: written.slice(start, end),
       after: written.slice(end, to),
     }))

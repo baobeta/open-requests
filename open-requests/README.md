@@ -52,7 +52,7 @@ Run them inside `open-requests/`.
 3. Select a question to read its whole thread, with the question highlighted.
 4. Choose **Answered**, **Waiting on someone** or **Not a question**. The next question opens by itself. **Undo** takes back the last step, and **Put back** under "Cleared" returns any older one.
 
-If a question has a draft, the list says so under the question, for example "Reply is ready". The draft is below the emails. Its sources show the whole line around each quote, with the quoted words highlighted, so you can see if the line says something else. **Copy** puts one message on your clipboard. It sends nothing, and the question stays on the list until you clear it.
+If a question has a draft, the list says so under the question, for example "Reply is ready". The draft is below the emails. Its sources show the whole line around each quote, and the heading of the list if the quote is in one. The quoted words are highlighted, so you can see if the line says something else. **Copy** puts one message on your clipboard. It sends nothing, and the question stays on the list until you clear it.
 
 "Check this" means that a person must decide: it is unclear if the question was answered, or the quoted words are not in the email. Threads that failed are listed under "Could not be checked".
 
@@ -135,7 +135,7 @@ The agent command gives Claude only these tools. Claude Code and Claude Desktop 
 
 The drafts are in `drafts/drafts.json`, which Git ignores. A new draft replaces the old one for the same question. Delete the file to remove all drafts, or if the page says that the drafts could not be read. Two programs may save at the same time, for example the agent and Claude Code: one waits for the other, and no draft is lost.
 
-If the page says that saved drafts are not shown, they belong to questions that its finder does not list. Start the page and the agent with the same `--finder`.
+If the page says that some saved drafts are not shown, they belong to questions that its finder does not list. Start the page and the agent with the same `--finder`.
 
 ## Connect a real mailbox later
 
