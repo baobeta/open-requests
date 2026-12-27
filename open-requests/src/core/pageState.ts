@@ -58,7 +58,10 @@ export const openPage = (list: OpenList, saved: SavedChoices): PageState => ({
   lastChange: null,
 })
 
-export const selectRow = (state: PageState, selectedId: string): PageState => ({ ...state, selectedId })
+export const selectRow = (state: PageState, rowId: string): PageState => ({
+  ...state,
+  selectedId: rowId === state.selectedId ? null : rowId,
+})
 
 export const closeThread = (state: PageState): PageState => ({ ...state, selectedId: null })
 

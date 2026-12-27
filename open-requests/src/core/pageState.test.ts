@@ -110,6 +110,10 @@ test('a thread that could not be checked stays open in every project', () => {
   expect(chooseProject(list, selectRow(fresh, 'thread-x'), 'Solar A').selectedId).toBe('thread-x')
 })
 
+test('selecting the open question again closes it', () => {
+  expect(selectRow(selectRow(fresh, 'b1'), 'b1').selectedId).toBeNull()
+})
+
 test('closing the thread or the notice keeps the marks', () => {
   const state = mark(selectRow(fresh, 'b1'), 'b1')
   expect(closeThread(state)).toEqual({ ...state, selectedId: null })

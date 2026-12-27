@@ -1,6 +1,6 @@
 import type { FinderDescription } from './finder.ts'
 import { splitAtQuote, type MarkedText } from './highlight.ts'
-import type { ListItem } from './list.ts'
+import { UNSORTED, type ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
 import { describeMark, type Mark } from './marks.ts'
 import type { PageList } from './pageList.ts'
@@ -102,9 +102,11 @@ const viewEmail = (email: Email, item: ListItem | undefined): EmailView => ({
   body: splitAtQuote(email.body, item?.emailId === email.id ? item.quote : ''),
 })
 
+const describePlace = (project: string): string => (project === UNSORTED ? 'in unsorted emails' : `in ${project}`)
+
 const describeQuestion = ({ askedBy, daysWaiting, project }: ListItem, mark: Mark | undefined): string => {
   const asked = daysWaiting < 1 ? 'today' : `${count(daysWaiting, 'day')} ago`
-  return `Asked by ${askedBy} ${asked} in ${project}${mark ? `. ${describeMark(mark)}` : ''}`
+  return `Asked by ${askedBy} ${asked} ${describePlace(project)}${mark ? `. ${describeMark(mark)}` : ''}`
 }
 
 const viewQuestionThread = (thread: Thread, item: ListItem, mark: Mark | undefined): ThreadView => ({
@@ -158,7 +160,7 @@ const hasCheckedNothing = ({ notChecked, threadCount }: PageList): boolean =>
   threadCount > 0 && notChecked.length === threadCount
 
 const describeHeadline = (list: PageList, open: ListItem[], project: string | null): string => {
-  const place = project === null ? '' : ` in ${project}`
+  const place = project === null ? '' : ` ${describePlace(project)}`
   const people = countPeople(open, list.threads)
   if (people > 0) return `${count(people, 'person is', 'people are')} waiting for your answer${place}`
   return hasCheckedNothing(list) ? 'The emails could not be checked' : `Nothing is left to answer${place}`
@@ -181,6 +183,7 @@ const viewProjectChoices = (items: ListItem[], marks: PageState['marks']): PageV
   const projects = [...new Set(items.map(({ project }) => project))].toSorted((first, second) =>
     first.localeCompare(second, 'en'),
   )
+  if (projects.length < 2) return []
   const countOpen = (project: string | null): number => openItems(itemsInProject(items, project), marks).length
   return [
     { project: null, label: `All projects (${countOpen(null)})` },

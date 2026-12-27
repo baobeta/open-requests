@@ -70,12 +70,25 @@ describe('the first look', () => {
     ])
   })
 
+  test('offers no choice when there is only one project', () => {
+    const single = listOf([checked(ask('a', 'Solar A', '2026-11-02'))])
+    expect(viewPage(single, openPage(single, { marks: null, project: null })).projectChoices).toEqual([])
+  })
+
   test('uses the singular for one person and one day', () => {
     expect(viewPage(list, chooseProject(list, fresh, 'Wind B'))).toMatchObject({
       headline: '1 person is waiting for your answer in Wind B',
       detail: '1 question, waiting for 1 day',
     })
   })
+})
+
+test('says when the project of a question is not known', () => {
+  const unsorted = listOf([checked(ask('a', 'Lease', '2026-11-02'))])
+  const [id = ''] = unsorted.items.map((item) => item.id)
+  const view = viewPage(unsorted, selectRow(openPage(unsorted, { marks: null, project: 'Unsorted' }), id))
+  expect(view.headline).toBe('1 person is waiting for your answer in unsorted emails')
+  expect(view.thread?.summary).toBe('Asked by Anna Roth 18 days ago in unsorted emails')
 })
 
 describe('the rows', () => {

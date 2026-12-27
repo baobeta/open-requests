@@ -14,22 +14,24 @@ export const PageHeader = ({ view, project, isSaved, onChooseProject }: PageHead
     </h1>
     {view.detail && <p className="detail">{view.detail}</p>}
     <p className="origin">
-      <strong>Found by {view.finder.name}.</strong> {view.finder.note} {view.origin}.
+      <strong>Finder: {view.finder.name}.</strong> {view.finder.note} {view.origin}.
     </p>
     {!isSaved && (
       <p className="origin">
         <strong>Your choices are not saved.</strong> This browser blocks saving, so they are lost when you close the page.
       </p>
     )}
-    <label className="project-choice">
-      Project
-      <select name="project" value={project ?? ''} onChange={({ target }) => onChooseProject(target.value || null)}>
-        {view.projectChoices.map((choice) => (
-          <option key={choice.label} value={choice.project ?? ''}>
-            {choice.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    {view.projectChoices.length > 0 && (
+      <label className="project-choice">
+        Project
+        <select name="project" value={project ?? ''} onChange={({ target }) => onChooseProject(target.value || null)}>
+          {view.projectChoices.map((choice) => (
+            <option key={choice.label} value={choice.project ?? ''}>
+              {choice.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    )}
   </header>
 )

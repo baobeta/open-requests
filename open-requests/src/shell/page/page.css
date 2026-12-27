@@ -146,6 +146,7 @@ kbd {
 
 .page-header {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   padding-right: 1rem;
 }
@@ -207,11 +208,12 @@ kbd {
   font-weight: 600;
 }
 
-.list section h2 {
+.list > section > h2,
+.timeline > section > h2 {
   padding-block: 1.75rem 0.375rem;
 }
 
-.timeline section:first-of-type h2 {
+.timeline > section:first-of-type > h2 {
   padding-top: 0.75rem;
 }
 
@@ -305,15 +307,19 @@ button.row:hover,
   cursor: pointer;
 }
 
-.cleared .quiet-action {
-  grid-area: wait;
-  align-self: start;
-}
-
 @container (min-width: 44rem) {
-  .row {
+  button.row:not(.row-unchecked) {
     grid-template: 'person question wait' auto / 11rem 1fr auto;
   }
+}
+
+.cleared .row {
+  grid-template: 'person action' auto 'question action' auto / 1fr auto;
+}
+
+.cleared .quiet-action {
+  grid-area: action;
+  align-self: center;
 }
 
 .thread {
@@ -400,15 +406,13 @@ button.row:hover,
 }
 
 mark {
-  padding: 0.125em 0.2em;
-  margin-inline: -0.2em;
+  padding: 0.125em 0.1em;
   border-radius: 0.2em;
   color: inherit;
   background: linear-gradient(var(--highlighter), var(--highlighter)) no-repeat 0 0 / 100% 100%;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   scroll-margin-block: 6rem;
-  animation: draw-highlighter 350ms ease-out;
 }
 
 @keyframes draw-highlighter {
@@ -502,9 +506,8 @@ mark {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none;
-    transition: none;
+@media (prefers-reduced-motion: no-preference) {
+  mark {
+    animation: draw-highlighter 350ms ease-out;
   }
 }

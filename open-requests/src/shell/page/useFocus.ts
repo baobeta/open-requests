@@ -1,8 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { PageState } from '../../core/pageState.ts'
 
-const focusWithoutScrolling = (element: HTMLElement | null | undefined) => element?.focus({ preventScroll: true })
-
 const findRow = (id: string | null): HTMLElement | undefined =>
   [...document.querySelectorAll<HTMLElement>('[data-row]')].find(({ dataset }) => dataset.row === id)
 
@@ -16,13 +14,13 @@ export const useFocus = ({ selectedId, marks, project, lastChange }: PageState, 
     previous.current = { selectedId, marks }
     const hasNewThread = selectedId !== null && (selectedId !== previousId || marks !== previousMarks)
     if (hasNewThread) {
-      focusWithoutScrolling(document.querySelector<HTMLElement>('[data-thread-title]'))
+      document.querySelector<HTMLElement>('[data-thread-title]')?.focus({ preventScroll: true })
       findRow(selectedId)?.scrollIntoView({ block: isWide ? 'nearest' : 'start' })
       if (isWide) document.querySelector('mark')?.scrollIntoView({ block: 'nearest' })
       return
     }
     const wasUsed = previousId !== null || marks !== previousMarks
     if (wasUsed && hasLostFocus())
-      focusWithoutScrolling(findRow(previousId) ?? document.querySelector<HTMLElement>('[data-page-title]'))
+      (findRow(previousId) ?? document.querySelector<HTMLElement>('[data-page-title]'))?.focus()
   }, [selectedId, marks, project, lastChange, isWide])
 }
