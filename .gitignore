@@ -4,3 +4,4 @@ dist/
 *.mailbox-check.json
 .env
 .env.*
+drafts/
