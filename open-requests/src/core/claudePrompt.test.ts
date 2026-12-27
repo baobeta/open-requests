@@ -11,10 +11,19 @@ test('tells Claude who is outside the firm', () => {
     { day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit?' },
     { day: '2026-11-03', from: mia, to: [anna], body: 'I will check.' },
   ])
-  const emails = JSON.parse(describeThread(thread)) as { id: string; sender: string }[]
-  expect(emails.map(({ id, sender }) => [id, sender])).toEqual([
-    ['x-1', 'outside'],
-    ['x-2', 'firm'],
+  const emails = JSON.parse(describeThread(thread)) as { id: string; from: string }[]
+  expect(emails.map(({ id, from }) => [id, from])).toEqual([
+    ['x-1', 'Anna Roth (outside)'],
+    ['x-2', 'Mia Berg (firm)'],
+  ])
+})
+
+test('tells Claude which recipients are outside the firm', () => {
+  const { thread } = makeCase('x', 'direct', 'Visit', [
+    { day: '2026-11-02', from: anna, to: [inventedPeople.paul], cc: [mia], body: 'When is the visit?' },
+  ])
+  expect(JSON.parse(describeThread(thread))).toMatchObject([
+    { from: 'Anna Roth (outside)', to: ['Paul Lind (outside)'], copied: ['Mia Berg (firm)'] },
   ])
 })
 
@@ -25,7 +34,7 @@ test('reads the questions from a complete reply', () => {
 test.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])('fails with the reason on %s', (stopReason) => {
   expect(readClaudeReply({ stopReason, text: goodText })).toEqual({
     outcome: 'failed',
-    reason: `Claude stopped early: ${stopReason}`,
+    reason: `Claude did not finish reading this thread: ${stopReason}`,
   })
 })
 
