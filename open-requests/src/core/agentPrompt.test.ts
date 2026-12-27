@@ -28,6 +28,11 @@ test.each(agentCases)('the prompt gives away nothing about $requestId', ({ reque
   expect([question, ...mustMention.flat(), ...mustNotMention.flat()].filter((words) => containsWords(AGENT_PROMPT, words))).toEqual([])
 })
 
+test('the agent learns that counted, listed and calculated numbers are refused', () => {
+  const sentence = AGENT_PROMPT.split('\n').find((line) => line.includes('count'))
+  expect(sentence).toMatch(/number a list.*calculate.*every number.*material/)
+})
+
 test('the task names the request, the question and the day', () => {
   const task = describeTask(request, new Date('2026-11-14T09:00:00Z'))
   expect(task).toContain('2026-11-14')
