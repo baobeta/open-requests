@@ -87,7 +87,16 @@ That is why I would put our own work into 1 + 2, and buy a tool for 3 + 4.
 
 **The prototype** only reads email. AI lists each question with its exact words, fixed rules check the quote and count the days, and the project manager closes each item. It never sends anything.
 
-**Why test AI:** in my own small test on 83 invented emails, simple word rules found only 27 of 54 open questions. I have not yet measured AI on the same emails.
+**I have already built a first version and tested it on invented emails.** Two final tests used 160 email threads that played no part in building it, with 123 open questions:
+
+| Method | Open questions found | False alarms |
+| --- | --- | --- |
+| Simple word rules | 26 of 123 (21%) | 37 of 63 listed |
+| AI (Claude Haiku 5.5), three runs | 123 of 123 in every run | 1 or 2 of about 124 listed |
+
+- **The first version failed an earlier test in two of three runs.** It found the questions but took a related reply for an answer. Now the AI must quote the words that answer a question, and fixed rules check that quote.
+- **I made that check stricter once more after the final tests.** One more run on the same emails again found all 123, with 3 false alarms.
+- **This does not show how it does on real email.** AI also wrote and labelled the test emails. That is why days 3–8 use the firm's own past requests.
 
 ## Limits
 
