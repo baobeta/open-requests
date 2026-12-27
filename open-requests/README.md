@@ -38,7 +38,7 @@ Run them inside `open-requests/`.
 | `npm run -s score` | Compares the word rules with the known answers and saves the result in `results/` | Free |
 | `npm run -s score -- --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
 | `npm run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
-| `npm run agent-score` | Tests the agent on 24 invented requests and saves the result in `results/`. `-- --runs 3` costs three times as much | **Paid** |
+| `npm run agent-score` | Tests the agent on 25 invented requests and saves the result in `results/`. `-- --runs 3` costs three times as much | **Paid** |
 | `npm run -s mcp` | Starts the MCP server. Claude Code or Claude Desktop normally does this for you | Free |
 | `npm run -s cases` | Prints the invented emails and their known answers | Free |
 | `npm run typecheck && npm test` | Checks the code. Run it before every commit | Free |
@@ -52,7 +52,7 @@ Run them inside `open-requests/`.
 3. Select a question to read its whole thread, with the question highlighted.
 4. Choose **Answered**, **Waiting on someone** or **Not a question**. The next question opens by itself. **Undo** takes back the last step, and **Put back** under "Cleared" returns any older one.
 
-If a question has a draft, the list says so under the question, for example "Reply is ready". The draft is below the emails, with its sources. **Copy** puts one message on your clipboard. It sends nothing, and the question stays on the list until you clear it.
+If a question has a draft, the list says so under the question, for example "Reply is ready". The draft is below the emails. Its sources show the whole line around each quote, with the quoted words highlighted, so you can see if the line says something else. **Copy** puts one message on your clipboard. It sends nothing, and the question stays on the list until you clear it.
 
 "Check this" means that a person must decide: it is unclear if the question was answered, or the quoted words are not in the email. Threads that failed are listed under "Could not be checked".
 
@@ -93,6 +93,8 @@ npm run agent -- --project "Solar A" --limit 2
 | `--again` | Also replaces drafts that exist |
 | `--model NAME` | Uses another Claude model. Without it: `claude-haiku-5-5` |
 
+**The agent does not know what you cleared in the browser,** because your choices are saved only there. Without `--project` or `--request` it may prepare, and charge you for, questions that you have already cleared. The page does not show those drafts.
+
 **2. With the MCP server, in Claude Code or Claude Desktop.** It needs no key here, and your use counts on your own Claude account. In both examples, replace `/PATH/TO/REPOSITORY` with the full path of this repository.
 
 Claude Code, in a terminal:
@@ -125,12 +127,15 @@ Then ask, for example: "List the open requests of Solar A and prepare a draft fo
 | List open questions and read their emails | Send, change or delete an email |
 | Search the files of the same project | Read files of another project |
 | Save one draft for each question | Mark a question as answered |
+| | Know what you cleared in the browser. Name the project or the question that you want |
 
 Fixed rules check each draft before it is saved: the receiver is known, each quote is really in its source, and each number and address comes from the emails or a quoted source. The rules cannot prove that an answer is right. **Read every draft before you send it.**
 
 The agent command gives Claude only these tools. Claude Code and Claude Desktop may have other tools, for example for email or the internet. This project does not limit those.
 
-The drafts are in `drafts/drafts.json`, which Git ignores. A new draft replaces the old one for the same question. Delete the file to remove all drafts, or if the page says that the drafts could not be read. Run only one of the two ways at a time, because a draft could be lost if both save at the same moment.
+The drafts are in `drafts/drafts.json`, which Git ignores. A new draft replaces the old one for the same question. Delete the file to remove all drafts, or if the page says that the drafts could not be read. Two programs may save at the same time, for example the agent and Claude Code: one waits for the other, and no draft is lost.
+
+If the page says that saved drafts are not shown, they belong to questions that its finder does not list. Start the page and the agent with the same `--finder`.
 
 ## Connect a real mailbox later
 
