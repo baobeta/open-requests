@@ -2,6 +2,8 @@
 
 26 December 2026 · Fourth draft, after desk research ([details](research-details.md)) · User studied: project manager at an EU energy consulting firm
 
+> **Note, 27 December 2026:** the [interview answer](interview-answer.md) replaces this document's recommendation on which problem to solve first. It recommends late client requests, including those waiting on someone else's input. This document put returned permit and grid files first, because it assumed we could ask the project manager. The interview answer uses stated assumptions and compares ROI instead. The research below is still the background for both.
+
 ## Summary
 
 **We still do not know why she answers late.** No study found measures it, for energy consultants or for any EU consulting firm. Only her own mailbox can show it.
