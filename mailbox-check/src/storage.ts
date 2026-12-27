@@ -25,13 +25,19 @@ export function loadStudy(): Loaded {
   }
 }
 
+function readableStudyOrNull(content: string): Study | null {
+  try {
+    return parseAndValidateStudy(content)
+  } catch {
+    return null
+  }
+}
+
 export function listenForOtherTabSaves(callback: (study: Study) => void): () => void {
   const listen = (event: StorageEvent) => {
     if (event.key !== STORAGE_KEY || event.newValue === null) return
-    try {
-      callback(parseAndValidateStudy(event.newValue))
-    } catch {
-    }
+    const studyFromOtherTab = readableStudyOrNull(event.newValue)
+    if (studyFromOtherTab !== null) callback(studyFromOtherTab)
   }
   window.addEventListener('storage', listen)
   return () => window.removeEventListener('storage', listen)

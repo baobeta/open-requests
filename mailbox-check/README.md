@@ -35,7 +35,7 @@ The rules are plain functions in `src/domain`, separate from the screens:
 
 **`DateText` empty string.** An empty string means "not filled in yet". It is stored as a string rather than `null` so that every date field can be a plain string and comparisons like `date > checkDate` work without null guards.
 
-**`FIRST_REPLY_CAUSES` excludes D and F.** Causes D (waiting for input) and F (partly answered) cannot explain a late first reply because the person can always acknowledge the request and say when she will follow up, regardless of missing input or incomplete work.
+**`FIRST_REPLY_CAUSES` excludes D and F.** Causes D (waiting for input) and F (partly answered) cannot explain a late first reply because the person can always acknowledge the request and say when they will follow up, regardless of missing input or incomplete work.
 
 **Dates use UTC midnight.** `toUtcDay` parses each date as `T00:00:00Z` so the day number never shifts when the browser crosses a daylight-saving boundary.
 

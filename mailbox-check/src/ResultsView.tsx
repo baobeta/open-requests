@@ -21,7 +21,7 @@ export function ResultsView({ study, onSetUp }: { study: Study; onSetUp: () => v
     return (
       <section className="empty">
         <h2>Agree the stop limit first</h2>
-        <p>Results stay hidden until Set up says how few harmful late answers would mean "stop". Choosing it now keeps the numbers from influencing it.</p>
+        <p>Results stay hidden until Set up says how few harmful late answers would mean “stop”. Choosing it now keeps the numbers from influencing it.</p>
         <button type="button" className="primary" onClick={onSetUp}>Go to Set up</button>
       </section>
     )

@@ -45,7 +45,7 @@ export function App() {
         setView('Requests')
       }
     } catch {
-      setProblem(`"${file.name}" is not a mailbox check file. Nothing was changed.`)
+      setProblem(`“${file.name}” is not a mailbox check file. Nothing was changed.`)
     } finally {
       input.value = ''
     }
@@ -69,7 +69,7 @@ export function App() {
         </div>
       </header>
       {problem && <p role="alert" className="alert">{problem}</p>}
-      {!saved && <p role="alert" className="alert">This browser is blocking storage, so your work is not being saved. Use "Save file" before you close the page.</p>}
+      {!saved && <p role="alert" className="alert">This browser is blocking storage, so your work is not being saved. Use “Save file” before you close the page.</p>}
       <main>
         {view === 'Set up' && <SetupView study={study} onChange={setStudy} onDone={() => setView('Requests')} />}
         {view === 'Requests' && <RequestsView study={study} onChange={setStudy} />}
