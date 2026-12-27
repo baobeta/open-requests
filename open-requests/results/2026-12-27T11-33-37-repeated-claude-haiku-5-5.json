@@ -1,0 +1,803 @@
+{
+  "checkedAt": "2026-12-27T11:33:37.487Z",
+  "set": "repeated",
+  "finder": "claude-haiku-5-5",
+  "runs": [
+    {
+      "score": {
+        "open": 31,
+        "caught": 31,
+        "listed": 31,
+        "misses": [],
+        "falseAlarms": [],
+        "failed": []
+      },
+      "answers": [
+        {
+          "caseId": "d001",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d001-1",
+                "quote": "Do the panels on the south wall need their own fuse box?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d001-1",
+                "quote": "And do they need a separate meter?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d002",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d002-1",
+                "quote": "On which voltage level will the Altfeld plant be connected?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d003",
+          "answer": {
+            "outcome": "checked",
+            "found": []
+          }
+        },
+        {
+          "caseId": "d004",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d004-1",
+                "quote": "How wide is the strip that has to stay free of trees below the overhead line?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d004-1",
+                "quote": "Will I get extra rent for that strip, or is it already covered by the lease?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d005",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d005-1",
+                "quote": "how many charging points can we run from the new station behind the swimming pool?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d005-3",
+                "quote": "What would the bigger transformer cost us?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d006",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d006-1",
+                "quote": "From when to when is cutting forbidden under the permit?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d007",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d007-1",
+                "quote": "What nobody could tell me is how often the road through the village will be cleaned during those months, and I need that answer for our parish letter, which closes on Friday week.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d008",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d008-1",
+                "quote": "Which of the two would you take?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d008-1",
+                "quote": "Please also send me the repayment table for the one you choose, my partners want to see the yearly amounts.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d009",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d009-1",
+                "quote": "could you book a second crane for the week of 1 March?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d010",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d010-1",
+                "quote": "when can I expect this year's rent for the measuring mast on my hill?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d011",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d011-1",
+                "quote": "What share of our own money does the lender expect?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d011-1",
+                "quote": "How many months can we wait before the first repayment?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d011-1",
+                "quote": "Please also send me the fee schedule of the lender.",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d012",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d012-1",
+                "quote": "Nous aurions besoin de savoir à quelle distance du cimetière passera la tranchée du câble.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d013",
+          "answer": {
+            "outcome": "checked",
+            "found": []
+          }
+        },
+        {
+          "caseId": "d014",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d014-1",
+                "quote": "How much more energy would the west field produce with them?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d015",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d015-1",
+                "quote": "Which order number belongs on the customs papers for the rotor hub?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d015-1",
+                "quote": "Is somebody there to unload it on Saturday 12 December?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d016",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d016-1",
+                "quote": "Please tell me at which gate the drivers have to report.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d017",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d017-1",
+                "quote": "What does P90 mean on page 4?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d017-1",
+                "quote": "And did you count the snow days in January?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d017-3",
+                "quote": "We would sleep better if we knew how the posts will be fixed in that rock.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d018",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d018-1",
+                "quote": "when will the parish receive the pictures that show the turbines from the church hill?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d019",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d019-1",
+                "quote": "For how many hours a year do you expect the grid operator to switch our park off?",
+                "status": "open"
+              },
+              {
+                "emailId": "d019-1",
+                "quote": "What are we paid for those hours?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d020",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d020-1",
+                "quote": "May our inspector enter the site without an appointment?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d020-1",
+                "quote": "And which papers must be kept in the site office for her?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d021",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d021-1",
+                "quote": "Does the night value of 41 decibels include the hum of the transformer?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d022",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d022-1",
+                "quote": "Mit wie vielen Betriebsstunden pro Nacht sollen wir rechnen?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d023",
+          "answer": {
+            "outcome": "checked",
+            "found": []
+          }
+        },
+        {
+          "caseId": "d024",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d024-1",
+                "quote": "which of my fields will your soil people walk across next week?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d024-3",
+                "quote": "My bull is in the orchard, so please have them ring me before they open that gate.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d025",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d025-1",
+                "quote": "Who will own the switchgear once the lease has ended?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "d026",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "d026-1",
+                "quote": "Which date should we enter for the first payment?",
+                "status": "answered"
+              },
+              {
+                "emailId": "d026-3",
+                "quote": "They need a list of all equipment on the site with its purchase price, so please send me one.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e001",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e001-1",
+                "quote": "May we stack empty pallets underneath the raised module rows along the quay?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e002",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e002-1",
+                "quote": "Which hardstanding would you go for, option A by the burn or option B by the quarry?",
+                "status": "answered"
+              },
+              {
+                "emailId": "e002-1",
+                "quote": "And will the low bridge on the estate road carry the main crane?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e003",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e003-1",
+                "quote": "Auf welcher Spannungsebene speist der Solarpark Auental ein?",
+                "status": "answered"
+              },
+              {
+                "emailId": "e003-1",
+                "quote": "Wie lange bleibt die Schaltanlage während des Umbaus außer Betrieb?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e004",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e004-1",
+                "quote": "Is my barn track covered by the rent in the lease, or do I get paid for it separately?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e005",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e005-1",
+                "quote": "Quelle puissance de raccordement avez-vous retenue pour les ombrières ?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e006",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e006-1",
+                "quote": "Hoe hoog boven de dijk draait de onderkant van de rotor?",
+                "status": "answered"
+              },
+              {
+                "emailId": "e006-1",
+                "quote": "En moet de dijk dicht voor fietsers tijdens het hijsen?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e007",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e007-1",
+                "quote": "What is the lowest debt service cover ratio in your base case, and in which year does it occur?",
+                "status": "answered"
+              },
+              {
+                "emailId": "e007-3",
+                "quote": "Which party will hold the maintenance reserve account?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e008",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e008-1",
+                "quote": "Darf ich die Wiese unter den Modulen weiterhin als Grünland für die Agrarförderung melden?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e009",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e009-1",
+                "quote": "Which coordinate system are the pile positions in?",
+                "status": "answered"
+              },
+              {
+                "emailId": "e009-1",
+                "quote": "Who unlocks the harbour gate on the first morning?",
+                "status": "answered"
+              },
+              {
+                "emailId": "e009-1",
+                "quote": "Please send us the tide table you use for planning.",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e010",
+          "answer": {
+            "outcome": "checked",
+            "found": []
+          }
+        },
+        {
+          "caseId": "e011",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e011-1",
+                "quote": "¿Qué tipo de interés habéis supuesto a partir del sexto año?",
+                "status": "open"
+              },
+              {
+                "emailId": "e011-1",
+                "quote": "¿Se puede retrasar la firma del crédito hasta finales de enero?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e012",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e012-1",
+                "quote": "Czy możemy przełożyć wizytę na farmie na 17 listopada?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e013",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e013-1",
+                "quote": "Will the diggers be off the beach before the terns come back in March?",
+                "status": "answered"
+              },
+              {
+                "emailId": "e013-3",
+                "quote": "Do the power cable and the fibre line have to go under the sand there?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e014",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e014-1",
+                "quote": "The parish council would like to hear how close the haul route comes to the war memorial.",
+                "status": "open"
+              },
+              {
+                "emailId": "e014-3",
+                "quote": "Could the lorries stay away from the village during the remembrance service on 8 November?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e015",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e015-1",
+                "quote": "bitte nennen Sie uns den Hersteller der Schutzrelais.",
+                "status": "answered"
+              },
+              {
+                "emailId": "e015-3",
+                "quote": "Für den nächsten Schritt brauche ich von Ihnen noch den größten Erdschlussstrom der Anlage.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e016",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e016-1",
+                "quote": "Can we leave two low loaders on your compound until Monday?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e017",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e017-1",
+                "quote": "Wij ontvangen graag van u een toelichting op de afstand tussen het inkoopstation en de sloot.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e018",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e018-1",
+                "quote": "Le loyer est-il indexé chaque année ?",
+                "status": "answered"
+              },
+              {
+                "emailId": "e018-1",
+                "quote": "À quelle date le bail prend-il fin ?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e019",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e019-1",
+                "quote": "How many weak wind years in a row can the project survive before the investors have to add money?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e020",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e020-1",
+                "quote": "¿Podéis enviarnos el estudio de inundabilidad de la parcela sur?",
+                "status": "open"
+              },
+              {
+                "emailId": "e020-1",
+                "quote": "¿Quién firma la solicitud de la licencia por vuestra parte?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e021",
+          "answer": {
+            "outcome": "checked",
+            "found": []
+          }
+        },
+        {
+          "caseId": "e022",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e022-1",
+                "quote": "Would the biogas boiler still keep glasshouse 2 warm at minus fifteen degrees?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e023",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e023-1",
+                "quote": "Wie viele Ladepunkte schafft unser Trafo, ohne dass wir ihn tauschen?",
+                "status": "answered"
+              },
+              {
+                "emailId": "e023-1",
+                "quote": "Müssen wir die Ladepunkte beim Netzbetreiber anmelden?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e024",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e024-1",
+                "quote": "prosimy o podanie numeru działki, na której stanie stacja transformatorowa.",
+                "status": "answered"
+              },
+              {
+                "emailId": "e024-3",
+                "quote": "Czy droga do stacji będzie utwardzona jeszcze przed zimą?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e025",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "e025-1",
+                "quote": "Will the late apples still ripen under the panels?",
+                "status": "open"
+              },
+              {
+                "emailId": "e025-1",
+                "quote": "And for how many days will the tractor lane be blocked while the posts go in?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "e026",
+          "answer": {
+            "outcome": "checked",
+            "found": []
+          }
+        }
+      ]
+    }
+  ],
+  "tokens": {
+    "input": 109115,
+    "output": 16567
+  }
+}

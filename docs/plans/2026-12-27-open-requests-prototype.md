@@ -85,7 +85,7 @@ All tests use invented emails and Claude Haiku 5.5, three runs each.
 - **The first fix:** Claude must quote the words that answer a question, and the core checks that they are in a later email.
 - **The second fix:** the final review showed that a reply often repeats the client's question below it, so the question could prove its own answer. No reply in the first two hidden sets did this. Now a proof counts for nothing when it is the question itself, or four or more words in a row from older mail. Without that proof the question stays on the list. This proves that the words exist, not that they answer the question.
 - **Word rules for comparison:** 23 of 92 on the second set, 3 of 31 on the third.
-- **After the second fix,** one run on each older set still caught everything. The second set then had 3 false alarms of 95 listed.
+- **The third fix came after the third hidden test:** a client's reminder, or a part of the question, proves nothing either. It can only keep more questions on the list. One run on every set afterwards caught all 248 open questions, with 3 false alarms, all in the second set.
 - **What this does not prove:** AI models wrote and checked the emails, and none is real. Test on real emails with names removed before trusting the tool.
 - The first hidden set is now practice data (`--set earlier`). The other two (`--set blind` and `--set repeated`) are used too, so the next change to the instructions, the model or the answer check needs a new hidden set.
 
