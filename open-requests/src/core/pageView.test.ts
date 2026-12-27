@@ -57,7 +57,8 @@ describe('the first look', () => {
     expect(viewPage(list, fresh)).toMatchObject({
       finder: { name: 'Word rules' },
       origin: '4 threads of invented emails, as of Friday 20 November 2026',
-      today: '20 November',
+      today: 'Today, 20 November',
+      earliestDay: '18 days ago',
     })
   })
 
@@ -118,7 +119,12 @@ describe('the rows', () => {
 describe('the thread', () => {
   test('shows every email with the question marked in the right one', () => {
     const { thread } = viewPage(list, selectRow(fresh, a))
-    expect(thread).toMatchObject({ id: a, subject: 'Solar A', askedBy: 'Anna Roth', project: 'Solar A', warning: null })
+    expect(thread).toMatchObject({
+      id: a,
+      subject: 'Solar A',
+      summary: 'Asked by Anna Roth 18 days ago in Solar A',
+      warning: null,
+    })
     expect(thread?.emails).toMatchObject([
       {
         from: 'Anna Roth',
@@ -134,7 +140,10 @@ describe('the thread', () => {
 
   test('says who it waits on', () => {
     const { thread } = viewPage(list, selectRow(waitOnTom(fresh, a), a))
-    expect(thread).toMatchObject({ mark: 'Waiting on Tom Falk' })
+    expect(thread).toMatchObject({
+      summary: 'Asked by Anna Roth 18 days ago in Solar A. Waiting on Tom Falk',
+      waitsOn: 'Tom Falk',
+    })
   })
 
   test.each([

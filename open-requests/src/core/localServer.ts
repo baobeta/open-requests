@@ -23,6 +23,17 @@ export const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
 }
 
+const CONTENT_TYPES: Record<string, string> = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  woff2: 'font/woff2',
+  svg: 'image/svg+xml',
+}
+
+export const contentTypeOf = (path: string): string =>
+  CONTENT_TYPES[path.split('.').at(-1) ?? ''] ?? 'application/octet-stream'
+
 export type PageRequest = { method: string | undefined; host: string | undefined; url: string | undefined }
 
 export type Reply =

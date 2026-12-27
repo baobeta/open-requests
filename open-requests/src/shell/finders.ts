@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { prepareAnswer } from '../cases/prepared.ts'
 import { claudeAnswerSchema, describeThread, readClaudeReply, SYSTEM_PROMPT } from '../core/claudePrompt.ts'
-import { readFinderChoice } from '../core/finder.ts'
+import { describeUnknownFinder, readFinderChoice } from '../core/finder.ts'
 import { findWithWordRules } from '../core/wordRules.ts'
 import type { QuestionFinder } from './checkThreads.ts'
 
@@ -39,6 +39,6 @@ export const createFinder = (finderName: string, reportTokens: ReportTokens): Qu
     case 'claude':
       return createClaudeFinder(new Anthropic(), choice.model, reportTokens)
     case 'unknown':
-      throw new Error(`Unknown finder: ${choice.name}. Use prepared, rules or the name of a Claude model`)
+      throw new Error(describeUnknownFinder(choice))
   }
 }

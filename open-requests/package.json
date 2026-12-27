@@ -4,19 +4,27 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "start": "npm run -s build && node --env-file-if-exists=../.env src/shell/startCommand.ts",
+    "build": "vite build src/shell/page --logLevel warn",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.page.json",
     "cases": "node src/shell/casesCommand.ts",
     "score": "node --env-file-if-exists=../.env src/shell/scoreCommand.ts",
     "list": "node --env-file-if-exists=../.env src/shell/listCommand.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "typescript": "^7.1.2",
+    "vite": "8.4.6",
     "vitest": "^5.1.2"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
+    "@fontsource-variable/schibsted-grotesk": "6.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "zod": "^4.6.7"
   },
   "engines": {

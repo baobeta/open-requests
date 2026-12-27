@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { chooseReply, describeStartFailure, LIST_PATH, readPort } from './localServer.ts'
+import { chooseReply, contentTypeOf, describeStartFailure, LIST_PATH, readPort } from './localServer.ts'
 
 const files = ['/index.html', '/assets/page.js']
 const ask = (change: Partial<{ method: string; host: string; url: string }> = {}) =>
@@ -42,4 +42,15 @@ test('says clearly that the port is busy and what to do', () => {
     'Port 4310 is already in use. Stop the other program, or choose another port: npm start -- --port 4311',
   )
   expect(describeStartFailure('EACCES', 80)).toBe('The page could not start on port 80 (EACCES)')
+})
+
+test.each([
+  ['/index.html', 'text/html; charset=utf-8'],
+  ['/assets/page.js', 'text/javascript; charset=utf-8'],
+  ['/assets/page.css', 'text/css; charset=utf-8'],
+  ['/assets/letters.woff2', 'font/woff2'],
+  ['/assets/icon.svg', 'image/svg+xml'],
+  ['/assets/unknown', 'application/octet-stream'],
+])('sends %s as %s', (path, type) => {
+  expect(contentTypeOf(path)).toBe(type)
 })

@@ -31,11 +31,8 @@ export type EmailView = {
 export type ThreadView = {
   id: string
   subject: string
-  askedBy: string | null
-  project: string | null
-  wait: string | null
+  summary: string | null
   warning: string | null
-  mark: string | null
   waitsOn: string
   canBeCleared: boolean
   emails: EmailView[]
@@ -47,6 +44,7 @@ export type PageView = {
   finder: FinderDescription
   origin: string
   today: string
+  earliestDay: string
   projectChoices: { project: string | null; label: string }[]
   groups: { project: string; rows: RowView[] }[]
   waiting: RowView[]
@@ -104,14 +102,16 @@ const viewEmail = (email: Email, item: ListItem | undefined): EmailView => ({
   body: splitAtQuote(email.body, item?.emailId === email.id ? item.quote : ''),
 })
 
+const describeQuestion = ({ askedBy, daysWaiting, project }: ListItem, mark: Mark | undefined): string => {
+  const asked = daysWaiting < 1 ? 'today' : `${count(daysWaiting, 'day')} ago`
+  return `Asked by ${askedBy} ${asked} in ${project}${mark ? `. ${describeMark(mark)}` : ''}`
+}
+
 const viewQuestionThread = (thread: Thread, item: ListItem, mark: Mark | undefined): ThreadView => ({
   id: item.id,
   subject: thread.emails[0]?.subject ?? thread.id,
-  askedBy: item.askedBy,
-  project: item.project,
-  wait: describeWait(item.daysWaiting),
+  summary: describeQuestion(item, mark),
   warning: describeWarning(item),
-  mark: mark ? describeMark(mark) : null,
   waitsOn: mark?.kind === 'waiting' ? mark.on : '',
   canBeCleared: true,
   emails: thread.emails.map((email) => viewEmail(email, item)),
@@ -120,11 +120,8 @@ const viewQuestionThread = (thread: Thread, item: ListItem, mark: Mark | undefin
 const viewUncheckedThread = (thread: Thread, reason: string): ThreadView => ({
   id: thread.id,
   subject: thread.emails[0]?.subject ?? thread.id,
-  askedBy: null,
-  project: null,
-  wait: null,
+  summary: null,
   warning: `This thread could not be checked, so any question in it is missing from the list. Reason: ${reason}`,
-  mark: null,
   waitsOn: '',
   canBeCleared: false,
   emails: thread.emails.map((email) => viewEmail(email, undefined)),
@@ -211,7 +208,8 @@ export const viewPage = (list: PageList, state: PageState): PageView => {
     detail: describeDetail(open, waiting.length, cleared.length),
     finder: list.finder,
     origin: `${count(list.threadCount, 'thread')} of ${list.mailboxName}, as of ${formatFullDay(list.checkedAt)}`,
-    today: formatDay(list.checkedAt),
+    today: `Today, ${formatDay(list.checkedAt)}`,
+    earliestDay: longestDays < 1 ? '' : `${count(longestDays, 'day')} ago`,
     projectChoices: viewProjectChoices(list.items, marks),
     groups: [...Map.groupBy(open, (item) => item.project)].map(([name, projectItems]) => ({
       project: name,

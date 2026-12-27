@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import type { Mark } from '../../core/marks.ts'
+import type { EmailView, ThreadView } from '../../core/pageView.ts'
+import { WaitingForm } from './WaitingForm.tsx'
+
+type ThreadProps = {
+  thread: ThreadView
+  isScrollable: boolean
+  onMark: (mark: Mark | null) => void
+  onClose: () => void
+}
+
+const EmailText = ({ from, address, recipients, sentOn, isOutside, body }: EmailView) => (
+  <article className={isOutside ? 'email' : 'email email-from-firm'}>
+    <header>
+      <h3>{from}</h3>
+      <p className="email-date">{sentOn}</p>
+      <p>{address}</p>
+      <p>{recipients}</p>
+    </header>
+    <p className="email-body">
+      {body.before}
+      {body.question && <mark>{body.question}</mark>}
+      {body.after}
+    </p>
+  </article>
+)
+
+const Actions = ({ thread, onMark }: Pick<ThreadProps, 'thread' | 'onMark'>) => {
+  const [isNaming, setIsNaming] = useState(false)
+  const isWaiting = thread.waitsOn !== ''
+  if (isNaming)
+    return (
+      <WaitingForm
+        person={thread.waitsOn}
+        onSave={(on) => onMark({ kind: 'waiting', on })}
+        onCancel={() => setIsNaming(false)}
+      />
+    )
+  return (
+    <div className="actions">
+      <button type="button" className="main-action" onClick={() => onMark({ kind: 'answered' })}>
+        Answered
+      </button>
+      <button type="button" onClick={() => setIsNaming(true)}>
+        {isWaiting ? 'Change person' : 'Waiting on someone'}
+      </button>
+      <button type="button" onClick={() => onMark({ kind: 'not-a-question' })}>
+        Not a question
+      </button>
+      {isWaiting && (
+        <button type="button" onClick={() => onMark(null)}>
+          Put back
+        </button>
+      )}
+    </div>
+  )
+}
+
+export const Thread = ({ thread, isScrollable, onMark, onClose }: ThreadProps) => (
+  <section className="thread" aria-label="Email thread">
+    <header className="thread-header">
+      <h2 tabIndex={-1} data-thread-title>
+        {thread.subject}
+      </h2>
+      <button type="button" className="quiet-action" onClick={onClose}>
+        Close
+      </button>
+      {thread.summary && <p>{thread.summary}</p>}
+      {thread.warning && (
+        <p className="warning">
+          <strong>Check this.</strong> {thread.warning}
+        </p>
+      )}
+    </header>
+    <div className="emails" role="group" aria-label="Emails" tabIndex={isScrollable ? 0 : undefined}>
+      {thread.emails.map((email) => (
+        <EmailText key={email.id} {...email} />
+      ))}
+    </div>
+    {thread.canBeCleared && <Actions thread={thread} onMark={onMark} />}
+  </section>
+)

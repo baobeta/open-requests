@@ -11,6 +11,9 @@ export const readFinderChoice = (name: string): FinderChoice | UnknownFinder => 
   return name.startsWith(CLAUDE_MODEL_START) ? { kind: 'claude', model: name } : { kind: 'unknown', name }
 }
 
+export const describeUnknownFinder = ({ name }: UnknownFinder): string =>
+  `Unknown finder: ${name}. Use prepared, rules or the name of a Claude model`
+
 export const describeFinder = (choice: FinderChoice): FinderDescription => {
   switch (choice.kind) {
     case 'prepared':
