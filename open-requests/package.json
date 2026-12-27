@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.page.json",
     "cases": "node src/shell/casesCommand.ts",
     "score": "node --env-file-if-exists=../.env src/shell/scoreCommand.ts",
-    "list": "node --env-file-if-exists=../.env src/shell/listCommand.ts"
+    "list": "node --env-file-if-exists=../.env src/shell/listCommand.ts",
+    "mcp": "node src/shell/mcpCommand.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
