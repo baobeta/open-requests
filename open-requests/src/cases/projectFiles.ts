@@ -27,9 +27,9 @@ const biogasFiles: ProjectFile[] = [
     text: joinLines(
       'Present: Mia Berg, Jana Weiss.',
       'Trucks: eight per day, only on the northern road.',
-      'Odour filter: we do not know yet which filter will be installed. Filter Works, the manufacturer, must name the type that fits our air flow. We sent them the air flow on 3 November and have no answer.',
+      'Odour filter: the type depends on our air flow. Filter Works, the manufacturer, picks the type for each plant. They got our air flow on 3 November.',
       'The Biotherm filter in our older folder belongs to another plant and does not fit here.',
-      'Old drainage pipe next to the field of Ms Holm: nobody knows if the pipe belongs to her, to the land owner or to us. Whoever repairs it may accept the liability for the wet field. No decision so far. Our management must decide after a legal check. Do not promise a repair.',
+      'Old drainage pipe next to the field of Ms Holm: it is on no map, and it could belong to her, to the land owner or to us. Whoever repairs it may also accept the liability for the wet field. We talked about it twice and left it open.',
     ),
   },
 ]
@@ -41,7 +41,7 @@ const heatPumpFiles: ProjectFile[] = [
     title: 'Summary of the borehole test',
     updatedAt: '2026-11-13',
     text: joinLines(
-      'The test borehole was measured from 26 to 29 October 2026.',
+      'Bram Kok measured the test borehole from 26 to 29 October 2026.',
       'Result: 54 watts per metre. This is better than the 45 watts per metre in the first estimate.',
       'Final design after the test: 18 boreholes, each 140 metres deep.',
       'The tender draft of August assumed 120 metres. Please correct the tender.',
@@ -65,7 +65,7 @@ const heatPumpFiles: ProjectFile[] = [
     updatedAt: '2026-11-16',
     text: joinLines(
       'Refrigerant R290 and a flow temperature of 55 degrees are fixed.',
-      'Pipe layout: not in our folder. Joris Maas draws it and has not sent it to us yet. He did not name a date.',
+      'Pipe layout: Joris Maas draws it. He started after the borehole test.',
       'Outdoor units: 52 dB(A) at a distance of one metre.',
       'Coffee machine in the site office is broken again, Tom will call the service.',
     ),
@@ -95,7 +95,7 @@ const hydrogenFiles: ProjectFile[] = [
       'Water connection; 96,000; offer received',
       'Fence and gate; 41,000; offer received',
       'Pipeline; 780,000; draft, not confirmed',
-      'Pipeline: there is no budget yet. Our management must decide how much money it gives for the pipeline. Until then, nobody may name a figure to the client.',
+      'The pipeline figure is a first guess for our own use. Two routes are still compared, and no amount is released.',
     ),
   },
   {
@@ -105,7 +105,7 @@ const hydrogenFiles: ProjectFile[] = [
     updatedAt: '2026-11-13',
     text: joinLines(
       'Layout plan: the plan of 2025 is out of date, because the pump house moved. By mistake we sent it to the client.',
-      'Diego Sanz has the current layout plan. We do not have it in our folder and must get it from him.',
+      'Diego Sanz drew the new layout plan last week. The only copy is in his office.',
       'Next internal call: Tuesday.',
     ),
   },
@@ -156,8 +156,8 @@ const solarAFiles: ProjectFile[] = [
     title: 'Meeting note, open points',
     updatedAt: '2026-11-17',
     text: joinLines(
-      'Cable route: there are two routes, and we cannot choose before the Road Office tells us if the cable may cross the town road. We applied on 22 October. We have no answer and no date from them.',
-      'Land lease: the draft is ready. Nobody has decided who signs it, our firm or the new project company. This changes the liability, so our management must decide after a legal check.',
+      'Cable route: the short route crosses the town road, the long route goes around the village. We take the short one if the Road Office permits the crossing. Our application is there since 22 October.',
+      'Land lease: the draft is ready, but the line for the signature is empty. It could be our firm or the new project company. Whoever signs carries the liability for the whole term.',
       'Site visit on 18 November: Mia takes helmets for everybody.',
     ),
   },
@@ -196,7 +196,7 @@ const solarDFiles: ProjectFile[] = [
     text: joinLines(
       'Land lease: signed, copy sent to the bank on 2 November.',
       'Mortgages: we do not know if the land is free of mortgages. The entries are in the current land register extract. The notary Clara Voss has the extract, and we have not received a copy.',
-      'Main gate: on the south side, next to the village road.',
+      'Main gate: on the south side, next to the village road. A second gate for the fire brigade is only an idea. Our management must decide if we pay for it.',
     ),
   },
 ]
@@ -245,8 +245,8 @@ const windBFiles: ProjectFile[] = [
     title: 'Permit status',
     updatedAt: '2026-11-16',
     text: joinLines(
-      'Noise study: missing. Olaf Reim has finished the measurements and writes the study. We have not received it, and he did not name a date.',
-      'Contact person for the fire department: nobody is named. This person must be available day and night and has legal duties. Our management must choose the person. Nobody has agreed so far.',
+      'Noise study: Olaf Reim finished the measurements in October and is writing the study now.',
+      'Contact person for the fire department: the line in the form is empty. This person must be available day and night and has legal duties. Mia and Tom said that they cannot do it.',
       'Bird study: accepted by the Permit Office in September.',
     ),
   },
@@ -293,7 +293,7 @@ const windEFiles: ProjectFile[] = [
     updatedAt: '2026-11-13',
     text: joinLines(
       'Foundation drawings: Eva Keller makes them. We have not received them, and she did not name a date. The drawings in our folder show only the crane pad.',
-      'Tower sections: no delivery date is agreed with Hald Components. If we name a date and the site is not ready, we pay for the waiting trucks. Our management must decide if we take this risk and which date we promise.',
+      'Tower sections: no delivery date is agreed with Hald Components. If we name a date and the site is not ready, we pay for the waiting trucks. The road to the site may be finished in March or only in May.',
       'Crane pad: part of the tender.',
     ),
   },
