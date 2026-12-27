@@ -59,6 +59,38 @@ test('reports a thread that could not be checked', () => {
     answer: { outcome: 'failed', reason: 'refusal' },
   }
   const list = buildList([failed, checked(ask('b', 'Wind B', '2026-11-10'))], projects, now)
-  expect(list.notChecked).toEqual([{ subject: 'Solar A', reason: 'refusal' }])
+  expect(list.notChecked).toEqual([{ threadId: 'a', subject: 'Solar A', reason: 'refusal' }])
   expect(list.items).toHaveLength(1)
+})
+
+test('links each question to its thread and email', () => {
+  const { items } = buildList([checked(ask('a', 'Solar A', '2026-11-10'))], projects, now)
+  expect(items).toMatchObject([{ threadId: 'a', emailId: 'a-1' }])
+})
+
+test('gives a question the same id when only spaces and capitals differ', () => {
+  const [first, second] = [VISIT, ' when is  the VISIT? '].map(
+    (quote) => buildList([checked(ask('a', 'Solar A', '2026-11-10'), { quote })], projects, now).items[0]?.id,
+  )
+  expect(first).toBeDefined()
+  expect(second).toBe(first)
+})
+
+test('lists a question once when the finder returns it twice', () => {
+  const { thread, answer } = checked(ask('a', 'Solar A', '2026-11-10'))
+  const found = answer.outcome === 'checked' ? [...answer.found, ...answer.found] : []
+  expect(buildList([{ thread, answer: { outcome: 'checked', found } }], projects, now).items).toHaveLength(1)
+})
+
+test('tells apart an unclear question and words that are not in the email', () => {
+  const thread = ask('a', 'Solar A', '2026-11-10')
+  const list = buildList(
+    [checked(thread, { status: 'unclear' }), checked(thread, { quote: 'Something nobody wrote' })],
+    projects,
+    now,
+  )
+  expect(list.items).toMatchObject([
+    { needsPersonToCheck: true, isConfirmed: true },
+    { needsPersonToCheck: true, isConfirmed: false },
+  ])
 })

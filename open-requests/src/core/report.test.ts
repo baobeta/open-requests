@@ -29,10 +29,20 @@ test('says when the gate passed', () => {
 })
 
 test('groups the list by project and shows what needs a look', () => {
-  const item = { project: 'Solar A', askedBy: 'Anna Roth', quote: 'When?', daysWaiting: 4, needsPersonToCheck: false }
+  const item = {
+    id: 'x-1 when?',
+    threadId: 'x',
+    emailId: 'x-1',
+    project: 'Solar A',
+    askedBy: 'Anna Roth',
+    quote: 'When?',
+    daysWaiting: 4,
+    needsPersonToCheck: false,
+    isConfirmed: true,
+  }
   const report = reportList({
     items: [item, { ...item, daysWaiting: 2, needsPersonToCheck: true }, { ...item, project: 'Wind B' }],
-    notChecked: [{ subject: 'Lease', reason: 'refusal' }],
+    notChecked: [{ threadId: 'y', subject: 'Lease', reason: 'refusal' }],
   })
   expect(report.split('\n')).toEqual([
     'Solar A',
