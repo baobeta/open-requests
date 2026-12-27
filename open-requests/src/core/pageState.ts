@@ -102,12 +102,18 @@ export const changeQuestion = (list: OpenList, state: PageState, itemId: string,
   }
 }
 
+const chooseProjectShowing = ({ items }: OpenList, project: string | null, itemId: string): string | null => {
+  const item = items.find(({ id }) => id === itemId)
+  return project === null || !item ? project : item.project
+}
+
 export const undoLastChange = (list: OpenList, state: PageState): PageState => {
   if (!state.lastChange) return state
   const { itemId, previousMark } = state.lastChange
   return keepVisibleSelection(list, {
     ...state,
     marks: changeMark(state.marks, itemId, previousMark),
+    project: chooseProjectShowing(list, state.project, itemId),
     selectedId: itemId,
     isNaming: false,
     lastChange: null,

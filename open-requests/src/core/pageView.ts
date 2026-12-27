@@ -76,6 +76,8 @@ const describeWait = (daysWaiting: number): string => (daysWaiting < 1 ? 'Today'
 
 const quoted = (words: string): string => `“${words}”`
 
+const endWithFullStop = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`)
+
 const describeQuestion = ({ quote, isConfirmed }: ListItem): string => (isConfirmed ? quoted(quote) : quote)
 
 const describeWarning = ({ quote, needsPersonToCheck, isConfirmed }: ListItem): Warning | null => {
@@ -135,7 +137,7 @@ const viewUncheckedThread = (thread: Thread, reason: string): ThreadView => ({
   summary: null,
   warning: {
     title: 'Could not be checked',
-    text: `Any question in this thread is missing from the list, so please read it yourself. It stays on the page until a new check works. Reason: ${reason}`,
+    text: `Any question in this thread is missing from the list, so please read it yourself. It stays on the page until a new check works. Reason: ${endWithFullStop(reason)}`,
   },
   waitsOn: '',
   canBeCleared: false,
@@ -160,13 +162,15 @@ const describeOpen = (open: ListItem[]): string => {
   const questions = count(open.length, 'question')
   if (longestWait(open) < 1) return `${questions} from today`
   const days = count(longestWait(open), 'day')
-  return open.length === 1 ? `${questions}, waiting for ${days}` : `${questions}, the longest has waited ${days}`
+  return open.length === 1 ? `${questions}, waiting for ${days}` : `${questions}, longest wait ${days}`
 }
 
 const describeDetail = (open: ListItem[], waitingCount: number, clearedCount: number): string => {
   const cleared = clearedCount > 0 ? `${count(clearedCount, 'question')} cleared` : ''
-  const waiting = waitingCount > 0 ? `${count(waitingCount, 'more is', 'more are')} waiting on someone else` : ''
-  return [open.length > 0 ? describeOpen(open) : cleared, waiting].filter((part) => part !== '').join('. ')
+  const counted = open.length > 0 ? describeOpen(open) : cleared
+  if (waitingCount === 0) return counted
+  if (counted === '') return `${count(waitingCount, 'question is', 'questions are')} waiting on someone`
+  return `${counted}. ${waitingCount} waiting on someone`
 }
 
 const hasCheckedNothing = ({ notChecked, threadCount }: PageList): boolean =>
@@ -177,8 +181,10 @@ const describeHeadline = (list: PageList, open: ListItem[], project: string | nu
   const people = countPeople(open, list.threads)
   if (people > 0) return `${count(people, 'person is', 'people are')} waiting for your answer${place}`
   if (hasCheckedNothing(list)) return 'The emails could not be checked'
+  const nothingLeft = `Nothing is left to answer${place}`
   const unchecked = list.notChecked.length
-  return `Nothing is left to answer${place}${unchecked > 0 ? `, but ${count(unchecked, 'thread')} could not be checked` : ''}`
+  if (project !== null || unchecked === 0) return nothingLeft
+  return `${nothingLeft}, but ${count(unchecked, 'thread')} could not be checked`
 }
 
 const describeEmpty = (list: PageList, openEverywhere: number): string | null => {
@@ -237,7 +243,9 @@ export const viewPage = (list: PageList, state: PageState): PageView => {
     }),
     cleared: cleared.flatMap((item) => {
       const mark = marks[item.id]
-      return mark ? [{ id: item.id, askedBy: item.askedBy, question: describeQuestion(item), note: describeMark(mark) }] : []
+      if (!mark) return []
+      const note = `${item.project}, ${describeMark(mark).toLowerCase()}`
+      return [{ id: item.id, askedBy: item.askedBy, question: describeQuestion(item), note }]
     }),
     notChecked: list.notChecked.map(({ threadId, subject, reason }) => ({
       id: threadId,

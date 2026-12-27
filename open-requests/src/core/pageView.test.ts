@@ -50,7 +50,7 @@ describe('the first look', () => {
   test('counts people, questions and the longest wait', () => {
     expect(viewPage(list, fresh)).toMatchObject({
       headline: '2 people are waiting for your answer',
-      detail: '3 questions, the longest has waited 18 days',
+      detail: '3 questions, longest wait 18 days',
     })
   })
 
@@ -120,12 +120,14 @@ describe('the rows', () => {
     const view = viewPage(list, waitOnTom(fresh, a))
     expect(view.waiting).toMatchObject([{ id: a, project: 'Solar A', note: 'Solar A, waiting on Tom Falk' }])
     expect(view.groups[0]?.rows.map(({ id }) => id)).toEqual([b])
-    expect(view.detail).toBe('2 questions, the longest has waited 9 days. 1 more is waiting on someone else')
+    expect(view.detail).toBe('2 questions, longest wait 9 days. 1 waiting on someone')
   })
 
-  test('cleared questions stay available', () => {
-    expect(viewPage(list, answer(fresh, a)).cleared).toEqual([
-      { id: a, askedBy: 'Anna Roth', question: QUOTED_VISIT, note: 'Answered' },
+  test('cleared questions stay available and keep their project', () => {
+    const state = changeQuestion(list, answer(fresh, a), c, { kind: 'not-a-question' })
+    expect(viewPage(list, state).cleared).toEqual([
+      { id: a, askedBy: 'Anna Roth', question: QUOTED_VISIT, note: 'Solar A, answered' },
+      { id: c, askedBy: 'Paul Lind', question: QUOTED_VISIT, note: 'Wind B, not a question' },
     ])
   })
 })
@@ -175,10 +177,18 @@ describe('the thread', () => {
     const view = viewPage(list, selectRow(fresh, 'x'))
     expect(view.notChecked).toEqual([{ id: 'x', subject: 'Lease', reason: 'refusal', isSelected: true }])
     expect(view.thread).toMatchObject({ id: 'x', canBeCleared: false, warning: { title: 'Could not be checked' } })
-    expect(view.thread?.warning?.text).toContain('refusal')
     expect(view.thread?.warning?.text).toContain('stays on the page')
     expect(view.thread?.emails).toHaveLength(2)
   })
+})
+
+test.each([
+  ['refusal', 'Reason: refusal.'],
+  ['The key is missing.', 'Reason: The key is missing.'],
+])('the reason "%s" ends with one full stop', (reason, ending) => {
+  const failed = listOf([answeredWith(ask('x', 'Lease', '2026-11-10'), { outcome: 'failed', reason })])
+  const view = viewPage(failed, selectRow(openPage(failed, { marks: null, project: null }), 'x'))
+  expect(view.thread?.warning?.text.endsWith(`works. ${ending}`)).toBe(true)
 })
 
 describe('the notice', () => {
@@ -219,13 +229,26 @@ describe('nothing left', () => {
 
   test('mentions the questions that wait on someone', () => {
     const state = waitOnTom([b, c].reduce(answer, fresh), a)
-    expect(viewPage(list, state).detail).toBe('2 questions cleared. 1 more is waiting on someone else')
+    expect(viewPage(list, state).detail).toBe('2 questions cleared. 1 waiting on someone')
+  })
+
+  test('counts the waiting questions on their own when nothing else is left to count', () => {
+    const state = chooseProject(list, waitOnTom(fresh, c), 'Wind B')
+    expect(viewPage(list, state).detail).toBe('1 question is waiting on someone')
+    const bothWaiting = chooseProject(list, [a, b].reduce(waitOnTom, fresh), 'Solar A')
+    expect(viewPage(list, bothWaiting).detail).toBe('2 questions are waiting on someone')
+  })
+
+  test('does not blame the chosen project for a thread that was not checked', () => {
+    const view = viewPage(list, chooseProject(list, answer(fresh, c), 'Wind B'))
+    expect(view.headline).toBe('Nothing is left to answer in Wind B')
+    expect(view.notChecked).toHaveLength(1)
   })
 
   test('points to the other projects when only this one is done', () => {
     const state = chooseProject(list, answer(fresh, c), 'Wind B')
     expect(viewPage(list, state)).toMatchObject({
-      headline: 'Nothing is left to answer in Wind B, but 1 thread could not be checked',
+      headline: 'Nothing is left to answer in Wind B',
       emptyMessage: 'Other projects still have 2 questions.',
       canShowAllProjects: true,
     })

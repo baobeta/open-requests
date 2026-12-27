@@ -239,7 +239,6 @@ kbd {
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   color: var(--ink);
-  background: transparent;
   font-weight: 400;
   text-align: left;
 }
@@ -248,13 +247,30 @@ kbd {
   scroll-margin-bottom: 8rem;
 }
 
-button.row:hover,
-.row[aria-expanded='true'] {
-  background: var(--surface);
-  box-shadow: calc(-1 * var(--gutter)) 0 0 var(--surface);
+button.row {
+  --row-surface: transparent;
+
+  background: var(--row-surface);
+  box-shadow: calc(-1 * var(--gutter)) 0 0 var(--row-surface);
+}
+
+button.row:hover {
+  --row-surface: color-mix(in srgb, var(--surface), var(--ground));
+}
+
+button.row[aria-expanded='true'] {
+  --row-surface: var(--surface);
 }
 
 .row:focus-visible {
+  outline: none;
+}
+
+.row:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 -0.625rem;
+  outline: 3px solid var(--action);
   outline-offset: -3px;
 }
 
@@ -356,6 +372,12 @@ button.row:hover,
 
 .thread-header p {
   grid-column: 1 / -1;
+}
+
+.thread-header .show-question {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-left: -1rem;
 }
 
 .thread-header h2 {
@@ -538,6 +560,25 @@ mark {
 
   .actions button {
     flex: 1 1 auto;
+  }
+}
+
+@media (width >= 45rem) and (height < 35rem) {
+  :root {
+    --gutter: 1rem;
+  }
+
+  .thread-header,
+  .actions {
+    padding-block: 0.5rem;
+  }
+
+  .actions {
+    gap: 0.5rem;
+  }
+
+  .actions button {
+    padding-inline: 0.75rem;
   }
 }
 

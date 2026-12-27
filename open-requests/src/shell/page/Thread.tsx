@@ -1,5 +1,6 @@
 import type { Mark } from '../../core/marks.ts'
 import type { EmailView, ThreadView } from '../../core/pageView.ts'
+import { useIsQuestionOffScreen } from './useIsQuestionOffScreen.ts'
 import { WaitingForm } from './WaitingForm.tsx'
 
 type ThreadProps = {
@@ -28,6 +29,8 @@ const EmailText = ({ from, address, recipients, sentOn, isOutside, body }: Email
   </article>
 )
 
+const scrollToQuestion = () => document.querySelector('mark')?.scrollIntoView()
+
 type ActionsProps = Omit<ThreadProps, 'isScrollable' | 'onClose'>
 
 const Actions = ({ thread, isNaming, onStartNaming, onStopNaming, onMark }: ActionsProps) => {
@@ -46,7 +49,7 @@ const Actions = ({ thread, isNaming, onStartNaming, onStopNaming, onMark }: Acti
       <button type="button" className="main-action" onClick={() => onMark({ kind: 'answered' })}>
         Answered
       </button>
-      <button type="button" onClick={onStartNaming}>
+      <button type="button" data-start-naming onClick={onStartNaming}>
         {isWaiting ? 'Change person' : 'Waiting on someone'}
       </button>
       <button type="button" onClick={() => onMark({ kind: 'not-a-question' })}>
@@ -61,27 +64,35 @@ const Actions = ({ thread, isNaming, onStartNaming, onStopNaming, onMark }: Acti
   )
 }
 
-export const Thread = ({ thread, isScrollable, onClose, ...actions }: ThreadProps) => (
-  <section className="thread" aria-label="Email thread">
-    <header className="thread-header">
-      <h2 tabIndex={-1} data-thread-title>
-        {thread.subject}
-      </h2>
-      <button type="button" className="quiet-action" onClick={onClose}>
-        Close
-      </button>
-      {thread.summary && <p>{thread.summary}</p>}
-      {thread.warning && (
-        <p className="warning">
-          <strong>{thread.warning.title}.</strong> {thread.warning.text}
-        </p>
-      )}
-    </header>
-    <div className="emails" role="group" aria-label="Emails" tabIndex={isScrollable ? 0 : undefined}>
-      {thread.emails.map((email) => (
-        <EmailText key={email.id} {...email} />
-      ))}
-    </div>
-    {thread.canBeCleared && <Actions thread={thread} {...actions} />}
-  </section>
-)
+export const Thread = ({ thread, isScrollable, onClose, ...actions }: ThreadProps) => {
+  const isQuestionOffScreen = useIsQuestionOffScreen()
+  return (
+    <section className="thread" aria-label="Email thread">
+      <header className="thread-header">
+        <h2 tabIndex={-1} data-thread-title>
+          {thread.subject}
+        </h2>
+        <button type="button" className="quiet-action" onClick={onClose}>
+          Close
+        </button>
+        {thread.summary && <p>{thread.summary}</p>}
+        {thread.warning && (
+          <p className="warning">
+            <strong>{thread.warning.title}.</strong> {thread.warning.text}
+          </p>
+        )}
+        {!isScrollable && isQuestionOffScreen && (
+          <button type="button" className="quiet-action show-question" onClick={scrollToQuestion}>
+            Show the question in the email
+          </button>
+        )}
+      </header>
+      <div className="emails" role="group" aria-label="Emails" tabIndex={isScrollable ? 0 : undefined}>
+        {thread.emails.map((email) => (
+          <EmailText key={email.id} {...email} />
+        ))}
+      </div>
+      {thread.canBeCleared && <Actions thread={thread} {...actions} />}
+    </section>
+  )
+}

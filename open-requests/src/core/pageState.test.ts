@@ -123,6 +123,17 @@ test('undo returns to the person it was waiting on', () => {
   expect(undoLastChange(list, state).marks).toEqual({ b1: waiting })
 })
 
+test('undo goes to the project of the question, so the result is visible', () => {
+  const cleared = mark(chooseProject(list, fresh, 'Solar A'), 'a1')
+  const undone = undoLastChange(list, chooseProject(list, cleared, 'Wind B'))
+  expect(undone).toMatchObject({ marks: {}, project: 'Solar A', selectedId: 'a1' })
+})
+
+test.each([null, 'Solar A'])('undo keeps the chosen project %s when it contains the question', (project) => {
+  const cleared = mark(chooseProject(list, fresh, project), 'a1')
+  expect(undoLastChange(list, cleared).project).toBe(project)
+})
+
 test('undo without a change does nothing', () => {
   expect(undoLastChange(list, fresh)).toEqual(fresh)
 })
