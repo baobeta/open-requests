@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { parseJson } from './json.ts'
 import { isOutside, type Person, type Thread } from './mail.ts'
+import { textWrittenAfter } from './newText.ts'
 import { ignoringSpacesAndCapitals, type FinderAnswer, type FoundQuestion } from './questions.ts'
 
 export const claudeAnswerSchema = z.object({
@@ -62,17 +63,21 @@ export type ClaudeReply = { stopReason: string | null; text: string | undefined 
 
 type ClaudeQuestion = z.infer<typeof claudeAnswerSchema>['questions'][number]
 
-const isAnswerInLaterEmail = ({ emails }: Thread, { emailId, answer }: ClaudeQuestion): boolean => {
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
+
+const isAnswerWrittenAfterQuestion = ({ emails }: Thread, { emailId, answer }: ClaudeQuestion): boolean => {
   if (answer === null) return false
-  const laterEmails = emails.slice(emails.findIndex(({ id }) => id === emailId) + 1)
-  const answerEmail = laterEmails.find(({ id }) => id === answer.emailId)
-  const words = ignoringSpacesAndCapitals(answer.quote)
-  return answerEmail !== undefined && words !== '' && ignoringSpacesAndCapitals(answerEmail.body).includes(words)
+  const firstLaterEmail = emails.findIndex(({ id }) => id === emailId) + 1
+  const answerEmail = emails.slice(firstLaterEmail).find(({ id }) => id === answer.emailId)
+  if (answerEmail === undefined) return false
+  const textsUpToTheQuestion = emails.slice(0, firstLaterEmail).map(({ body }) => body)
+  const newText = ignoringSpacesAndCapitals(textWrittenAfter(textsUpToTheQuestion, answerEmail.body))
+  return LETTER_OR_DIGIT.test(answer.quote) && newText.includes(ignoringSpacesAndCapitals(answer.quote))
 }
 
 const acceptOnlyProvenAnswers = (thread: Thread, question: ClaudeQuestion): FoundQuestion => {
   const { emailId, quote, status } = question
-  const isUnproven = status === 'answered' && !isAnswerInLaterEmail(thread, question)
+  const isUnproven = status === 'answered' && !isAnswerWrittenAfterQuestion(thread, question)
   return { emailId, quote, status: isUnproven ? 'unclear' : status }
 }
 

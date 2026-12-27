@@ -61,6 +61,23 @@ test.each([
   expect(readClaudeReply(thread, replyWith(question))).toEqual(found('unclear'))
 })
 
+const { thread: threadWithOldMail } = makeCase('x', 'direct', 'Visit', [
+  { day: '2026-11-02', from: anna, to: [mia], body: 'Option A or option B?\nWhen is the visit?' },
+  { day: '2026-11-03', from: mia, to: [anna], body: 'Option B.\n\nAnna Roth wrote:\n> Option A or option B?\n> When is the visit?' },
+  { day: '2026-11-04', from: anna, to: [mia], body: 'Thanks.\n\nMia Berg wrote:\n> Option B.' },
+])
+
+test.each([
+  ['the question, repeated below the reply', 'When is the visit?'],
+  ['only a full stop', '.'],
+])('keeps a question on the list when the proof is %s', (_name, quote) => {
+  expect(readClaudeReply(threadWithOldMail, replyWith(answeredWith('x-2', quote)))).toEqual(found('unclear'))
+})
+
+test.each(['x-2', 'x-3'])('accepts an answer that is repeated in later mail, quoted from %s', (emailId) => {
+  expect(readClaudeReply(threadWithOldMail, replyWith(answeredWith(emailId, 'Option B')))).toEqual(found('answered'))
+})
+
 test.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])('fails with the reason on %s', (stopReason) => {
   expect(readClaudeReply(thread, { ...replyWith(openQuestion), stopReason })).toEqual({
     outcome: 'failed',
