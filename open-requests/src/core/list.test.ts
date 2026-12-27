@@ -1,0 +1,64 @@
+import { expect, test } from 'vitest'
+import { inventedPeople, makeCase, type Case } from './case.ts'
+import { buildList, matchProject, UNSORTED, type Project } from './list.ts'
+import type { FoundQuestion, ThreadResult } from './questions.ts'
+
+const { mia, anna, paul } = inventedPeople
+const projects: Project[] = [
+  { name: 'Solar A', otherNames: ['Factory roof'] },
+  { name: 'Wind B', otherNames: [] },
+]
+const now = new Date('2026-11-12T09:00:00Z')
+const VISIT = 'When is the visit?'
+
+const ask = (id: string, subject: string, day: string, from = anna): Case =>
+  makeCase(id, 'direct', subject, [{ day, from, to: [mia], body: VISIT }])
+
+const checked = ({ id, thread }: Case, change: Partial<FoundQuestion> = {}): ThreadResult => ({
+  thread,
+  answer: { outcome: 'checked', found: [{ emailId: `${id}-1`, quote: VISIT, status: 'open', ...change }] },
+})
+
+test.each([
+  ['its name', 'Solar A visit', 'Solar A'],
+  ['another name used for it', 'FACTORY ROOF visit', 'Solar A'],
+  ['no known name', 'Visit', UNSORTED],
+  ['a word that only starts like a name', 'Solar array visit', UNSORTED],
+  ['two projects at once', 'Solar A and Wind B', UNSORTED],
+])('sorts a thread with %s', (_name, subject, project) => {
+  expect(matchProject(ask('x', subject, '2026-11-02').thread, projects)).toBe(project)
+})
+
+test('shows who asked and how long they have waited, longest first within a project', () => {
+  const results = [
+    checked(ask('a', 'Wind B', '2026-11-09', paul)),
+    checked(ask('b', 'Solar A', '2026-11-10')),
+    checked(ask('c', 'Solar A', '2026-11-02')),
+  ]
+  const { items } = buildList(results, projects, now)
+  expect(items.map(({ project, askedBy, daysWaiting }) => [project, askedBy, daysWaiting])).toEqual([
+    ['Solar A', 'Anna Roth', 10],
+    ['Solar A', 'Anna Roth', 2],
+    ['Wind B', 'Paul Lind', 3],
+  ])
+})
+
+test('leaves out answered questions and marks doubtful ones', () => {
+  const results = [
+    checked(ask('a', 'Solar A', '2026-11-10'), { status: 'answered' }),
+    checked(ask('b', 'Solar A', '2026-11-10'), { quote: 'Something nobody wrote' }),
+  ]
+  expect(buildList(results, projects, now).items).toMatchObject([
+    { quote: 'Something nobody wrote', needsPersonToCheck: true },
+  ])
+})
+
+test('reports a thread that could not be checked', () => {
+  const failed: ThreadResult = {
+    thread: ask('a', 'Solar A', '2026-11-10').thread,
+    answer: { outcome: 'failed', reason: 'refusal' },
+  }
+  const list = buildList([failed, checked(ask('b', 'Wind B', '2026-11-10'))], projects, now)
+  expect(list.notChecked).toEqual([{ subject: 'Solar A', reason: 'refusal' }])
+  expect(list.items).toHaveLength(1)
+})
