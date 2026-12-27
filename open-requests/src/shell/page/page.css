@@ -254,8 +254,10 @@ button.row {
   box-shadow: calc(-1 * var(--gutter)) 0 0 var(--row-surface);
 }
 
-button.row:hover {
-  --row-surface: color-mix(in srgb, var(--surface), var(--ground));
+@media (hover: hover) {
+  button.row:hover {
+    --row-surface: color-mix(in srgb, var(--surface), var(--ground));
+  }
 }
 
 button.row[aria-expanded='true'] {

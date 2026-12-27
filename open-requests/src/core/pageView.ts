@@ -32,7 +32,7 @@ export type Warning = { title: string; text: string }
 
 export type ThreadView = {
   id: string
-  subject: string
+  subject: MarkedText
   summary: string | null
   warning: Warning | null
   waitsOn: string
@@ -114,6 +114,13 @@ const viewEmail = (email: Email, item: ListItem | undefined): EmailView => ({
   body: splitAtQuote(email.body, item?.emailId === email.id ? item.quote : ''),
 })
 
+const viewSubject = ({ id, emails: [firstEmail] }: Thread, item: ListItem | undefined): MarkedText => {
+  const subject = firstEmail?.subject ?? id
+  const isAskedInFirstEmail = item !== undefined && item.emailId === firstEmail?.id
+  const isMarkedInBody = isAskedInFirstEmail && splitAtQuote(firstEmail.body, item.quote).question !== ''
+  return splitAtQuote(subject, isAskedInFirstEmail && !isMarkedInBody ? item.quote : '')
+}
+
 const describePlace = (project: string): string => (project === UNSORTED ? 'in unsorted emails' : `in ${project}`)
 
 const summarizeQuestion = ({ askedBy, daysWaiting, project }: ListItem, mark: Mark | undefined): string => {
@@ -123,7 +130,7 @@ const summarizeQuestion = ({ askedBy, daysWaiting, project }: ListItem, mark: Ma
 
 const viewQuestionThread = (thread: Thread, item: ListItem, mark: Mark | undefined): ThreadView => ({
   id: item.id,
-  subject: thread.emails[0]?.subject ?? thread.id,
+  subject: viewSubject(thread, item),
   summary: summarizeQuestion(item, mark),
   warning: describeWarning(item),
   waitsOn: mark?.kind === 'waiting' ? mark.on : '',
@@ -133,7 +140,7 @@ const viewQuestionThread = (thread: Thread, item: ListItem, mark: Mark | undefin
 
 const viewUncheckedThread = (thread: Thread, reason: string): ThreadView => ({
   id: thread.id,
-  subject: thread.emails[0]?.subject ?? thread.id,
+  subject: viewSubject(thread, undefined),
   summary: null,
   warning: {
     title: 'Could not be checked',
@@ -197,7 +204,7 @@ const describeEmpty = (list: PageList, openEverywhere: number): string | null =>
 
 const viewProjectChoices = (items: ListItem[], marks: PageState['marks']): PageView['projectChoices'] => {
   const projects = [...new Set(items.map(({ project }) => project))].toSorted((first, second) =>
-    first.localeCompare(second, 'en'),
+    first.localeCompare(second, 'en', { numeric: true }),
   )
   if (projects.length < 2) return []
   const countOpen = (project: string | null): number => openItems(itemsInProject(items, project), marks).length

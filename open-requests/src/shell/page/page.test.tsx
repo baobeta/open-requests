@@ -6,7 +6,7 @@ import { Thread } from './Thread.tsx'
 
 const thread: ThreadView = {
   id: 'x',
-  subject: '<img src=x>',
+  subject: { before: '<img src=x>', question: '', after: '' },
   summary: null,
   warning: { title: 'Check this', text: 'Read it yourself' },
   waitsOn: '',

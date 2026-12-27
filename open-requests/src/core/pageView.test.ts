@@ -137,7 +137,7 @@ describe('the thread', () => {
     const { thread } = viewPage(list, selectRow(fresh, a))
     expect(thread).toMatchObject({
       id: a,
-      subject: 'Solar A',
+      subject: { before: 'Solar A', question: '', after: '' },
       summary: 'Asked by Anna Roth 18 days ago in Solar A',
       warning: null,
     })
@@ -152,6 +152,26 @@ describe('the thread', () => {
       },
       { from: 'Mia Berg', isOutside: false, body: { before: 'I will check.', question: '' } },
     ])
+  })
+
+  test('marks a question that is only in the subject line', () => {
+    const subject = 'Can you send the yield report for Solar A?'
+    const onlyInSubject = listOf([checked(ask('a', subject, '2026-11-02'), { quote: subject })])
+    const [id = ''] = onlyInSubject.items.map((item) => item.id)
+    const { thread } = viewPage(
+      onlyInSubject,
+      selectRow(openPage(onlyInSubject, { marks: null, project: null }), id),
+    )
+    expect(thread?.subject).toEqual({ before: '', question: subject, after: '' })
+    expect(thread?.emails[0]?.body.question).toBe('')
+  })
+
+  test('marks a question once when the subject repeats it', () => {
+    const repeated = listOf([checked(ask('a', VISIT, '2026-11-02'))])
+    const [id = ''] = repeated.items.map((item) => item.id)
+    const { thread } = viewPage(repeated, selectRow(openPage(repeated, { marks: null, project: null }), id))
+    expect(thread?.subject.question).toBe('')
+    expect(thread?.emails[0]?.body.question).toBe(VISIT)
   })
 
   test('says who it waits on', () => {

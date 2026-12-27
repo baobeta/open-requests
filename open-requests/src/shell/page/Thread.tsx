@@ -1,4 +1,5 @@
 import type { Mark } from '../../core/marks.ts'
+import type { MarkedText } from '../../core/highlight.ts'
 import type { EmailView, ThreadView } from '../../core/pageView.ts'
 import { useIsQuestionOffScreen } from './useIsQuestionOffScreen.ts'
 import { WaitingForm } from './WaitingForm.tsx'
@@ -13,6 +14,14 @@ type ThreadProps = {
   onClose: () => void
 }
 
+const TextWithQuestion = ({ before, question, after }: MarkedText) => (
+  <>
+    {before}
+    {question && <mark>{question}</mark>}
+    {after}
+  </>
+)
+
 const EmailText = ({ from, address, recipients, sentOn, isOutside, body }: EmailView) => (
   <article className={isOutside ? 'email' : 'email email-from-firm'}>
     <header>
@@ -22,9 +31,7 @@ const EmailText = ({ from, address, recipients, sentOn, isOutside, body }: Email
       <p>{recipients}</p>
     </header>
     <p className="email-body">
-      {body.before}
-      {body.question && <mark>{body.question}</mark>}
-      {body.after}
+      <TextWithQuestion {...body} />
     </p>
   </article>
 )
@@ -70,7 +77,7 @@ export const Thread = ({ thread, isScrollable, onClose, ...actions }: ThreadProp
     <section className="thread" aria-label="Email thread">
       <header className="thread-header">
         <h2 tabIndex={-1} data-thread-title>
-          {thread.subject}
+          <TextWithQuestion {...thread.subject} />
         </h2>
         <button type="button" className="quiet-action" onClick={onClose}>
           Close
