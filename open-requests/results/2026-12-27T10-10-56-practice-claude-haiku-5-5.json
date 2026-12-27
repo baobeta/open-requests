@@ -1,0 +1,409 @@
+{
+  "checkedAt": "2026-12-27T10:10:56.451Z",
+  "finder": "claude-haiku-5-5",
+  "set": "practice",
+  "runs": [
+    {
+      "score": {
+        "open": 22,
+        "caught": 22,
+        "listed": 22,
+        "misses": [],
+        "falseAlarms": [],
+        "failed": []
+      },
+      "answers": [
+        {
+          "caseId": "p01",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p01-1",
+                "quote": "what is the grid connection cost for Solar A?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p02",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p02-1",
+                "quote": "Which peak load should we use for Wind B?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p03",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p03-1",
+                "quote": "please send the final yield report by Thursday.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p04",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p04-1",
+                "quote": "We need the missing noise study before 20 November.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p05",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p05-1",
+                "quote": "I was wondering if the inverter choice is final for Storage C.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p06",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p06-1",
+                "quote": "Mia, it would help us a lot to know the expected permit date before the budget round.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p07",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p07-1",
+                "quote": "Mia, can you confirm the fence height?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p08",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p08-1",
+                "quote": "Tom, who owns the access road to Wind B?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p09",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p09-1",
+                "quote": "When does the site visit take place?",
+                "status": "answered"
+              },
+              {
+                "emailId": "p09-1",
+                "quote": "Please also tell me who signs the land lease.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p10",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p10-1",
+                "quote": "One thing is still open on our side: is the transformer included in your cost estimate?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p11",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p11-1",
+                "quote": "which module type did you assume?",
+                "status": "open"
+              },
+              {
+                "emailId": "p11-1",
+                "quote": "And how many hours of shading did you use?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p12",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p12-1",
+                "quote": "please send the signed site plan.",
+                "status": "open"
+              },
+              {
+                "emailId": "p12-1",
+                "quote": "Please also name a contact person for the fire department.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p13",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p13-1",
+                "quote": "Hi Mia, what is the latest grid connection cost?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p14",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p14-1",
+                "quote": "Mia, do we need a building permit for the containers?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p15",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p15-1",
+                "quote": "Hi Mia, what does the foundation cost?",
+                "status": "answered"
+              },
+              {
+                "emailId": "p15-1",
+                "quote": "And when can the crane come?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p16",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p16-1",
+                "quote": "Mia, how long does the lease run?",
+                "status": "open"
+              },
+              {
+                "emailId": "p16-1",
+                "quote": "Please also send me the map of the plots.",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p17",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p17-1",
+                "quote": "bitte teilen Sie uns die geplante Einspeiseleistung mit.",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p18",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p18-1",
+                "quote": "wann dürfen wir mit dem Schallgutachten rechnen?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p19",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p19-1",
+                "quote": "Hi Mia, which inverter did you assume?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p20",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p20-1",
+                "quote": "Please send me the site plan for Storage C.",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p21",
+          "answer": {
+            "outcome": "checked",
+            "found": []
+          }
+        },
+        {
+          "caseId": "p22",
+          "answer": {
+            "outcome": "checked",
+            "found": []
+          }
+        },
+        {
+          "caseId": "p23",
+          "answer": {
+            "outcome": "checked",
+            "found": []
+          }
+        },
+        {
+          "caseId": "p24",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p24-1",
+                "quote": "when will the cable route be fixed?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p25",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p25-1",
+                "quote": "how wide must the crane road be?",
+                "status": "open"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p26",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p26-1",
+                "quote": "how much weight can the roof carry?",
+                "status": "answered"
+              },
+              {
+                "emailId": "p26-1",
+                "quote": "And who checked it?",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p27",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p27-1",
+                "quote": "Please send us the noise values of the cooling units.",
+                "status": "answered"
+              },
+              {
+                "emailId": "p27-1",
+                "quote": "We also need to know the distance to the nearest house.",
+                "status": "answered"
+              }
+            ]
+          }
+        },
+        {
+          "caseId": "p28",
+          "answer": {
+            "outcome": "checked",
+            "found": [
+              {
+                "emailId": "p28-1",
+                "quote": "Hello Ms Berg, which transformer size have you planned?",
+                "status": "answered"
+              },
+              {
+                "emailId": "p28-1",
+                "quote": "Can we visit the site on 24 November?",
+                "status": "answered"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "tokens": {
+    "input": 29115,
+    "output": 4217
+  }
+}
