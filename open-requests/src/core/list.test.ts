@@ -43,6 +43,12 @@ test('shows who asked and how long they have waited, longest first within a proj
   ])
 })
 
+test('shows Solar 2 before Solar 10', () => {
+  const numbered = ['Solar 10', 'Solar 2'].map((name) => ({ name, otherNames: [] }))
+  const results = numbered.map(({ name }, index) => checked(ask(`n${index}`, name, '2026-11-10')))
+  expect(buildList(results, numbered, now).items.map(({ project }) => project)).toEqual(['Solar 2', 'Solar 10'])
+})
+
 test('leaves out answered questions and marks doubtful ones', () => {
   const results = [
     checked(ask('a', 'Solar A', '2026-11-10'), { status: 'answered' }),

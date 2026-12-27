@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { parseJson } from './json.ts'
 import { isOutside, type Person, type Thread } from './mail.ts'
-import { textWrittenAfter } from './newText.ts'
-import { ignoringSpacesAndCapitals, type FinderAnswer, type FoundQuestion } from './questions.ts'
+import type { FinderAnswer, FoundQuestion } from './questions.ts'
+import { containsWords, wordsIn } from './words.ts'
 
 export const claudeAnswerSchema = z.object({
   questions: z.array(
@@ -63,21 +63,30 @@ export type ClaudeReply = { stopReason: string | null; text: string | undefined 
 
 type ClaudeQuestion = z.infer<typeof claudeAnswerSchema>['questions'][number]
 
-const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
+const FEWEST_WORDS_THAT_SHOW_A_COPY = 4
 
-const isAnswerWrittenAfterQuestion = ({ emails }: Thread, { emailId, answer }: ClaudeQuestion): boolean => {
-  if (answer === null) return false
+const isCopiedFrom = (olderTexts: string[], question: string, proof: string): boolean => {
+  const proofWords = wordsIn(proof)
+  const isWholeQuestion = proofWords.join(' ') === wordsIn(question).join(' ')
+  const isLongEnough = proofWords.length >= FEWEST_WORDS_THAT_SHOW_A_COPY
+  return isWholeQuestion || (isLongEnough && olderTexts.some((text) => containsWords(text, proof)))
+}
+
+const isProvenByLaterEmail = ({ emails }: Thread, { emailId, quote, answer }: ClaudeQuestion): boolean => {
+  if (answer === null || wordsIn(answer.quote).length === 0) return false
   const firstLaterEmail = emails.findIndex(({ id }) => id === emailId) + 1
   const answerEmail = emails.slice(firstLaterEmail).find(({ id }) => id === answer.emailId)
-  if (answerEmail === undefined) return false
-  const textsUpToTheQuestion = emails.slice(0, firstLaterEmail).map(({ body }) => body)
-  const newText = ignoringSpacesAndCapitals(textWrittenAfter(textsUpToTheQuestion, answerEmail.body))
-  return LETTER_OR_DIGIT.test(answer.quote) && newText.includes(ignoringSpacesAndCapitals(answer.quote))
+  const textsUpToTheQuestion = emails.slice(0, firstLaterEmail).flatMap(({ subject, body }) => [subject, body])
+  return (
+    answerEmail !== undefined &&
+    containsWords(answerEmail.body, answer.quote) &&
+    !isCopiedFrom(textsUpToTheQuestion, quote, answer.quote)
+  )
 }
 
 const acceptOnlyProvenAnswers = (thread: Thread, question: ClaudeQuestion): FoundQuestion => {
   const { emailId, quote, status } = question
-  const isUnproven = status === 'answered' && !isAnswerWrittenAfterQuestion(thread, question)
+  const isUnproven = status === 'answered' && !isProvenByLaterEmail(thread, question)
   return { emailId, quote, status: isUnproven ? 'unclear' : status }
 }
 

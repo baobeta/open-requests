@@ -1,5 +1,6 @@
 import type { Case, ExpectedQuestion, Kind } from './case.ts'
 import { listedQuestions, type FinderAnswer, type FoundQuestion, type ThreadResult } from './questions.ts'
+import { wordsIn } from './words.ts'
 
 export type ScoredQuestion = { caseId: string; kind: Kind; quote: string }
 
@@ -18,7 +19,7 @@ export const KINDS_WITHOUT_ANY_MISS: readonly Kind[] = ['copied', 'buried']
 
 const SAME_QUESTION_SIMILARITY = 0.5
 
-const uniqueWords = (text: string): Set<string> => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+const uniqueWords = (text: string): Set<string> => new Set(wordsIn(text))
 
 export const sharedWordRatio = (first: string, second: string): number => {
   const firstWords = uniqueWords(first)

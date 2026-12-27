@@ -1,5 +1,6 @@
 import type { Thread } from './mail.ts'
 import { ignoringSpacesAndCapitals, listedQuestions, type FoundQuestion, type ThreadResult } from './questions.ts'
+import { containsWords } from './words.ts'
 
 export type Project = { name: string; otherNames: string[] }
 
@@ -23,13 +24,10 @@ export const UNSORTED = 'Unsorted'
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
 
-const asWholeWords = (text: string): string =>
-  ` ${(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `
-
 export const matchProject = ({ emails }: Thread, projects: Project[]): string => {
-  const text = asWholeWords(emails.map(({ subject, body }) => `${subject}\n${body}`).join('\n'))
+  const text = emails.map(({ subject, body }) => `${subject}\n${body}`).join('\n')
   const matches = projects.filter(({ name, otherNames }) =>
-    [name, ...otherNames].some((knownName) => text.includes(asWholeWords(knownName))),
+    [name, ...otherNames].some((knownName) => containsWords(text, knownName)),
   )
   const [onlyMatch, ...otherMatches] = matches
   return onlyMatch && otherMatches.length === 0 ? onlyMatch.name : UNSORTED

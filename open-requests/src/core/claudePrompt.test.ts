@@ -61,21 +61,64 @@ test.each([
   expect(readClaudeReply(thread, replyWith(question))).toEqual(found('unclear'))
 })
 
-const { thread: threadWithOldMail } = makeCase('x', 'direct', 'Visit', [
-  { day: '2026-11-02', from: anna, to: [mia], body: 'Option A or option B?\nWhen is the visit?' },
-  { day: '2026-11-03', from: mia, to: [anna], body: 'Option B.\n\nAnna Roth wrote:\n> Option A or option B?\n> When is the visit?' },
-  { day: '2026-11-04', from: anna, to: [mia], body: 'Thanks.\n\nMia Berg wrote:\n> Option B.' },
-])
+const VISIT_QUESTION = 'When is the visit?'
+
+const statusWhenProvenBy = (proof: string, subject: string, question: string, ...laterBodies: string[]) => {
+  const emails = [question, ...laterBodies].map((body, index) => ({
+    day: `2026-11-0${index + 2}`,
+    from: index === 0 ? anna : mia,
+    to: [index === 0 ? mia : anna],
+    body,
+  }))
+  const lastEmail = `x-${emails.length}`
+  const answer = readClaudeReply(makeCase('x', 'direct', subject, emails).thread, replyWith(answeredWith(lastEmail, proof)))
+  return answer.outcome === 'checked' ? answer.found[0]?.status : answer.outcome
+}
 
 test.each([
-  ['the question, repeated below the reply', 'When is the visit?'],
-  ['only a full stop', '.'],
-])('keeps a question on the list when the proof is %s', (_name, quote) => {
-  expect(readClaudeReply(threadWithOldMail, replyWith(answeredWith('x-2', quote)))).toEqual(found('unclear'))
+  ['with > marks', 'I will check.\n> When is the visit?'],
+  ['with new line breaks', 'I will check.\n> When is\nthe visit?'],
+  ['without any marks', 'I will check.\n\nFrom: Anna Roth\nSent: 2 November\n\nWhen is the visit?\nAnna'],
+  ['with formatting', 'I will check.\n&gt; *When is the visit?*'],
+  ['in a new sentence', 'You asked: when is the visit? I will find out.'],
+])('the question itself, repeated %s, does not prove an answer', (_name, reply) => {
+  expect(statusWhenProvenBy(VISIT_QUESTION, 'Visit', VISIT_QUESTION, reply)).toBe('unclear')
 })
 
-test.each(['x-2', 'x-3'])('accepts an answer that is repeated in later mail, quoted from %s', (emailId) => {
-  expect(readClaudeReply(threadWithOldMail, replyWith(answeredWith(emailId, 'Option B')))).toEqual(found('answered'))
+test('a question from the subject line does not prove its own answer', () => {
+  const reply = 'I will check.\n\nFrom: Anna Roth\nSubject: When is the visit?\n\nThanks, Anna'
+  expect(statusWhenProvenBy(VISIT_QUESTION, VISIT_QUESTION, 'Thanks, Anna', reply)).toBe('unclear')
+})
+
+test('a very short question does not prove its own answer', () => {
+  const shortQuestion = { emailId: 'x-1', quote: 'Who pays?', answer: { emailId: 'x-2', quote: 'Who pays?' }, status: 'answered' }
+  const { thread } = makeCase('x', 'direct', 'Costs', [
+    { day: '2026-11-02', from: anna, to: [mia], body: 'Who pays?' },
+    { day: '2026-11-03', from: mia, to: [anna], body: 'I will ask.\n> Who pays?' },
+  ])
+  expect(readClaudeReply(thread, replyWith(shortQuestion))).toMatchObject({ found: [{ status: 'unclear' }] })
+})
+
+test('older facts repeated below a reply do not prove an answer', () => {
+  const question = 'When is the visit? The old plan was 3 October at nine.'
+  expect(statusWhenProvenBy('The old plan was 3 October', 'Visit', question, `I will check.\n> ${question}`)).toBe('unclear')
+})
+
+test.each(['.', '👍'])('%s alone does not prove an answer', (proof) => {
+  expect(statusWhenProvenBy(proof, 'Visit', VISIT_QUESTION, `Hello ${proof}`)).toBe('unclear')
+})
+
+test.each([
+  ['an option from the question', 'Option B', 'When is the visit?\n- Option A\n- Option B', '- Option B'],
+  ['a date from the question', '18 November', 'When is the visit?\n18 November\n19 November', '18 November'],
+  ['an answer below the repeated question', '> When is the visit?\n18 November.', VISIT_QUESTION, '> When is the visit?\n18 November.'],
+  ['a sentence that reuses the words', 'The visit is on 18 November', VISIT_QUESTION, 'The visit is on\n18 November.'],
+])('accepts %s', (_name, proof, question, reply) => {
+  expect(statusWhenProvenBy(proof, 'Visit', question, reply)).toBe('answered')
+})
+
+test('accepts an answer that is quoted from later mail', () => {
+  expect(statusWhenProvenBy('No', 'Visit', 'Is it still in November?', 'No', 'Any news?\n> No')).toBe('answered')
 })
 
 test.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])('fails with the reason on %s', (stopReason) => {
