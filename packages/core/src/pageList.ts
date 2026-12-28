@@ -78,3 +78,6 @@ export const buildPageList = (
 }
 
 export const readPageList = (text: string): PageList | null => pageListSchema.safeParse(parseJson(text)).data ?? null
+
+export const hasQuestion = ({ items }: PageList, questionId: string): boolean =>
+  items.some(({ id }) => id.toWellFormed() === questionId)

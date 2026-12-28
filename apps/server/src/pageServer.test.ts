@@ -285,6 +285,14 @@ describe('marks', () => {
     },
   )
 
+  test('a question that is not in the list cannot be marked', async () => {
+    const server = buildWithQuestions()
+    const answer = await send(server, 'invented question', answered)
+    expect(answer).toMatchObject({ statusCode: 404, body: 'This question is not in the list' })
+    expectSecurityHeaders(answer.headers)
+    expect(await readMarks(server)).not.toHaveProperty(['invented question'])
+  })
+
   test('the page learns why the database did not save or read a mark', async () => {
     const failed = { outcome: 'failed' as const, reason: 'The database could not be opened (ECONNREFUSED)' }
     const server = buildWithQuestions({ marks: { readMarks: async () => failed, changeMark: async () => failed } })

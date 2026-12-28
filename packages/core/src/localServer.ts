@@ -47,6 +47,8 @@ export const NOT_FOUND: Refusal = { status: 404, text: 'Not found' }
 
 export const UNREADABLE_CHANGE: Refusal = { status: 400, text: 'This change of a mark is not complete or not known' }
 
+export const UNKNOWN_QUESTION: Refusal = { status: 404, text: 'This question is not in the list' }
+
 const changesMark = ({ method, path }: PageRequest): boolean => CHANGING_METHODS.includes(method) && path === MARKS_PATH
 
 const refuseChange = ({ host, origin, contentType }: PageRequest): Refusal | null => {

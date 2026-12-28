@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from './case.ts'
-import { buildPageList, readPageList, type ListSettings } from './pageList.ts'
+import { buildPageList, hasQuestion, readPageList, type ListSettings } from './pageList.ts'
 import type { ThreadResult } from './questions.ts'
 
 const { mia, anna } = inventedPeople
@@ -64,4 +64,12 @@ test('the page still knows which person owns the mailbox', () => {
 
 test.each(['', '{}', '<html></html>'])('the page refuses an answer that is not a list: "%s"', (text) => {
   expect(readPageList(text)).toBeNull()
+})
+
+test('knows which questions are in the list', () => {
+  const [item] = list.items
+  if (!item) throw new Error('No question in the list')
+  expect(hasQuestion(list, item.id)).toBe(true)
+  expect(hasQuestion(list, 'invented question')).toBe(false)
+  expect(hasQuestion({ ...list, items: [{ ...item, id: 'when\ud800?' }] }, 'when\ufffd?')).toBe(true)
 })

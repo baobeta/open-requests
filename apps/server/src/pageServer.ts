@@ -16,6 +16,7 @@ import {
   refuseExpectation,
   refuseFailedAnswer,
   SECURITY_HEADERS,
+  UNKNOWN_QUESTION,
   UNREADABLE_CHANGE,
   writeBrokenRequestAnswer,
   type PageRequest,
@@ -23,7 +24,7 @@ import {
 } from '@open-requests/core/localServer'
 import { readMarkWish } from '@open-requests/core/markMessages'
 import { buildPageDrafts, type PageDrafts } from '@open-requests/core/pageDrafts'
-import type { PageList } from '@open-requests/core/pageList'
+import { hasQuestion, type PageList } from '@open-requests/core/pageList'
 import type { Contact, ProjectFile } from '@open-requests/core/projectFiles'
 import type { PersonRole } from '@open-requests/core/roles'
 import type { SavedDrafts } from '@open-requests/core/savedDrafts'
@@ -126,6 +127,7 @@ export const createPageServer = ({
     handler: async ({ method, body }, reply) => {
       const wish = readMarkWish(method, body)
       if (wish === null) return refuse(reply, UNREADABLE_CHANGE)
+      if (!hasQuestion(await list, wish.questionId)) return refuse(reply, UNKNOWN_QUESTION)
       return marks.changeMark({ ...wish, changedAt: readCurrentTime().toISOString() })
     },
   })
