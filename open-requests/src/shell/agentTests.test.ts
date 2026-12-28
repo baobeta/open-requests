@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { AGENT_PROMPT } from '../core/agentPrompt.ts'
 import { scoreAgent, type AgentAnswer } from '../core/agentScore.ts'
-import { draftSchema, findPersonWhoAsked, findWishBehind } from '../core/draft.ts'
+import { checkDraft, draftSchema, findPersonWhoAsked, findWishBehind } from '../core/draft.ts'
 import { ownWordsOf } from '../core/ownWords.ts'
 import { findDraftContext } from '../core/requestTools.ts'
 import { containsWords } from '../core/words.ts'
@@ -62,6 +62,28 @@ const readSavedRuns = (file: string): AgentAnswer[][] =>
 
 test.each(readdirSync('results').filter((file) => file.includes('-agent-')))('the saved result %s can still be read', (file) => {
   expect(readSavedRuns(file).flat().length).toBeGreaterThan(0)
+})
+
+const findLanguageRefusals = ({ requestId, result }: AgentAnswer): string[] => {
+  if (result.outcome !== 'saved') return []
+  const material = known.items.some(({ id }) => id === requestId) ? known : checked
+  const answer = checkDraft(result.draft, findDraftContext(material, requestId))
+  return answer.outcome === 'refused' ? answer.reasons.filter((reason) => reason.includes('is written in')) : []
+}
+
+test('of all saved drafts, only the two English answers to a Dutch writer have the wrong language', () => {
+  const answers = readdirSync('results')
+    .filter((file) => file.includes('-agent-'))
+    .flatMap((file) => readSavedRuns(file).flat().map((answer) => ({ file, answer })))
+  const refusals = answers.flatMap(({ file, answer }) =>
+    findLanguageRefusals(answer).map((reason) => [file.slice(0, 'YYYY-MM-DDTHH-MM-SS'.length), reason]),
+  )
+  const reason =
+    'Message 2 is written in English, but a.tersteeg@delmerland-water.example wrote their last email in this thread in Dutch. Write this message in Dutch'
+  expect(refusals).toEqual([
+    ['2026-12-28T03-12-56', reason],
+    ['2026-12-28T04-51-51', reason],
+  ])
 })
 
 test.each([
