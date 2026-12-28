@@ -162,6 +162,8 @@ export const refuseFailedAnswer = (status: number | undefined): Refusal => {
 export const refuseFailure = ({ reason, mustFetchAgain }: ReadFailure): Refusal =>
   mustFetchAgain ? { status: EMAILS_MISSING, text: reason } : refuseFailedAnswer(undefined)
 
+export const BROKEN_REQUEST_REFUSED = 'A request that could not be read was refused'
+
 export const describeFailedAnswer = (path: string, errorCode: string): string =>
   `${path} could not be answered (${errorCode})`
 

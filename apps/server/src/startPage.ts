@@ -17,8 +17,10 @@ import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/goog
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
 import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 import { openPeople, openStore } from '@open-requests/store/openStore'
+import { createProgramLog, createReport, endOnUnexpectedError } from '@open-requests/sync/programLog'
 import { stopOnSignal } from '@open-requests/sync/stopOnSignal'
 import { readTokenKeyFile } from '@open-requests/sync/tokenKeyFile'
+import { nameError } from './errorNames.ts'
 import { createPageServer, isPageBuilt, startServer } from './pageServer.ts'
 import { openPageWithChecks } from './pageWithChecks.ts'
 
@@ -46,12 +48,15 @@ const stopOnOldDatabase = async ({ isFolder, readState }: OpenedStorage): Promis
   if (oldDatabase !== null) stop(oldDatabase.reason)
 }
 
+const log = createProgramLog()
+const report = createReport(log)
+
 const readCurrentTime = (): Date => new Date()
 
 const startOrStop = async (server: FastifyInstance, port: number, address: string): Promise<void> => {
   const start = await startServer(server, port)
   if (start.outcome === 'failed') stop(describeStartFailure(start.reason, port))
-  console.log(`Open ${address}\nPress Control and C to stop`)
+  console.error(`Open ${address}\nPress Control and C to stop`)
 }
 
 const startWithSignIn = async (pageDirectory: string, port: number, settings: ServerSettings): Promise<void> => {
@@ -65,12 +70,12 @@ const startWithSignIn = async (pageDirectory: string, port: number, settings: Se
     createReader: (refreshToken) => createGmailReader(settings.client, refreshToken),
     opened,
     longestPause: LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS,
-    report: console.error,
+    log,
   })
   await startOrStop(page.server, port, settings.publicAddress)
   const missingProgram = page.startChecks()
-  if (missingProgram !== null) console.log(missingProgram)
-  console.log(describeFinderOfPeople(settings.aiFinder))
+  if (missingProgram !== null) console.error(missingProgram)
+  console.error(describeFinderOfPeople(settings.aiFinder))
   stopOnSignal(page.stop)
 }
 
@@ -89,24 +94,21 @@ const startWithoutSignIn = async (pageDirectory: string, port: number, finder: s
     projectFiles: inventedMailbox.files,
     contacts: inventedMailbox.contacts,
     roles: inventedMailbox.roles,
-    reportFailure: console.error,
+    log,
   })
   await startOrStop(server, port, `http://${LOCAL_ADDRESS}:${port}`)
-  try {
-    const checked = await checkMailbox(inventedMailbox, finder, {
-      store,
-      readCurrentTime,
-      log: console.log,
-      reportFailure: console.error,
-    })
-    if (checked.outcome === 'failed') throw new Error(checked.reason)
-    checkedMail.resolve(checked.list)
-  } catch (error) {
-    stop(`The emails could not be checked: ${error instanceof Error ? error.message : String(error)}`)
-  }
+  const checked = await checkMailbox(inventedMailbox, finder, {
+    store,
+    readCurrentTime,
+    log: console.error,
+    reportFailure: report,
+  }).catch((error: unknown) => ({ outcome: 'failed' as const, reason: nameError(error) }))
+  if (checked.outcome === 'failed') stop(`The emails could not be checked: ${checked.reason}`)
+  checkedMail.resolve(checked.list)
 }
 
 export const startPage = async (pageDirectory: string): Promise<void> => {
+  endOnUnexpectedError(report)
   const wish = readOptions()
   const choice = chooseMailbox(wish, 'prepared')
   if (choice.outcome === 'failed') stop(choice.reason)

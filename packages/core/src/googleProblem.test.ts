@@ -73,6 +73,8 @@ describe('the cause of a problem for the terminal', () => {
     [{}, 'unknown error'],
     [{ status: 400, answer: { error: 'mia@firm.example refused' } }, '400'],
     [{ status: 400, answer: { error: 'invalid_grant', error_description: 'mia@firm.example' } }, '400 invalid_grant'],
+    [{ status: 400, answer: { error: 'word-of-a-person' } }, '400'],
+    [{ status: 400, answer: { error: 'redirect_uri_mismatch' } }, '400 redirect_uri_mismatch'],
     [{ code: 'some text with spaces' }, 'unknown error'],
   ])('has only a status and a code: %o', (problem, cause) => {
     expect(nameCauseAtGoogle(problem)).toBe(cause)

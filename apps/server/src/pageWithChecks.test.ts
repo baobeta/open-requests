@@ -8,6 +8,7 @@ import { SESSION_PATH } from '@open-requests/core/localServer'
 import { CHECKS_NEED_WORKER, type JobState } from '@open-requests/core/mailboxCheck'
 import { createGoogleSignIn } from '@open-requests/gmail/googleClient'
 import { makeAccount, openTestMailboxes, testSettings, type TestMailboxes } from '@open-requests/sync/testMailbox'
+import { collectLog } from '@open-requests/sync/testLog'
 import { openPageWithChecks } from './pageWithChecks.ts'
 
 const MODEL = 'claude-haiku-5-5'
@@ -38,7 +39,7 @@ const readJobOf = async (personId: string): Promise<JobState> => {
 const openPage = (isFolder: boolean, aiFinder: AiFinder | null = null) => {
   const { google, people, jobs, parts } = world
   const close = vi.fn(async () => {})
-  const report = vi.fn()
+  const { log, reported } = collectLog()
   const page = openPageWithChecks({
     pageDirectory,
     settings: { ...testSettings, aiFinder },
@@ -46,9 +47,9 @@ const openPage = (isFolder: boolean, aiFinder: AiFinder | null = null) => {
     createReader: parts.createReader,
     opened: { isFolder, people: { ...people, close }, jobs },
     longestPause: PAUSE_IN_MILLISECONDS,
-    report,
+    log,
   })
-  return { page, close, report }
+  return { page, close, reported }
 }
 
 const signInWithPlannedCheck = async (): Promise<string> => {
@@ -59,11 +60,11 @@ const signInWithPlannedCheck = async (): Promise<string> => {
 
 test('with a database in a folder the page itself checks the emails', LONGEST_TEST, async () => {
   const personId = await signInWithPlannedCheck()
-  const { page, report } = openPage(true)
+  const { page, reported } = openPage(true)
   expect(page.startChecks()).toBeNull()
   await vi.waitFor(async () => expect(await world.readThreadIds(personId)).toHaveLength(2), LONGEST_WAIT)
   await page.stop()
-  expect(report).not.toHaveBeenCalled()
+  expect(reported).toEqual([])
 })
 
 test(

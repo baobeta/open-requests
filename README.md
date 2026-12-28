@@ -120,6 +120,17 @@ The page is built with Vue, Tailwind CSS, Reka UI and VueUse. Its colours, sizes
 
 The code rules are in [CLAUDE.md](CLAUDE.md), and `tooling/code-rules` checks three of them: no comments in TypeScript, Vue files and styles, a core without side effects, and no email text shown as HTML.
 
+## The log
+
+The page and the worker write their log to the standard output, one line of JSON for each event. What a person at the terminal should read, such as the address to open, goes to the standard error, so `> page.log` behind the command keeps the two apart.
+
+| `event` | When | What the line holds |
+| --- | --- | --- |
+| `request` | Once for each request to the page | `method`, `route`, `status`, `durationInMilliseconds` and `requestId`. The route is the pattern, such as `/api/list`, and never the address that was asked for. The status is `null` when the browser left before the answer |
+| `report` | When something could not be done | `text` says what, with a code such as `ECONNREFUSED`, and never with the message of a library. During a request the line has the same `requestId` as the line of the request |
+
+Every line also has a `level` and a `time`. **No line holds an address, a name, a subject, a text of an email, a cookie, a token or the part of an address after the question mark.** Everything that is written goes through one rule in `packages/core/src/logEntry.ts`, which lets only these parts pass. Tests send marked words in every part of a request, and through failures of the database and of Google, and look for them in every line.
+
 ## Your own Gmail
 
 People can sign in with Google and see which questions in their own emails are still open. Read [Before real email is used](#before-real-email-is-used) first, and ask your firm before you use work emails.

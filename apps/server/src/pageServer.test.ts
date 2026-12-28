@@ -18,6 +18,7 @@ import { readPageDrafts } from '@open-requests/core/pageDrafts'
 import { buildPageList, readPageList, type PageList } from '@open-requests/core/pageList'
 import type { SavedDrafts } from '@open-requests/core/savedDrafts'
 import { createStore } from '@open-requests/store/postgresStore'
+import { collectLog } from '@open-requests/sync/testLog'
 import { createPageServer, isPageBuilt, startServer, type PageServerParts } from './pageServer.ts'
 import { openStartedDatabase } from './testWorld.ts'
 
@@ -72,7 +73,7 @@ const build = (change: Partial<PageServerParts> = {}): FastifyInstance => {
     projectFiles: [],
     contacts: [],
     roles: [],
-    reportFailure: () => {},
+    log: collectLog().log,
     ...change,
   })
   servers.push(server)
@@ -307,15 +308,15 @@ describe('marks', () => {
   })
 
   test('the terminal never shows the question when a change fails', async () => {
-    const reportFailure = vi.fn()
+    const { log, reported } = collectLog()
     const changeMark = () => Promise.reject(Object.assign(new Error('When is the visit?'), { code: 'EACCES' }))
     const server = build({
       marks: { ...createStore(database, directory), changeMark },
-      reportFailure,
+      log,
       list: Promise.resolve(listWithQuestion),
     })
     expect(await send(server, requestId, answered)).toMatchObject({ statusCode: 500 })
-    expect(reportFailure.mock.calls).toEqual([[`${MARKS_PATH} could not be answered (EACCES)`]])
+    expect(reported).toEqual([`${MARKS_PATH} could not be answered (EACCES)`])
   })
 })
 
@@ -350,26 +351,26 @@ test.each(['/', '/assets/page.js', LIST_PATH, DRAFTS_PATH, MARKS_PATH])(
 )
 
 test('an error tells the browser nothing, and the terminal only its code', async () => {
-  const reportFailure = vi.fn()
+  const { log, reported } = collectLog()
   const written = vi.spyOn(process.stdout, 'write')
   const error = Object.assign(new Error('When is the visit? in /Users/mia/drafts.json'), { code: 'EACCES' })
-  const answer = await visit(build({ readDrafts: () => Promise.reject(error), reportFailure }), DRAFTS_PATH)
+  const answer = await visit(build({ readDrafts: () => Promise.reject(error), log }), DRAFTS_PATH)
   expect(answer).toMatchObject({
     statusCode: 500,
     body: 'This tool could not answer. Try again, or tell the person who runs it',
   })
   expectSecurityHeaders(answer.headers)
-  expect(reportFailure.mock.calls).toEqual([[`${DRAFTS_PATH} could not be answered (EACCES)`]])
+  expect(reported).toEqual([`${DRAFTS_PATH} could not be answered (EACCES)`])
   expect(written).not.toHaveBeenCalled()
   written.mockRestore()
 })
 
 test('an unknown address is not reported as a failure', async () => {
-  const reportFailure = vi.fn()
-  const server = build({ reportFailure })
+  const { log, reported } = collectLog()
+  const server = build({ log })
   await visit(server, '/other')
   await visit(server, '/%zz')
-  expect(reportFailure).not.toHaveBeenCalled()
+  expect(reported).toEqual([])
 })
 
 const sendRaw = (port: number, text: string): Promise<string> =>

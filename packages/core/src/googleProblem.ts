@@ -20,6 +20,32 @@ const SIGN_IN_REASONS = ['invalid_grant', 'insufficientPermissions', 'ACCESS_TOK
 const DISABLED_REASONS = ['accessNotConfigured', 'SERVICE_DISABLED']
 const FIRM_REASONS = ['domainPolicy', 'admin_policy_enforced']
 const WITHDRAWN_REASONS = ['invalid_token']
+const OTHER_REASONS = [
+  'access_denied',
+  'authError',
+  'backendError',
+  'dailyLimitExceeded',
+  'forbidden',
+  'internalError',
+  'internal_failure',
+  'invalid_request',
+  'invalid_scope',
+  'notFound',
+  'org_internal',
+  'redirect_uri_mismatch',
+  'server_error',
+  'temporarily_unavailable',
+  'unsupported_grant_type',
+]
+const KNOWN_REASONS = [
+  ...SPEED_REASONS,
+  ...CLIENT_REASONS,
+  ...SIGN_IN_REASONS,
+  ...DISABLED_REASONS,
+  ...FIRM_REASONS,
+  ...WITHDRAWN_REASONS,
+  ...OTHER_REASONS,
+]
 
 const reasonsSchema = z.array(z.object({ reason: z.string().optional() })).optional()
 
@@ -46,7 +72,7 @@ const nameProblem = ({ status, code }: GoogleProblem): string => {
 }
 
 export const nameCauseAtGoogle = (problem: GoogleProblem): string =>
-  [nameProblem(problem), ...readReasons(problem).filter((reason) => KNOWN_FORM_OF_A_CODE.test(reason))].join(' ')
+  [nameProblem(problem), ...readReasons(problem).filter((reason) => KNOWN_REASONS.includes(reason))].join(' ')
 
 export const isGoneAtGoogle = ({ status }: GoogleProblem): boolean => status === NOT_THERE
 

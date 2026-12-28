@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Email, Thread } from '@open-requests/core/mail'
 import type { FetchOfPerson, GmailConnection } from '@open-requests/core/people'
@@ -5,7 +6,7 @@ import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { startFakeGoogle, type FakeAccount, type FakeGoogle } from '@open-requests/gmail/fakeGoogle'
 import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/googleClient'
 import type { Jobs, TakenJob } from '@open-requests/store/jobs'
-import { openInMemoryDatabase } from '@open-requests/store/openDatabase'
+import { openInMemoryDatabase, useAndRelease, type Database } from '@open-requests/store/openDatabase'
 import type { People } from '@open-requests/store/people'
 import { createJobs } from '@open-requests/store/postgresJobs'
 import { createPeople } from '@open-requests/store/postgresPeople'
@@ -52,6 +53,7 @@ export const makeAccount = (name: string): FakeAccount => ({
 })
 
 export type TestMailboxes = {
+  breakTable: (name: string) => Promise<void>
   google: FakeGoogle
   people: People
   jobs: Jobs
@@ -66,6 +68,12 @@ export type TestMailboxes = {
   readLastFetch: (personId: string) => Promise<FetchOfPerson>
   readThreadIds: (personId: string) => Promise<string[]>
   close: () => Promise<void>
+}
+
+export const breakTable = async (database: Database, name: string): Promise<void> => {
+  const opened = await database.open()
+  if (opened.outcome === 'failed') throw new Error(opened.reason)
+  await useAndRelease(opened, (queries) => queries.execute(sql`alter table ${sql.identifier(name)} rename to broken`))
 }
 
 export const openTestMailboxes = async (): Promise<TestMailboxes> => {
@@ -94,6 +102,7 @@ export const openTestMailboxes = async (): Promise<TestMailboxes> => {
   }
 
   return {
+    breakTable: (name) => breakTable(database, name),
     google,
     people,
     jobs,

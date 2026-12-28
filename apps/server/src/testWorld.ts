@@ -18,7 +18,9 @@ import type { People } from '@open-requests/store/people'
 import { createJobs } from '@open-requests/store/postgresJobs'
 import { createPeople } from '@open-requests/store/postgresPeople'
 import { checkMailbox } from '@open-requests/sync/checkMailbox'
+import { createReport } from '@open-requests/sync/programLog'
 import { startChecks, type Checks } from '@open-requests/sync/startChecks'
+import { collectLog } from '@open-requests/sync/testLog'
 import { createPageServerWithSignIn, type PageServerWithSignInParts } from './pageServer.ts'
 import { createTestBrowser, PUBLIC_ADDRESS, type TestBrowser } from './testBrowser.ts'
 
@@ -58,10 +60,12 @@ export const tom = makeAccount('tom')
 export const eve = makeAccount('eve')
 
 export type TestWorld = {
+  database: Database
   people: People
   jobs: Jobs
   google: FakeGoogle
   reported: string[]
+  logged: string[]
   server: FastifyInstance
   readNow: () => string
   passMinutes: (minutes: number) => void
@@ -91,7 +95,7 @@ export const openTestWorld = async (): Promise<TestWorld> => {
   const jobs = createJobs(database)
   const startedChecks: Checks[] = []
   const google = await startFakeGoogle(testSettings.client, mia)
-  const reported: string[] = []
+  const { log, lines, reported } = collectLog()
   let now = new Date(STARTED_AT)
   const readCurrentTime = () => now
 
@@ -103,7 +107,7 @@ export const openTestWorld = async (): Promise<TestWorld> => {
       longestPause: UNTIL_A_CLICK_IN_MILLISECONDS,
       pause: (milliseconds, signal) => wait(milliseconds, undefined, { signal }),
       chooseOffset: () => WHOLE_INTERVAL,
-      report: (line) => reported.push(line),
+      report: createReport(log),
       check: (job, signal) =>
         checkMailbox(job, {
           people: peopleOfServer,
@@ -125,7 +129,7 @@ export const openTestWorld = async (): Promise<TestWorld> => {
     const server = createPageServerWithSignIn({
       pageDirectory,
       readCurrentTime,
-      reportFailure: (description) => reported.push(description),
+      log,
       settings,
       google: createGoogleSignIn(settings, google.addresses),
       people: peopleOfServer,
@@ -138,10 +142,12 @@ export const openTestWorld = async (): Promise<TestWorld> => {
   }
 
   const world: TestWorld = {
+    database,
     people,
     jobs,
     google,
     reported,
+    logged: lines,
     server: createServer(),
     readNow: () => now.toISOString(),
     passMinutes: (minutes) => {

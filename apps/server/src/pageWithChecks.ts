@@ -1,18 +1,20 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import { chooseCheckingProgram, CHECKS_NEED_WORKER } from '@open-requests/core/mailboxCheck'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import type { Jobs } from '@open-requests/store/jobs'
 import type { People } from '@open-requests/store/people'
 import type { MailboxChecksParts } from '@open-requests/sync/startMailboxChecks'
+import { createReport } from '@open-requests/sync/programLog'
 import { CHECKED_BY_ANOTHER_PROGRAM } from '@open-requests/sync/startChecks'
 import { startMailboxChecks } from '@open-requests/sync/startMailboxChecks'
 import { createPageServerWithSignIn } from './pageServer.ts'
 
-export type PageWithChecksParts = Pick<MailboxChecksParts, 'createReader' | 'longestPause' | 'report'> & {
+export type PageWithChecksParts = Pick<MailboxChecksParts, 'createReader' | 'longestPause'> & {
   pageDirectory: string
   settings: ServerSettings
   google: GoogleSignIn
+  log: FastifyBaseLogger
   opened: { isFolder: boolean; people: People; jobs: Jobs }
 }
 
@@ -29,14 +31,14 @@ export const openPageWithChecks = ({
   opened,
   createReader,
   longestPause,
-  report,
+  log,
 }: PageWithChecksParts): PageWithChecks => {
   const { people, jobs } = opened
   let checks = CHECKED_BY_ANOTHER_PROGRAM
   const server = createPageServerWithSignIn({
     pageDirectory,
     readCurrentTime: () => new Date(),
-    reportFailure: report,
+    log,
     settings,
     google,
     people,
@@ -47,7 +49,7 @@ export const openPageWithChecks = ({
     server,
     startChecks: () => {
       if (chooseCheckingProgram(opened) === 'worker') return CHECKS_NEED_WORKER
-      checks = startMailboxChecks({ people, jobs, settings, createReader, longestPause, report })
+      checks = startMailboxChecks({ people, jobs, settings, createReader, longestPause, report: createReport(log) })
       return null
     },
     stop: async () => {

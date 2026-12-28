@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test, vi } from 'vite-plus/test'
 import { SIGN_IN_PATH } from '@open-requests/core/localServer'
+import { collectLog } from '@open-requests/sync/testLog'
 import { openTrial, TRIAL_PORT, type Trial } from './signInTrial.ts'
 import { createTestBrowser } from './testBrowser.ts'
 import { readAccount, readList, waitForFetch } from './testWorld.ts'
@@ -16,7 +17,7 @@ const LONGEST_WAIT_IN_MILLISECONDS = 20_000
 let trial: Trial
 
 beforeAll(async () => {
-  trial = await openTrial(pageDirectory, () => {}, { checkEveryMinutes: 0.02 })
+  trial = await openTrial(pageDirectory, collectLog().log, { checkEveryMinutes: 0.02 })
 })
 
 afterAll(async () => {
@@ -77,7 +78,7 @@ test(
 )
 
 test('leaves nothing behind', async () => {
-  const other = await openTrial(pageDirectory, () => {})
+  const other = await openTrial(pageDirectory, collectLog().log)
   await other.close()
   await expect(access(other.databaseFolder)).rejects.toThrow()
 })

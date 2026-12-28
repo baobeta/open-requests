@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import { INVENTED_FIRM_DOMAIN, inventedPeople } from '@open-requests/core/case'
 import type { Failure } from '@open-requests/core/commandResult'
 import { LOCAL_ADDRESS } from '@open-requests/core/localServer'
@@ -107,7 +107,7 @@ const openPeopleIn = (folder: string) => expectNoFailure(openPeople({ DATABASE_U
 
 export const openTrial = async (
   pageDirectory: string,
-  reportFailure: (description: string) => void,
+  log: FastifyBaseLogger,
   choice: Partial<TrialChoice> = {},
 ): Promise<Trial> => {
   const { port, checkEveryMinutes } = { ...DEFAULT_CHOICE, ...choice }
@@ -127,7 +127,7 @@ export const openTrial = async (
     createReader: (refreshToken) => createGmailReader(settings.client, refreshToken, google.addresses),
     opened: openPeopleIn(databaseFolder),
     longestPause: LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS,
-    report: reportFailure,
+    log,
   })
   startChecks()
   return {

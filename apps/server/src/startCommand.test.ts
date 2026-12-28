@@ -140,12 +140,19 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
     const port = await findFreePort()
     const program = startReal(address, port, 'gmail')
     let printed = ''
-    program.stdout.on('data', (text: Buffer) => (printed += text.toString()))
+    let logged = ''
+    program.stdout.on('data', (text: Buffer) => (logged += text.toString()))
     program.stderr.on('data', (text: Buffer) => (printed += text.toString()))
     await expect.poll(() => printed, { timeout: LONGEST_RUN_IN_MILLISECONDS }).toContain('The emails')
     const page = await fetch(`http://127.0.0.1:${port}/`)
     program.kill(signal)
-    const [exitCode] = await once(program, 'exit')
+    const [exitCode] = await once(program, 'close')
+    const entries = logged
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+    expect(entries).toContainEqual(expect.objectContaining({ event: 'request', route: '/*', status: 200 }))
+    printed += logged
     return { printed, exitCode, page: await page.text() }
   }
 

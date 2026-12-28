@@ -19,6 +19,7 @@ import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import { hashSecret } from '@open-requests/store/hashes'
 import type { NewToken, People, SavedToken } from '@open-requests/store/people'
 import { openToken, sealToken } from '@open-requests/store/sealedToken'
+import { createReport, type Report } from '@open-requests/sync/programLog'
 import type { PersonChecks } from './personChecks.ts'
 import type { Sessions } from './sessions.ts'
 
@@ -29,7 +30,6 @@ export type SignInParts = {
   sessions: Sessions
   personChecks: Pick<PersonChecks, 'planAfterSignIn'>
   readCurrentTime: () => Date
-  reportFailure: (description: string) => void
 }
 
 const PAGE = '/'
@@ -39,10 +39,12 @@ const refuseAfterFailure = (cause: string): Refused => ({ outcome: 'refused', re
 
 export const addSignInRoutes = (
   server: FastifyInstance,
-  { google, people, settings, sessions, personChecks, readCurrentTime, reportFailure }: SignInParts,
+  { google, people, settings, sessions, personChecks, readCurrentTime }: SignInParts,
 ): void => {
+  const reportFor = ({ request }: FastifyReply): Report => createReport(request.log)
+
   const refuseSignIn = (reply: FastifyReply, refused: Refused): FastifyReply => {
-    reportFailure(reportRefusal(refused))
+    reportFor(reply)(reportRefusal(refused))
     return reply.redirect(describeRefusedAddress(refused))
   }
 
@@ -50,7 +52,7 @@ export const addSignInRoutes = (
     const { permission, subject } = refused
     if (permission !== 'ended' || subject === undefined) return refuseSignIn(reply, tellEndedPermission(refused, false))
     const remembered = await people.requireSignIn(subject)
-    if (remembered.outcome === 'failed') reportFailure(reportEndedPermission(remembered.reason))
+    if (remembered.outcome === 'failed') reportFor(reply)(reportEndedPermission(remembered.reason))
     return refuseSignIn(reply, tellEndedPermission(refused, remembered.outcome === 'saved'))
   }
 
@@ -103,7 +105,7 @@ export const addSignInRoutes = (
     const started = await sessions.start(reply, signedIn.person.personId)
     if (started.outcome === 'failed') return refuseAfterGrant(started.reason)
     const planned = await personChecks.planAfterSignIn(signedIn.person.personId)
-    if (planned.outcome === 'failed') reportFailure(reportLostDatabase('plan-checks', planned))
+    if (planned.outcome === 'failed') reportFor(reply)(reportLostDatabase('plan-checks', planned))
     return reply.redirect(PAGE)
   })
 }

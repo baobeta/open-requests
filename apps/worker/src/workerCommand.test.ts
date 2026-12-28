@@ -73,7 +73,11 @@ test.each(['SIGINT', 'SIGTERM'] as const)(
   async (signal) => {
     const worker = spawn(process.execPath, COMMAND, { ...TIME_LIMIT, env: chooseEnvironment() })
     let printed = ''
-    worker.stdout.on('data', (text: Buffer) => (printed += text.toString()))
+    let logged = ''
+    worker.stdout.on('data', (text: Buffer) => {
+      printed += text.toString()
+      logged += text.toString()
+    })
     worker.stderr.on('data', (text: Buffer) => (printed += text.toString()))
     await expect.poll(() => printed, { timeout: LONGEST_TEST_IN_MILLISECONDS / 2 }).toContain('ECONNREFUSED')
     expect(worker.exitCode).toBeNull()
@@ -81,6 +85,11 @@ test.each(['SIGINT', 'SIGTERM'] as const)(
     const [exitCode] = await once(worker, 'exit')
     expect(exitCode).toBe(0)
     expect(printed).toContain('The worker checks the emails')
+    const entries = logged
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+    expect(entries).toContainEqual(expect.objectContaining({ level: 'error', event: 'report' }))
     expect(printed).not.toMatch(SECRETS)
   },
 )
