@@ -1,11 +1,12 @@
 <script setup lang="ts">
-export type ButtonKind = 'main' | 'quiet'
+export type ButtonKind = 'main' | 'quiet' | 'danger'
 
 const { type = 'button' } = defineProps<{ kind: ButtonKind; type?: 'button' | 'submit' }>()
 
 const LOOKS: Record<ButtonKind, string> = {
   main: 'border-action bg-action text-surface hover:border-action-strong hover:bg-action-strong',
   quiet: 'border-strong-line bg-surface text-ink hover:border-quiet-ink hover:bg-ground',
+  danger: 'border-long-wait bg-long-wait text-surface hover:bg-long-wait/90',
 }
 </script>
 

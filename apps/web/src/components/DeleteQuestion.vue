@@ -30,7 +30,7 @@ const emit = defineEmits<{ confirm: [] }>()
             <PageButton kind="quiet">Keep everything</PageButton>
           </AlertDialogCancel>
           <AlertDialogAction as-child>
-            <PageButton kind="main" @click="emit('confirm')">Delete and sign out</PageButton>
+            <PageButton kind="danger" @click="emit('confirm')">Delete and sign out</PageButton>
           </AlertDialogAction>
         </div>
       </AlertDialogContent>
