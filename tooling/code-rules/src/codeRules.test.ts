@@ -1,4 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vite-plus/test'
 
 const COMMENT_START = /(?:^|[\s;,{}()\w\]])\/[/*]/gm
@@ -7,7 +9,17 @@ const HTML_FROM_TEXT = /\bv-html\b|(?:inner|outer)-?html\b|insertAdjacentHTML|\b
 const IMPURE_CODE =
   /\basync\b|\bawait [\w.]+\(|\bPromise\b|\b(?:console|process|localStorage|window|document)\.|\b(?:fetch|setTimeout|setInterval)\(|Date\.now|new Date\(\)|Math\.random/g
 const IMPORT_PATH = /(?:from|import)\s*\(?\s*'([^']+)'/g
-const PURE_IMPORT = /^(?:zod|\.\/\w+\.ts|\.\.\/core\/\w+\.ts)$/
+const PURE_IMPORT = /^(?:zod|\.\/\w+\.ts|\.\.\/core\/\w+\.ts|@open-requests\/core\/\w+)$/
+const FEWEST_SOURCE_FILES = 200
+const FEWEST_PURE_FILES = 80
+const FEWEST_PAGE_FILES = 30
+const WORKSPACE_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
+const SOURCE_FOLDERS = ['apps', 'packages', 'tooling', 'open-requests']
+const ROOT_CONFIG_FILES = ['vite.config.ts']
+const CHECKED_FILE = /\.(?:tsx?|css|vue|html)$/
+const FOLDER_NOT_WRITTEN_BY_US = /(?:^|\/)(?:node_modules|dist)\//
+const PURE_FOLDER = /^(?:packages\/(?:core|cases)\/src|open-requests\/src\/(?:core|cases))\//
+const PAGE_FOLDER = /^(?:apps\/web\/src|open-requests\/src\/shell\/page)\//
 
 const findComments = (source: string): string[] => source.match(COMMENT_START) ?? []
 const findCommentsInMarkup = (source: string): string[] => [
@@ -19,17 +31,19 @@ const findImpureCode = (source: string): string[] => source.match(IMPURE_CODE) ?
 const findForbiddenImports = (source: string): string[] =>
   [...source.matchAll(IMPORT_PATH)].map(([, path = '']) => path).filter((path) => !PURE_IMPORT.test(path))
 
-const sourceFiles = readdirSync('src', { recursive: true, encoding: 'utf8' })
-  .filter((path) => /\.(?:tsx?|css|vue|html)$/.test(path))
-  .map((path) => ({ path, source: readFileSync(`src/${path}`, 'utf8') }))
+const listFilesBelow = (folder: string): string[] =>
+  readdirSync(join(WORKSPACE_ROOT, folder), { recursive: true, encoding: 'utf8' }).map((path) => `${folder}/${path}`)
 
-const configFiles = readdirSync('.')
-  .filter((path) => path.endsWith('.config.ts'))
-  .map((path) => ({ path, source: readFileSync(path, 'utf8') }))
+const sourceFiles = [
+  ...SOURCE_FOLDERS.filter((folder) => existsSync(join(WORKSPACE_ROOT, folder))).flatMap(listFilesBelow),
+  ...ROOT_CONFIG_FILES,
+]
+  .filter((path) => CHECKED_FILE.test(path) && !FOLDER_NOT_WRITTEN_BY_US.test(path))
+  .map((path) => ({ path, source: readFileSync(join(WORKSPACE_ROOT, path), 'utf8') }))
 
 const isMarkup = (path: string): boolean => /\.(?:vue|html)$/.test(path)
-const pageFiles = sourceFiles.filter(({ path }) => path.startsWith('shell/page/') && !path.includes('.test.'))
-const pureFiles = sourceFiles.filter(({ path }) => /^(?:core|cases)\//.test(path) && !path.includes('.test.'))
+const pageFiles = sourceFiles.filter(({ path }) => PAGE_FOLDER.test(path) && !path.includes('.test.'))
+const pureFiles = sourceFiles.filter(({ path }) => PURE_FOLDER.test(path) && !path.includes('.test.'))
 
 describe('the checks notice broken rules', () => {
   const slash = '/'
@@ -90,14 +104,31 @@ describe('the checks notice broken rules', () => {
       expect(findForbiddenImports(source)).not.toEqual([])
     },
   )
+
+  test.each(['@open-requests/files/draftStore', '@open-requests/mailbox/finders', '@open-requests/core/../files/draftStore', 'fastify'])(
+    'an import from the shell in the core: %s',
+    (path) => {
+      expect(findForbiddenImports(`import { something } from '${path}'`)).not.toEqual([])
+    },
+  )
+
+  test.each(['zod', './mail.ts', '../core/mail.ts', '@open-requests/core/mail'])('an import that the core may use: %s', (path) => {
+    expect(findForbiddenImports(`import { something } from '${path}'`)).toEqual([])
+  })
 })
 
-test.each([...sourceFiles, ...configFiles])('$path has no comments', ({ path, source }) => {
+test.each(sourceFiles)('$path has no comments', ({ path, source }) => {
   expect(isMarkup(path) ? findCommentsInMarkup(source) : findComments(source)).toEqual([])
 })
 
 test.each(pageFiles)('$path shows emails and drafts only as text', ({ source }) => {
   expect(findHtmlFromText(source)).toEqual([])
+})
+
+test('the checks read the files of every package', () => {
+  expect(sourceFiles.length).toBeGreaterThan(FEWEST_SOURCE_FILES)
+  expect(pureFiles.length).toBeGreaterThan(FEWEST_PURE_FILES)
+  expect(pageFiles.length).toBeGreaterThan(FEWEST_PAGE_FILES)
 })
 
 test.each(pureFiles)('$path is pure', ({ source }) => {
