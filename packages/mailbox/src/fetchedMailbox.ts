@@ -1,6 +1,6 @@
 import type { Failure } from '@open-requests/core/commandResult'
 import { chooseFetchedThreads, nameGmailMailbox, readLastFetch } from '@open-requests/core/fetchedMail'
-import type { MailboxKind } from '@open-requests/core/mailboxChoice'
+import { GMAIL_NEEDS_SIGN_IN, type MailboxKind } from '@open-requests/core/mailboxChoice'
 import { LAST_FETCH_FILE, readMailFile } from '@open-requests/files/mailFiles'
 import type { Store } from '@open-requests/store/store'
 import { inventedMailbox, type Mailbox } from './mailbox.ts'
@@ -33,5 +33,13 @@ export const openMailbox = async (
   kind: MailboxKind,
   store: Store,
   lastFetchFile = LAST_FETCH_FILE,
-): Promise<OpenedMailbox> =>
-  kind === 'fetched' ? openFetchedMailbox(store, lastFetchFile) : { outcome: 'opened', mailbox: inventedMailbox }
+): Promise<OpenedMailbox> => {
+  switch (kind) {
+    case 'invented':
+      return { outcome: 'opened', mailbox: inventedMailbox }
+    case 'fetched':
+      return openFetchedMailbox(store, lastFetchFile)
+    case 'gmail':
+      return GMAIL_NEEDS_SIGN_IN
+  }
+}

@@ -80,3 +80,10 @@ test('asks to fetch again when the database does not have the emails of the last
 test('the invented emails need no file and no database', async () => {
   expect(await openMailbox('invented', store, lastFetchFile)).toEqual({ outcome: 'opened', mailbox: inventedMailbox })
 })
+
+test('the mailbox of a person is never opened without a sign-in', async () => {
+  expect(await openMailbox('gmail', store, lastFetchFile)).toEqual({
+    outcome: 'failed',
+    reason: expect.stringContaining('needs a sign-in'),
+  })
+})
