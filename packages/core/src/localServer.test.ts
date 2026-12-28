@@ -8,7 +8,9 @@ import {
   FETCH_PATH,
   LIST_PATH,
   MARKS_PATH,
+  needsSession,
   readPort,
+  refuseExpectation,
   refuseFailedAnswer,
   SECURITY_HEADERS,
   SESSION_PATH,
@@ -267,4 +269,29 @@ test('says clearly that the port is busy and what to do', () => {
     'Port 4310 is already in use. Stop the other program, or choose another port: vp run start --port 4311',
   )
   expect(describeStartFailure('EACCES', 80)).toBe('The page could not start on port 80 (EACCES)')
+})
+
+describe('a request that expects something special', () => {
+  const asked = askLocally
+
+  test('is refused at the address of a page with a sign-in, whether somebody is signed in or not', () => {
+    const request = { ...asked, host: 'requests.example' }
+    expect(refuseExpectation(request, 'https://requests.example')).toMatchObject({ status: 417 })
+    expect(refuseExpectation(request)).toMatchObject({ status: 403 })
+    expect(refuseExpectation(asked)).toMatchObject({ status: 417 })
+    expect(refuseExpectation({ ...asked, host: 'attacker.example' }, 'https://requests.example')).toMatchObject({
+      status: 403,
+    })
+  })
+})
+
+test.each([
+  [LIST_PATH, true],
+  [MARKS_PATH, true],
+  ['/api/unknown', true],
+  ['/index.html', false],
+  [SESSION_PATH, false],
+  [`${SIGN_IN_ANSWER_PATH}?state=a`, false],
+])('knows whether %s needs a session: %s', (path, isNeeded) => {
+  expect(needsSession(path)).toBe(isNeeded)
 })

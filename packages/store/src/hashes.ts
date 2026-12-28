@@ -7,3 +7,5 @@ const hashText = (text: string): string => createHash('sha256').update(text).dig
 export const hashThread = (thread: Thread): string => hashText(listHashedText(thread))
 
 export const hashQuestion = (questionId: string): string => hashText(questionId)
+
+export const hashSecret = (secret: string): string => hashText(secret)

@@ -92,7 +92,7 @@ const refuseChangeWithSignIn = (request: PageRequest, publicAddress: string): Re
     : { status: 403, text: 'Only the page itself can change something' }
 }
 
-const needsSession = (address: string): boolean => {
+export const needsSession = (address: string): boolean => {
   const [path = ''] = address.split('?')
   return !PATHS_WITHOUT_SESSION.includes(path) && !FILE_OF_THE_PAGE.test(path)
 }
@@ -113,8 +113,11 @@ export const chooseRefusal = (request: PageRequest, signIn: SignInState | null =
   return changesMark(request) ? refuseChange(request) : { status: 405, text: 'This page is read-only' }
 }
 
-export const refuseExpectation = (request: PageRequest): Refusal =>
-  chooseRefusal(request) ?? { status: 417, text: 'This page cannot do what the request expects' }
+export const refuseExpectation = (request: PageRequest, publicAddress: string | null = null): Refusal =>
+  chooseRefusal(request, publicAddress === null ? null : { publicAddress, hasSession: true }) ?? {
+    status: 417,
+    text: 'This page cannot do what the request expects',
+  }
 
 export const isFaultOfTheRequest = (status: number | null | undefined): boolean =>
   typeof status === 'number' && status >= 400 && status < 500

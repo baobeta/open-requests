@@ -1,5 +1,7 @@
 import { LONGEST_SIGN_IN_IN_MINUTES } from './gmailSignIn.ts'
-import type { StoredSession } from './people.ts'
+import type { SignedInPerson, StoredSession } from './people.ts'
+import type { ServerSettings } from './serverSettings.ts'
+import { decideSignIn } from './signIn.ts'
 
 export type SessionDecision = { outcome: 'valid'; mustWriteUse: boolean } | { outcome: 'ended' }
 
@@ -29,6 +31,13 @@ export const decideSession = ({ createdAt, lastUsedAt }: StoredSession, now: Dat
     ? { outcome: 'valid', mustWriteUse: minutesWithoutUse >= SHORTEST_TIME_BETWEEN_WRITES_IN_MINUTES }
     : { outcome: 'ended' }
 }
+
+export const decideVisit = (
+  { session, person }: { session: StoredSession; person: SignedInPerson },
+  settings: Pick<ServerSettings, 'signInAddresses'>,
+  now: Date,
+): SessionDecision =>
+  decideSignIn(person, settings).outcome === 'allowed' ? decideSession(session, now) : { outcome: 'ended' }
 
 const subtractMinutes = (now: Date, minutes: number): string =>
   new Date(now.getTime() - minutes * MILLISECONDS_PER_MINUTE).toISOString()

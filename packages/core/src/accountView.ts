@@ -1,5 +1,7 @@
 import { LONGEST_SIGN_IN_IN_MINUTES } from './gmailSignIn.ts'
 
+export const REFUSAL_IN_ADDRESS = 'sign-in'
+
 export const SIGN_IN_REFUSALS = {
   'refused-by-person': 'You refused the access to Gmail. Nothing was saved',
   'no-gmail-permission':

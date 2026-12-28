@@ -2,15 +2,19 @@ import { describe, expect, test } from 'vite-plus/test'
 import { SIGN_IN_REFUSALS, type SignInRefusal } from './accountView.ts'
 import type { SignInAttempt } from './people.ts'
 import {
+  belongsToThisBrowser,
   buildSignInWish,
-  decideAfterGrant,
   decideSignIn,
+  decideWithoutToken,
+  describeRefusedAddress,
   describeWithdrawal,
   mustWithdrawPermission,
+  readAnswerQuery,
   readGrant,
   readIdentity,
   readSignInAnswer,
   refuseIdentity,
+  reportRefusal,
   type Refused,
   type SignInAnswer,
 } from './signIn.ts'
@@ -185,18 +189,45 @@ describe('the permission that Google gives', () => {
     expect(readGrant(grant)).toEqual(refused('no-gmail-permission'))
   })
 
-  const withToken = { refreshToken: 'some-refresh' }
-  const withoutToken = { refreshToken: null }
-  const secondAttempt = { ...attempt, askedForPermission: true }
-
-  test('is enough with a new token or with a stored one', () => {
-    expect(decideAfterGrant(withToken, false, attempt)).toEqual({ outcome: 'signed-in' })
-    expect(decideAfterGrant(withToken, true, attempt)).toEqual({ outcome: 'signed-in' })
-    expect(decideAfterGrant(withoutToken, true, attempt)).toEqual({ outcome: 'signed-in' })
-  })
-
   test('is asked for once more without any token, and refused the second time', () => {
-    expect(decideAfterGrant(withoutToken, false, attempt)).toEqual({ outcome: 'ask-for-permission' })
-    expect(decideAfterGrant(withoutToken, false, secondAttempt)).toEqual(refused('no-lasting-permission'))
+    expect(decideWithoutToken(attempt)).toEqual({ outcome: 'ask-for-permission' })
+    expect(decideWithoutToken({ askedForPermission: true })).toEqual(refused('no-lasting-permission'))
   })
+})
+
+describe('the answer of Google in the address', () => {
+  test('is read with the state that the browser kept', () => {
+    expect(readAnswerQuery({ state: 'a', code: 'b', scope: 'c' }, 'a')).toEqual({
+      state: 'a',
+      stateInCookie: 'a',
+      code: 'b',
+      error: null,
+    })
+    expect(readAnswerQuery({ state: 'a', error: 'access_denied' }, undefined)).toEqual({
+      state: 'a',
+      stateInCookie: null,
+      code: null,
+      error: 'access_denied',
+    })
+  })
+
+  test.each([{ state: ['a', 'a'], code: ['b'] }, {}, null])('has no value that is not one text: %o', (query) => {
+    expect(readAnswerQuery(query, 'a')).toEqual({ state: null, stateInCookie: 'a', code: null, error: null })
+  })
+
+  test('belongs to this browser only with the same state', () => {
+    const answer = { code: 'b', error: null }
+    expect(belongsToThisBrowser({ ...answer, state: 'a', stateInCookie: 'a' })).toBe(true)
+    expect(belongsToThisBrowser({ ...answer, state: 'a', stateInCookie: 'b' })).toBe(false)
+    expect(belongsToThisBrowser({ ...answer, state: null, stateInCookie: null })).toBe(false)
+    expect(belongsToThisBrowser({ ...answer, state: '', stateInCookie: '' })).toBe(false)
+  })
+})
+
+test('the page learns only the code of a refusal, and the terminal also its cause', () => {
+  expect(describeRefusedAddress(refused('too-late'))).toBe('/?sign-in=too-late')
+  expect(reportRefusal(refused('too-late'))).toBe('A sign-in was refused (too-late)')
+  expect(reportRefusal({ ...refused('google-problem'), cause: '503' })).toBe(
+    'A sign-in was refused (google-problem, 503)',
+  )
 })

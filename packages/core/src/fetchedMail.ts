@@ -40,7 +40,7 @@ export const readLastFetch = (text: string | null): { outcome: 'read'; lastFetch
 }
 
 export const chooseFetchedThreads = (
-  { threadIds }: LastFetch,
+  { threadIds }: Pick<LastFetch, 'threadIds'>,
   stored: StoredThread[],
 ): { outcome: 'read'; threads: Thread[] } | Failure => {
   const threadsById = new Map(stored.map(({ thread }) => [thread.id, thread]))
@@ -48,5 +48,5 @@ export const chooseFetchedThreads = (
   return threads.length === threadIds.length ? { outcome: 'read', threads } : NOTHING_FETCHED
 }
 
-export const nameGmailMailbox = ({ ownAddress, label }: FetchDetails): string =>
+export const nameGmailMailbox = ({ ownAddress, label }: Pick<FetchDetails, 'ownAddress' | 'label'>): string =>
   `Gmail of ${ownAddress}${label === undefined ? '' : `, label ${label}`}`

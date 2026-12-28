@@ -1,8 +1,11 @@
 import { access } from 'node:fs/promises'
 import type { IncomingMessage } from 'node:http'
 import { join } from 'node:path'
+import fastifyCookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
 import fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
+import { NO_SIGN_IN_NEEDED, SIGN_IN_NEEDED } from '@open-requests/core/accountMessages'
+import type { Failure } from '@open-requests/core/commandResult'
 import {
   chooseRefusal,
   describeFailedAnswer,
@@ -11,36 +14,68 @@ import {
   LIST_PATH,
   LOCAL_ADDRESS,
   MARKS_PATH,
+  needsSession,
+  NO_SESSION,
   NOT_FOUND,
   PLAIN_TEXT,
   refuseExpectation,
   refuseFailedAnswer,
   SECURITY_HEADERS,
+  SESSION_PATH,
+  SIGN_OUT_PATH,
   UNKNOWN_QUESTION,
   UNREADABLE_CHANGE,
   writeBrokenRequestAnswer,
   type PageRequest,
   type Refusal,
+  type SignInState,
 } from '@open-requests/core/localServer'
 import { readMarkWish } from '@open-requests/core/markMessages'
-import { buildPageDrafts, type PageDrafts } from '@open-requests/core/pageDrafts'
+import { buildPageDrafts } from '@open-requests/core/pageDrafts'
 import { hasQuestion, type PageList } from '@open-requests/core/pageList'
+import type { SignedInPerson } from '@open-requests/core/people'
 import type { Contact, ProjectFile } from '@open-requests/core/projectFiles'
 import type { PersonRole } from '@open-requests/core/roles'
 import type { SavedDrafts } from '@open-requests/core/savedDrafts'
+import type { ServerSettings } from '@open-requests/core/serverSettings'
+import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
+import type { People } from '@open-requests/store/people'
 import type { Store } from '@open-requests/store/store'
+import { openPersonMailbox } from './personMailbox.ts'
+import { createSessions } from './sessions.ts'
+import { addSignInRoutes } from './signInRoutes.ts'
 
-export type PageServerParts = {
-  pageDirectory: string
-  list: Promise<PageList>
+export type ShownMailbox = {
+  readList: () => Promise<{ outcome: 'checked'; list: PageList } | Failure>
   readDrafts: () => Promise<SavedDrafts>
   marks: Pick<Store, 'readMarks' | 'changeMark'>
-  readCurrentTime: () => Date
   projectFiles: ProjectFile[]
   contacts: Contact[]
   roles: PersonRole[]
+}
+
+type CommonParts = {
+  pageDirectory: string
+  readCurrentTime: () => Date
   reportFailure: (description: string) => void
 }
+
+export type PageServerParts = CommonParts & Omit<ShownMailbox, 'readList'> & { list: Promise<PageList> }
+
+export type PageServerWithSignInParts = CommonParts & {
+  settings: ServerSettings
+  google: GoogleSignIn
+  people: People
+}
+
+type Access = {
+  publicAddress: string | null
+  findVisitor: (request: FastifyRequest) => Promise<{ outcome: 'known' | 'no-session' } | Failure>
+  openMailbox: (request: FastifyRequest) => ShownMailbox
+}
+
+const UNKNOWN_ADDRESS = 'An unknown address'
+const NOBODY_KNOWN = 'A mailbox was asked for without a session'
 
 type ServerError = { code?: string; statusCode?: number }
 
@@ -63,21 +98,29 @@ const describeRequest = ({
 const refuse = (reply: FastifyReply, { status, text }: Refusal): FastifyReply =>
   reply.code(status).headers(SECURITY_HEADERS).type(PLAIN_TEXT).send(text)
 
-export const createPageServer = ({
-  pageDirectory,
-  list,
-  readDrafts,
-  marks,
-  readCurrentTime,
-  projectFiles,
-  contacts,
-  roles,
-  reportFailure,
-}: PageServerParts): FastifyInstance => {
-  const answerError = (error: unknown, request: FastifyRequest): Refusal => {
-    const refusal = chooseRefusal(describeRequest(request.raw)) ?? refuseFailedAnswer((error as ServerError).statusCode)
+const refuseAfterFailure = (
+  request: FastifyRequest,
+  reply: FastifyReply,
+  { reason }: Failure,
+  reportFailure: CommonParts['reportFailure'],
+): FastifyReply => {
+  reportFailure(describeFailedAnswer(request.routeOptions.url ?? UNKNOWN_ADDRESS, reason))
+  return refuse(reply, refuseFailedAnswer(undefined))
+}
+
+const createServer = (
+  { pageDirectory, readCurrentTime, reportFailure }: CommonParts,
+  { publicAddress, findVisitor, openMailbox }: Access,
+): FastifyInstance => {
+  const describeSignIn = (hasSession: boolean): SignInState | null =>
+    publicAddress === null ? null : { publicAddress, hasSession }
+
+  const answerError = (error: unknown, request: FastifyRequest, hasSession: boolean): Refusal => {
+    const refusal =
+      chooseRefusal(describeRequest(request.raw), describeSignIn(hasSession)) ??
+      refuseFailedAnswer((error as ServerError).statusCode)
     if (refusal.status === 500)
-      reportFailure(describeFailedAnswer(request.routeOptions.url ?? request.url, nameError(error)))
+      reportFailure(describeFailedAnswer(request.routeOptions.url ?? UNKNOWN_ADDRESS, nameError(error)))
     return refusal
   }
 
@@ -85,23 +128,29 @@ export const createPageServer = ({
     logger: false,
     return503OnClosing: false,
     http: { requireHostHeader: false },
-    frameworkErrors: (error, request, reply) => refuse(reply, answerError(error, request)),
+    frameworkErrors: (error, request, reply) => refuse(reply, answerError(error, request, false)),
     clientErrorHandler: (_error, socket) => {
       if (socket.writable) socket.end(writeBrokenRequestAnswer())
     },
   })
 
   server.server.on('checkExpectation', (request, response) => {
-    const { status, text } = refuseExpectation(describeRequest(request))
+    const { status, text } = refuseExpectation(describeRequest(request), publicAddress)
     response.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': PLAIN_TEXT }).end(text)
   })
+  server.register(fastifyCookie)
   server.addHook('onRequest', async (request, reply) => {
     reply.headers(SECURITY_HEADERS)
-    const refusal = chooseRefusal(describeRequest(request.raw))
+    const asked = describeRequest(request.raw)
+    const refusal = chooseRefusal(asked, describeSignIn(true))
     if (refusal) return refuse(reply, refusal)
+    if (!needsSession(asked.path)) return
+    const visitor = await findVisitor(request)
+    if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, reportFailure)
+    if (visitor.outcome === 'no-session') return refuse(reply, NO_SESSION)
   })
   server.setNotFoundHandler((_request, reply) => refuse(reply, NOT_FOUND))
-  server.setErrorHandler((error, request, reply) => refuse(reply, answerError(error, request)))
+  server.setErrorHandler((error, request, reply) => refuse(reply, answerError(error, request, true)))
 
   server.register(fastifyStatic, {
     root: pageDirectory,
@@ -110,9 +159,15 @@ export const createPageServer = ({
     etag: false,
     lastModified: false,
   })
-  server.get(LIST_PATH, async (): Promise<PageList> => list)
-  server.get(DRAFTS_PATH, async (): Promise<PageDrafts> => {
-    const { items, threads } = await list
+  server.get(LIST_PATH, async (request, reply) => {
+    const read = await openMailbox(request).readList()
+    return read.outcome === 'failed' ? refuseAfterFailure(request, reply, read, reportFailure) : read.list
+  })
+  server.get(DRAFTS_PATH, async (request, reply) => {
+    const { readList, readDrafts, projectFiles, contacts, roles } = openMailbox(request)
+    const read = await readList()
+    if (read.outcome === 'failed') return refuseAfterFailure(request, reply, read, reportFailure)
+    const { items, threads } = read.list
     return buildPageDrafts(await readDrafts(), { items, threads, files: projectFiles, contacts, roles })
   })
   server.addContentTypeParser(
@@ -120,17 +175,64 @@ export const createPageServer = ({
     { parseAs: 'string' },
     async (_request: FastifyRequest, body: string) => body,
   )
-  server.get(MARKS_PATH, () => marks.readMarks())
+  server.get(MARKS_PATH, (request) => openMailbox(request).marks.readMarks())
   server.route<{ Body: string }>({
     method: ['PUT', 'DELETE'],
     url: MARKS_PATH,
     bodyLimit: LARGEST_CHANGE_IN_BYTES,
-    handler: async ({ method, body }, reply) => {
-      const wish = readMarkWish(method, body)
+    handler: async (request, reply) => {
+      const wish = readMarkWish(request.method, request.body)
       if (wish === null) return refuse(reply, UNREADABLE_CHANGE)
-      if (!hasQuestion(await list, wish.questionId)) return refuse(reply, UNKNOWN_QUESTION)
+      const { readList, marks } = openMailbox(request)
+      const read = await readList()
+      if (read.outcome === 'failed') return refuseAfterFailure(request, reply, read, reportFailure)
+      if (!hasQuestion(read.list, wish.questionId)) return refuse(reply, UNKNOWN_QUESTION)
       return marks.changeMark({ ...wish, changedAt: readCurrentTime().toISOString() })
     },
+  })
+  return server
+}
+
+export const createPageServer = ({ list, ...parts }: PageServerParts): FastifyInstance => {
+  const mailbox: ShownMailbox = { ...parts, readList: async () => ({ outcome: 'checked', list: await list }) }
+  const server = createServer(parts, {
+    publicAddress: null,
+    findVisitor: async () => ({ outcome: 'known' }),
+    openMailbox: () => mailbox,
+  })
+  server.get(SESSION_PATH, async () => NO_SIGN_IN_NEEDED)
+  return server
+}
+
+export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): FastifyInstance => {
+  const { settings, reportFailure } = parts
+  const sessions = createSessions(parts)
+  const people = new WeakMap<FastifyRequest, SignedInPerson>()
+
+  const readPerson = (request: FastifyRequest): SignedInPerson => {
+    const person = people.get(request)
+    if (person === undefined) throw new Error(NOBODY_KNOWN)
+    return person
+  }
+
+  const server = createServer(parts, {
+    publicAddress: settings.publicAddress,
+    findVisitor: async (request) => {
+      const visitor = await sessions.findVisitor(request)
+      if (visitor.outcome === 'known') people.set(request, visitor.person)
+      return visitor
+    },
+    openMailbox: (request) => openPersonMailbox(readPerson(request), parts),
+  })
+  addSignInRoutes(server, { ...parts, sessions })
+  server.get(SESSION_PATH, async (request, reply) => {
+    const visitor = await sessions.findVisitor(request)
+    if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, reportFailure)
+    return visitor.outcome === 'known' ? { outcome: 'signed-in', address: visitor.person.address } : SIGN_IN_NEEDED
+  })
+  server.post(SIGN_OUT_PATH, async (request, reply) => {
+    const ended = await sessions.end(request, reply)
+    return ended.outcome === 'failed' ? refuseAfterFailure(request, reply, ended, reportFailure) : SIGN_IN_NEEDED
   })
   return server
 }

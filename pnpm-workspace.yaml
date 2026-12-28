@@ -6,6 +6,7 @@ packages:
 catalog:
   '@anthropic-ai/sdk': 1.25.0
   '@electric-sql/pglite': 0.6.4
+  '@fastify/cookie': 11.1.6
   '@fastify/static': 11.0.0
   '@fontsource-variable/schibsted-grotesk': 6.0.1
   '@googleapis/gmail': 22.2.0

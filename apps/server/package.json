@@ -9,8 +9,10 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@fastify/cookie": "catalog:",
     "@fastify/static": "catalog:",
     "@open-requests/core": "workspace:*",
+    "@open-requests/gmail": "workspace:*",
     "@open-requests/mailbox": "workspace:*",
     "@open-requests/store": "workspace:*",
     "fastify": "catalog:"

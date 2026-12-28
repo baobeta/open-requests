@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { SignInRefusal } from './accountView.ts'
+import { REFUSAL_IN_ADDRESS, type SignInRefusal } from './accountView.ts'
 import { isSameAddress } from './addresses.ts'
 import { GMAIL_READ_ONLY_SCOPE, LONGEST_SIGN_IN_IN_MINUTES, readGrantParts } from './gmailSignIn.ts'
 import { SIGN_IN_ANSWER_PATH } from './localServer.ts'
@@ -46,15 +46,29 @@ export const buildSignInWish = (
   codeChallenge,
 })
 
+const textSchema = z.string().min(1).nullable().catch(null)
+const answerQuerySchema = z
+  .object({ state: textSchema.default(null), code: textSchema.default(null), error: textSchema.default(null) })
+  .catch({ state: null, code: null, error: null })
+
+export const readAnswerQuery = (query: unknown, stateInCookie: string | undefined): SignInAnswer => ({
+  ...answerQuerySchema.parse(query),
+  stateInCookie: stateInCookie ?? null,
+})
+
+export const belongsToThisBrowser = ({ state, stateInCookie }: SignInAnswer): boolean =>
+  Boolean(state) && state === stateInCookie
+
 const isInTime = ({ createdAt }: SignInAttempt, now: Date): boolean =>
   now.getTime() - Date.parse(createdAt) <= LONGEST_SIGN_IN_IN_MILLISECONDS
 
 export const readSignInAnswer = (
-  { state, stateInCookie, code, error }: SignInAnswer,
+  answer: SignInAnswer,
   attempt: SignInAttempt | null,
   now: Date,
 ): { outcome: 'code'; code: string; attempt: SignInAttempt } | Refused => {
-  if (attempt === null || !state || state !== stateInCookie) return refuse('other-sign-in')
+  const { code, error } = answer
+  if (attempt === null || !belongsToThisBrowser(answer)) return refuse('other-sign-in')
   if (!isInTime(attempt, now)) return refuse('too-late')
   if (error !== null) return refuse(error === REFUSED_BY_PERSON ? 'refused-by-person' : 'google-problem')
   return code ? { outcome: 'code', code, attempt } : refuse('other-sign-in')
@@ -98,7 +112,7 @@ export const readIdentity = (
 }
 
 export const decideSignIn = (
-  { address }: GoogleIdentity,
+  { address }: Pick<GoogleIdentity, 'address'>,
   { signInAddresses }: Pick<ServerSettings, 'signInAddresses'>,
 ): { outcome: 'allowed' } | Refused =>
   signInAddresses.some((allowed) => isSameAddress(allowed, address))
@@ -110,11 +124,12 @@ export const readGrant = (grant: unknown): ({ outcome: 'read' } & Grant) | Refus
   return mayReadGmail ? { outcome: 'read', refreshToken } : refuse('no-gmail-permission')
 }
 
-export const decideAfterGrant = (
-  { refreshToken }: Grant,
-  hasToken: boolean,
-  { askedForPermission }: Pick<SignInAttempt, 'askedForPermission'>,
-): { outcome: 'signed-in' } | { outcome: 'ask-for-permission' } | Refused => {
-  if (refreshToken !== null || hasToken) return { outcome: 'signed-in' }
-  return askedForPermission ? refuse('no-lasting-permission') : { outcome: 'ask-for-permission' }
-}
+export const decideWithoutToken = ({
+  askedForPermission,
+}: Pick<SignInAttempt, 'askedForPermission'>): { outcome: 'ask-for-permission' } | Refused =>
+  askedForPermission ? refuse('no-lasting-permission') : { outcome: 'ask-for-permission' }
+
+export const describeRefusedAddress = ({ refusal }: Refused): string => `/?${REFUSAL_IN_ADDRESS}=${refusal}`
+
+export const reportRefusal = ({ refusal, cause }: Refused): string =>
+  `A sign-in was refused (${cause === undefined ? refusal : `${refusal}, ${cause}`})`

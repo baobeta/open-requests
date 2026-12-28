@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { ATTEMPT_COOKIE, decideSession, findLimitsOfEnded, SESSION_COOKIE } from './session.ts'
+import { ATTEMPT_COOKIE, decideSession, decideVisit, findLimitsOfEnded, SESSION_COOKIE } from './session.ts'
 
 const at = (time: string) => `2026-11-12T${time}.000Z`
 const decide = (createdAt: string, lastUsedAt: string, now: string) =>
@@ -30,6 +30,16 @@ describe('a session', () => {
     expect(decide('09:00:00', '09:10:00', '09:10:59')).toEqual({ outcome: 'valid', mustWriteUse: false })
     expect(decide('09:00:00', '09:10:00', '09:11:00')).toEqual({ outcome: 'valid', mustWriteUse: true })
   })
+})
+
+test('a visit ends with its session, or when the address is not on the list any more', () => {
+  const session = { createdAt: at('09:00:00'), lastUsedAt: at('09:00:00') }
+  const visit = { session, person: { personId: 'some-id', address: 'Mia@firm.example' } }
+  const now = new Date(at('09:30:00'))
+  const signInAddresses = ['mia@firm.example']
+  expect(decideVisit(visit, { signInAddresses }, now)).toEqual({ outcome: 'valid', mustWriteUse: true })
+  expect(decideVisit(visit, { signInAddresses: ['tom@firm.example'] }, now)).toEqual({ outcome: 'ended' })
+  expect(decideVisit(visit, { signInAddresses }, new Date(at('10:00:00')))).toEqual({ outcome: 'ended' })
 })
 
 test('what counts as ended can be found by its times', () => {
