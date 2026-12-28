@@ -7,6 +7,7 @@ import {
   adoptSignOut,
   chooseListToLoad,
   endSession,
+  isDeletionUnclear,
   isFetchUnclear,
   mustAskAgain,
   startAccount,
@@ -16,6 +17,7 @@ import {
 } from '@open-requests/core/accountState'
 import { buildAccountView, PERMISSION_IN_ADDRESS, REFUSAL_IN_ADDRESS } from '@open-requests/core/accountView'
 import { ACCOUNT_PATH, FETCH_PATH, OTHER_PERSON, SESSION_PATH, SIGN_OUT_PATH } from '@open-requests/core/localServer'
+import type { ServerAnswer } from '@open-requests/core/markMessages'
 import { askServer, onOtherPerson, onSessionEnd, sendChange } from './useServer.ts'
 
 const PAUSE_BETWEEN_QUESTIONS_IN_MILLISECONDS = 2_000
@@ -50,6 +52,7 @@ export const useAccount = () => {
   }
 
   const load = async (wasClickRefused = false) => {
+    if (state.value.isDeleting && !wasClickRefused) return
     const changeBefore = latestChange
     const { text } = await askServer(SESSION_PATH, null)
     if (latestChange === changeBefore) change((current) => adoptAccount(current, text, wasClickRefused))
@@ -60,15 +63,15 @@ export const useAccount = () => {
   const send = async (
     path: string,
     method: 'POST' | 'DELETE',
-    adopt: (state: AccountState, text: string | null) => AccountState,
+    adopt: (state: AccountState, answer: ServerAnswer) => AccountState,
   ) => {
-    const { status, text } = await sendChange(path, readShownPerson(), { method })
-    if (status === OTHER_PERSON.status) return
-    change((current) => adopt(current, text))
+    const answer = await sendChange(path, readShownPerson(), { method })
+    if (answer.status === OTHER_PERSON.status) return
+    change((current) => adopt(current, answer))
   }
 
   const fetchEmails = async () => {
-    await send(FETCH_PATH, 'POST', adoptFetchStart)
+    await send(FETCH_PATH, 'POST', (current, { text }) => adoptFetchStart(current, text))
     if (isFetchUnclear(state.value)) await load()
   }
 
@@ -76,6 +79,7 @@ export const useAccount = () => {
     if (state.value.isDeleting) return
     change(startDeletion)
     await send(ACCOUNT_PATH, 'DELETE', adoptDeletion)
+    if (isDeletionUnclear(state.value)) await load()
   }
 
   onSessionEnd(() => change(endSession))
@@ -89,7 +93,7 @@ export const useAccount = () => {
     listToLoad: computed(() => chooseListToLoad(state.value)),
     load: () => load(),
     fetchEmails,
-    signOut: () => send(SIGN_OUT_PATH, 'POST', adoptSignOut),
+    signOut: () => send(SIGN_OUT_PATH, 'POST', (current, { text }) => adoptSignOut(current, text)),
     deleteEverything,
   }
 }

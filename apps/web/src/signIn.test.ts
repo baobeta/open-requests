@@ -527,6 +527,37 @@ describe('deleting the emails', () => {
     expect(document.documentElement.outerHTML).not.toContain(VISIT)
   })
 
+  test('while a fetch runs never looks like a session that ended in another window', async () => {
+    answers[SESSION_PATH] = signedIn({ isFetching: true })
+    await askToDelete()
+    let answerDeletion: (answer: Response) => void = () => {}
+    slowAnswers[`DELETE ${ACCOUNT_PATH}`] = new Promise((resolve) => (answerDeletion = resolve))
+    await choose('Delete and sign out')
+    answers[SESSION_PATH] = SIGN_IN_NEEDED
+    const questions = countAsked(SESSION_PATH)
+    await waitForThePage()
+    await comeBackToTheWindow()
+    expect(countAsked(SESSION_PATH)).toBe(questions)
+    expect(text()).not.toContain('You are signed out')
+    answerDeletion(new Response(JSON.stringify({ outcome: 'deleted', notice: null })))
+    await flushPromises()
+    expect(text()).toContain('Your emails are deleted')
+  })
+
+  test.each([
+    ['were deleted', () => SIGN_IN_NEEDED, 'Your emails are deleted'],
+    ['were not deleted', () => signedIn(), 'Your emails were not deleted'],
+  ])('asks the server when the answer was lost, and says that they %s', async (_name, state, words) => {
+    await askToDelete()
+    slowAnswers[`DELETE ${ACCOUNT_PATH}`] = Promise.reject(new TypeError('The connection was lost'))
+    answers[SESSION_PATH] = state()
+    const questions = countAsked(SESSION_PATH)
+    await choose('Delete and sign out')
+    expect(countAsked(SESSION_PATH)).toBe(questions + 1)
+    expect(text()).toContain(words)
+    expect(text()).not.toMatch(/not known|You are signed out|Nothing was deleted/)
+  })
+
   test('says when the permission at Google must be removed by hand', async () => {
     await askToDelete()
     answers[`DELETE ${ACCOUNT_PATH}`] = { outcome: 'deleted', notice: 'Remove it at myaccount.google.com/permissions' }
@@ -656,7 +687,7 @@ describe('a session that ended', () => {
   test.each([
     ['Check for new email', `POST ${FETCH_PATH}`, ['Check for new email'], 'You are signed out'],
     ['Sign out', `POST ${SIGN_OUT_PATH}`, ['Sign out'], 'You are signed out'],
-    ['Delete', `DELETE ${ACCOUNT_PATH}`, ['Delete my emails', 'Delete and sign out'], 'Nothing was deleted'],
+    ['Delete', `DELETE ${ACCOUNT_PATH}`, ['Delete my emails', 'Delete and sign out'], 'This click deleted nothing'],
   ])('after “%s” shows the sign-in screen, which says only what is true', async (_name, request, clicks, words) => {
     await openPage()
     answers[request] = noSession()
