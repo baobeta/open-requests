@@ -34,8 +34,8 @@ test('shows the next step, who gets a message and why', () => {
         requestId: request.id,
         nextStep: 'ask',
         messages: [
-          { to: 'connections@grid.example', text: 'What does it cost?' },
-          { to: 'anna@client-a.example', text: 'We are asking.' },
+          { to: 'connections@grid.example', copyTo: null, text: 'What does it cost?' },
+          { to: 'anna@client-a.example', copyTo: null, text: 'We are asking.' },
         ],
         sources: [],
         reason: 'The price is missing',

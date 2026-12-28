@@ -48,7 +48,7 @@ const saveReply = (text: string): AgentResult => ({
   draft: {
     requestId: REQUEST_ID,
     nextStep: 'reply',
-    messages: [{ to: anna.address, text }],
+    messages: [{ to: anna.address, copyTo: null, text }],
     sources: [{ sourceId: 'fence', quote: 'The fence costs 23,000 euros. The old price was 19,000 euros.' }],
     reason: 'The file has the price',
   },
@@ -59,8 +59,8 @@ const saveAsk = (addressToAsk: string, text = 'Please send us the price of the f
     requestId: REQUEST_ID,
     nextStep: 'ask',
     messages: [
-      { to: anna.address, text: 'We wait for the price.' },
-      { to: addressToAsk, text },
+      { to: anna.address, copyTo: null, text: 'We wait for the price.' },
+      { to: addressToAsk, copyTo: null, text },
     ],
     sources: [{ sourceId: 'fence', quote: 'The old price was 19,000 euros.' }],
     reason: 'The price is missing',

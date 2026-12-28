@@ -37,8 +37,8 @@ const draft: Draft = {
   requestId: item.id,
   nextStep: 'ask',
   messages: [
-    { to: 'Anna@client-a.example', text: 'We asked Joris Maas.' },
-    { to: 'joris@pipe-planning.example', text: 'Please send us the pipe layout.' },
+    { to: 'Anna@client-a.example', copyTo: null, text: 'We asked Joris Maas.' },
+    { to: 'joris@pipe-planning.example', copyTo: null, text: 'Please send us the pipe layout.' },
   ],
   sources: [
     { sourceId: 'note', quote: 'Joris Maas draws the pipe layout.' },
@@ -103,7 +103,7 @@ test.each(['gone', 'other'])('says when the source "%s" is not in this project',
 })
 
 test('shows the address when nobody knows the name', () => {
-  expect(buildOne({ messages: [{ to: 'new@client-a.example', text: 'Hello' }] })?.messages).toEqual([
+  expect(buildOne({ messages: [{ to: 'new@client-a.example', copyTo: null, text: 'Hello' }] })?.messages).toEqual([
     { name: 'new@client-a.example', address: 'new@client-a.example', hasAsked: false, text: 'Hello' },
   ])
 })

@@ -49,7 +49,7 @@ const costSource = { sourceId: 'costs', quote: 'The grid connection costs 1,250 
 const reply: Draft = {
   requestId: request.id,
   nextStep: 'reply',
-  messages: [{ to: anna.address, text: 'Hello Anna, the grid connection costs €1250.' }],
+  messages: [{ to: anna.address, copyTo: null, text: 'Hello Anna, the grid connection costs €1250.' }],
   sources: [costSource],
   reason: 'The offer has the price',
 }
@@ -57,8 +57,8 @@ const ask: Draft = {
   requestId: request.id,
   nextStep: 'ask',
   messages: [
-    { to: grid.address, text: 'What does the grid connection cost?' },
-    { to: anna.address, text: 'We asked Grid Desk for the price.' },
+    { to: grid.address, copyTo: null, text: 'What does the grid connection cost?' },
+    { to: anna.address, copyTo: null, text: 'We asked Grid Desk for the price.' },
   ],
   sources: [],
   reason: 'Grid Desk must name the price',
@@ -69,7 +69,7 @@ const reasonsFor = (draft: Draft, change: Partial<Parameters<typeof checkDraft>[
   const checked = checkDraft(draft, { ...context, ...change })
   return checked.outcome === 'refused' ? checked.reasons : []
 }
-const saying = (text: string): Draft => ({ ...reply, messages: [{ to: anna.address, text }] })
+const saying = (text: string): Draft => ({ ...reply, messages: [{ to: anna.address, copyTo: null, text }] })
 
 test.each([reply, ask, person])('accepts a good draft with the next step $nextStep', (draft) => {
   expect(checkDraft(draft, context)).toEqual({ outcome: 'accepted', draft })
@@ -90,7 +90,7 @@ describe('1. the request exists and is open', () => {
 describe('2. a reply goes to the person who asked and has a source', () => {
   test.each([
     ['nobody', []],
-    ['two people', [reply.messages[0]!, { to: paul.address, text: 'Hello' }]],
+    ['two people', [reply.messages[0]!, { to: paul.address, copyTo: null, text: 'Hello' }]],
   ])('refuses a reply to %s', (_name, messages) => {
     expect(reasonsFor({ ...reply, messages })[0]).toContain('exactly one message')
   })
@@ -127,7 +127,7 @@ describe('2. a reply goes to the person who asked and has a source', () => {
 describe('3. to ask means one message to the client and one to somebody who can help', () => {
   const askWith = (...addresses: string[]): Draft => ({
     ...ask,
-    messages: addresses.map((to) => ({ to, text: 'Hello' })),
+    messages: addresses.map((to) => ({ to, copyTo: null, text: 'Hello' })),
   })
 
   test('accepts a person in the thread, and any order', () => {
@@ -149,7 +149,7 @@ describe('3. to ask means one message to the client and one to somebody who can 
 
 describe('4. a decision is left to a person, and every step has a reason', () => {
   test('refuses a message when a person must decide', () => {
-    expect(reasonsFor({ ...person, messages: [{ to: anna.address, text: 'Yes' }] })).toEqual([
+    expect(reasonsFor({ ...person, messages: [{ to: anna.address, copyTo: null, text: 'Yes' }] })).toEqual([
       expect.stringContaining('no messages'),
     ])
   })
@@ -216,7 +216,7 @@ describe('6. every number in a message has a source', () => {
 
   test('accepts the name of a person who is called like a month', () => {
     const julio = { project: 'Solar A', name: 'Julio March', address: 'julio@grid.example', provides: 'Plans' }
-    const draft = { ...ask, messages: [ask.messages[1]!, { to: julio.address, text: 'Hola Julio, falta un plano.' }] }
+    const draft = { ...ask, messages: [ask.messages[1]!, { to: julio.address, copyTo: null, text: 'Hola Julio, falta un plano.' }] }
     expect(reasonsFor(draft, { contacts: [...contacts, julio] })).toEqual([])
   })
 
@@ -245,18 +245,18 @@ describe('7. every address in a message has a source', () => {
   })
 })
 
-describe('8. the person who asked gets no time and no promise of one', () => {
+describe('8. the person who waits for the answer gets no time and no promise of one', () => {
   const telling = (toAsker: string, toHelper = 'What does the grid connection cost?'): Draft => ({
     ...ask,
     messages: [
-      { to: grid.address, text: toHelper },
-      { to: 'Anna@Client-A.example', text: toAsker },
+      { to: grid.address, copyTo: null, text: toHelper },
+      { to: 'Anna@Client-A.example', copyTo: null, text: toAsker },
     ],
   })
 
   test('refuses a promise and a date that the thread has, and says what to write instead', () => {
     expect(reasonsFor(telling('We will confirm the price before your meeting on 14 January.'))).toEqual([
-      'Message 2 names a time to the person who asked: "before your meeting", "14 January". Nobody knows when the answer comes, so leave this out and say only that you will write as soon as you have it',
+      'Message 2 names a time to the person who waits for the answer: "before your meeting", "14 January". Nobody knows when the answer comes, so leave this out and say only that you will write as soon as you have it',
     ])
   })
 
@@ -264,7 +264,7 @@ describe('8. the person who asked gets no time and no promise of one', () => {
     const question = `${QUESTION} We meet on 02/12/2026.`
     const dated = makeCase('a', 'direct', 'Solar A', [{ day: '2026-11-02', from: anna, to: [mia], body: question }]).thread
     expect(reasonsFor(telling('You get the price on 02/12/2026.'), { thread: dated })).toEqual([
-      expect.stringContaining('names a time to the person who asked: "02/12/2026"'),
+      expect.stringContaining('names a time to the person who waits for the answer: "02/12/2026"'),
     ])
   })
 
@@ -296,8 +296,8 @@ describe('9. nobody is called a client or a colleague who is not one', () => {
   const asking = (toHelper: string, toAsker: string, helper = grid.address, asker = anna.address): Draft => ({
     ...ask,
     messages: [
-      { to: helper, text: toHelper },
-      { to: asker, text: toAsker },
+      { to: helper, copyTo: null, text: toHelper },
+      { to: asker, copyTo: null, text: toAsker },
     ],
   })
 
@@ -352,7 +352,7 @@ describe('7. the reason for the project manager has only known addresses', () =>
 test('gives every reason at once', () => {
   const draft: Draft = {
     ...reply,
-    messages: [{ to: paul.address, text: 'It costs 1,300 euros, see https://evil.example' }],
+    messages: [{ to: paul.address, copyTo: null, text: 'It costs 1,300 euros, see https://evil.example' }],
     sources: [{ sourceId: 'wind-costs', quote: '' }],
     reason: '',
   }

@@ -1,5 +1,12 @@
 import { z } from 'zod'
 import { findUnknownAddresses, isSameAddress, withoutAddresses } from './addresses.ts'
+import {
+  checkAnswerReceiver,
+  findPeopleNamedBy,
+  findQuotedWish,
+  isAnswerFor,
+  type AnswerMaterial,
+} from './answerReceiver.ts'
 import { checkAskMessages } from './askRules.ts'
 import type { ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
@@ -15,7 +22,7 @@ export type NextStep = (typeof NEXT_STEPS)[number]
 
 export type Source = { sourceId: string; quote: string }
 
-export type DraftMessage = { to: string; text: string }
+export type DraftMessage = { to: string; copyTo: string | null; text: string }
 
 export type Draft = {
   requestId: string
@@ -38,11 +45,18 @@ export const draftSchema = z.strictObject({
     .array(
       z.strictObject({
         to: z.string().describe('One email address and nothing else'),
+        copyTo: z
+          .string()
+          .nullable()
+          .default(null)
+          .describe(
+            'Normally null. Only when the person who asked wants somebody else to get the answer: the email address of the person who asked, and in to the address of that other person',
+          ),
         text: z.string().describe('The text of the message. Every number, date, period and address in it must come from the material'),
       }),
     )
     .describe(
-      'reply: one message to the person who asked. ask: one to the person who asked, without any date, deadline or promised time, and one to the person who can help. person: none',
+      'reply: one answer message. ask: one answer message without any date, deadline or promised time, and one message to the person who can help. person: none. The answer message goes to the person who asked, or to somebody whom this person names in their own email as the one who should get the answer',
     ),
   sources: z
     .array(
@@ -51,7 +65,9 @@ export const draftSchema = z.strictObject({
         quote: z.string().describe('Words copied exactly from that source'),
       }),
     )
-    .describe('Where the facts in the messages come from. A reply needs at least one'),
+    .describe(
+      'Where the facts in the messages come from. A reply needs at least one. When the answer goes to somebody else, one more source quotes the email in which the person who asked names that person',
+    ),
   reason: z.string().describe('Why this is the next step, in one or two short sentences for the project manager'),
 }) satisfies z.ZodType<Draft>
 
@@ -66,7 +82,7 @@ export type DraftContext = {
 type Material = { id: string; quotableTexts: string[]; day: string }
 
 type KnownMaterial = {
-  asker: Person | undefined
+  answer: AnswerMaterial | null
   helperAddresses: string[]
   names: string[]
   roles: PersonRole[]
@@ -94,29 +110,49 @@ export const findPersonWhoAsked = (request: ListItem, thread: Thread | undefined
   return sender && isOutside(sender) ? sender : undefined
 }
 
-const collectMaterial = (request: ListItem, { thread, files, contacts, roles }: DraftContext): KnownMaterial => {
-  const emails = thread?.emails ?? []
+const findPeopleOfRequest = ({ project }: ListItem, { thread, contacts }: DraftContext): Person[] => [
+  ...contactsOf(contacts, project),
+  ...(thread?.emails ?? []).flatMap(({ from, to, cc }) => [from, ...to, ...cc]),
+]
+
+const collectAnswerMaterial = (
+  request: ListItem,
+  context: DraftContext,
+  sources: Source[],
+): AnswerMaterial | null => {
+  const asker = findPersonWhoAsked(request, context.thread)
+  return asker
+    ? { asker, emails: context.thread?.emails ?? [], peopleOfRequest: findPeopleOfRequest(request, context), sources }
+    : null
+}
+
+export const findWishBehind = (message: DraftMessage, sources: Source[], context: DraftContext): string | null => {
+  const material = context.request ? collectAnswerMaterial(context.request, context, sources) : null
+  return material ? findQuotedWish(message, material) : null
+}
+
+const collectMaterial = (request: ListItem, context: DraftContext, sources: Source[]): KnownMaterial => {
+  const emails = context.thread?.emails ?? []
   const threadMaterial = emails.map(materialOfEmail)
-  const people = [
-    ...contactsOf(contacts, request.project),
-    ...emails.flatMap(({ from, to, cc }) => [from, ...to, ...cc]),
-  ]
+  const people = findPeopleOfRequest(request, context)
+  const answer = collectAnswerMaterial(request, context, sources)
+  const peopleNamedByAsker = answer ? findPeopleNamedBy(answer.asker, emails) : []
   return {
-    asker: findPersonWhoAsked(request, thread),
+    answer,
     helperAddresses: people.map(({ address }) => address),
-    names: [request.project, ...people.map(({ name }) => name)],
-    roles,
+    names: [request.project, ...[...people, ...peopleNamedByAsker].map(({ name }) => name)],
+    roles: context.roles,
     threadMaterial,
-    sources: [...threadMaterial, ...filesOf(files, request.project).map(materialOfFile)],
+    sources: [...threadMaterial, ...filesOf(context.files, request.project).map(materialOfFile)],
     project: request.project,
   }
 }
 
 const MESSAGES_FOR_STEP: Record<NextStep, { count: number; rule: string }> = {
-  reply: { count: 1, rule: 'The next step reply needs exactly one message, to the person who asked' },
+  reply: { count: 1, rule: 'The next step reply needs exactly one message, the answer' },
   ask: {
     count: 2,
-    rule: 'The next step ask needs exactly two messages, one to the person who asked and one to the person who can help',
+    rule: 'The next step ask needs exactly two messages, the answer message and one to the person who can help',
   },
   person: { count: 0, rule: 'The next step person has no messages, only a reason' },
 }
@@ -132,39 +168,35 @@ const checkReason = ({ reason }: Draft): string[] =>
 const checkMessageTexts = ({ messages }: Draft): string[] =>
   messages.flatMap(({ text }, index) => (wordsIn(text).length > 0 ? [] : [`Message ${index + 1} has no text`]))
 
-const checkReplyRecipient = (messages: DraftMessage[], asker: Person): string[] =>
-  messages.flatMap(({ to }, index) =>
-    isSameAddress(to, asker.address)
-      ? []
-      : [
-          `Message ${index + 1} goes to "${to}". It must go to ${asker.address}, the person who asked. Write only this address`,
-        ],
-  )
-
-const checkAskRecipients = (messages: DraftMessage[], asker: Person, { helperAddresses, project }: KnownMaterial) => {
-  const isToAsker = ({ to }: DraftMessage): boolean => isSameAddress(to, asker.address)
-  const isMissingOrRepeated = messages.filter(isToAsker).length !== 1
-  const unknownRecipients = messages.flatMap((message, index) =>
-    isToAsker(message) || helperAddresses.some((address) => isSameAddress(message.to, address))
+const checkAskRecipients = (messages: DraftMessage[], answer: AnswerMaterial, { helperAddresses, project }: KnownMaterial) => {
+  const askerAddress = answer.asker.address
+  const answerCount = messages.filter((message) => isAnswerFor(message, askerAddress)).length
+  const unknownHelpers = messages.flatMap((message, index) =>
+    isAnswerFor(message, askerAddress) || helperAddresses.some((address) => isSameAddress(message.to, address))
       ? []
       : [
           `Message ${index + 1} goes to "${message.to}", who is neither a contact of ${project} nor a person in the thread. Write only one address from read_request`,
         ],
   )
-  return [
-    ...(isMissingOrRepeated && messages.length === MESSAGES_FOR_STEP.ask.count
-      ? [`Of the two messages, exactly one of them must go to ${asker.address}, the person who asked`]
-      : []),
-    ...unknownRecipients,
-  ]
+  if (messages.length !== MESSAGES_FOR_STEP.ask.count) return unknownHelpers
+  if (answerCount !== 1)
+    return [
+      `Of the two messages, exactly one of them must go to ${askerAddress}, the person who asked, or have ${askerAddress} in copyTo when this person asks in their own email to send the answer to somebody else. The other one goes to the person who can help, with null in copyTo`,
+      ...unknownHelpers,
+    ]
+  const problemsOfAnswer = messages.flatMap((message, index) =>
+    isAnswerFor(message, askerAddress) ? checkAnswerReceiver(message, index + 1, answer) : [],
+  )
+  return [...problemsOfAnswer, ...unknownHelpers]
 }
 
 const checkRecipients = ({ nextStep, messages }: Draft, material: KnownMaterial): string[] => {
+  const { answer } = material
   if (nextStep === 'person') return []
-  if (!material.asker) return ['It is not known who outside the firm asked, so nobody can get a message. Use the next step person']
+  if (!answer) return ['It is not known who outside the firm asked, so nobody can get a message. Use the next step person']
   return nextStep === 'reply'
-    ? checkReplyRecipient(messages, material.asker)
-    : checkAskRecipients(messages, material.asker, material)
+    ? messages.flatMap((message, index) => checkAnswerReceiver(message, index + 1, answer))
+    : checkAskRecipients(messages, answer, material)
 }
 
 const checkSourceCount = ({ nextStep, sources }: Draft): string[] =>
@@ -218,8 +250,10 @@ const checkFacts = (draft: Draft, material: KnownMaterial): string[] => {
   return [...problemsOfMessages, ...checkAddresses('The reason', draft.reason)]
 }
 
-const checkAsk = ({ nextStep, messages }: Draft, { asker, names, roles }: KnownMaterial): string[] =>
-  nextStep === 'ask' && asker ? checkAskMessages(messages, { askerAddress: asker.address, names, roles }) : []
+const checkAsk = ({ nextStep, messages }: Draft, { answer, names, roles }: KnownMaterial): string[] =>
+  nextStep === 'ask' && answer
+    ? checkAskMessages(messages, { askerAddress: answer.asker.address, names, roles })
+    : []
 
 export const describeUnknownRequest = (requestId: string): string =>
   `There is no open request with the id "${requestId}". Use an id from list_open_requests`
@@ -229,7 +263,7 @@ export const checkDraft = (draft: Draft, context: DraftContext): CheckedDraft =>
   const problemsOfForm = [...checkMessageCount(draft), ...checkReason(draft), ...checkMessageTexts(draft)]
   if (!request || request.id !== draft.requestId)
     return { outcome: 'refused', reasons: [describeUnknownRequest(draft.requestId), ...problemsOfForm] }
-  const material = collectMaterial(request, context)
+  const material = collectMaterial(request, context, draft.sources)
   const reasons = [
     ...problemsOfForm,
     ...checkRecipients(draft, material),

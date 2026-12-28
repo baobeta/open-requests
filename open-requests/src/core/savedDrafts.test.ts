@@ -15,6 +15,14 @@ test('reads the drafts that were written', () => {
   expect(readSavedDrafts(writeSavedDrafts(drafts))).toEqual({ outcome: 'read', drafts })
 })
 
+test('reads drafts that were saved before a message could have a copy', () => {
+  const oldDraft = { ...makeDraft('a'), nextStep: 'reply', messages: [{ to: 'anna@client-a.example', text: 'Hello' }] }
+  expect(readSavedDrafts(JSON.stringify([oldDraft]))).toMatchObject({
+    outcome: 'read',
+    drafts: [{ messages: [{ to: 'anna@client-a.example', copyTo: null, text: 'Hello' }] }],
+  })
+})
+
 test('no file yet means no drafts', () => {
   expect(readSavedDrafts(null)).toEqual({ outcome: 'read', drafts: [] })
 })

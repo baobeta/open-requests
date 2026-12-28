@@ -36,7 +36,7 @@ const roles: PersonRole[] = [
 const draft: Draft = {
   requestId: REQUEST_ID,
   nextStep: 'reply',
-  messages: [{ to: anna.address, text: 'Hello Anna, the fence costs €23,000.' }],
+  messages: [{ to: anna.address, copyTo: null, text: 'Hello Anna, the fence costs €23,000.' }],
   sources: [{ sourceId: 'fence of Solar A', quote: 'The fence costs 23,000 euros.' }],
   reason: 'The file has the price',
 }
@@ -115,7 +115,7 @@ test('refuses a draft with every reason and saves nothing', async () => {
   const drafts = createMemoryStore()
   const refused = await call(await connect(drafts), 'save_draft', {
     ...draft,
-    messages: [{ to: grid.address, text: 'The fence costs €24,000.' }],
+    messages: [{ to: grid.address, copyTo: null, text: 'The fence costs €24,000.' }],
   })
   expect(refused.isError).toBe(true)
   expect(refused.text).toContain(anna.address)
