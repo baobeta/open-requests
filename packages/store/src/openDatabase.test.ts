@@ -41,7 +41,7 @@ const countMarks = async (database: Database): Promise<number> => {
 const addMark = async (database: Database, questionId: string): Promise<void> => {
   const opened = await database.open()
   if (opened.outcome === 'failed') throw new Error(opened.reason)
-  await sql`insert into mark values ('some-mailbox', ${questionId}, 'answered', null, 1, '2026-11-12T09:00:00Z')`.execute(
+  await sql`insert into mark values ('some-mailbox', ${questionId}, ${questionId}, 'answered', null, 1, '2026-11-12T09:00:00Z')`.execute(
     opened.queries,
   )
   await opened.release()
@@ -57,7 +57,7 @@ const ADD_MARKS_IN_OTHER_PROGRAM = `
     if (opened.outcome === 'failed') throw new Error(opened.reason)
     await opened.queries
       .insertInto('mark')
-      .values({ mailbox_id: 'some-mailbox', question_id: name + index, kind: 'answered', waiting_on: null, version: 1, changed_at: '2026-11-12T09:00:00Z' })
+      .values({ mailbox_id: 'some-mailbox', question_key: name + index, question_id: name + index, kind: 'answered', waiting_on: null, version: 1, changed_at: '2026-11-12T09:00:00Z' })
       .execute()
     await opened.release()
   }

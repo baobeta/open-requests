@@ -17,7 +17,7 @@ import { nameCause } from './errorCause.ts'
 import type { Database, OpenedDatabase } from './openDatabase.ts'
 import type { Store } from './store.ts'
 import type { Tables } from './tables.ts'
-import { hashThread } from './threadHash.ts'
+import { hashQuestion, hashThread } from './hashes.ts'
 
 const MARK_COLUMNS = [
   'question_id as questionId',
@@ -71,11 +71,11 @@ export const createStore = (database: Database, mailboxId: string): Store => {
     transaction: Transaction<Tables>,
     change: MarkChange,
   ): Promise<MarkOutcome | Failure> => {
-    const key = { mailbox_id: mailboxId, question_id: change.questionId }
+    const key = { mailbox_id: mailboxId, question_key: hashQuestion(change.questionId) }
     await transaction
       .insertInto('mark')
-      .values({ ...key, ...writeMark(NEVER_MARKED) })
-      .onConflict((conflict) => conflict.columns(['mailbox_id', 'question_id']).doNothing())
+      .values({ ...key, question_id: change.questionId, ...writeMark(NEVER_MARKED) })
+      .onConflict((conflict) => conflict.columns(['mailbox_id', 'question_key']).doNothing())
       .execute()
     const rows = await transaction
       .selectFrom('mark')
@@ -170,10 +170,11 @@ export const createStore = (database: Database, mailboxId: string): Store => {
     saveDraft: (draft, savedAt) =>
       ask('draft', async (queries) => {
         const entry = { content: JSON.stringify(draft), saved_at: savedAt }
+        const key = { mailbox_id: mailboxId, question_key: hashQuestion(draft.requestId) }
         await queries
           .insertInto('draft')
-          .values({ mailbox_id: mailboxId, question_id: draft.requestId, ...entry })
-          .onConflict((conflict) => conflict.columns(['mailbox_id', 'question_id']).doUpdateSet(entry))
+          .values({ ...key, question_id: draft.requestId, ...entry })
+          .onConflict((conflict) => conflict.columns(['mailbox_id', 'question_key']).doUpdateSet(entry))
           .execute()
         return { outcome: 'saved' }
       }),

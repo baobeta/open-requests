@@ -10,7 +10,7 @@ import {
   sortLikeThreads,
 } from '@open-requests/core/threadChecks'
 import type { Store } from '@open-requests/store/store'
-import { hashThread } from '@open-requests/store/threadHash'
+import { hashThread } from '@open-requests/store/hashes'
 import { checkThreads, type QuestionFinder } from './checkThreads.ts'
 
 export type StorageParts = { store: Store; readCurrentTime: () => Date; log: (message: string) => void }

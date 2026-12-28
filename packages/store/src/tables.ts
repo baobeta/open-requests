@@ -21,12 +21,14 @@ export type Tables = {
   }
   draft: {
     mailbox_id: string
+    question_key: string
     question_id: string
     content: JsonColumn
     saved_at: TimeColumn
   }
   mark: {
     mailbox_id: string
+    question_key: string
     question_id: string
     kind: string
     waiting_on: string | null

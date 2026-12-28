@@ -26,21 +26,23 @@ export const createFirstTables = async (queries: Kysely<unknown>): Promise<void>
   await sql`
     create table draft (
       mailbox_id text not null,
+      question_key text not null,
       question_id text not null,
       content jsonb not null,
       saved_at timestamptz not null,
-      primary key (mailbox_id, question_id)
+      primary key (mailbox_id, question_key)
     )
   `.execute(queries)
   await sql`
     create table mark (
       mailbox_id text not null,
+      question_key text not null,
       question_id text not null,
       kind text not null check (kind in ('open', 'answered', 'waiting', 'not-a-question', 'no-reply-needed')),
       waiting_on text check ((kind = 'waiting') = (waiting_on is not null)),
       version integer not null,
       changed_at timestamptz not null,
-      primary key (mailbox_id, question_id)
+      primary key (mailbox_id, question_key)
     )
   `.execute(queries)
 }

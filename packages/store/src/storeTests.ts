@@ -1,17 +1,18 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Draft } from '@open-requests/core/draft'
 import type { MarkChange } from '@open-requests/core/markChange'
 import type { Mark } from '@open-requests/core/marks'
 import type { StoredCheck } from '@open-requests/core/threadChecks'
+import { hashQuestion, hashThread } from './hashes.ts'
 import { migrate } from './migrate.ts'
 import type { Database, OpenedDatabase } from './openDatabase.ts'
 import { createStore } from './postgresStore.ts'
 import type { Store } from './store.ts'
-import { hashThread } from './threadHash.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
+const LONG_QUESTION_LENGTH = 5000
 const PEOPLE_AT_ONCE = 8
 const EARLIER = '2026-11-12T09:00:00.000Z'
 const LATER = '2026-11-12T09:05:00.000Z'
@@ -101,6 +102,15 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
       expect(await store.readMarks()).toEqual({ outcome: 'read', marks: { [change.questionId]: saved } })
     })
 
+    test('a very long question can be marked and can have a draft', async () => {
+      const questionId = `a-1 ${randomBytes(LONG_QUESTION_LENGTH / 2).toString('hex')}`
+      const saved = { mark: { kind: 'answered' }, version: 1, changedAt: EARLIER }
+      expect(await store.changeMark(answer({ questionId }))).toEqual({ outcome: 'saved', saved })
+      expect(await store.readMarks()).toEqual({ outcome: 'read', marks: { [questionId]: saved } })
+      expect(await store.saveDraft(makeDraft(questionId), EARLIER)).toEqual({ outcome: 'saved' })
+      expect(await store.readDrafts()).toEqual({ outcome: 'read', drafts: [makeDraft(questionId)] })
+    })
+
     test('a mark can be changed and taken back by somebody who saw the latest one', async () => {
       const { questionId } = answer()
       await store.changeMark(answer())
@@ -164,6 +174,7 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
     ])('the database itself refuses %s', async (_name, kind, waitingOn) => {
       const row = {
         mailbox_id: mailboxId,
+        question_key: hashQuestion('a'),
         question_id: 'a',
         kind,
         waiting_on: waitingOn,
@@ -226,7 +237,13 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
     })
 
     test('reports a broken entry until its request gets a new draft, and still saves other drafts', async () => {
-      const broken = { mailbox_id: mailboxId, question_id: 'when is the visit?', content: '{"requestId":7}' }
+      const questionId = 'when is the visit?'
+      const broken = {
+        mailbox_id: mailboxId,
+        question_key: hashQuestion(questionId),
+        question_id: questionId,
+        content: '{"requestId":7}',
+      }
       await askDatabase((queries) =>
         queries
           .insertInto('draft')
@@ -237,7 +254,7 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
       expect(await store.readDrafts()).toEqual(problem)
       expect(await store.saveDraft(makeDraft('a'), LATER)).toEqual({ outcome: 'saved' })
       expect(await store.readDrafts()).toEqual(problem)
-      expect(await store.saveDraft(makeDraft('when is the visit?'), LATER)).toEqual({ outcome: 'saved' })
+      expect(await store.saveDraft(makeDraft(questionId), LATER)).toEqual({ outcome: 'saved' })
       expect(await store.readDrafts()).toMatchObject({ outcome: 'read' })
     })
 
