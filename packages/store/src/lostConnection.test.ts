@@ -1,6 +1,6 @@
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { afterEach, expect, test } from 'vite-plus/test'
-import { openDatabase } from './openDatabase.ts'
+import { openDatabase, type Database } from './openDatabase.ts'
 import { createStore } from './postgresStore.ts'
 import type { Store } from './store.ts'
 
@@ -9,6 +9,7 @@ const TYPE_IN_BYTES = 1
 const SIMPLE_QUERY = 'Q'
 const PREPARED_QUERY = 'P'
 const END_OF_PREPARED_QUERY = 'S'
+const MORE_THAN_ALL_CONNECTIONS = 12
 const BEGIN = /\bbegin\b/
 
 const writeMessage = (type: string, content: string | Buffer = ''): Buffer => {
@@ -65,13 +66,14 @@ const talkLikePostgres = (socket: Socket, losesConnectionAt: (text: string) => b
 }
 
 let server: Server
+let database: Database
 let store: Store
 
 const openServer = async (losesConnectionAt: (text: string) => boolean): Promise<void> => {
   server = createServer((socket) => talkLikePostgres(socket, losesConnectionAt))
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address() as AddressInfo
-  const database = openDatabase({
+  database = openDatabase({
     outcome: 'chosen',
     kind: 'postgres',
     address: `postgres://mia@127.0.0.1:${port}/requests`,
@@ -79,7 +81,8 @@ const openServer = async (losesConnectionAt: (text: string) => boolean): Promise
   store = createStore(database, 'some-mailbox')
 }
 
-afterEach(() => {
+afterEach(async () => {
+  await database.close()
   server.close()
 })
 
@@ -97,4 +100,12 @@ test('a connection that is lost while something is saved is a failure, and the p
   let beginCount = 0
   await openServer((text) => BEGIN.test(text) && (beginCount += 1) > 1)
   expect(await saveNothing()).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table thread') })
+})
+
+test('the database works again after more lost connections than it may have open at once', async () => {
+  let beginCount = 0
+  await openServer((text) => BEGIN.test(text) && (beginCount += 1) > 1 && beginCount <= MORE_THAN_ALL_CONNECTIONS)
+  const outcomes = []
+  for (let index = 0; index < MORE_THAN_ALL_CONNECTIONS; index += 1) outcomes.push((await saveNothing()).outcome)
+  expect(outcomes).toEqual([...Array.from({ length: MORE_THAN_ALL_CONNECTIONS - 1 }, () => 'failed'), 'saved'])
 })

@@ -24,9 +24,18 @@ const LONGEST_WAIT_FOR_SERVER_IN_MILLISECONDS = 10_000
 
 export type Queries = PgDatabase<PgQueryResultHKT>
 
-type Connection = { queries: Queries; migrate: () => Promise<void>; close: () => Promise<void> }
+type LentConnection<Asked extends Queries = Queries> = {
+  queries: Asked
+  release: (problem?: unknown) => Promise<void>
+}
 
-export type OpenedDatabase = Omit<Connection, 'close'> & { outcome: 'opened'; release: () => Promise<void> }
+type Connections = {
+  borrow: () => Promise<LentConnection>
+  migrate: () => Promise<void>
+  close: () => Promise<void>
+}
+
+export type OpenedDatabase = LentConnection & { outcome: 'opened'; migrate: Connections['migrate'] }
 
 export type Database = {
   exists: () => Promise<boolean | Failure>
@@ -34,7 +43,22 @@ export type Database = {
   close: () => Promise<void>
 }
 
-const keepOpen = ({ queries, migrate, close }: Connection): Database => {
+export const useAndRelease = async <Asked extends Queries, Answer>(
+  { queries, release }: LentConnection<Asked>,
+  use: (queries: Asked) => Promise<Answer>,
+): Promise<Answer> => {
+  let problem: unknown
+  try {
+    return await use(queries)
+  } catch (error) {
+    problem = error
+    throw error
+  } finally {
+    await release(problem)
+  }
+}
+
+const keepOpen = ({ borrow, migrate, close }: Connections): Database => {
   let migration: Promise<void> | null = null
   return {
     exists: async () => true,
@@ -42,9 +66,13 @@ const keepOpen = ({ queries, migrate, close }: Connection): Database => {
       try {
         migration ??= migrate()
         await migration
-        return { outcome: 'opened', queries, migrate, release: async () => {} }
       } catch (error) {
         migration = null
+        return describeUnopenedDatabase(nameCause(error))
+      }
+      try {
+        return { outcome: 'opened', migrate, ...(await borrow()) }
+      } catch (error) {
         return describeUnopenedDatabase(nameCause(error))
       }
     },
@@ -61,15 +89,24 @@ const openPostgres = (address: string): Database => {
   const continueWithoutLostConnection = (): void => {}
   pool.on('error', continueWithoutLostConnection)
   pool.on('connect', (client) => client.on('error', continueWithoutLostConnection))
-  const queries = connectToServer(pool)
+  const borrow = async () => {
+    const client = await pool.connect()
+    return {
+      queries: connectToServer(client),
+      release: async (problem?: unknown) => client.release(problem !== undefined),
+    }
+  }
   return keepOpen({
-    queries,
-    migrate: () => runMigrations((migrations) => migrateServer(queries, migrations)),
+    borrow,
+    migrate: () =>
+      runMigrations(async (migrations) =>
+        useAndRelease(await borrow(), (queries) => migrateServer(queries, migrations)),
+      ),
     close: () => pool.end(),
   })
 }
 
-const connectInProcess = (folder?: string): Connection => {
+const connectInProcess = (folder?: string) => {
   const client = new PGlite(folder)
   const queries = connectToFolder(client)
   return {
@@ -79,7 +116,10 @@ const connectInProcess = (folder?: string): Connection => {
   }
 }
 
-export const openInMemoryDatabase = (): Database => keepOpen(connectInProcess())
+export const openInMemoryDatabase = (): Database => {
+  const { queries, migrate, close } = connectInProcess()
+  return keepOpen({ borrow: async () => ({ queries, release: async () => {} }), migrate, close })
+}
 
 const openFolderAlone = async (folder: string, longestWait: number): Promise<OpenedDatabase | Failure> => {
   const lockPath = `${folder}.lock`

@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { expect, test } from 'vite-plus/test'
 import { chooseDatabase } from '@open-requests/core/databaseChoice'
-import { openDatabase, type Database } from './openDatabase.ts'
+import { openDatabase, useAndRelease, type Database } from './openDatabase.ts'
+import { createStore } from './postgresStore.ts'
 import { testStore } from './storeTests.ts'
 
 const PROGRAMS_AT_ONCE = 8
@@ -24,12 +25,31 @@ test('many programs that start at once on an empty database all come up', async 
   const server = openOnServer()
   const opened = await server.open()
   if (opened.outcome === 'failed') throw new Error(opened.reason)
-  await opened.queries.execute(sql`create database ${sql.identifier(name)}`)
+  await useAndRelease(opened, (queries) => queries.execute(sql`create database ${sql.identifier(name)}`))
   await server.close()
   const address = new URL(readServerAddress())
   address.pathname = name
   const programs = Array.from({ length: PROGRAMS_AT_ONCE }, () => openOnServer(address.href))
   const outcomes = await Promise.all(programs.map((program) => program.open()))
+  for (const opening of outcomes) if (opening.outcome === 'opened') await opening.release()
   await Promise.all(programs.map((program) => program.close()))
   expect(outcomes).toEqual(programs.map(() => expect.objectContaining({ outcome: 'opened' })))
+})
+
+test('a connection that the server ends in the middle of a change does not stop the program', async () => {
+  const database = openOnServer()
+  const [changing, other] = [await database.open(), await database.open()]
+  if (changing.outcome === 'failed' || other.outcome === 'failed') throw new Error('The database did not open')
+  const change = useAndRelease(changing, (queries) =>
+    queries.transaction(async (transaction) => {
+      const own = await transaction.execute(sql`select pg_backend_pid() as id`)
+      const [{ id }] = (own as unknown as { rows: [{ id: number }] }).rows
+      await other.queries.execute(sql`select pg_terminate_backend(${id})`)
+      await transaction.execute(sql`select 1`)
+    }),
+  )
+  await expect(change).rejects.toThrow()
+  await other.release()
+  expect(await createStore(database, randomUUID()).readMarks()).toEqual({ outcome: 'read', marks: {} })
+  await database.close()
 })

@@ -16,7 +16,7 @@ import { readDraftRows } from '@open-requests/core/savedDrafts'
 import { describeTableFailure, type TableName } from '@open-requests/core/storeFailure'
 import { chooseThreadsToSave, readCheckRows, readThreadRows } from '@open-requests/core/threadChecks'
 import { nameCause } from './errorCause.ts'
-import type { Database, OpenedDatabase, Queries } from './openDatabase.ts'
+import { useAndRelease, type Database, type Queries } from './openDatabase.ts'
 import type { Store } from './store.ts'
 import { draft, mark, thread, threadCheck } from './tables.ts'
 import { hashQuestion, hashThread } from './hashes.ts'
@@ -43,17 +43,6 @@ const writeDraft = (content: Draft, savedAt: string) => ({
   content,
   savedAt: new Date(savedAt),
 })
-
-const useAndRelease = async <Answer>(
-  { queries, release }: OpenedDatabase,
-  use: (queries: Queries) => Promise<Answer>,
-): Promise<Answer> => {
-  try {
-    return await use(queries)
-  } finally {
-    await release()
-  }
-}
 
 export const createStore = (database: Database, mailboxId: string): Store => {
   const ask = async <Answer>(
