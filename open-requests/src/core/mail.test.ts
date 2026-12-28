@@ -9,3 +9,8 @@ test.each([
 ])('%s', (_name, address, outside) => {
   expect(isOutside({ name: 'Someone', address })).toBe(outside)
 })
+
+test('the owner of the mailbox is not outside, whatever the domain is', () => {
+  expect(isOutside({ name: 'Mia Berg', address: 'mia@mail.example', isOwn: true })).toBe(false)
+  expect(isOutside({ name: 'Mia Berg', address: 'mia@mail.example', isOwn: false })).toBe(true)
+})

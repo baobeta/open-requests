@@ -2,7 +2,7 @@
 
 A project manager at a renewable energy consulting firm runs about 20 projects, and some client emails never get a reply. This tool reads the emails, lists every question from outside the firm that nobody has answered yet, and shows who has waited longest.
 
-It is a prototype. **All people and emails in it are invented.** It never sends or changes an email.
+It is a prototype. **All people and emails in this repository are invented.** It can also read your own Gmail: see [Your own Gmail](#your-own-gmail). It never sends or changes an email.
 
 Why this problem: [docs/interview-answer.md](../docs/interview-answer.md). How it is tested: [the plan](../docs/plans/2026-12-27-open-requests-prototype.md).
 
@@ -33,9 +33,12 @@ Run them inside `open-requests/`.
 | `npm start` | Builds the page and shows it with prepared answers | Free |
 | `npm start -- --finder rules` | Shows the page with the word rules | Free |
 | `npm start -- --finder claude-haiku-5-5` | Shows the page with a Claude model. Checks every thread once at each start | **Paid** |
+| `npm start -- --mailbox fetched` | Shows the page with your own fetched emails and the word rules. See [Your own Gmail](#your-own-gmail) | Free |
 | `npm start -- --port 4311` | Uses another port | Free |
 | `npm run dev` | Shows the page with hot reload while you change it. Takes the data from a running `npm start`, normally at port 4310. For another port: `DATA_PORT=4311 npm run dev` | Free |
-| `npm run -s list` | Prints the list in the terminal, found by the word rules | Free |
+| `npm run -s list` | Prints the list in the terminal, found by the word rules. Also with `-- --mailbox fetched` | Free |
+| `npm run gmail-connect` | Signs in to your Gmail once, with read access only | Free |
+| `npm run gmail-fetch -- --label "Clients"` | Fetches the emails with one label from your Gmail to this computer | Free |
 | `npm run -s score` | Compares the word rules with the known answers and saves the result in `results/` | Free |
 | `npm run -s score -- --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
 | `npm run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
@@ -83,6 +86,55 @@ Your choices are saved only in this browser. They include the text of the questi
 The page is built with Vue, Tailwind CSS, Reka UI and VueUse. Its colours, sizes and font are in `src/shell/page/theme.css`. The server is Fastify.
 
 The code rules are in [CLAUDE.md](../CLAUDE.md), and `src/codeRules.test.ts` checks three of them: no comments in TypeScript, Vue files and styles, a core without side effects, and no email text shown as HTML.
+
+## Your own Gmail
+
+You can fetch your own emails and see which questions in them are still open. Read [Before real email is used](#before-real-email-is-used) first, and ask your firm before you fetch work emails.
+
+**Set up once.** You need a Google account and the [Google Cloud console](https://console.cloud.google.com/).
+
+1. Create a project: open the menu, IAM & Admin, Create a Project.
+2. Enable the Gmail API: open the menu, APIs & Services, Library, search for "Gmail API" and click Enable.
+3. Set up the consent screen: open the menu, Google Auth platform, Branding, and click Get started. Enter a name and your email address. Under Audience, choose External.
+4. Add yourself as a test user: in Google Auth platform, open Audience. The publishing status must be Testing. Click Add users under Test users and enter the address of your Gmail.
+5. Create the client: in Google Auth platform, open Clients, click Create client, choose the application type "Desktop app" and click Create. Copy the client ID and the client secret now, because Google shows the whole secret only once.
+6. Put both values into the `.env` file at the top of the repository, next to the Anthropic key:
+
+   ```bash
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   ```
+
+**Then run these commands** inside `open-requests/`.
+
+```bash
+npm run gmail-connect
+npm run gmail-fetch -- --label "Clients"
+npm start -- --mailbox fetched
+```
+
+1. `gmail-connect` prints an address. Open it in a browser on this computer and allow the access. Google warns that it has not verified the app: it is your own app. The command waits for 5 minutes at most.
+2. `gmail-fetch` saves threads on this computer. **Fetch one label, not the whole mailbox.** Then private emails and newsletters stay in Gmail, and the list is shorter. In Gmail, give the label to the emails that you want to check, and write its name after `--label`. If the result is 0 threads, check the name.
+
+   | Option | What it does |
+   | --- | --- |
+   | `--label "Clients"` | Only threads of the last 30 days with this label |
+   | `--query "from:client.example newer_than:90d"` | A free query, as in the search box of Gmail. Not together with `--label` |
+   | `--limit 100` | At most 100 threads. Without it: 50. The highest is 200 |
+
+   Without `--label` and `--query` it looks in the whole mailbox of the last 30 days. Threads without an email in the last 30 days are not fetched. To go further back with a label, write `--query 'label:"Clients" newer_than:90d'`. Google allows about 50 threads per minute, so the command sometimes waits for a minute. Each run replaces the emails of the run before.
+3. `npm start -- --mailbox fetched` shows the page with these emails. The bottom of the page names the label. `npm run -s list -- --mailbox fetched` prints the list in the terminal.
+
+**What you should know**
+
+- **It only reads.** The sign-in does not allow this tool to send, change or delete an email.
+- **The emails and the sign-in are not encrypted.** They are in `open-requests/mail/` on this computer. Git ignores this folder, and only your user account on the computer can open it. To remove everything, delete the folder and remove the app in [your Google Account](https://myaccount.google.com/linkedapps).
+- **The sign-in ends after 7 days,** because the Google project is in Testing. It also ends when you change your Google password. Then run `npm run gmail-connect` again.
+- **The word rules are free and stay on this computer,** but they only notice question marks and count every later reply from you as an answer. With `--finder claude-haiku-5-5` the text of all fetched emails is sent to the Claude API, and it costs money. The MCP server with `--mailbox fetched` gives the emails to Claude Code or Claude Desktop.
+- **Only your own address counts as inside.** Emails from your colleagues count as coming from outside, so their questions are listed too, and their replies do not close a question.
+- **Earlier emails that are repeated in a reply are left out.** This works for English, German, Dutch, French and Spanish mail programs. Text that somebody writes below the start of such a repeated email is lost too.
+- **Attachments are not read.** An email without readable text is left out, also when it is your answer. Its question then stays open.
+- There are no projects, project files or prepared replies for fetched emails yet. `npm run agent` always works on the invented emails.
 
 ## Prepare replies
 
@@ -147,16 +199,16 @@ The drafts are in `drafts/drafts.json`, which Git ignores. A new draft replaces 
 
 If the page says that some saved drafts are not shown, they belong to questions that its finder does not list. Start the page and the agent with the same `--finder`.
 
-## Connect a real mailbox later
+## Connect another mailbox later
 
-First finish everything in the next section. Then:
+Gmail is connected already: see [Your own Gmail](#your-own-gmail). For another mailbox, or for projects and prepared replies with real emails, first finish everything in the next section. Then:
 
-1. In `src/shell/mailbox.ts`, write a second `Mailbox` next to `inventedMailbox`. It needs a name, the list of projects, their files and contacts, the role of each outside person, the current time and `readThreads`, which returns threads in the format of `src/core/mail.ts`. Give it read-only access to the mailbox.
+1. Write another `Mailbox`, as in `src/shell/fetchedMailbox.ts`. It needs a name, the list of projects, their files and contacts, the role of each outside person, the current time and `readThreads`, which returns threads in the format of `src/core/mail.ts`. Give it read-only access to the mailbox.
 
    A role is an address with one of the words in `src/core/roles.ts`, such as client, bank or outside partner. `src/cases/projectRoles.ts` is an example. Everybody with an address of the firm is a colleague without an entry. For an address without a role, Claude is told "not known" and may use only the name.
-2. Use it in `startCommand.ts`, `agentCommand.ts` and `mcpCommand.ts` in `src/shell/`.
-3. Set `FIRM_DOMAIN` in `src/core/mail.ts` to the firm's own domain. Everyone else counts as outside.
-4. Bodies must be plain text. Turn HTML emails into text before they reach the core.
+2. Give it a name in `src/core/mailboxChoice.ts` and open it in `openMailbox` in `src/shell/fetchedMailbox.ts`. `agentCommand.ts` in the same folder still uses the invented emails.
+3. Set `FIRM_DOMAIN` in `src/core/mail.ts` to the firm's own domain. Everyone else counts as outside, except the owner of the mailbox when the person has `isOwn: true`.
+4. Bodies must be plain text. `src/core/htmlText.ts` turns HTML into text, and `src/core/quotedEmails.ts` removes repeated emails.
 
 5. Decide what happens when a client asks again. Claude normally lists a repeated question once, from the first email, so it stays cleared even when a newer email repeats it. The word rules list it again.
 
@@ -169,6 +221,7 @@ Prepared answers only know the invented emails. For any other email they report 
 - [ ] Client emails are processed in the EU, under a contract that covers personal data. The direct Claude API used here is only for invented emails.
 - [ ] The same is agreed for the drafts: `npm run agent` sends whole emails and project files to Claude, and so does the MCP server through Claude Code or Claude Desktop.
 - [ ] The agent passes its test in [its plan](../docs/plans/2026-12-27-open-requests-agent.md). Repeat it after every change to its instructions or model.
-- [ ] It is agreed who may see the list and the drafts, and how long results, drafts and saved choices are kept. `drafts/drafts.json` is not encrypted.
+- [ ] It is agreed who may see the list and the drafts, and how long results, drafts and saved choices are kept. `drafts/drafts.json` and the files in `mail/` are not encrypted.
 - [ ] No real email, name, address or key is in this repository, in tests or in `results/`. `npm run score` and `npm run agent-score` write texts to `results/`, so never use them with real email.
+- [ ] `FIRM_DOMAIN` in `src/core/mail.ts` is the firm's real email domain. It is `firm.example` now, so with fetched email every colleague counts as outside.
 - [ ] A few project managers have compared the list with their own mailboxes, because invented emails cannot show how it does on real ones.

@@ -1,0 +1,28 @@
+import type { Failure } from '../core/commandResult.ts'
+import { nameGmailMailbox, readFetchedMail } from '../core/fetchedMail.ts'
+import type { MailboxKind } from '../core/mailboxChoice.ts'
+import { inventedMailbox, type Mailbox } from './mailbox.ts'
+import { readMailFile, THREADS_FILE } from './mailFiles.ts'
+
+export type OpenedMailbox = { outcome: 'opened'; mailbox: Mailbox } | Failure
+
+const openFetchedMailbox = async (threadsFile: string): Promise<OpenedMailbox> => {
+  const saved = readFetchedMail(await readMailFile(threadsFile))
+  if (saved.outcome === 'failed') return saved
+  return {
+    outcome: 'opened',
+    mailbox: {
+      name: nameGmailMailbox(saved.mail),
+      isOwnMail: true,
+      projects: [],
+      files: [],
+      contacts: [],
+      roles: [],
+      readNow: () => new Date(),
+      readThreads: async () => saved.mail.threads,
+    },
+  }
+}
+
+export const openMailbox = async (kind: MailboxKind, threadsFile = THREADS_FILE): Promise<OpenedMailbox> =>
+  kind === 'fetched' ? openFetchedMailbox(threadsFile) : { outcome: 'opened', mailbox: inventedMailbox }

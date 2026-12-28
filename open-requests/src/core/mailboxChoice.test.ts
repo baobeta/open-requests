@@ -1,0 +1,22 @@
+import { expect, test } from 'vitest'
+import { chooseMailbox } from './mailboxChoice.ts'
+
+const failed = (words: string) => ({ outcome: 'failed', reason: expect.stringContaining(words) })
+
+test.each([
+  ['the invented emails with the usual finder', { mailbox: 'invented' }, { mailbox: 'invented', finder: 'prepared' }],
+  ['the invented emails with another finder', { mailbox: 'invented', finder: 'rules' }, { mailbox: 'invented', finder: 'rules' }],
+  ['fetched emails with the free word rules', { mailbox: 'fetched' }, { mailbox: 'fetched', finder: 'rules' }],
+  ['fetched emails with Claude only by name', { mailbox: 'fetched', finder: 'claude-some-model' }, { mailbox: 'fetched', finder: 'claude-some-model' }],
+])('shows %s', (_name, wish, choice) => {
+  expect(chooseMailbox(wish, 'prepared')).toEqual({ outcome: 'chosen', ...choice })
+})
+
+test('prepared answers do not know fetched emails', () => {
+  expect(chooseMailbox({ mailbox: 'fetched', finder: 'prepared' }, 'prepared')).toEqual(failed('only knows the invented emails'))
+})
+
+test('a typing mistake is refused', () => {
+  expect(chooseMailbox({ mailbox: 'fetchd' }, 'prepared')).toEqual(failed('Unknown mailbox: fetchd'))
+  expect(chooseMailbox({ mailbox: 'invented', finder: 'ruels' }, 'prepared')).toEqual(failed('Unknown finder: ruels'))
+})

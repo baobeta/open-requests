@@ -720,3 +720,21 @@ describe('the notes', () => {
     expect(viewPage(empty, open(empty)).notes).toEqual([])
   })
 })
+
+test('an email of the mailbox owner is not shown as coming from outside', () => {
+  const owner = { name: 'Mia Berg', address: 'mia@mail.example', isOwn: true }
+  const conversation = makeCase('own', 'holding-reply', 'Visit', [
+    { day: '2026-11-02', from: anna, to: [owner], body: VISIT },
+    { day: '2026-11-03', from: owner, to: [anna], body: 'I will check.' },
+  ])
+  const material = materialOf(listOf([checked(conversation)]))
+  expect(viewPage(material, open(material)).question?.conversation?.emails).toMatchObject([
+    { from: 'Anna Roth', isOutside: true },
+    { from: 'Mia Berg', isOutside: false },
+  ])
+})
+
+test('does not suggest the paid agent for the own emails of a person, because it only reads the invented ones', () => {
+  expect(viewPage(plain, fresh).notes).toMatchObject([{ text: expect.stringContaining('npm run agent') }])
+  expect(viewPage(materialOf({ ...list, isOwnMail: true }), fresh).notes).toEqual([])
+})

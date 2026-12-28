@@ -8,12 +8,13 @@ import type { ThreadResult } from './questions.ts'
 export type PageList = OpenList & {
   finder: FinderDescription
   mailboxName: string
+  isOwnMail?: boolean | undefined
   checkedAt: string
   threadCount: number
   threads: Thread[]
 }
 
-const personSchema = z.object({ name: z.string(), address: z.string() })
+const personSchema = z.object({ name: z.string(), address: z.string(), isOwn: z.boolean().optional() })
 
 const emailSchema = z.object({
   id: z.string(),
@@ -25,9 +26,12 @@ const emailSchema = z.object({
   body: z.string(),
 })
 
+export const threadSchema: z.ZodType<Thread> = z.object({ id: z.string(), emails: z.array(emailSchema) })
+
 const pageListSchema: z.ZodType<PageList> = z.object({
   finder: z.object({ name: z.string(), note: z.string() }),
   mailboxName: z.string(),
+  isOwnMail: z.boolean().optional(),
   checkedAt: z.string(),
   threadCount: z.number(),
   items: z.array(
@@ -44,20 +48,27 @@ const pageListSchema: z.ZodType<PageList> = z.object({
     }),
   ),
   notChecked: z.array(z.object({ threadId: z.string(), subject: z.string(), reason: z.string() })),
-  threads: z.array(z.object({ id: z.string(), emails: z.array(emailSchema) })),
+  threads: z.array(threadSchema),
 })
 
-export type ListSettings = { finder: FinderChoice; mailboxName: string; projects: Project[]; now: Date }
+export type ListSettings = {
+  finder: FinderChoice
+  mailboxName: string
+  isOwnMail?: boolean | undefined
+  projects: Project[]
+  now: Date
+}
 
 export const buildPageList = (
   results: ThreadResult[],
-  { finder, mailboxName, projects, now }: ListSettings,
+  { finder, mailboxName, isOwnMail, projects, now }: ListSettings,
 ): PageList => {
   const { items, notChecked } = buildList(results, projects, now)
   const shownThreadIds = new Set([...items, ...notChecked].map(({ threadId }) => threadId))
   return {
     finder: describeFinder(finder),
     mailboxName,
+    isOwnMail,
     checkedAt: now.toISOString(),
     threadCount: results.length,
     items,

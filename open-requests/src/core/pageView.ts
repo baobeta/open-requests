@@ -514,7 +514,7 @@ const viewFooter = ({ mailboxName, threadCount, checkedAt, finder }: PageList): 
 ]
 
 const viewNotes = ({ list, drafts }: PageMaterial, isSaved: boolean): Note[] => {
-  const draftsNote = list.items.length > 0 ? viewDraftsNote(drafts) : null
+  const draftsNote = list.items.length > 0 && !list.isOwnMail ? viewDraftsNote(drafts) : null
   return [...(draftsNote ? [draftsNote] : []), ...(isSaved ? [] : [NOT_SAVED])]
 }
 
