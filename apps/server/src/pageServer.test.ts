@@ -150,7 +150,7 @@ test('shows the page at once, and the list as soon as the mail is checked', asyn
   const server = build({ list: checkedMail.promise })
   const waiting = visit(server, LIST_PATH)
   expect(await visit(server, '/')).toMatchObject({ statusCode: 200 })
-  expect(await Promise.race([waiting, 'still waiting'])).toBe('still waiting')
+  expect(await Promise.race([waiting, Promise.resolve('still waiting')])).toBe('still waiting')
   checkedMail.resolve(list)
   expect(readPageList((await waiting).body)).toEqual(list)
 })
@@ -245,7 +245,7 @@ const portOf = (server: FastifyInstance): number => (server.server.address() as 
 
 test('only listens on this computer, and refuses broken requests safely', async () => {
   const server = build()
-  expect(await startServer(server, 0)).toBe('started')
+  expect(await startServer(server, 0)).toEqual({ outcome: 'started' })
   expect(server.addresses()).toMatchObject([{ address: LOCAL_ADDRESS }])
   const policy = SECURITY_HEADERS['Content-Security-Policy']
   const broken = await sendRaw(portOf(server), 'nonsense\r\n\r\n')
@@ -271,7 +271,7 @@ test.each([
 test('reports a busy port instead of crashing', async () => {
   const server = build()
   await startServer(server, 0)
-  expect(await startServer(build(), portOf(server))).toBe('EADDRINUSE')
+  expect(await startServer(build(), portOf(server))).toEqual({ outcome: 'failed', reason: 'EADDRINUSE' })
 })
 
 test('knows whether the page was built', async () => {

@@ -95,12 +95,14 @@ export const createPageServer = ({
   return server
 }
 
-export const startServer = async (server: FastifyInstance, port: number): Promise<'started' | string> => {
+export type StartOutcome = { outcome: 'started' } | { outcome: 'failed'; reason: string }
+
+export const startServer = async (server: FastifyInstance, port: number): Promise<StartOutcome> => {
   try {
     await server.listen({ port, host: LOCAL_ADDRESS })
-    return 'started'
+    return { outcome: 'started' }
   } catch (error) {
-    return nameError(error)
+    return { outcome: 'failed', reason: nameError(error) }
   }
 }
 

@@ -50,8 +50,8 @@ const server = createPageServer({
   roles: mailbox.roles,
   reportFailure: console.error,
 })
-const outcome = await startServer(server, port)
-if (outcome !== 'started') stop(describeStartFailure(outcome, port))
+const start = await startServer(server, port)
+if (start.outcome === 'failed') stop(describeStartFailure(start.reason, port))
 console.log(`Open http://${LOCAL_ADDRESS}:${port}\nPress Control and C to stop`)
 
 try {
