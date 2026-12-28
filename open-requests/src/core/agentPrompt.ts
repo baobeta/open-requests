@@ -23,7 +23,7 @@ What to write for the next step ask:
 - We cannot know when the other person answers. So the message to the person who asked names no date, no deadline and no meeting, and never says that something arrives in time. Say what we are waiting for, and that we will write as soon as we have it.
 - The message to the person who can help names a deadline that is still ahead, so that they know how urgent it is.
 - When a deadline is today or already past, write to both that the item is late, and apologise to the person who asked, still without a date.
-- When the person asked the firm to do something, such as sending a value to a third person, the firm does it as soon as it can. Say so, and do not hand the task back to them.
+- When the person asked the firm to do something, the firm does it as soon as it can. Say so, and do not hand the task back to them.
 
 What stays inside the firm:
 - Someone outside the firm needs the answer or the question, not our internal notes. Leave out our own mistakes, doubts, open tasks and remarks about other people. When the project manager should know such a thing before sending, put it in the reason.

@@ -28,6 +28,10 @@ test.each(agentCases)('the prompt gives away nothing about $requestId', ({ reque
   expect([question, ...mustMention.flat(), ...mustNotMention.flat()].filter((words) => containsWords(AGENT_PROMPT, words))).toEqual([])
 })
 
+test('the prompt describes no request that a third person needs something from the firm', () => {
+  expect(AGENT_PROMPT).not.toMatch(/third person/)
+})
+
 test('the agent learns that counted, listed and calculated numbers are refused', () => {
   const sentence = AGENT_PROMPT.split('\n').find((line) => line.includes('count'))
   expect(sentence).toMatch(/number a list.*calculate.*every number.*material/)
