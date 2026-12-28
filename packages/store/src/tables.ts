@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, foreignKey, integer, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 
-const requiredTime = (name: string) => timestamp(name, { withTimezone: true }).notNull()
+const optionalTime = (name: string) => timestamp(name, { withTimezone: true })
+
+const requiredTime = (name: string) => optionalTime(name).notNull()
 
 export const thread = pgTable(
   'thread',
@@ -87,7 +89,25 @@ export const gmailConnection = pgTable('gmail_connection', {
   grantedAt: requiredTime('granted_at'),
   needsSignIn: boolean('needs_sign_in').notNull(),
   lastFetch: jsonb('last_fetch'),
+  historyId: text('history_id'),
+  labelId: text('label_id'),
+  fullFetchAt: optionalTime('full_fetch_at'),
 })
+
+export const job = pgTable(
+  'job',
+  {
+    jobId: text('job_id').primaryKey(),
+    personId: personWhoOwnsTheRow().unique(),
+    kind: text('kind').notNull(),
+    dueAt: optionalTime('due_at'),
+    lockedUntil: optionalTime('locked_until'),
+    tries: integer('tries').notNull(),
+    lastProblem: text('last_problem'),
+    isAskedByPerson: boolean('is_asked_by_person').notNull(),
+  },
+  (table) => [check('job_kind_is_known', sql`${table.kind} = 'check-mailbox'`)],
+)
 
 export const session = pgTable('session', {
   tokenHash: text('token_hash').primaryKey(),

@@ -10,6 +10,7 @@ export type TableName =
   | 'gmail_connection'
   | 'session'
   | 'sign_in_attempt'
+  | 'job'
 
 const failed = (reason: string): Failure => ({ outcome: 'failed', reason })
 

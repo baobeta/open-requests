@@ -33,6 +33,9 @@ const readConnectionRow = ([found]: ConnectionRow[]) =>
           grantedAt: found.grantedAt.toISOString(),
           needsSignIn: found.needsSignIn,
           lastFetch: readFetchOfPerson(found.lastFetch),
+          historyId: found.historyId,
+          labelId: found.labelId,
+          fullFetchAt: found.fullFetchAt?.toISOString() ?? null,
         },
       }
     : MISSING

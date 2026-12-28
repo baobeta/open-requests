@@ -18,6 +18,8 @@ const lastFetch = {
   hasMore: false,
   leftOutCount: 2,
   withoutTextCount: 1,
+  leftOutIds: ['b', 'c'],
+  withoutTextOf: { a: 1 },
 }
 const connection = { needsSignIn: false, grantedAt: '2026-11-12T08:00:00.000Z', lastFetch }
 const failedAt = (time: string) => ({

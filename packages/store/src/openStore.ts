@@ -4,6 +4,7 @@ import type { MailboxKind } from '@open-requests/core/mailboxChoice'
 import { describeUnopenedDatabase } from '@open-requests/core/storeFailure'
 import { nameCause } from './errorCause.ts'
 import { openDatabase, type Database } from './openDatabase.ts'
+import { createJobs } from './postgresJobs.ts'
 import { createPeople } from './postgresPeople.ts'
 import { createStore } from './postgresStore.ts'
 
@@ -24,4 +25,8 @@ export const openStore = (environment: Record<string, string | undefined>, mailb
   useDatabase(environment, (database) => ({ outcome: 'opened', store: createStore(database, mailbox) }))
 
 export const openPeople = (environment: Record<string, string | undefined>) =>
-  useDatabase(environment, (database) => ({ outcome: 'opened', people: createPeople(database) }))
+  useDatabase(environment, (database) => ({
+    outcome: 'opened',
+    people: createPeople(database),
+    jobs: createJobs(database),
+  }))

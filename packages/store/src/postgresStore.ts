@@ -1,7 +1,6 @@
 import { and, eq, gt } from 'drizzle-orm'
 import type { Failure } from '@open-requests/core/commandResult'
 import type { Draft } from '@open-requests/core/draft'
-import type { Thread } from '@open-requests/core/mail'
 import {
   completeChange,
   decideMarkChange,
@@ -15,12 +14,13 @@ import {
 import { NO_CONNECTION } from '@open-requests/core/people'
 import { readDraftRows } from '@open-requests/core/savedDrafts'
 import type { TableName } from '@open-requests/core/storeFailure'
-import { chooseThreadsToSave, readCheckRows, readThreadRows } from '@open-requests/core/threadChecks'
+import { readCheckRows, readThreadRows } from '@open-requests/core/threadChecks'
 import { createTableQueries } from './askTable.ts'
 import type { Database, Queries } from './openDatabase.ts'
+import { keepOwner, selectThreads, writeThreads } from './mailboxRows.ts'
 import type { Store } from './store.ts'
-import { draft, mark, person, thread, threadCheck } from './tables.ts'
-import { hashQuestion, hashThread } from './hashes.ts'
+import { draft, mark, thread, threadCheck } from './tables.ts'
+import { hashQuestion } from './hashes.ts'
 
 const MARK_COLUMNS = {
   questionId: mark.questionId,
@@ -29,8 +29,6 @@ const MARK_COLUMNS = {
   version: mark.version,
   changedAt: mark.changedAt,
 }
-
-const byId = (first: Thread, second: Thread): number => Number(first.id > second.id) - Number(first.id < second.id)
 
 const writeMark = ({ mark, version, changedAt }: SavedMark) => ({
   ...writeMarkColumns(mark),
@@ -47,15 +45,6 @@ const writeDraft = (content: Draft, savedAt: string) => ({
 
 export const createStore = (database: Database, mailboxId: string, ownerId: string | null = null): Store => {
   const { ask, readTable } = createTableQueries(database)
-
-  const keepOwner = async (transaction: Queries, owner: string): Promise<boolean> => {
-    const found = await transaction
-      .select({ personId: person.personId })
-      .from(person)
-      .where(eq(person.personId, owner))
-      .for('key share')
-    return found.length > 0
-  }
 
   const changeTable = <Answer>(
     table: TableName,
@@ -84,33 +73,17 @@ export const createStore = (database: Database, mailboxId: string, ownerId: stri
     return decision
   }
 
-  const selectThreads = (queries: Queries) =>
-    queries
-      .select({ thread: thread.content, contentHash: thread.contentHash, fetchedAt: thread.fetchedAt })
-      .from(thread)
-      .where(eq(thread.mailboxId, mailboxId))
-
   return {
     saveThreads: (threads, fetchedAt) =>
       changeTable('thread', async (transaction) => {
-        const hashedThreads = threads
-          .toSorted(byId)
-          .map((content) => ({ thread: content, contentHash: hashThread(content) }))
-        const storedRows = await selectThreads(transaction)
-        for (const { thread: content, contentHash } of chooseThreadsToSave(hashedThreads, storedRows)) {
-          const entry = { contentHash, content, fetchedAt: new Date(fetchedAt) }
-          await transaction
-            .insert(thread)
-            .values({ mailboxId, threadId: content.id, ...entry })
-            .onConflictDoUpdate({ target: [thread.mailboxId, thread.threadId], set: entry })
-        }
+        await writeThreads(transaction, mailboxId, threads, fetchedAt)
         return { outcome: 'saved' }
       }),
     readThreads: () =>
       readTable(
         'thread',
         (rows) => ({ outcome: 'read', threads: readThreadRows(rows) }),
-        async (queries) => selectThreads(queries).orderBy(thread.threadId),
+        async (queries) => selectThreads(queries, mailboxId).orderBy(thread.threadId),
       ),
     readChecks: (finder) =>
       readTable(

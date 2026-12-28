@@ -9,11 +9,13 @@ import { MOST_STARTED_SIGN_INS } from '@open-requests/core/session'
 import { hashThread } from './hashes.ts'
 import type { Database, Queries } from './openDatabase.ts'
 import type { NewToken, People, SavedToken } from './people.ts'
+import { createJobs } from './postgresJobs.ts'
 import { createPeople } from './postgresPeople.ts'
 import { createStore } from './postgresStore.ts'
 import {
   draft as draftTable,
   gmailConnection as connectionTable,
+  job as jobTable,
   mark as markTable,
   person as personTable,
   session as sessionTable,
@@ -55,7 +57,10 @@ const lastFetch: FetchOfPerson = {
   hasMore: true,
   leftOutCount: 2,
   withoutTextCount: 1,
+  leftOutIds: ['c', 'd'],
+  withoutTextOf: { a: 1 },
 }
+const NEVER_CHECKED = { historyId: null, labelId: null, fullFetchAt: null }
 
 const sealFor = (token: string): NewToken => ({ seal: (personId) => `${token} of ${personId}` })
 const SAVED_TOKEN: SavedToken = { canOpen: () => true }
@@ -110,6 +115,8 @@ export const testPeople = (
       expect(await store.saveCheck(check)).toEqual({ outcome: 'saved' })
       expect(await store.saveDraft(draft, EARLIER)).toEqual({ outcome: 'saved' })
       expect(await store.changeMark(change)).toMatchObject({ outcome: 'saved' })
+      const planned = await createJobs(database).planJob(personId, { dueAt: EARLIER, isAskedByPerson: false })
+      expect(planned).toEqual({ outcome: 'saved' })
     }
 
     const countRowsOf = (personId: string): Promise<Record<string, number>> =>
@@ -120,6 +127,7 @@ export const testPeople = (
           connection: (await queries.select().from(connectionTable).where(eq(connectionTable.personId, personId)))
             .length,
           session: (await queries.select().from(sessionTable).where(eq(sessionTable.personId, personId))).length,
+          job: (await queries.select().from(jobTable).where(eq(jobTable.personId, personId))).length,
           thread: (await queries.select().from(threadTable).where(eq(threadTable.mailboxId, mailboxId))).length,
           check: (await queries.select().from(checkTable).where(eq(checkTable.mailboxId, mailboxId))).length,
           draft: (await queries.select().from(draftTable).where(eq(draftTable.mailboxId, mailboxId))).length,
@@ -138,7 +146,13 @@ export const testPeople = (
       const { personId } = signedIn.person
       expect(await people.readConnection(personId)).toEqual({
         outcome: 'read',
-        connection: { sealedToken: `token of ${personId}`, grantedAt: EARLIER, needsSignIn: false, lastFetch: null },
+        connection: {
+          sealedToken: `token of ${personId}`,
+          grantedAt: EARLIER,
+          needsSignIn: false,
+          lastFetch: null,
+          ...NEVER_CHECKED,
+        },
       })
     })
 
@@ -233,7 +247,13 @@ export const testPeople = (
       expect(await people.signIn(identity, sealFor('new token'), LATER)).toMatchObject({ outcome: 'signed-in' })
       expect(await people.readConnection(personId)).toEqual({
         outcome: 'read',
-        connection: { sealedToken: `new token of ${personId}`, grantedAt: LATER, needsSignIn: false, lastFetch },
+        connection: {
+          sealedToken: `new token of ${personId}`,
+          grantedAt: LATER,
+          needsSignIn: false,
+          lastFetch,
+          ...NEVER_CHECKED,
+        },
       })
     })
 
@@ -261,7 +281,13 @@ export const testPeople = (
       })
       expect(await people.readConnection(personId)).toEqual({
         outcome: 'read',
-        connection: { sealedToken: 'sealed again', grantedAt: EARLIER, needsSignIn: false, lastFetch },
+        connection: {
+          sealedToken: 'sealed again',
+          grantedAt: EARLIER,
+          needsSignIn: false,
+          lastFetch,
+          ...NEVER_CHECKED,
+        },
       })
     })
 
@@ -465,7 +491,7 @@ export const testPeople = (
         await fillMailbox(personId)
         await people.startSession(personId, tokenHash, EARLIER)
       }
-      const everything = { person: 1, connection: 1, session: 1, thread: 1, check: 1, draft: 1, mark: 1 }
+      const everything = { person: 1, connection: 1, session: 1, job: 1, thread: 1, check: 1, draft: 1, mark: 1 }
       expect(await countRowsOf(gone)).toEqual(everything)
       expect(await people.deletePerson(gone)).toEqual({ outcome: 'saved' })
       expect(await people.removeTraces()).toEqual({ outcome: 'saved' })
@@ -473,6 +499,7 @@ export const testPeople = (
         person: 0,
         connection: 0,
         session: 0,
+        job: 0,
         thread: 0,
         check: 0,
         draft: 0,
@@ -494,7 +521,7 @@ export const testPeople = (
       expect(await store.saveDraft(draft, LATER)).toEqual(gone)
       expect(await store.addMissingDrafts([draft], LATER)).toEqual(gone)
       expect(await store.changeMark(change)).toEqual(gone)
-      expect(Object.values(await countRowsOf(personId))).toEqual([0, 0, 0, 0, 0, 0, 0])
+      expect(Object.values(await countRowsOf(personId))).toEqual([0, 0, 0, 0, 0, 0, 0, 0])
     })
 
     test('emails that are saved while the person is deleted do not stay', async () => {

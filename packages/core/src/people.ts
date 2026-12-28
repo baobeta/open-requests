@@ -23,6 +23,8 @@ export type FetchOfPerson = {
   hasMore: boolean
   leftOutCount: number
   withoutTextCount: number
+  leftOutIds: string[]
+  withoutTextOf: Record<string, number>
 }
 
 export type GmailConnection = {
@@ -30,6 +32,9 @@ export type GmailConnection = {
   grantedAt: string
   needsSignIn: boolean
   lastFetch: FetchOfPerson | null
+  historyId: string | null
+  labelId: string | null
+  fullFetchAt: string | null
 }
 
 export type TokenChange = Partial<Pick<GmailConnection, 'sealedToken' | 'needsSignIn'>>
@@ -51,6 +56,8 @@ const fetchOfPersonSchema: z.ZodType<FetchOfPerson> = z.object({
   hasMore: z.boolean(),
   leftOutCount: z.number().default(0),
   withoutTextCount: z.number().default(0),
+  leftOutIds: z.array(z.string()).default([]),
+  withoutTextOf: z.record(z.string(), z.number()).default({}),
 })
 
 export const readFetchOfPerson = (stored: unknown): FetchOfPerson | null =>

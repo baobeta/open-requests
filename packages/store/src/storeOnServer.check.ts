@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { expect, test } from 'vite-plus/test'
 import { chooseDatabase } from '@open-requests/core/databaseChoice'
+import { testJobs } from './jobTests.ts'
 import { openDatabase, useAndRelease, type Database } from './openDatabase.ts'
 import { testPeople } from './peopleTests.ts'
 import { createStore } from './postgresStore.ts'
@@ -21,6 +22,7 @@ const openOnServer = (address = readServerAddress()): Database =>
 
 testStore('a Postgres server', () => ({ database: openOnServer(), databaseOfOther: openOnServer() }))
 testPeople('people on a Postgres server', () => ({ database: openOnServer(), databaseOfOther: openOnServer() }))
+testJobs('jobs on a Postgres server', () => ({ database: openOnServer(), databaseOfOther: openOnServer() }))
 
 test('many programs that start at once on an empty database all come up', async () => {
   const name = `empty-${randomUUID()}`

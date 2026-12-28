@@ -94,6 +94,7 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
       expect(tables.map((table) => table.name).toSorted()).toEqual([
         'draft',
         'gmail_connection',
+        'job',
         'mark',
         'person',
         'session',

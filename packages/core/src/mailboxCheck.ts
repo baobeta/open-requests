@@ -23,9 +23,9 @@ type KnownMailbox = {
   storedIds: string[]
 }
 
-export const LOCK_OF_A_JOB_IN_MINUTES = 10
 export const LONGEST_CHECK_IN_MINUTES = 8
 
+const LOCK_OF_A_JOB_IN_MINUTES = 10
 const PAUSES_BEFORE_NEXT_TRY_IN_MINUTES = [1, 2, 4, 8, 16]
 const PROBLEMS_THAT_ONLY_A_PERSON_CAN_SOLVE: ProblemOfCheck[] = ['sign-in', 'firm', 'client', 'disabled']
 const DAYS_OF_CHECKS_AFTER_A_VISIT = 14
@@ -38,6 +38,8 @@ const NOT_PLANNED: CheckPlan = { outcome: 'not-planned' }
 
 const addMinutes = (now: Date, minutes: number): string =>
   new Date(now.getTime() + minutes * MILLISECONDS_PER_MINUTE).toISOString()
+
+export const lockJob = (now: Date): string => addMinutes(now, LOCK_OF_A_JOB_IN_MINUTES)
 
 const planIn = (minutes: number, now: Date): CheckPlan => ({ outcome: 'planned', dueAt: addMinutes(now, minutes) })
 

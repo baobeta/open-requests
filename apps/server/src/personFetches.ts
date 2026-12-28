@@ -102,6 +102,8 @@ export const createPersonFetches = ({
       hasMore,
       leftOutCount,
       withoutTextCount,
+      leftOutIds: [],
+      withoutTextOf: {},
     })
     return saved.outcome === 'failed' ? notSaved(saved.reason) : FETCHED
   }
