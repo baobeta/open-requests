@@ -17,6 +17,8 @@ type LabelId = string | null
 
 export const NOTHING_KNOWN: KnownThreads = { threadIds: [], leftOutIds: [], withoutTextOf: {} }
 
+export const NOTHING_READ: ReadThreads = { threads: [], readIds: [], leftOutIds: [], withoutTextOf: {} }
+
 const labelIdsSchema = z.array(z.string()).nullish()
 
 const messageSchema = z.object({ threadId: z.string().min(1), labelIds: labelIdsSchema })
@@ -109,23 +111,30 @@ export const chooseThreadsToRead = (listedIds: string[], changedIds: string[], k
   return listedIds.filter((id) => !readBefore.includes(id) || changedIds.includes(id))
 }
 
+export const addCounts = (list: KnownThreads & { hasMore: boolean }): MergedList => ({
+  threadIds: list.threadIds,
+  hasMore: list.hasMore,
+  leftOutIds: list.leftOutIds,
+  withoutTextOf: list.withoutTextOf,
+  leftOutCount: list.leftOutIds.length,
+  withoutTextCount: Object.values(list.withoutTextOf).reduce((sum, count) => sum + count, 0),
+})
+
 export const mergeWithLastFetch = (
   { listedIds, hasMore }: ListedThreads,
   known: KnownThreads,
   read: KnownThreads & Pick<ReadThreads, 'readIds'>,
 ): MergedList => {
   const findSource = (id: string): KnownThreads => (read.readIds.includes(id) ? read : known)
-  const withoutText = listedIds.flatMap((id): [string, number][] => {
-    const count = findSource(id).withoutTextOf[id]
-    return count === undefined ? [] : [[id, count]]
-  })
-  const leftOutIds = listedIds.filter((id) => findSource(id).leftOutIds.includes(id))
-  return {
+  return addCounts({
     threadIds: listedIds.filter((id) => findSource(id).threadIds.includes(id)),
     hasMore,
-    leftOutIds,
-    withoutTextOf: Object.fromEntries(withoutText),
-    leftOutCount: leftOutIds.length,
-    withoutTextCount: withoutText.reduce((sum, [, count]) => sum + count, 0),
-  }
+    leftOutIds: listedIds.filter((id) => findSource(id).leftOutIds.includes(id)),
+    withoutTextOf: Object.fromEntries(
+      listedIds.flatMap((id): [string, number][] => {
+        const count = findSource(id).withoutTextOf[id]
+        return count === undefined ? [] : [[id, count]]
+      }),
+    ),
+  })
 }

@@ -189,7 +189,7 @@ describe('a person who is refused after Google gave the permission', () => {
     expect(findWithdrawals()).toEqual([])
     google.behavior.answers = {}
     const reader = createGmailReader(client, earlier, google.addresses)
-    expect(await reader.readProfile()).toEqual({ emailAddress: mia.address })
+    expect(await reader.readProfile()).toMatchObject({ emailAddress: mia.address })
   })
 })
 
@@ -344,7 +344,7 @@ test('the fake Google can let a person in a browser choose what happens', async 
 
 test('the invented mailbox at the fake Google has the threads that it was given', async () => {
   const reader = createGmailReader(client, await readRefreshToken(), google.addresses)
-  expect(await reader.readProfile()).toEqual({ emailAddress: 'mia@mail.example' })
+  expect(await reader.readProfile()).toMatchObject({ emailAddress: 'mia@mail.example' })
   const firstPage = await reader.listThreads({ query: 'label:"Clients"', limit: 1, pageToken: undefined })
   expect(firstPage).toEqual({ threads: [{ id: 'visit' }], nextPageToken: '1' })
   expect(await reader.listThreads({ query: 'label:"Clients"', limit: 1, pageToken: '1' })).toEqual({
@@ -368,9 +368,15 @@ test('the access token only goes to Google, whatever the environment says', asyn
   const request = vi.spyOn(OAuth2Client.prototype, 'request').mockRejectedValue(new Error('Not sent'))
   const reader = createGmailReader(client, 'some-refresh')
   const wish = { query: '', limit: 1, pageToken: undefined }
-  await Promise.allSettled([reader.readProfile(), reader.listThreads(wish), reader.readThread('a')])
+  await Promise.allSettled([
+    reader.readProfile(),
+    reader.listThreads(wish),
+    reader.readThread('a'),
+    reader.listLabels(),
+    reader.listHistory({ startHistoryId: '1', pageToken: undefined }),
+  ])
   const hosts = request.mock.calls.map(([{ url = '' }]) => new URL(url).host)
   request.mockRestore()
   vi.unstubAllEnvs()
-  expect(hosts).toEqual(['gmail.googleapis.com', 'gmail.googleapis.com', 'gmail.googleapis.com'])
+  expect(hosts).toEqual(Array.from({ length: 5 }, () => 'gmail.googleapis.com'))
 })

@@ -88,12 +88,11 @@ export const createPersonFetches = ({
         ? askForSignIn(personId, seenToken, cause)
         : { outcome: 'problem', problem: describeProblemOfFetch(read.problem), cause }
     }
-    const { threads, hasMore, leftOutCount, withoutTextCount } = read
+    const { threads, threadIds, hasMore, leftOutCount, withoutTextCount, leftOutIds, withoutTextOf } = read
     const fetchedAt = readCurrentTime().toISOString()
     const savedThreads = await store.saveThreads(threads, fetchedAt)
     if (savedThreads.outcome === 'failed') return notSaved(savedThreads.reason)
     const { query, label } = wish
-    const threadIds = threads.map(({ id }) => id)
     const saved = await people.saveLastFetch(personId, {
       fetchedAt,
       query,
@@ -102,8 +101,8 @@ export const createPersonFetches = ({
       hasMore,
       leftOutCount,
       withoutTextCount,
-      leftOutIds: [],
-      withoutTextOf: {},
+      leftOutIds,
+      withoutTextOf,
     })
     return saved.outcome === 'failed' ? notSaved(saved.reason) : FETCHED
   }

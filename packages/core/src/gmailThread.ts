@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { readAddressList } from './addressList.ts'
 import { isSameAddress } from './addresses.ts'
 import type { Failure } from './commandResult.ts'
-import { UNKNOWN_GMAIL_ANSWER } from './gmailFetch.ts'
+import { EVERY_THREAD_IS_GONE, UNKNOWN_GMAIL_ANSWER } from './gmailFetch.ts'
 import { readHtml } from './htmlText.ts'
 import type { Email, Person, Thread } from './mail.ts'
 import { withoutQuotedEmails } from './quotedEmails.ts'
@@ -19,7 +19,7 @@ export type GmailPart = {
 
 export type ConversionSettings = { ownAddress: string; decodeBody: (data: string) => string }
 
-export type AskedThread = { id: string; answer: unknown }
+export type AskedThread = { id: string; answer: unknown; isGone: boolean }
 
 export type ReadThreads = {
   threads: Thread[]
@@ -141,4 +141,9 @@ export const convertEachThread = (asked: AskedThread[], settings: ConversionSett
       ),
     ),
   }
+}
+
+export const findReasonForNothing = (asked: AskedThread[], { leftOutIds }: ReadThreads): Failure | null => {
+  if (asked.length === 0 || leftOutIds.length < asked.length) return null
+  return asked.every(({ isGone }) => isGone) ? EVERY_THREAD_IS_GONE : UNKNOWN_GMAIL_ANSWER
 }

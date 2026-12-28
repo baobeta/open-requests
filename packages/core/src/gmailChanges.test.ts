@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
+  addCounts,
   chooseThreadsToRead,
   findLabelId,
   joinChanges,
@@ -172,6 +173,11 @@ describe('the list after a check', () => {
       leftOutCount: 0,
       withoutTextCount: 2,
     })
+  })
+
+  test('is the one from before when nothing changed, with the emails without text', () => {
+    const before = { threadIds: ['a'], leftOutIds: [], withoutTextOf: { a: 2, c: 1 }, hasMore: true }
+    expect(addCounts(before)).toEqual({ ...before, leftOutCount: 0, withoutTextCount: 3 })
   })
 
   test('does not show a thread that changed and could not be read, but counts it', () => {

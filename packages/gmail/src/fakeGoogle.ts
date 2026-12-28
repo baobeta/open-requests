@@ -3,14 +3,18 @@ import { once } from 'node:events'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { setTimeout as wait } from 'node:timers/promises'
-import { isSameAddress } from '@open-requests/core/addresses'
 import { GMAIL_READ_ONLY_SCOPE, type GoogleClient } from '@open-requests/core/gmailSignIn'
-import type { Email, Person, Thread } from '@open-requests/core/mail'
+import {
+  answerWith as answer,
+  createFakeMailbox,
+  refuseWith as refuse,
+  type FakeAccount,
+  type FakeAnswer,
+  type FakeMailbox,
+} from './fakeMailbox.ts'
 import type { GoogleAddresses } from './googleClient.ts'
 
-export type FakeAccount = { subject: string; address: string; threads: Thread[] }
-
-export type FakeAnswer = { status: number; body: unknown }
+export type { FakeAccount, FakeAnswer } from './fakeMailbox.ts'
 
 export type FakeRequest = { method: string; path: string; query: Record<string, string>; form: Record<string, string> }
 
@@ -30,6 +34,7 @@ export type FakeGoogle = {
   addresses: GoogleAddresses
   requests: FakeRequest[]
   behavior: FakeBehavior
+  openMailbox: (account: FakeAccount) => FakeMailbox
   close: () => Promise<void>
 }
 
@@ -43,28 +48,7 @@ const GMAIL_PATH = '/gmail/v1/users/me'
 const TITLE_OF_CHOICES = 'This is not Google. Nothing here is real'
 const EVERY_SCOPE = ['openid', 'https://www.googleapis.com/auth/userinfo.email', GMAIL_READ_ONLY_SCOPE]
 
-const answer = (body: unknown, status = 200): FakeAnswer => ({ status, body })
-const refuse = (error: string, status = 400): FakeAnswer => answer({ error }, status)
-
 const encodePart = (part: unknown): string => Buffer.from(JSON.stringify(part)).toString('base64url')
-
-const writePeople = (people: Person[]): string => people.map(({ name, address }) => `"${name}" <${address}>`).join(', ')
-
-const writeMessage = ({ id, sentAt, from, to, cc, subject, body }: Email, owner: string) => ({
-  id,
-  internalDate: String(Date.parse(sentAt)),
-  labelIds: isSameAddress(from.address, owner) ? ['SENT'] : ['INBOX'],
-  payload: {
-    mimeType: 'text/plain',
-    headers: [
-      { name: 'From', value: writePeople([from]) },
-      { name: 'To', value: writePeople(to) },
-      { name: 'Cc', value: writePeople(cc) },
-      { name: 'Subject', value: subject },
-    ],
-    body: { data: Buffer.from(body).toString('base64url') },
-  },
-})
 
 const readForm = async (request: IncomingMessage): Promise<Record<string, string>> => {
   const chunks: Buffer[] = []
@@ -101,6 +85,14 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
   const permissions = new Map<string, Permission>()
   const refreshTokens = new Map<string, FakeAccount>()
   const accessTokens = new Map<string, FakeAccount>()
+
+  const mailboxes = new Map<FakeAccount['threads'], FakeMailbox>()
+
+  const openMailbox = (owner: FakeAccount): FakeMailbox => {
+    const mailbox = mailboxes.get(owner.threads) ?? createFakeMailbox(owner)
+    mailboxes.set(owner.threads, mailbox)
+    return mailbox
+  }
 
   const hasLastingPermission = ({ subject }: FakeAccount): boolean =>
     [...refreshTokens.values()].some((known) => known.subject === subject)
@@ -186,19 +178,7 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
   const readGmail = (path: string, query: Record<string, string>, authorization = ''): FakeAnswer => {
     const owner = accessTokens.get(authorization.replace('Bearer ', ''))
     if (owner === undefined) return refuse('invalid_token', 401)
-    if (path === `${GMAIL_PATH}/profile`) return answer({ emailAddress: owner.address })
-    if (path === `${GMAIL_PATH}/threads`) {
-      const start = Number(query.pageToken ?? 0)
-      const end = start + Number(query.maxResults ?? owner.threads.length)
-      return answer({
-        threads: owner.threads.slice(start, end).map(({ id }) => ({ id })),
-        nextPageToken: end < owner.threads.length ? String(end) : undefined,
-      })
-    }
-    const thread = owner.threads.find(({ id }) => path === `${GMAIL_PATH}/threads/${encodeURIComponent(id)}`)
-    return thread
-      ? answer({ id: thread.id, messages: thread.emails.map((email) => writeMessage(email, owner.address)) })
-      : refuse('notFound', 404)
+    return openMailbox(owner).answer(path.slice(GMAIL_PATH.length), query)
   }
 
   const chooseAnswer = ({ method, path, query, form }: FakeRequest, authorization: string | undefined): FakeAnswer => {
@@ -260,6 +240,7 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
     },
     requests,
     behavior,
+    openMailbox,
     close: async () => {
       server.closeAllConnections()
       server.close()

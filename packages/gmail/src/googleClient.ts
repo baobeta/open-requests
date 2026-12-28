@@ -42,6 +42,8 @@ export type GmailReader = {
   readProfile: () => Promise<unknown>
   listThreads: (wish: { query: string; limit: number; pageToken: string | undefined }) => Promise<unknown>
   readThread: (id: string) => Promise<unknown>
+  listLabels: () => Promise<unknown>
+  listHistory: (wish: { startHistoryId: string; pageToken: string | undefined }) => Promise<unknown>
 }
 
 export type GoogleAddresses = Pick<OAuth2ClientOptions, 'endpoints'> & { rootUrl?: string; longestWait?: number }
@@ -61,6 +63,7 @@ type UnknownProblem = {
 const SIGNED_IN_PERSON = 'me'
 const DOMAIN_OF_GOOGLE = 'googleapis.com'
 const LONGEST_WAIT_IN_MILLISECONDS = LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS * 1000
+const MOST_CHANGES_PER_PAGE = 500
 const SECRET_LENGTH_IN_BYTES = 32
 const SIGN_IN_WITHOUT_PROOF = 'The sign-in was not started, because no proof could be made for it'
 const NOT_WITHDRAWN = 'Google did not withdraw the permission'
@@ -191,6 +194,16 @@ export const createGmailReader = (
         })
       ).data,
     readThread: async (id) => (await users.threads.get({ userId: SIGNED_IN_PERSON, id, format: 'full' })).data,
+    listLabels: async () => (await users.labels.list({ userId: SIGNED_IN_PERSON })).data,
+    listHistory: async ({ startHistoryId, pageToken }) =>
+      (
+        await users.history.list({
+          userId: SIGNED_IN_PERSON,
+          startHistoryId,
+          maxResults: MOST_CHANGES_PER_PAGE,
+          ...(pageToken && { pageToken }),
+        })
+      ).data,
   }
 }
 

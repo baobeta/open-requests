@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { convertEachThread, convertGmailThreads, type GmailPart } from './gmailThread.ts'
+import { convertEachThread, convertGmailThreads, findReasonForNothing, type GmailPart } from './gmailThread.ts'
 import { findWithWordRules } from './wordRules.ts'
 
 const OWNER = 'Mia@Mail.example'
@@ -230,13 +230,17 @@ test('one thread in an unknown form does not stop the others, and is counted', (
 
 test('converts threads one by one, so each one that could not be read keeps its name', () => {
   const settings = { ownAddress: OWNER, decodeBody: (data: string) => data }
-  const thread = (id: string, ...messages: unknown[]) => ({ id, answer: { id, messages } })
+  const thread = (id: string, ...messages: unknown[]) => ({
+    id,
+    answer: { id, messages },
+    isGone: false,
+  })
   const read = [
     thread('visit', message({}), message({ id: 'm2', part: plain('') })),
     thread('fence', message({ id: 'm3' })),
     thread('no-text', message({ part: plain(' ') })),
-    { id: 'gone', answer: null },
-    { id: 'odd', answer: 'thread' },
+    { id: 'gone', answer: null, isGone: true },
+    { id: 'odd', answer: 'thread', isGone: false },
   ]
   expect(convertEachThread(read, settings)).toEqual({
     threads: [
@@ -247,4 +251,18 @@ test('converts threads one by one, so each one that could not be read keeps its 
     leftOutIds: ['gone', 'odd'],
     withoutTextOf: { visit: 1, 'no-text': 1 },
   })
+})
+
+test('says why nothing could be read, and only then', () => {
+  const settings = { ownAddress: OWNER, decodeBody: (data: string) => data }
+  const good = { id: 'visit', answer: { id: 'visit', messages: [message({})] }, isGone: false }
+  const gone = { id: 'gone', answer: null, isGone: true }
+  const odd = { id: 'odd', answer: 'thread', isGone: false }
+  const findReason = (...asked: (typeof odd | typeof good | typeof gone)[]) =>
+    findReasonForNothing(asked, convertEachThread(asked, settings))
+  expect(findReason()).toBeNull()
+  expect(findReason(good, gone, odd)).toBeNull()
+  expect(findReason(gone)).toMatchObject({ reason: expect.stringContaining('gone') })
+  expect(findReason(odd)).toMatchObject({ reason: expect.stringContaining('does not know') })
+  expect(findReason(gone, odd)).toMatchObject({ reason: expect.stringContaining('does not know') })
 })

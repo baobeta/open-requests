@@ -31,6 +31,10 @@ const profileSchema = z.object({ emailAddress: z.string().min(1) })
 export const readOwnAddress = (answer: unknown): string | null =>
   profileSchema.safeParse(answer).data?.emailAddress ?? null
 
+const placeSchema = z.object({ historyId: z.string().min(1) })
+
+export const readHistoryId = (answer: unknown): string | null => placeSchema.safeParse(answer).data?.historyId ?? null
+
 const pageSchema = z.object({
   threads: z.array(z.object({ id: z.string().min(1) })).nullish(),
   nextPageToken: z.string().nullish(),
