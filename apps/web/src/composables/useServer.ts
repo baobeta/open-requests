@@ -4,7 +4,7 @@ import type { ServerAnswer } from '@open-requests/core/markMessages'
 
 const { on: onSessionEnd, trigger: endSession } = createEventHook<void>()
 
-const { on: onOtherPerson, trigger: meetOtherPerson } = createEventHook<void>()
+const { on: onOtherPerson, trigger: meetOtherPerson } = createEventHook<{ wasClickRefused: boolean }>()
 
 export type ShownPerson = string | null
 
@@ -13,7 +13,6 @@ const useServerFetch = createFetch({
     updateDataOnError: true,
     onFetchError: (context) => {
       if (context.response?.status === NO_SESSION.status) void endSession()
-      if (context.response?.status === OTHER_PERSON.status) void meetOtherPerson()
       return context
     },
   },
@@ -29,6 +28,7 @@ export const askServer = async (
   const headers = new Headers(options.headers)
   if (personId !== null) headers.set(SHOWN_PERSON_HEADER, personId)
   const { data, statusCode } = await useServerFetch(path, { ...options, headers }).text()
+  if (statusCode.value === OTHER_PERSON.status) void meetOtherPerson({ wasClickRefused: options.method !== undefined })
   return { status: statusCode.value, text: data.value }
 }
 

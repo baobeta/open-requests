@@ -560,6 +560,29 @@ describe('when somebody else signed in in the same browser', () => {
     expect(text()).not.toContain('Nothing was changed')
   })
 
+  test.each([
+    ['the list', LIST_PATH],
+    ['the marks', MARKS_PATH],
+  ])('the page speaks of no click when only %s was refused, which loads by itself', async (_name, path) => {
+    signInAsTom()
+    const stateOfTom = answers[SESSION_PATH]
+    const ofTom = answers[path]
+    answers[SESSION_PATH] = signedIn()
+    answers[path] = otherPerson()
+    const answerTheRest = vi.fn(answerRequest).mockImplementation(async (asking, options) => {
+      const answer = await answerRequest(asking, options)
+      if (asking === path) {
+        answers[SESSION_PATH] = stateOfTom
+        answers[path] = ofTom
+      }
+      return answer
+    })
+    vi.stubGlobal('fetch', answerTheRest)
+    await openPage()
+    expect(text()).toContain('Somebody else signed in in this browser')
+    expect(text()).not.toContain('Nothing was changed')
+  })
+
   test('nothing is loaded again when it is still the same person', async () => {
     await openPage()
     await comeBackToTheWindow()

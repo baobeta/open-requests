@@ -79,7 +79,7 @@ export const useAccount = () => {
   }
 
   onSessionEnd(() => change(endSession))
-  onOtherPerson(() => load(true))
+  onOtherPerson(({ wasClickRefused }) => load(wasClickRefused))
   watch(useWindowFocus(), (isUsed) => {
     if (isUsed) void load()
   })
