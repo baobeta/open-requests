@@ -79,7 +79,7 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
       fetching.kind === 'changes'
         ? await readChanges(gmail, { ...fetching.lastFetch, ...wish, historyId: fetching.historyId }, waiting)
         : TOO_OLD
-    const isFullFetch = changes.outcome === 'too-old'
+    const isFullFetch = changes.outcome === 'too-old' || changes.outcome === 'failed'
     const read = isFullFetch
       ? await readGmail(gmail, wish, waiting, { ...NOTHING_KNOWN, threadIds: storedIds })
       : changes

@@ -94,6 +94,21 @@ describe('a check of a mailbox', () => {
     expect((await world.readConnection(personId)).fullFetchAt).toBe('2026-11-20T09:15:00.000Z')
   })
 
+  test('reads everything when Gmail tells the changes in an unknown form', async () => {
+    await check()
+    world.google.openMailbox(mia).addThread(makeThread('window'))
+    world.google.behavior.answers[`${GMAIL}/history`] = {
+      status: 200,
+      body: { history: [{ messagesAdded: [{ message: {} }] }], historyId: '1007' },
+    }
+    expect(await checkAgain()).toEqual(CHECKED)
+    expect(await world.readThreadIds(personId)).toContain('window')
+    expect(await world.readConnection(personId)).toMatchObject({
+      historyId: '1007',
+      fullFetchAt: '2026-11-20T09:15:00.000Z',
+    })
+  })
+
   test.each([15, 8 * 24 * 60])(
     'keeps the saved emails of a thread in an unknown form, also when it reads everything (after %s minutes)',
     async (minutes) => {
