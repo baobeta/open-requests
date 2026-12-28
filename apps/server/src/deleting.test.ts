@@ -195,6 +195,25 @@ test('traces of a deleted person are removed from the files of the database', as
   expect(removeTraces).toHaveBeenCalledTimes(1)
 })
 
+test('the permission is withdrawn before the traces are removed, so a stop in between leaves none behind', async () => {
+  const browser = await signInAndFetch()
+  const revokedBefore: number[] = []
+  vi.spyOn(world.people, 'removeTraces').mockImplementationOnce(async () => {
+    revokedBefore.push(listRevokedTokens().length)
+    return { outcome: 'saved' }
+  })
+  await deleteAccount(browser)
+  expect(revokedBefore).toEqual([1])
+})
+
+test('traces are removed also when there is no permission to withdraw', async () => {
+  const browser = await signInAndFetch()
+  const removeTraces = vi.spyOn(world.people, 'removeTraces')
+  vi.spyOn(world.people, 'readConnection').mockResolvedValueOnce({ outcome: 'missing' })
+  await deleteAccount(browser)
+  expect(removeTraces).toHaveBeenCalledTimes(1)
+})
+
 test('a person is deleted also when the traces could not be removed, and the terminal says so', async () => {
   const browser = await signInAndFetch()
   vi.spyOn(world.people, 'removeTraces').mockResolvedValueOnce({ outcome: 'failed', reason: 'The disk is full' })

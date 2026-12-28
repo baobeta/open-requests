@@ -5,6 +5,7 @@ import {
   type DeletionAnswer,
 } from '@open-requests/core/accountMessages'
 import type { Failure } from '@open-requests/core/commandResult'
+import type { Withdrawal } from '@open-requests/core/signIn'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import type { People } from '@open-requests/store/people'
@@ -19,25 +20,32 @@ export type DeletePersonParts = {
   reportFailure: (description: string) => void
 }
 
-const NOTHING_TO_WITHDRAW = { outcome: 'withdrawn' } as const
+const NOTHING_TO_WITHDRAW: Withdrawal = { outcome: 'withdrawn' }
 
-export const deletePerson = async (
+const withdrawPermission = async (
   personId: string,
-  { google, people, settings, fetches, reportFailure }: DeletePersonParts,
-): Promise<DeletionAnswer | Failure> => {
+  sealedToken: string,
+  { google, settings, reportFailure }: Pick<DeletePersonParts, 'google' | 'settings' | 'reportFailure'>,
+): Promise<Withdrawal> => {
+  const opened = openToken(sealedToken, personId, settings)
+  const withdrawal: Withdrawal =
+    opened.outcome === 'failed' ? { outcome: 'failed', cause: opened.reason } : await google.revokeAccess(opened.token)
+  if (withdrawal.outcome === 'failed') reportFailure(reportPermissionLeft(withdrawal.cause))
+  return withdrawal
+}
+
+export const deletePerson = async (personId: string, parts: DeletePersonParts): Promise<DeletionAnswer | Failure> => {
+  const { people, fetches, reportFailure } = parts
   const read = await people.readConnection(personId)
   if (read.outcome === 'failed') return read
   const deleted = await people.deletePerson(personId)
   if (deleted.outcome === 'failed') return deleted
   fetches.forget(personId)
+  const withdrawal =
+    read.outcome === 'missing'
+      ? NOTHING_TO_WITHDRAW
+      : await withdrawPermission(personId, read.connection.sealedToken, parts)
   const cleaned = await people.removeTraces()
   if (cleaned.outcome === 'failed') reportFailure(reportTracesLeft(cleaned.reason))
-  if (read.outcome === 'missing') return describeDeletion(NOTHING_TO_WITHDRAW)
-  const opened = openToken(read.connection.sealedToken, personId, settings)
-  const withdrawal =
-    opened.outcome === 'failed'
-      ? { outcome: 'failed' as const, cause: opened.reason }
-      : await google.revokeAccess(opened.token)
-  if (withdrawal.outcome === 'failed') reportFailure(reportPermissionLeft(withdrawal.cause))
   return describeDeletion(withdrawal)
 }
