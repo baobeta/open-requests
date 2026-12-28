@@ -77,18 +77,18 @@ const findThreads = async (
   { query, limit }: FetchWish,
   waiting: Waiting,
 ): Promise<FoundThreads | NoAnswer | Failure> => {
-  const ids: string[] = []
+  const ids = new Set<string>()
   let pageToken: string | undefined
   do {
-    const wish = { query, limit: limit - ids.length, pageToken }
+    const wish = { query, limit: limit - ids.size, pageToken }
     const listed = await askPatiently(() => gmail.listThreads(wish), waiting)
     if (listed.outcome !== 'answered') return listed
     const page = readThreadPage(listed.answer)
     if (page === null) return UNKNOWN_GMAIL_ANSWER
-    ids.push(...page.ids)
+    for (const id of page.ids) ids.add(id)
     pageToken = page.nextPageToken ?? undefined
-  } while (pageToken !== undefined && ids.length < limit)
-  return { outcome: 'found', listedIds: ids, hasMore: pageToken !== undefined }
+  } while (pageToken !== undefined && ids.size < limit)
+  return { outcome: 'found', listedIds: [...ids], hasMore: pageToken !== undefined }
 }
 
 const askForThread = async (gmail: GmailReader, id: string): Promise<AskedThread> => {

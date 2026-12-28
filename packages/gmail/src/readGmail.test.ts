@@ -155,6 +155,17 @@ test('does not ask again after a pause when somebody stopped it in the meantime'
   expect(readProfile).toHaveBeenCalledTimes(1)
 })
 
+test('reads a thread once that Gmail lists on two pages, because it moved while the pages were read', async () => {
+  const pages = [
+    { threads: [{ id: 't1' }, { id: 't2' }], nextPageToken: 'second' },
+    { threads: [{ id: 't2' }, { id: 't3' }] },
+  ]
+  const readThread = vi.fn(async (id: string) => gmailThread(id))
+  const read = await readWith({ listThreads: async () => pages.shift(), readThread })
+  expect(read).toMatchObject({ threads: [{ id: 't1' }, { id: 't2' }, { id: 't3' }], threadIds: ['t1', 't2', 't3'] })
+  expect(readThread).toHaveBeenCalledTimes(3)
+})
+
 test('an ended sign-in is refused without the token in it, and without a pause', async () => {
   const pause = vi.fn(async () => {})
   const readProfile = async () => Promise.reject(googleError(400, { error: 'invalid_grant' }))
