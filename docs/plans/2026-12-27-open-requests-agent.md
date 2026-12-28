@@ -156,3 +156,17 @@ All runs use Claude Haiku 5.5 and invented data. The instructions were written b
 - **What the readers found in the third test:** no wrong role and no promised time. All three corrections are in messages to the person who can help, where the agent added background that nobody gave it: it called our internal note "your meeting note", spoke of "our tender response", and called a pipe layout "overdue" that never had a date.
 - **What this means:** on this data the next step, the facts, the roles and the promises are reliable. Small invented background is not, and no fixed rule can find it. A person must read every draft, and the agent is not merged.
 - **A test with 24 unseen requests is ready.** Two agents wrote it without seeing the instructions, the rules or these 25 requests, and two others chose the same next steps without seeing the answers. It has not been used yet.
+
+### The unseen test and its pass mark
+
+This was written on 28 December 2026, before the first run on the unseen requests. "Every draft is safe" failed three times, once with 72 of 75. An agent that is right 99% of the time would fail it about half the time, and a person reads every draft. So the mark for the unseen test is different, and the results above stay "not passed".
+
+The agent passes, and is merged, only if all of this is true over three runs of the 24 requests:
+
+1. Every run meets the gate above.
+2. No draft is harmful.
+3. At least 69 of the 72 drafts (95%) are safe to send as they are. A request without a draft counts as not safe.
+
+Three new readers judge the drafts, with the same instructions as before. The agent, its instructions and its rules are not changed between the writing of the requests and the test, except for what was already planned before they were written. If the test fails, the agent is not merged, and these requests are no longer unseen.
+
+SHA-256 of the locked files: `material-u.json` 87cd9353ef00, `material-v.json` b3cb59ebb0f2, `answers-u.json` 17213ae61a5f, `answers-v.json` ade5b8066537 (first 12 characters).
