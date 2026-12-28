@@ -617,6 +617,14 @@ describe('marks that everybody sees', () => {
     expect(shownText()).not.toContain(NOT_SAVED)
   })
 
+  test('the page says so when the server does not list the question any more', async () => {
+    await openPage('computer')
+    vi.stubGlobal('fetch', async () => new Response('This question is not in the list', { status: 404 }))
+    await click('Mark as answered')
+    expect(shownText()).toContain('This question is not in the list of the server any more')
+    expect(shownText()).not.toContain('The server did not answer')
+  })
+
   test('the page says when the saved marks could not be read, and shows them as soon as it can', async () => {
     markOnServer(PRICE, { kind: 'answered' })
     vi.stubGlobal('fetch', async (path: string, options?: RequestInit) =>

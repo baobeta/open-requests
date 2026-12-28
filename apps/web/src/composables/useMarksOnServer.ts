@@ -11,17 +11,17 @@ import {
 } from '@open-requests/core/pageMarks'
 
 const sendMark = async ({ itemId, ...wish }: MarkToSend) => {
-  const { data } = await useFetch(MARKS_PATH, {
+  const { data, statusCode } = await useFetch(MARKS_PATH, {
     ...writeMarkWish({ questionId: itemId, ...wish }),
     headers: { 'Content-Type': 'application/json' },
     keepalive: true,
   }).text()
-  return readMarkAnswer(data.value ?? '')
+  return readMarkAnswer({ status: statusCode.value, text: data.value })
 }
 
 const loadMarks = async () => {
-  const { data } = await useFetch(MARKS_PATH).text()
-  return readLoadedMarks(data.value ?? '')
+  const { data, statusCode } = await useFetch(MARKS_PATH).text()
+  return readLoadedMarks({ status: statusCode.value, text: data.value })
 }
 
 export const useMarksOnServer = (

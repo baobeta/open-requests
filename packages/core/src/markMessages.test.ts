@@ -46,22 +46,50 @@ test.each([
   expect(readMarkWish(method, body)).toBeNull()
 })
 
+const answerOf = (content: unknown, status = 200) => ({ status, text: JSON.stringify(content) })
+
 test.each(['saved', 'conflict'] as const)('the page reads the answer “%s”', (outcome) => {
-  expect(readMarkAnswer(JSON.stringify({ outcome, saved }))).toEqual({ outcome, saved })
+  expect(readMarkAnswer(answerOf({ outcome, saved }))).toEqual({ outcome, saved })
 })
 
 test('the page reads why a mark was not saved', () => {
   const failed = { outcome: 'failed', reason: 'The database could not be opened (ECONNREFUSED)' }
-  expect(readMarkAnswer(JSON.stringify(failed))).toEqual(failed)
+  expect(readMarkAnswer(answerOf(failed))).toEqual(failed)
 })
 
-test.each(['', 'Not found', '{}', '{"outcome":"saved"}'])('an answer that is no answer was not saved: %s', (text) => {
-  const failed = { outcome: 'failed', reason: expect.stringContaining('vp run start') }
-  expect(readMarkAnswer(text)).toEqual(failed)
-  expect(readLoadedMarks(text)).toEqual(failed)
+test.each([
+  { status: null, text: null },
+  { status: 200, text: '' },
+  { status: 200, text: '{}' },
+  { status: 200, text: '{"outcome":"saved"}' },
+  { status: 502, text: null },
+])('the page says to look at the server when nothing useful came back: %o', (answer) => {
+  const failed = { outcome: 'failed', reason: expect.stringContaining('The server did not answer') }
+  expect(readMarkAnswer(answer)).toEqual(failed)
+  expect(readLoadedMarks(answer)).toEqual(failed)
+})
+
+test.each([
+  [400, 'do not fit together'],
+  [403, 'opened with another address'],
+  [404, 'is not in the list of the server any more'],
+  [405, 'do not fit together'],
+  [413, 'too long'],
+  [415, 'do not fit together'],
+  [500, 'The terminal shows the reason'],
+])('a change that the server refuses with %i has its own reason', (status, words) => {
+  const refused = readMarkAnswer({ status, text: null })
+  expect(refused).toEqual({ outcome: 'failed', reason: expect.stringContaining(words) })
+})
+
+test('a server that knows no marks yet does not fit to the page', () => {
+  expect(readLoadedMarks({ status: 404, text: null })).toEqual({
+    outcome: 'failed',
+    reason: expect.stringContaining('do not fit together'),
+  })
 })
 
 test('the page reads the saved marks with their versions', () => {
   const loaded = { outcome: 'read', marks: { a: saved, b: { ...saved, mark: null } } }
-  expect(readLoadedMarks(JSON.stringify(loaded))).toEqual(loaded)
+  expect(readLoadedMarks(answerOf(loaded))).toEqual(loaded)
 })

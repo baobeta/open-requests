@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { connect, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FastifyInstance, InjectOptions } from 'fastify'
+import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify'
 import { afterAll, afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import {
@@ -223,8 +223,9 @@ describe('marks', () => {
       payload: body,
     })
   }
+  const contentOf = ({ statusCode, body }: LightMyRequestResponse) => ({ status: statusCode, text: body })
   const readMarks = async (server: FastifyInstance) => {
-    const loaded = readLoadedMarks((await visit(server, MARKS_PATH)).body)
+    const loaded = readLoadedMarks(contentOf(await visit(server, MARKS_PATH)))
     if (loaded.outcome === 'failed') throw new Error(loaded.reason)
     return loaded.marks
   }
@@ -234,10 +235,10 @@ describe('marks', () => {
     const marked = await send(buildWithQuestions(), questionId, waiting)
     expectSecurityHeaders(marked.headers)
     const saved = { mark: waiting.mark, version: 1, changedAt: NOW }
-    expect(readMarkAnswer(marked.body)).toEqual({ outcome: 'saved', saved })
+    expect(readMarkAnswer(contentOf(marked))).toEqual({ outcome: 'saved', saved })
     expect(await readMarks(build())).toMatchObject({ [questionId]: saved })
     const putBack = await send(buildWithQuestions(), questionId, { mark: null, seenVersion: 1 })
-    expect(readMarkAnswer(putBack.body)).toMatchObject({ outcome: 'saved', saved: { mark: null, version: 2 } })
+    expect(readMarkAnswer(contentOf(putBack))).toMatchObject({ outcome: 'saved', saved: { mark: null, version: 2 } })
   })
 
   test('somebody with an old page gets the mark that was saved first, and changes nothing', async () => {
@@ -245,13 +246,13 @@ describe('marks', () => {
     await send(server, 'late', answered)
     const saved = { mark: answered.mark, version: 1, changedAt: NOW }
     for (const wish of [waiting, { mark: null, seenVersion: 0 }])
-      expect(readMarkAnswer((await send(server, 'late', wish)).body)).toEqual({ outcome: 'conflict', saved })
+      expect(readMarkAnswer(contentOf(await send(server, 'late', wish)))).toEqual({ outcome: 'conflict', saved })
     expect(await readMarks(server)).toMatchObject({ late: saved })
   })
 
   test('a long question can be marked', async () => {
     const server = buildWithQuestions()
-    expect(readMarkAnswer((await send(server, LONG_QUESTION, answered)).body)).toMatchObject({ outcome: 'saved' })
+    expect(readMarkAnswer(contentOf(await send(server, LONG_QUESTION, answered)))).toMatchObject({ outcome: 'saved' })
     expect(await readMarks(server)).toHaveProperty([LONG_QUESTION])
   })
 
@@ -296,8 +297,8 @@ describe('marks', () => {
   test('the page learns why the database did not save or read a mark', async () => {
     const failed = { outcome: 'failed' as const, reason: 'The database could not be opened (ECONNREFUSED)' }
     const server = buildWithQuestions({ marks: { readMarks: async () => failed, changeMark: async () => failed } })
-    expect(readMarkAnswer((await send(server, 'a', answered)).body)).toEqual(failed)
-    expect(readLoadedMarks((await visit(server, MARKS_PATH)).body)).toEqual(failed)
+    expect(readMarkAnswer(contentOf(await send(server, 'a', answered)))).toEqual(failed)
+    expect(readLoadedMarks(contentOf(await visit(server, MARKS_PATH)))).toEqual(failed)
   })
 
   test('the terminal never shows the question when a change fails', async () => {
