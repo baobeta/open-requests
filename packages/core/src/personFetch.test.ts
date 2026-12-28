@@ -111,6 +111,7 @@ describe('what the page learns about the mailbox', () => {
       outcome: 'signed-in',
       personId: 'id-of-mia',
       address: 'mia@firm.example',
+      label: 'Clients',
       mailbox: describeMailbox(connection, failedAt('10:00:00')),
     }
     expect(readAccountAnswer(JSON.stringify(answer))).toEqual(answer)

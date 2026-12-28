@@ -1,7 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { Window as BrowserWindow } from 'happy-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
-import { SIGN_IN_NEEDED, type AccountAnswer, type MailboxState } from '@open-requests/core/accountMessages'
+import { needSignIn, type AccountAnswer, type MailboxState } from '@open-requests/core/accountMessages'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import {
   ACCOUNT_PATH,
@@ -21,6 +21,7 @@ import App from './App.vue'
 const { mia, anna } = inventedPeople
 const { happyDOM: browser } = window as unknown as Pick<BrowserWindow, 'happyDOM'>
 
+const SIGN_IN_NEEDED = needSignIn('Clients')
 const NOW = new Date('2026-11-20T09:10:00.000Z')
 const LONGEST_PAUSE_BETWEEN_QUESTIONS = 5_000
 const SCREENS = { computer: 1440, tablet: 1024, phone: 390 }
@@ -49,6 +50,7 @@ const signedIn = (mailbox: Partial<MailboxState> = {}): AccountAnswer => ({
   outcome: 'signed-in',
   personId: 'id-of-mia',
   address: 'mia@firm.example',
+  label: 'Clients',
   mailbox: {
     fetchedAt: '2026-11-20T09:00:00.000Z',
     hasMore: false,
@@ -152,7 +154,7 @@ describe('a person who is signed out', () => {
     expect(document.querySelectorAll('a, button')).toHaveLength(1)
     expect(findSignIn()?.querySelector('img')?.getAttribute('alt')).toBe('Sign in with Google')
     expect(document.querySelector('h1')?.textContent).toContain('Open requests')
-    expect(text()).toMatch(/only reads.*one label/)
+    expect(text()).toMatch(/only reads.*label “Clients”/)
     expect(asked).toEqual([SESSION_PATH])
     expect(document.activeElement).toBe(document.body)
     expect(document.title).toBe('Open requests')
@@ -519,7 +521,9 @@ describe('deleting the emails', () => {
     expect(countAsked(`DELETE ${ACCOUNT_PATH}`)).toBe(1)
     expect(findSignIn()).not.toBeNull()
     expect(document.activeElement).toBe(document.querySelector('h1'))
-    expect(text()).toContain('Your emails are deleted')
+    expect(document.querySelector('[role="status"]')?.textContent).toContain('Your emails are deleted')
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+    expect(text()).toContain('label “Clients”')
     expect(document.documentElement.outerHTML).not.toContain(VISIT)
   })
 
@@ -527,7 +531,7 @@ describe('deleting the emails', () => {
     await askToDelete()
     answers[`DELETE ${ACCOUNT_PATH}`] = { outcome: 'deleted', notice: 'Remove it at myaccount.google.com/permissions' }
     await choose('Delete and sign out')
-    expect(text()).toContain('myaccount.google.com/permissions')
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('myaccount.google.com/permissions')
   })
 })
 

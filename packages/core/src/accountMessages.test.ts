@@ -1,10 +1,10 @@
 import { expect, test } from 'vite-plus/test'
 import {
   describeDeletion,
+  needSignIn,
   NO_SIGN_IN_NEEDED,
   readAccountAnswer,
   readDeletionAnswer,
-  SIGN_IN_NEEDED,
 } from './accountMessages.ts'
 
 const mailbox = {
@@ -15,9 +15,9 @@ const mailbox = {
   needsSignIn: false,
   problem: null,
 }
-const signedIn = { outcome: 'signed-in', personId: 'id-of-mia', address: 'mia@firm.example', mailbox }
+const signedIn = { outcome: 'signed-in', personId: 'id-of-mia', address: 'mia@firm.example', label: 'Clients', mailbox }
 
-test.each([NO_SIGN_IN_NEEDED, SIGN_IN_NEEDED, signedIn])('the page reads what the server says: %o', (answer) => {
+test.each([NO_SIGN_IN_NEEDED, needSignIn('Clients'), signedIn])('the page reads what the server says: %o', (answer) => {
   expect(readAccountAnswer(JSON.stringify(answer))).toEqual(answer)
 })
 

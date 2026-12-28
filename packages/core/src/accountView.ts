@@ -1,10 +1,10 @@
 import type { MailboxState } from './accountMessages.ts'
-import type { AccountState } from './accountState.ts'
+import type { AccountNote, AccountState } from './accountState.ts'
 import type { Note } from './draftView.ts'
 import { DAYS_OF_FETCHED_EMAILS, HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
 import { LONGEST_SIGN_IN_IN_MINUTES, PERMISSIONS_AT_GOOGLE } from './gmailSignIn.ts'
 import { SIGN_IN_AGAIN } from './personFetch.ts'
-import { countOf, endWithFullStop } from './wording.ts'
+import { countOf, endWithFullStop, quoted } from './wording.ts'
 
 export type AccountView = {
   personId: string
@@ -14,12 +14,12 @@ export type AccountView = {
   isDeleting: boolean
   canFetch: boolean
   mustSignIn: boolean
-  notes: Note[]
+  notes: AccountNote[]
 }
 
 export type ScreenView =
   | { screen: 'loading' | 'failed' }
-  | { screen: 'sign-in'; notes: Note[] }
+  | { screen: 'sign-in'; about: string; notes: AccountNote[] }
   | { screen: 'before-first-fetch'; message: Note; account: AccountView }
   | { screen: 'list'; account: AccountView | null }
 
@@ -116,11 +116,15 @@ const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore, leftOu
   ]
 }
 
+const describeSignIn = (label: string): string =>
+  `Sign in to see who is waiting for your answer. This tool only reads your Gmail, and only the emails with the label ${quoted(label)}.`
+
 export const buildAccountView = ({ answer, isAnswered, isDeleting, message }: AccountState, now: Date): ScreenView => {
   if (answer === null) return { screen: isAnswered ? 'failed' : 'loading' }
   if (answer.outcome === 'no-sign-in-needed') return { screen: 'list', account: null }
   const messages = message === null ? [] : [{ ...message, text: endWithFullStop(message.text) }]
-  if (answer.outcome === 'sign-in-needed') return { screen: 'sign-in', notes: messages }
+  if (answer.outcome === 'sign-in-needed')
+    return { screen: 'sign-in', about: describeSignIn(answer.label), notes: messages }
   const { personId, address, mailbox } = answer
   const account: AccountView = {
     personId,
@@ -136,9 +140,6 @@ export const buildAccountView = ({ answer, isAnswered, isDeleting, message }: Ac
     ? { screen: 'before-first-fetch', message: describeMissingFirstFetch(mailbox), account }
     : { screen: 'list', account }
 }
-
-export const ABOUT_SIGN_IN =
-  'Sign in to see who is waiting for your answer. This tool only reads your Gmail, and only the emails with one label.'
 
 export const DELETION_RUNS: Note = {
   title: 'Your emails are being deleted',

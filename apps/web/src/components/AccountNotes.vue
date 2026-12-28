@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { AccountView } from '@open-requests/core/accountView'
+import AccountNote from './AccountNote.vue'
 import GoogleButton from './GoogleButton.vue'
-import NoteBox from './NoteBox.vue'
 
 defineProps<{ account: AccountView }>()
 </script>
 
 <template>
-  <NoteBox v-for="note in account.notes" :key="note.title" :note="note" class="max-w-xl" role="alert" is-warning />
+  <AccountNote v-for="note in account.notes" :key="note.title" :note="note" class="max-w-xl" />
   <GoogleButton v-if="account.mustSignIn" />
 </template>

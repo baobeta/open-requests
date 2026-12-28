@@ -81,7 +81,10 @@ describe('a sign-in', () => {
       expect(answer.headers).toMatchObject({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' })
     }
     expect(await browser.open('/')).toMatchObject({ statusCode: 200, body: PAGE })
-    expect(readAccountAnswer((await browser.open(SESSION_PATH)).body)).toEqual({ outcome: 'sign-in-needed' })
+    expect(readAccountAnswer((await browser.open(SESSION_PATH)).body)).toEqual({
+      outcome: 'sign-in-needed',
+      label: 'Clients',
+    })
   })
 
   test('cannot be started by a page of somebody else', async () => {
@@ -299,7 +302,7 @@ describe('a session', () => {
     const { browser } = await world.signInAs(mia)
     const token = browser.cookies.get(SESSION) ?? ''
     const answer = await browser.send(SIGN_OUT_PATH, { method: 'POST' })
-    expect(readAccountAnswer(answer.body)).toEqual({ outcome: 'sign-in-needed' })
+    expect(readAccountAnswer(answer.body)).toEqual({ outcome: 'sign-in-needed', label: 'Clients' })
     expect(browser.cookies.size).toBe(0)
     browser.cookies.set(SESSION, token)
     expect(await browser.open(LIST_PATH)).toMatchObject({ statusCode: 401 })

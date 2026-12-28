@@ -14,8 +14,14 @@ const mailboxSchema = z.object({
 
 const accountAnswerSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('no-sign-in-needed') }),
-  z.object({ outcome: z.literal('sign-in-needed') }),
-  z.object({ outcome: z.literal('signed-in'), personId: z.string(), address: z.string(), mailbox: mailboxSchema }),
+  z.object({ outcome: z.literal('sign-in-needed'), label: z.string() }),
+  z.object({
+    outcome: z.literal('signed-in'),
+    personId: z.string(),
+    address: z.string(),
+    label: z.string(),
+    mailbox: mailboxSchema,
+  }),
 ])
 
 export type MailboxState = z.infer<typeof mailboxSchema>
@@ -23,7 +29,8 @@ export type MailboxState = z.infer<typeof mailboxSchema>
 export type AccountAnswer = z.infer<typeof accountAnswerSchema>
 
 export const NO_SIGN_IN_NEEDED: AccountAnswer = { outcome: 'no-sign-in-needed' }
-export const SIGN_IN_NEEDED: AccountAnswer = { outcome: 'sign-in-needed' }
+
+export const needSignIn = (label: string): AccountAnswer => ({ outcome: 'sign-in-needed', label })
 
 export const readAccountAnswer = (text: string): AccountAnswer | null =>
   accountAnswerSchema.safeParse(parseJson(text)).data ?? null

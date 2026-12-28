@@ -1,13 +1,15 @@
 import {
+  needSignIn,
   readAccountAnswer,
   readDeletionAnswer,
   readFetchStart,
-  SIGN_IN_NEEDED,
   type AccountAnswer,
 } from './accountMessages.ts'
 import { describeSignInRefusal } from './accountView.ts'
 import type { Note } from './draftView.ts'
 import { endWithFullStop } from './wording.ts'
+
+export type AccountNote = Note & { isInformation?: true }
 
 export type SignInInAddress = { refusal: string | null; permission: string | null }
 
@@ -15,7 +17,7 @@ export type AccountState = {
   answer: AccountAnswer | null
   isAnswered: boolean
   isDeleting: boolean
-  message: Note | null
+  message: AccountNote | null
 }
 
 type SignedInAnswer = Extract<AccountAnswer, { outcome: 'signed-in' }>
@@ -60,8 +62,11 @@ export const startAccount = (signIn: SignInInAddress): AccountState => ({
 
 const isSignedIn = ({ answer }: AccountState): boolean => answer?.outcome === 'signed-in'
 
+const showSignIn = (answer: AccountAnswer | null): AccountAnswer | null =>
+  answer?.outcome === 'signed-in' ? needSignIn(answer.label) : answer
+
 export const endSession = (state: AccountState): AccountState =>
-  isSignedIn(state) ? { ...state, answer: SIGN_IN_NEEDED, isDeleting: false, message: SESSION_ENDED } : state
+  isSignedIn(state) ? { ...state, answer: showSignIn(state.answer), isDeleting: false, message: SESSION_ENDED } : state
 
 const isOtherPerson = (before: AccountAnswer | null, now: AccountAnswer): now is SignedInAnswer =>
   before?.outcome === 'signed-in' && now.outcome === 'signed-in' && before.personId !== now.personId
@@ -110,7 +115,7 @@ export const adoptFetchStart = (state: AccountState, text: string | null): Accou
 export const adoptSignOut = (state: AccountState, text: string | null): AccountState => {
   if (!isSignedIn(state)) return state
   return readAccountAnswer(text ?? '')?.outcome === 'sign-in-needed'
-    ? { ...state, answer: SIGN_IN_NEEDED, message: null }
+    ? { ...state, answer: showSignIn(state.answer), message: null }
     : { ...state, message: describeFailedAction('You are still signed in') }
 }
 
@@ -125,11 +130,12 @@ export const adoptDeletion = (state: AccountState, text: string | null): Account
   }
   return {
     ...state,
-    answer: SIGN_IN_NEEDED,
+    answer: showSignIn(state.answer),
     isDeleting: false,
     message: {
       title: 'Your emails are deleted',
       text: `${endWithFullStop(deleted.notice ?? EVERYTHING_ENDED)} ${TRACES_CAN_STAY}`,
+      ...(deleted.notice === null && { isInformation: true }),
     },
   }
 }

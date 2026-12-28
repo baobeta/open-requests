@@ -34,7 +34,7 @@ void load()
     class="min-h-dvh"
     @try-again="tryAgain"
   />
-  <SignInScreen v-else-if="view.screen === 'sign-in'" :notes="view.notes" />
+  <SignInScreen v-else-if="view.screen === 'sign-in'" :about="view.about" :notes="view.notes" />
   <MailboxPage
     v-else-if="view.screen === 'before-first-fetch' || view.screen === 'list'"
     :key="view.account?.personId"

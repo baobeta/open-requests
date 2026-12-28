@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import fastifyCookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
 import fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
-import { NO_SIGN_IN_NEEDED, SIGN_IN_NEEDED } from '@open-requests/core/accountMessages'
+import { needSignIn, NO_SIGN_IN_NEEDED } from '@open-requests/core/accountMessages'
 import type { Failure, ReadFailure } from '@open-requests/core/commandResult'
 import {
   ACCOUNT_PATH,
@@ -257,11 +257,11 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
   server.get(SESSION_PATH, async (request, reply) => {
     const visitor = await sessions.findVisitor(request)
     if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, failureParts)
-    if (visitor.outcome === 'no-session') return SIGN_IN_NEEDED
+    if (visitor.outcome === 'no-session') return needSignIn(settings.label)
     const { personId, address } = visitor.person
     const described = await fetches.describe(personId)
     if (described.outcome === 'failed') return refuseAfterFailure(request, reply, described, failureParts)
-    return { outcome: 'signed-in', personId, address, mailbox: described.mailbox }
+    return { outcome: 'signed-in', personId, address, label: settings.label, mailbox: described.mailbox }
   })
   server.post(FETCH_PATH, async (request, reply) => {
     const started = await fetches.start(readPerson(request).personId)
@@ -275,7 +275,9 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
   })
   server.post(SIGN_OUT_PATH, async (request, reply) => {
     const ended = await sessions.end(request, reply)
-    return ended.outcome === 'failed' ? refuseAfterFailure(request, reply, ended, failureParts) : SIGN_IN_NEEDED
+    return ended.outcome === 'failed'
+      ? refuseAfterFailure(request, reply, ended, failureParts)
+      : needSignIn(settings.label)
   })
   return server
 }

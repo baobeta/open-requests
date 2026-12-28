@@ -19,6 +19,7 @@ test.each(['', 'something-else', 'constructor', '__proto__', '<b>refused</b>'])(
   },
 )
 
+const SIGN_IN_NEEDED = { outcome: 'sign-in-needed', label: 'Clients' }
 const NOW = new Date('2026-11-20T09:10:00.000Z')
 const mailbox = {
   fetchedAt: '2026-11-20T09:00:00.000Z',
@@ -35,25 +36,38 @@ const see = (answer: object | null, refusalCode: string | null = null, permissio
   )
 const seeMailbox = (change: object, refusalCode: string | null = null) =>
   see(
-    { outcome: 'signed-in', personId: 'id-of-mia', address: 'mia@firm.example', mailbox: { ...mailbox, ...change } },
+    {
+      outcome: 'signed-in',
+      personId: 'id-of-mia',
+      address: 'mia@firm.example',
+      label: 'Clients',
+      mailbox: { ...mailbox, ...change },
+    },
     refusalCode,
   )
+
+const plainSignIn = {
+  screen: 'sign-in',
+  about:
+    'Sign in to see who is waiting for your answer. This tool only reads your Gmail, and only the emails with the label “Clients”.',
+  notes: [],
+}
 
 describe('what the page shows about the sign-in', () => {
   test.each([
     ['ended', 'has ended too'],
     ['stays', 'Remove it at myaccount.google.com/permissions'],
   ])('says what happened to the permission at Google: %s', (permission, words) => {
-    expect(see({ outcome: 'sign-in-needed' }, 'no-gmail-permission', permission)).toMatchObject({
+    expect(see(SIGN_IN_NEEDED, 'no-gmail-permission', permission)).toMatchObject({
       notes: [{ text: expect.stringMatching(/allow it, because .*emails\. The .*[^.]\.$/) }],
     })
-    expect(JSON.stringify(see({ outcome: 'sign-in-needed' }, 'no-gmail-permission', permission))).toContain(words)
+    expect(JSON.stringify(see(SIGN_IN_NEEDED, 'no-gmail-permission', permission))).toContain(words)
   })
 
   test('shows nothing about the permission that is not known, or without a refusal', () => {
-    const plain = see({ outcome: 'sign-in-needed' }, 'not-on-the-list')
-    expect(see({ outcome: 'sign-in-needed' }, 'not-on-the-list', '<b>stays</b>')).toEqual(plain)
-    expect(see({ outcome: 'sign-in-needed' }, null, 'stays')).toEqual({ screen: 'sign-in', notes: [] })
+    const plain = see(SIGN_IN_NEEDED, 'not-on-the-list')
+    expect(see(SIGN_IN_NEEDED, 'not-on-the-list', '<b>stays</b>')).toEqual(plain)
+    expect(see(SIGN_IN_NEEDED, null, 'stays')).toEqual(plainSignIn)
   })
 
   test('says nothing wrong when the server failed after the sign-in was saved', () => {
@@ -70,19 +84,19 @@ describe('what the page shows about the sign-in', () => {
   })
 
   test('is the sign-in screen for everybody who is signed out', () => {
-    expect(see({ outcome: 'sign-in-needed' })).toEqual({ screen: 'sign-in', notes: [] })
+    expect(see(SIGN_IN_NEEDED)).toEqual(plainSignIn)
   })
 
   test.each(Object.entries(SIGN_IN_REFUSALS))('is why the sign-in did not work: %s', (code, text) => {
-    expect(see({ outcome: 'sign-in-needed' }, code)).toEqual({
-      screen: 'sign-in',
+    expect(see(SIGN_IN_NEEDED, code)).toEqual({
+      ...plainSignIn,
       notes: [{ title: 'The sign-in did not work', text: `${text}.` }],
     })
     expect(seeMailbox({}, code)).toMatchObject({ screen: 'list', account: { notes: [{ text: `${text}.` }] } })
   })
 
   test('is nothing about a refusal that this tool does not know', () => {
-    expect(see({ outcome: 'sign-in-needed' }, '<b>unknown</b>')).toEqual({ screen: 'sign-in', notes: [] })
+    expect(see(SIGN_IN_NEEDED, '<b>unknown</b>')).toEqual(plainSignIn)
   })
 
   test('is a message while the first emails are fetched, because an empty list would be wrong', () => {
