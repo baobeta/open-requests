@@ -18,6 +18,7 @@ const SETTINGS = {
   FINDER: '',
   AI_LIMIT_PER_PERSON_AND_DAY: '',
   AI_LIMIT_PER_DAY: '',
+  ANTHROPIC_LOG: '',
   DATABASE_URL: 'postgres://some-user:some-password@127.0.0.1:1/nowhere',
 }
 const COMMAND = ['src/workerCommand.ts']

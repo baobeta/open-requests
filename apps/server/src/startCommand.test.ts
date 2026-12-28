@@ -6,12 +6,13 @@ import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { afterEach, beforeEach, describe, expect, test } from 'vite-plus/test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 import { CHECKS_NEED_WORKER } from '@open-requests/core/mailboxCheck'
 
 const LONGEST_TEST_IN_MILLISECONDS = 30_000
 const LONGEST_RUN_IN_MILLISECONDS = 20_000
 const NO_DATABASE = 'file:///nowhere/database'
+const NOBODY_LISTENS_HERE = 'http://127.0.0.1:9'
 const NO_SETTINGS = {
   GOOGLE_CLIENT_ID: '',
   GOOGLE_CLIENT_SECRET: '',
@@ -24,14 +25,32 @@ const NO_SETTINGS = {
   FINDER: '',
   AI_LIMIT_PER_PERSON_AND_DAY: '',
   AI_LIMIT_PER_DAY: '',
+  ANTHROPIC_API_KEY: '',
+  ANTHROPIC_AUTH_TOKEN: '',
+  ANTHROPIC_PROFILE: '',
+  ANTHROPIC_LOG: '',
+  ANTHROPIC_BASE_URL: NOBODY_LISTENS_HERE,
 }
+
+let folderWithoutLogin: string
+beforeAll(async () => {
+  folderWithoutLogin = await mkdtemp(join(tmpdir(), 'open-requests-no-login-'))
+})
+afterAll(() => rm(folderWithoutLogin, { recursive: true }))
+
+const chooseEnvironment = (settings: Record<string, string>) => ({
+  ...process.env,
+  ...NO_SETTINGS,
+  ANTHROPIC_CONFIG_DIR: folderWithoutLogin,
+  ...settings,
+})
 
 const start = (args: string[], settings: Record<string, string> = {}) =>
   spawnSync(process.execPath, ['src/startCommand.ts', ...args], {
     encoding: 'utf8',
     timeout: LONGEST_RUN_IN_MILLISECONDS,
     killSignal: 'SIGKILL',
-    env: { ...process.env, ...NO_SETTINGS, DATABASE_URL: NO_DATABASE, ...settings },
+    env: chooseEnvironment({ DATABASE_URL: NO_DATABASE, ...settings }),
   })
 
 const expectOneLine = ({ status, stdout, stderr }: ReturnType<typeof start>, words: string) => {
@@ -97,7 +116,7 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
     const code = `import { startPage } from './src/startPage.ts'; await startPage(${JSON.stringify(folder)})`
     const options = ['--mailbox', 'gmail', '--finder', 'rules', '--port', String(port)]
     const program = spawn(process.execPath, ['--input-type=module', '--eval', code, '--', ...options], {
-      env: { ...process.env, ...NO_SETTINGS, ...INVENTED_SETTINGS, ...PAID_FINDER, DATABASE_URL: address },
+      env: chooseEnvironment({ ...INVENTED_SETTINGS, ...PAID_FINDER, DATABASE_URL: address }),
       timeout: LONGEST_RUN_IN_MILLISECONDS,
       killSignal: 'SIGKILL',
     })
