@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -228,6 +228,31 @@ test(
       reason: expect.stringContaining('Another program is using the database'),
     })
     expect(await readdir(join(directory, 'data'))).toEqual(['database.lock'])
+  },
+  LONGEST_TEST_IN_MILLISECONDS,
+)
+
+test.each([
+  ['a pipe', (path: string) => runNode('mkfifo', [path])],
+  ['a link to nothing', (path: string) => symlink(join(directory, 'nothing'), path)],
+  ['a folder', (path: string) => mkdir(path)],
+])('says what is in the way when the name of the lock belongs to %s', async (_name, leave) => {
+  await mkdir(join(directory, 'data'))
+  await leave(`${folder()}.lock`)
+  expect(await openFolder().open()).toEqual({
+    outcome: 'failed',
+    reason: expect.stringContaining('database.lock next to the folder of the database is not a file of this tool'),
+  })
+  expect(await readdir(join(directory, 'data'))).toEqual(['database.lock'])
+})
+
+test(
+  'a pipe with the name of an old lock file does not stop the program',
+  async () => {
+    await mkdir(join(directory, 'data'))
+    await runNode('mkfifo', [`${folder()}.lock.${randomUUID()}`])
+    await addMark(openFolder(), 'first')
+    expect(await countMarks(openFolder())).toBe(1)
   },
   LONGEST_TEST_IN_MILLISECONDS,
 )

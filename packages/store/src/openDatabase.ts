@@ -10,7 +10,7 @@ import { migrate as migrateFolder } from 'drizzle-orm/pglite/migrator'
 import { Pool } from 'pg'
 import type { Failure } from '@open-requests/core/commandResult'
 import type { DatabaseChoice } from '@open-requests/core/databaseChoice'
-import { describeBusyDatabase, describeUnopenedDatabase } from '@open-requests/core/storeFailure'
+import { describeBlockedLock, describeBusyDatabase, describeUnopenedDatabase } from '@open-requests/core/storeFailure'
 import { nameCause } from './errorCause.ts'
 import { takeLock } from './fileLock.ts'
 import { runMigrations } from './migrate.ts'
@@ -125,7 +125,8 @@ const openFolderAlone = async (folder: string, longestWait: number): Promise<Ope
   const lockPath = `${folder}.lock`
   await mkdir(dirname(folder), { recursive: true, mode: ONLY_OWNER_MAY_OPEN })
   const lock = await takeLock(lockPath, longestWait)
-  if (lock === null) return describeBusyDatabase(basename(lockPath))
+  if (lock.outcome === 'busy') return describeBusyDatabase(basename(lockPath))
+  if (lock.outcome === 'not-a-lock-file') return describeBlockedLock(basename(lockPath))
   try {
     await mkdir(folder, { recursive: true, mode: ONLY_OWNER_MAY_OPEN })
     await chmod(folder, ONLY_OWNER_MAY_OPEN)

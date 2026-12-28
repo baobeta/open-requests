@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { link, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { link, lstat, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { nameRemovalFile } from '@open-requests/core/storeFailure'
 import { nameCause } from './errorCause.ts'
 
-export type HeldLock = { release: () => Promise<void> }
+export type LockAnswer =
+  | { outcome: 'taken'; release: () => Promise<void> }
+  | { outcome: 'busy' }
+  | { outcome: 'not-a-lock-file' }
 
 const RANDOM_ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 const RANDOM_ENDING = new RegExp(`^\\.${RANDOM_ID}$`)
@@ -18,6 +21,15 @@ const didHappen = async (action: Promise<unknown>, codeOfExpectedFailure: string
     return true
   } catch (error) {
     if (nameCause(error) === codeOfExpectedFailure) return false
+    throw error
+  }
+}
+
+const isInTheWay = async (path: string): Promise<boolean> => {
+  try {
+    return !(await lstat(path)).isFile()
+  } catch (error) {
+    if (nameCause(error) === 'ENOENT') return false
     throw error
   }
 }
@@ -59,17 +71,19 @@ const removeAbandonedLock = async (path: string): Promise<void> => {
 
 const removeFilesOfEndedPrograms = async (path: string): Promise<void> => {
   const lockName = basename(path)
-  const names = (await readdir(dirname(path))).filter(
-    (name) => name.startsWith(lockName) && RANDOM_ENDING.test(name.slice(lockName.length)),
+  const entries = await readdir(dirname(path), { withFileTypes: true })
+  const signedFiles = entries.filter(
+    (entry) =>
+      entry.isFile() && entry.name.startsWith(lockName) && RANDOM_ENDING.test(entry.name.slice(lockName.length)),
   )
-  for (const name of names) {
+  for (const { name } of signedFiles) {
     const signedFile = join(dirname(path), name)
     const owner = await readOwner(signedFile)
     if (owner !== null && COMPLETE_OWNER.test(owner) && !isStillRunning(owner)) await rm(signedFile, { force: true })
   }
 }
 
-export const takeLock = async (path: string, longestWaitInMilliseconds: number): Promise<HeldLock | null> => {
+export const takeLock = async (path: string, longestWaitInMilliseconds: number): Promise<LockAnswer> => {
   await removeFilesOfEndedPrograms(path)
   const owner = `${process.pid} ${randomUUID()}`
   const signedFile = `${path}.${randomUUID()}`
@@ -77,11 +91,12 @@ export const takeLock = async (path: string, longestWaitInMilliseconds: number):
   try {
     const lastTryAt = performance.now() + longestWaitInMilliseconds
     while (!(await didHappen(link(signedFile, path), 'EEXIST'))) {
-      if (performance.now() > lastTryAt) return null
+      if (await isInTheWay(path)) return { outcome: 'not-a-lock-file' }
+      if (performance.now() > lastTryAt) return { outcome: 'busy' }
       await removeAbandonedLock(path)
       await wait(PAUSE_BETWEEN_TRIES_IN_MILLISECONDS)
     }
-    return { release: () => removeIfOwnedBy(path, owner) }
+    return { outcome: 'taken', release: () => removeIfOwnedBy(path, owner) }
   } finally {
     await rm(signedFile, { force: true })
   }
