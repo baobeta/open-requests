@@ -36,6 +36,7 @@ import {
   joinDetails,
   onOneLine,
   quoted,
+  startWithCapital,
   TRY_AGAIN_OR_TELL,
 } from './wording.ts'
 
@@ -601,8 +602,6 @@ const viewNotice = ({ items }: PageList, state: PageState): PageView['notice'] =
     changesToUndo: changes.length > 1 ? `${changes.length} changes can be undone` : null,
   }
 }
-
-const startWithCapital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 
 const describeDay = ({ ownMail, checkedAt }: PageList): string =>
   ownMail?.fetchedAt ? `fetched on ${formatDay(ownMail.fetchedAt)}` : `as of ${formatDay(checkedAt)}`

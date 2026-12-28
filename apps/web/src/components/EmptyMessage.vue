@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import type { AccountView } from '@open-requests/core/accountView'
 import type { Place, ViewName } from '@open-requests/core/pageState'
-import type { EmptyAction, EmptyView } from '@open-requests/core/pageView'
+import type { EmptyView } from '@open-requests/core/pageView'
+import FetchButton from './FetchButton.vue'
 import PageButton from './PageButton.vue'
 import { VIEW_ICONS } from './viewIcons.ts'
 
-defineProps<{ empty: EmptyView; viewName: ViewName }>()
+const { empty } = defineProps<{ empty: EmptyView; viewName: ViewName; account: AccountView | null }>()
 const emit = defineEmits<{ goTo: [place: Partial<Place>]; fetchEmails: [] }>()
 
-const act = (action: EmptyAction) => ('place' in action ? emit('goTo', action.place) : emit('fetchEmails'))
+const placeToGo = computed(() => (empty.action && 'place' in empty.action ? empty.action.place : null))
 </script>
 
 <template>
@@ -16,8 +19,9 @@ const act = (action: EmptyAction) => ('place' in action ? emit('goTo', action.pl
       <component :is="VIEW_ICONS[viewName]" :size="26" aria-hidden="true" />
     </span>
     <p class="max-w-sm text-balance [word-spacing:0.06em]">{{ empty.text }}</p>
-    <PageButton v-if="empty.action" kind="main" @click="empty.action && act(empty.action)">
+    <PageButton v-if="empty.action && placeToGo" kind="main" @click="emit('goTo', placeToGo)">
       {{ empty.action.label }}
     </PageButton>
+    <FetchButton v-else-if="empty.action" :account="account" @fetch-emails="emit('fetchEmails')" />
   </div>
 </template>

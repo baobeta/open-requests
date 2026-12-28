@@ -3,16 +3,18 @@ import type { AccountNote, AccountState } from './accountState.ts'
 import type { Note } from './draftView.ts'
 import { DAYS_OF_FETCHED_EMAILS, HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
 import { LONGEST_SIGN_IN_IN_MINUTES, PERMISSIONS_AT_GOOGLE } from './gmailSignIn.ts'
-import { SIGN_IN_AGAIN } from './personFetch.ts'
-import { countOf, endWithFullStop, quoted } from './wording.ts'
+import { SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES, SIGN_IN_AGAIN } from './personFetch.ts'
+import { countOf, endWithFullStop, quoted, startWithCapital } from './wording.ts'
 
 export type AccountView = {
   personId: string
   address: string
   status: string
+  age: string
   isFetching: boolean
   isDeleting: boolean
   canFetch: boolean
+  fetchWait: string | null
   mustSignIn: boolean
   notes: AccountNote[]
 }
@@ -84,9 +86,20 @@ const describeAge = (time: string, now: Date): string => {
     : `${countOf(Math.floor(minutes / MINUTES_PER_DAY), 'day')} ago`
 }
 
-const describeStatus = ({ isFetching, fetchedAt }: MailboxState, now: Date): string => {
-  if (isFetching) return 'Fetching your emails'
-  return fetchedAt === null ? 'No emails fetched yet' : `Emails fetched ${describeAge(fetchedAt, now)}`
+const FETCHING = 'Fetching your emails'
+
+const describeStatus = ({ isFetching, fetchedAt }: MailboxState, now: Date): { status: string; age: string } => {
+  if (isFetching) return { status: FETCHING, age: FETCHING }
+  if (fetchedAt === null) return { status: 'No emails fetched yet', age: 'Not fetched yet' }
+  const age = `fetched ${describeAge(fetchedAt, now)}`
+  return { status: `Emails ${age}`, age: startWithCapital(age) }
+}
+
+const describeFetchWait = ({ nextFetchAt }: MailboxState, now: Date): string | null => {
+  if (nextFetchAt === null) return null
+  const minutes = Math.ceil((Date.parse(nextFetchAt) - now.getTime()) / MILLISECONDS_PER_MINUTE)
+  const isPossible = minutes > 0 && minutes <= SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES
+  return isPossible ? `You can check again in ${countOf(minutes, 'minute')}` : null
 }
 
 const describeMissingFirstFetch = ({ isFetching, needsSignIn, problem }: MailboxState): Note => {
@@ -129,10 +142,11 @@ export const buildAccountView = ({ answer, isAnswered, isDeleting, message }: Ac
   const account: AccountView = {
     personId,
     address,
-    status: describeStatus(mailbox, now),
+    ...describeStatus(mailbox, now),
     isFetching: mailbox.isFetching,
     isDeleting,
     canFetch: !mailbox.isFetching && !mailbox.needsSignIn,
+    fetchWait: describeFetchWait(mailbox, now),
     mustSignIn: mailbox.needsSignIn,
     notes: [...messages, ...describeMailboxNotes(mailbox)],
   }

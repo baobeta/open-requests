@@ -28,6 +28,7 @@ const mailbox = {
   isFetching: false,
   needsSignIn: false,
   problem: null,
+  nextFetchAt: null,
 }
 const see = (answer: object | null, refusalCode: string | null = null, permissionCode: string | null = null) =>
   buildAccountView(
@@ -125,6 +126,8 @@ describe('what the page shows about the sign-in', () => {
         personId: 'id-of-mia',
         address: 'mia@firm.example',
         status: 'Emails fetched 10 minutes ago',
+        age: 'Fetched 10 minutes ago',
+        fetchWait: null,
         isFetching: false,
         isDeleting: false,
         canFetch: true,
@@ -135,6 +138,16 @@ describe('what the page shows about the sign-in', () => {
     expect(seeMailbox({ isFetching: true })).toMatchObject({
       account: { status: 'Fetching your emails', canFetch: false },
     })
+  })
+
+  test.each([
+    ['2026-11-20T09:13:10.000Z', 'You can check again in 4 minutes'],
+    ['2026-11-20T09:10:20.000Z', 'You can check again in 1 minute'],
+    ['2026-11-20T09:10:00.000Z', null],
+    ['2026-11-20T09:05:00.000Z', null],
+    ['2026-11-20T10:10:00.000Z', null],
+  ])('is when the next check is possible, unless the clocks do not fit together: %s', (nextFetchAt, fetchWait) => {
+    expect(seeMailbox({ nextFetchAt })).toMatchObject({ account: { canFetch: true, fetchWait } })
   })
 
   test.each([

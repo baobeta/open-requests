@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { AccountView } from '@open-requests/core/accountView'
 import type { Place, StepFilter } from '@open-requests/core/pageState'
 import type { PageView } from '@open-requests/core/pageView'
 import { LIST_TITLE_ID } from '../composables/useSteadyFocus.ts'
 import EmptyMessage from './EmptyMessage.vue'
+import ListAge from './ListAge.vue'
 import NoteBox from './NoteBox.vue'
 import QuestionRows from './QuestionRows.vue'
 import SaveProblems from './SaveProblems.vue'
 import StepFilterGroup from './StepFilterGroup.vue'
 
-const { view } = defineProps<{ view: PageView; isWide: boolean }>()
+const { view } = defineProps<{ view: PageView; isWide: boolean; account: AccountView | null }>()
 const emit = defineEmits<{
   chooseStep: [step: StepFilter]
   select: [rowId: string]
@@ -33,6 +35,7 @@ const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?
           {{ view.title }}
         </h1>
         <p v-if="view.detail" class="mt-1 text-detail text-quiet-ink">{{ view.detail }}</p>
+        <ListAge v-if="account" :account="account" @fetch-emails="emit('fetchEmails')" />
       </div>
       <StepFilterGroup v-if="view.steps.length > 0" :steps="view.steps" @choose="(step) => emit('chooseStep', step)" />
       <slot />
@@ -43,6 +46,7 @@ const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?
       v-if="view.empty"
       :empty="view.empty"
       :view-name="viewName"
+      :account="account"
       @go-to="(place) => emit('goTo', place)"
       @fetch-emails="emit('fetchEmails')"
     />

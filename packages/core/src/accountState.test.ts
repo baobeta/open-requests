@@ -27,6 +27,7 @@ const signedIn = (change: object = {}) => ({
     isFetching: false,
     needsSignIn: false,
     problem: null,
+    nextFetchAt: null,
     ...change,
   },
 })
@@ -110,7 +111,8 @@ test('a started fetch shows at once, and one that was not started says why', () 
   const started = adoptFetchStart(answered(signedIn()), JSON.stringify({ outcome: 'started' }))
   expect(mustAskAgain(started)).toBe(true)
   const refused = adoptFetchStart(answered(signedIn()), NOT_STARTED)
-  expect(refused.message).toMatchObject({ text: 'Too early' })
+  expect(refused.message).toMatchObject({ text: 'Too early', isInformation: true })
+  expect(adoptFetchStart(answered(signedIn()), null).message?.isInformation).toBeUndefined()
   expect(adoptFetchStart(refused, JSON.stringify({ outcome: 'started' })).message).toBeNull()
   expect(adoptFetchStart(answered(signedIn()), null).message).toMatchObject({ text: expect.stringContaining('again') })
 })

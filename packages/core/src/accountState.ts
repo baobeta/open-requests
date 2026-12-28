@@ -127,7 +127,9 @@ export const adoptFetchStart = (state: AccountState, text: string | null): Accou
   if (answer.mailbox.isFetching) return state
   return {
     ...state,
-    message: started ? { title: NOT_FETCHED, text: started.reason } : describeFailedAction(NOT_FETCHED),
+    message: started
+      ? { title: NOT_FETCHED, text: started.reason, isInformation: true }
+      : describeFailedAction(NOT_FETCHED),
   }
 }
 

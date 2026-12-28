@@ -13,7 +13,7 @@ const LOOKS: Record<ButtonKind, string> = {
 <template>
   <button
     :type="type"
-    class="inline-flex min-h-11 max-w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-detail leading-tight font-semibold wrap-anywhere transition-colors md:min-h-9"
+    class="inline-flex min-h-11 max-w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-detail leading-tight font-semibold wrap-anywhere transition-colors aria-disabled:cursor-default aria-disabled:opacity-55 md:min-h-9"
     :class="LOOKS[kind]"
   >
     <slot />

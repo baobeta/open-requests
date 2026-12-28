@@ -58,6 +58,7 @@ const signedIn = (mailbox: Partial<MailboxState> = {}): AccountAnswer => ({
     isFetching: false,
     needsSignIn: false,
     problem: null,
+    nextFetchAt: null,
     ...mailbox,
   },
 })
@@ -101,7 +102,9 @@ const text = (): string => document.body.textContent ?? ''
 const countAsked = (request: string): number => asked.filter((one) => one === request).length
 
 const findByName = (name: string): HTMLElement => {
-  const elements = [...document.querySelectorAll<HTMLElement>('button, a, [role="menuitem"]')]
+  const elements = ['[role="menuitem"]', 'button, a'].flatMap((kind) => [
+    ...document.querySelectorAll<HTMLElement>(kind),
+  ])
   const element = elements.find((one) => (one.getAttribute('aria-label') ?? one.textContent ?? '').includes(name))
   if (!element) throw new Error(`Nothing called “${name}”`)
   return element
@@ -237,7 +240,48 @@ describe('a person who signed in', () => {
     answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Fetched less than 5 minutes ago' }
     await openMenu()
     await choose('Check for new email')
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain('Fetched less than 5 minutes ago')
+    expect(document.querySelector('[role="status"]')?.textContent).toContain('Fetched less than 5 minutes ago')
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  test('sees the age of the list beside its title, and can check for new email there', async () => {
+    await openPage()
+    const place = document.querySelector('section[aria-labelledby="list-title"]')
+    expect(place?.textContent).toContain('Fetched 10 minutes ago')
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'started' }
+    place?.querySelector<HTMLElement>('button[aria-label="Check for new email"]')?.click()
+    await flushPromises()
+    expect(countAsked(`POST ${FETCH_PATH}`)).toBe(1)
+    expect(place?.textContent).toContain('Fetching your emails')
+  })
+
+  test('sees when the next check is possible, and nothing is sent before', async () => {
+    answers[SESSION_PATH] = signedIn({ nextFetchAt: '2026-11-20T09:13:30.000Z' })
+    await openPage()
+    const refresh = findByName('Check for new email')
+    expect(refresh.getAttribute('aria-disabled')).toBe('true')
+    expect(refresh.title).toBe('You can check again in 4 minutes')
+    refresh.click()
+    await openMenu()
+    const entry = document.querySelector('[role="menuitem"]')
+    expect(entry?.getAttribute('aria-disabled')).toBe('true')
+    expect(entry?.textContent).toContain('You can check again in 4 minutes')
+    expect(countAsked(`POST ${FETCH_PATH}`)).toBe(0)
+  })
+
+  test('sees the same beside every other button for new email', async () => {
+    const nextFetchAt = '2026-11-20T09:10:40.000Z'
+    answers[LIST_PATH] = listOf()
+    answers[SESSION_PATH] = signedIn({ nextFetchAt })
+    await openPage()
+    expect(text()).toContain('You can check again in 1 minute')
+    page.unmount()
+    answers[SESSION_PATH] = signedIn({ fetchedAt: null, problem: 'Google could not be reached', nextFetchAt })
+    await openPage()
+    expect(text()).toContain('You can check again in 1 minute')
+    findByName('Check for new email').click()
+    await flushPromises()
+    expect(countAsked(`POST ${FETCH_PATH}`)).toBe(0)
   })
 
   test('sees that a fetch runs already, and the new list when it is done', async () => {

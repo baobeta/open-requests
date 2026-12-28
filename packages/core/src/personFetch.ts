@@ -13,6 +13,10 @@ export type FetchDecision = { outcome: 'allowed' } | FetchNotStarted
 
 type KnownConnection = Pick<GmailConnection, 'needsSignIn' | 'lastFetch'>
 
+type DatedConnection = KnownConnection & Pick<GmailConnection, 'grantedAt'>
+
+type FetchWait = { until: string; reason: string }
+
 export const SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES = 5
 export const SHORTEST_TIME_BETWEEN_STARTS_IN_MINUTES = 1
 export const NOT_FETCHING: FetchState = { isFetching: false, problem: null, startedAt: null }
@@ -35,32 +39,50 @@ const notStarted = (reason: string): FetchNotStarted => ({ outcome: 'not-started
 
 export const NOT_CONNECTED = notStarted(SIGN_IN_AGAIN)
 
-const isLessThanMinutesAgo = (time: string | null, shortestMinutes: number, now: Date): boolean => {
-  if (time === null) return false
-  const minutes = (now.getTime() - Date.parse(time)) / MILLISECONDS_PER_MINUTE
-  return minutes >= 0 && minutes < shortestMinutes
-}
+const buildWait = (time: string, minutes: number, reason: string): FetchWait & { since: string } => ({
+  since: time,
+  until: new Date(Date.parse(time) + minutes * MILLISECONDS_PER_MINUTE).toISOString(),
+  reason,
+})
 
 const hasSignedInSince = (startedAt: string | null, grantedAt: string): boolean =>
   startedAt !== null && Date.parse(grantedAt) > Date.parse(startedAt)
 
-export const mayFetchNow = (
-  { needsSignIn, lastFetch, grantedAt }: KnownConnection & Pick<GmailConnection, 'grantedAt'>,
-  { isFetching, startedAt }: FetchState,
+const findWait = (
+  { lastFetch, grantedAt }: DatedConnection,
+  { startedAt }: FetchState,
   now: Date,
-): FetchDecision => {
-  if (isFetching) return notStarted('Your emails are already being fetched')
-  if (needsSignIn) return NOT_CONNECTED
-  if (isLessThanMinutesAgo(lastFetch?.fetchedAt ?? null, SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES, now))
-    return notStarted(
-      `Your emails were fetched less than ${SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES} minutes ago. Try again a little later`,
-    )
-  return isLessThanMinutesAgo(startedAt, SHORTEST_TIME_BETWEEN_STARTS_IN_MINUTES, now) &&
-    !hasSignedInSince(startedAt, grantedAt)
-    ? notStarted(
-        `The last try was less than ${countOf(SHORTEST_TIME_BETWEEN_STARTS_IN_MINUTES, 'minute')} ago. Try again a little later`,
-      )
-    : { outcome: 'allowed' }
+): FetchWait | undefined => {
+  const waits = [
+    ...(lastFetch === null
+      ? []
+      : [
+          buildWait(
+            lastFetch.fetchedAt,
+            SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES,
+            `Your emails were fetched less than ${SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES} minutes ago. Try again a little later`,
+          ),
+        ]),
+    ...(startedAt === null || hasSignedInSince(startedAt, grantedAt)
+      ? []
+      : [
+          buildWait(
+            startedAt,
+            SHORTEST_TIME_BETWEEN_STARTS_IN_MINUTES,
+            `The last try was less than ${countOf(SHORTEST_TIME_BETWEEN_STARTS_IN_MINUTES, 'minute')} ago. Try again a little later`,
+          ),
+        ]),
+  ]
+  return waits
+    .filter(({ since, until }) => Date.parse(since) <= now.getTime() && now.getTime() < Date.parse(until))
+    .toSorted((first, second) => Date.parse(second.until) - Date.parse(first.until))[0]
+}
+
+export const mayFetchNow = (connection: DatedConnection, state: FetchState, now: Date): FetchDecision => {
+  if (state.isFetching) return notStarted('Your emails are already being fetched')
+  if (connection.needsSignIn) return NOT_CONNECTED
+  const wait = findWait(connection, state, now)
+  return wait ? notStarted(wait.reason) : { outcome: 'allowed' }
 }
 
 type LabelSetting = Pick<ServerSettings, 'label'>
@@ -79,13 +101,14 @@ export const buildFetchWish = ({ label }: LabelSetting): { query: string; label:
   limit: HIGHEST_THREAD_LIMIT,
 })
 
-export const describeMailbox = (connection: KnownConnection | null, state: FetchState): MailboxState => ({
+export const describeMailbox = (connection: DatedConnection | null, state: FetchState, now: Date): MailboxState => ({
   isFetching: state.isFetching,
   problem: state.problem,
   fetchedAt: connection?.lastFetch?.fetchedAt ?? null,
   hasMore: connection?.lastFetch?.hasMore ?? false,
   leftOutCount: connection?.lastFetch?.leftOutCount ?? 0,
   needsSignIn: connection?.needsSignIn ?? true,
+  nextFetchAt: (connection && findWait(connection, state, now)?.until) ?? null,
 })
 
 export const describeProblemOfFetch = (problem: GoogleProblem): string => WORDS_OF_PROBLEMS[findKindOfProblem(problem)]

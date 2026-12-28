@@ -174,7 +174,10 @@ export const createPersonFetches = ({
         connection !== null &&
         mustFetchOtherLabel(connection, settings) &&
         (await start(personId)).outcome === 'started'
-      return { outcome: 'read', mailbox: describeMailbox(connection, isStarted ? readState(personId) : state) }
+      return {
+        outcome: 'read',
+        mailbox: describeMailbox(connection, isStarted ? readState(personId) : state, readCurrentTime()),
+      }
     },
     forget: (personId) => {
       runs.get(personId)?.stopping.abort()

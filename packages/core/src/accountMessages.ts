@@ -10,6 +10,7 @@ const mailboxSchema = z.object({
   isFetching: z.boolean(),
   needsSignIn: z.boolean(),
   problem: z.string().nullable(),
+  nextFetchAt: z.string().nullable(),
 })
 
 const accountAnswerSchema = z.discriminatedUnion('outcome', [

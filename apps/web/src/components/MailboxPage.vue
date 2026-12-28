@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'
 import { computed, nextTick, watch } from 'vue'
-import { CHECK_FOR_NEW_EMAIL, type ScreenView } from '@open-requests/core/accountView'
+import type { ScreenView } from '@open-requests/core/accountView'
 import { describeListProblem, LOADING } from '@open-requests/core/pageView'
 import { usePageData } from '../composables/usePageData.ts'
 import { focusListTitle } from '../composables/useSteadyFocus.ts'
 import AccountMenu from './AccountMenu.vue'
 import AccountNotes from './AccountNotes.vue'
 import BeforeFirstFetch from './BeforeFirstFetch.vue'
+import FetchButton from './FetchButton.vue'
 import LoadingMessage from './LoadingMessage.vue'
 import NoteBox from './NoteBox.vue'
 import OpenRequests from './OpenRequests.vue'
@@ -59,9 +60,11 @@ watch(
     />
   </DefineAccount>
   <DefineProblemAction>
-    <PageButton v-if="problem?.action === 'fetch-emails'" kind="main" class="w-fit" @click="emit('fetchEmails')">
-      {{ CHECK_FOR_NEW_EMAIL }}
-    </PageButton>
+    <FetchButton
+      v-if="problem?.action === 'fetch-emails'"
+      :account="view.account"
+      @fetch-emails="emit('fetchEmails')"
+    />
     <PageButton v-else-if="problem?.action === 'try-again'" kind="main" class="w-fit" @click="loadAndFocus">
       Try again
     </PageButton>
@@ -70,6 +73,7 @@ watch(
     v-if="view.screen === 'list' && data"
     :person-id="personId"
     :data="data"
+    :account="view.account"
     @fetch-emails="emit('fetchEmails')"
   >
     <template #account><Account /></template>

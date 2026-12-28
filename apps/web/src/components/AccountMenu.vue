@@ -58,9 +58,16 @@ const focusMenuButton = () => unrefElement(menuButton)?.focus()
         class="z-20 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-strong-line bg-surface p-1.5 shadow-floating motion-safe:animate-appear"
       >
         <DropdownMenuLabel class="px-2.5 py-2 text-caption text-quiet-ink">{{ account.status }}</DropdownMenuLabel>
-        <DropdownMenuItem :class="ITEM_LOOK" :disabled="!account.canFetch" @select="emit('fetchEmails')">
+        <DropdownMenuItem
+          :class="ITEM_LOOK"
+          :disabled="!account.canFetch || account.fetchWait !== null"
+          @select="emit('fetchEmails')"
+        >
           <RefreshCw :size="16" aria-hidden="true" />
-          {{ CHECK_FOR_NEW_EMAIL }}
+          <span>
+            {{ CHECK_FOR_NEW_EMAIL }}
+            <span v-if="account.fetchWait" class="block text-caption">{{ account.fetchWait }}</span>
+          </span>
         </DropdownMenuItem>
         <DropdownMenuItem :class="ITEM_LOOK" @select="emit('signOut')">
           <LogOut :size="16" aria-hidden="true" />

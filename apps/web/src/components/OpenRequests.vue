@@ -2,6 +2,7 @@
 import { createReusableTemplate } from '@vueuse/core'
 import { DialogTitle } from 'reka-ui'
 import { toRef, type Component } from 'vue'
+import type { AccountView } from '@open-requests/core/accountView'
 import type { PageData } from '../composables/usePageData.ts'
 import type { ShownPerson } from '../composables/useServer.ts'
 import { useQuestionList } from '../composables/useQuestionList.ts'
@@ -13,7 +14,7 @@ import QuestionList from './QuestionList.vue'
 import SaveProblems from './SaveProblems.vue'
 import UndoToast from './UndoToast.vue'
 
-const props = defineProps<{ personId: ShownPerson; data: PageData }>()
+const props = defineProps<{ personId: ShownPerson; data: PageData; account: AccountView | null }>()
 const emit = defineEmits<{ fetchEmails: [] }>()
 
 const {
@@ -74,6 +75,7 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
         <QuestionList
           :view="view"
           :is-wide="isWide"
+          :account="account"
           @choose-step="chooseStep"
           @select="select"
           @go-to="goTo"

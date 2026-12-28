@@ -17,6 +17,8 @@ export const endWithFullStop = (text: string): string => {
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`
 }
 
+export const startWithCapital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
+
 export const countOf = (amount: number, singular: string, plural = `${singular}s`): string =>
   `${amount} ${amount === 1 ? singular : plural}`
 

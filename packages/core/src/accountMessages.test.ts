@@ -14,6 +14,7 @@ const mailbox = {
   isFetching: true,
   needsSignIn: false,
   problem: null,
+  nextFetchAt: null,
 }
 const signedIn = { outcome: 'signed-in', personId: 'id-of-mia', address: 'mia@firm.example', label: 'Clients', mailbox }
 

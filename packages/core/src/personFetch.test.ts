@@ -88,22 +88,35 @@ describe('a server that reads another label than before', () => {
 
 describe('what the page learns about the mailbox', () => {
   test('is the time of the last fetch, and whether one is running', () => {
-    expect(describeMailbox(connection, NOT_FETCHING)).toEqual({
+    expect(describeMailbox(connection, NOT_FETCHING, at('10:00:00'))).toEqual({
       fetchedAt: lastFetch.fetchedAt,
       hasMore: false,
       leftOutCount: 2,
       isFetching: false,
       needsSignIn: false,
       problem: null,
+      nextFetchAt: null,
     })
-    expect(describeMailbox({ ...connection, lastFetch: null }, { ...NOT_FETCHING, isFetching: true })).toMatchObject({
+    expect(
+      describeMailbox({ ...connection, lastFetch: null }, { ...NOT_FETCHING, isFetching: true }, at('10:00:00')),
+    ).toMatchObject({
       fetchedAt: null,
       isFetching: true,
     })
   })
 
+  test('is when the next fetch may start, as long as that is not now', () => {
+    const nextFetch = (state = NOT_FETCHING, time = '09:01:00') =>
+      describeMailbox(connection, state, at(time)).nextFetchAt
+    expect(nextFetch()).toBe(at('09:05:00').toISOString())
+    expect(nextFetch(NOT_FETCHING, '09:05:00')).toBeNull()
+    expect(nextFetch(NOT_FETCHING, '08:00:00')).toBeNull()
+    expect(nextFetch(failedAt('10:00:00'), '10:00:30')).toBe(at('10:01:00').toISOString())
+    expect(nextFetch(failedAt('09:04:30'), '09:04:40')).toBe(at('09:05:30').toISOString())
+  })
+
   test('is that a sign-in is needed when there is no connection', () => {
-    expect(describeMailbox(null, NOT_FETCHING)).toMatchObject({ needsSignIn: true, fetchedAt: null })
+    expect(describeMailbox(null, NOT_FETCHING, at('10:00:00'))).toMatchObject({ needsSignIn: true, fetchedAt: null })
   })
 
   test('can be read by the page', () => {
@@ -112,7 +125,7 @@ describe('what the page learns about the mailbox', () => {
       personId: 'id-of-mia',
       address: 'mia@firm.example',
       label: 'Clients',
-      mailbox: describeMailbox(connection, failedAt('10:00:00')),
+      mailbox: describeMailbox(connection, failedAt('10:00:00'), at('10:00:30')),
     }
     expect(readAccountAnswer(JSON.stringify(answer))).toEqual(answer)
   })

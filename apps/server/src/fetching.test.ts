@@ -65,6 +65,7 @@ describe('the emails of a person', () => {
       fetchedAt: STARTED_AT,
       hasMore: false,
       leftOutCount: 0,
+      nextFetchAt: '2026-11-20T09:05:00.000Z',
       needsSignIn: false,
       problem: null,
     })
