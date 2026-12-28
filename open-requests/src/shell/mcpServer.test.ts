@@ -87,6 +87,7 @@ test('explains who gets the answer and who is in copy', async () => {
   const { tools } = await (await connect()).listTools()
   const saveDraft = tools.find(({ name }) => name === 'save_draft')
   expect(saveDraft?.description).toMatch(/goes to the person who asked.*name in their own email.*copyTo.*quote/)
+  expect(saveDraft?.description).toMatch(/took back or changed later.*does not count/)
   expect(JSON.stringify(saveDraft?.inputSchema)).toMatch(/"copyTo":\{.{0,120}Normally null/)
 })
 

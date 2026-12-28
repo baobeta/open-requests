@@ -182,7 +182,7 @@ const describeProblemOfWish = (message: AnswerMessage, material: AnswerMaterial)
     case 'not quoted':
       return `no source quotes ${address} asking for this. Quote the words of their own email that name this person. Words of other people, of project files and of forwarded or older emails do not count`
     case 'not named':
-      return `the quoted words of ${address} do not name this person, or more than one known person has this name. Quote the words that have the address or the whole name`
+      return `the quoted words of ${address} do not name this person, or more than one known person has this name. Quote the whole sentence that has the address or the whole name. An address that stands only in words of somebody else does not count`
     case 'against receiver':
       return `the own words of ${address} ask not to write to this person`
   }
@@ -211,7 +211,7 @@ export const checkAnswerReceiver = (message: AnswerMessage, position: number, ma
     return copyTo === null
       ? []
       : [
-          `Message ${position} goes to ${asker.address}, the person who asked, so it has nobody in copy. Write null in copyTo`,
+          `Message ${position} goes to ${asker.address}, the person who asked, so it has nobody in copy. Write null in copyTo. If the person who asked wants somebody in copy, say so in the reason, so that the project manager can add them by hand`,
         ]
   if (copyTo === null)
     return [

@@ -125,7 +125,7 @@ describe('only the person who asked is in copy', () => {
 
   test.each([anna.address, paul.address])('a message to the person who asked has no copy to %s', (copyTo) => {
     expect(replyTo({ to: anna.address, copyTo })).toEqual([
-      `Message 1 goes to ${anna.address}, the person who asked, so it has nobody in copy. Write null in copyTo`,
+      `Message 1 goes to ${anna.address}, the person who asked, so it has nobody in copy. Write null in copyTo. If the person who asked wants somebody in copy, say so in the reason, so that the project manager can add them by hand`,
     ])
   })
 })
@@ -184,7 +184,7 @@ describe('the quoted words name the receiver', () => {
 
   test('a quote that names nobody is refused, and the reason says which words are needed', () => {
     expect(replyTo({}, QUESTION)).toEqual([
-      `Message 1 goes to "${eva.address}", but the quoted words of ${anna.address} do not name this person, or more than one known person has this name. Quote the words that have the address or the whole name. Otherwise write to ${anna.address} with null in copyTo, and say in the reason what the project manager must do by hand`,
+      `Message 1 goes to "${eva.address}", but the quoted words of ${anna.address} do not name this person, or more than one known person has this name. Quote the whole sentence that has the address or the whole name. An address that stands only in words of somebody else does not count. Otherwise write to ${anna.address} with null in copyTo, and say in the reason what the project manager must do by hand`,
     ])
   })
 
