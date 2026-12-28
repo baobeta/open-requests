@@ -16,6 +16,7 @@ const CLIENT_REASONS = ['invalid_client', 'unauthorized_client', 'deleted_client
 const SIGN_IN_REASONS = ['invalid_grant', 'insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']
 const DISABLED_REASONS = ['accessNotConfigured', 'SERVICE_DISABLED']
 const FIRM_REASONS = ['domainPolicy', 'admin_policy_enforced']
+const WITHDRAWN_REASONS = ['invalid_token']
 
 const reasonsSchema = z.array(z.object({ reason: z.string().optional() })).optional()
 
@@ -28,8 +29,10 @@ const answerSchema = z.object({
   ]),
 })
 
-const hasReason = ({ answer }: GoogleProblem, knownReasons: string[]): boolean =>
-  (answerSchema.safeParse(answer).data?.error ?? []).some((reason) => knownReasons.includes(reason))
+const readReasons = ({ answer }: GoogleProblem): string[] => answerSchema.safeParse(answer).data?.error ?? []
+
+const hasReason = (problem: GoogleProblem, knownReasons: string[]): boolean =>
+  readReasons(problem).some((reason) => knownReasons.includes(reason))
 
 export const mustWaitForGoogle = (problem: GoogleProblem): boolean =>
   problem.status === TOO_MANY_REQUESTS || hasReason(problem, SPEED_REASONS)
@@ -38,6 +41,16 @@ const nameProblem = ({ status, code }: GoogleProblem): string => {
   if (status !== undefined) return String(status)
   return code !== undefined && KNOWN_FORM_OF_A_CODE.test(code) ? code : 'unknown error'
 }
+
+export const nameCauseAtGoogle = (problem: GoogleProblem): string =>
+  [nameProblem(problem), ...readReasons(problem).filter((reason) => KNOWN_FORM_OF_A_CODE.test(reason))].join(' ')
+
+export const isAlreadyWithdrawn = (problem: GoogleProblem): boolean => hasReason(problem, WITHDRAWN_REASONS)
+
+export const needsNewSignIn = (problem: GoogleProblem): boolean =>
+  !mustWaitForGoogle(problem) &&
+  !hasReason(problem, [...CLIENT_REASONS, ...DISABLED_REASONS, ...FIRM_REASONS]) &&
+  (problem.status === NOT_SIGNED_IN || hasReason(problem, SIGN_IN_REASONS))
 
 export const describeGoogleProblem = (problem: GoogleProblem): string => {
   if (mustWaitForGoogle(problem)) {
@@ -52,7 +65,7 @@ export const describeGoogleProblem = (problem: GoogleProblem): string => {
   if (hasReason(problem, FIRM_REASONS)) {
     return 'Your firm does not allow this tool to read Gmail. Ask the administrator of your Google accounts'
   }
-  return problem.status === NOT_SIGNED_IN || hasReason(problem, SIGN_IN_REASONS)
+  return needsNewSignIn(problem)
     ? `Google no longer accepts the saved sign-in. ${CONNECT_AGAIN}`
     : `Google could not be reached or did not answer as expected (${nameProblem(problem)}). Try again later`
 }

@@ -7,6 +7,7 @@ import {
   readGrant,
   readIdentity,
   readSignInAnswer,
+  refuseIdentity,
   type SignInAnswer,
 } from './signIn.ts'
 
@@ -111,6 +112,17 @@ describe('the identity that Google confirms', () => {
       expect(readIdentity(incomplete, attempt)).toEqual(refused('identity-not-accepted'))
     },
   )
+})
+
+describe('a problem while the identity is checked', () => {
+  test('is a problem of Google when Google did not give its keys', () => {
+    expect(refuseIdentity({ status: 503 })).toEqual({ ...refused('google-problem'), cause: '503' })
+    expect(refuseIdentity({ code: 'ECONNREFUSED' })).toEqual({ ...refused('google-problem'), cause: 'ECONNREFUSED' })
+  })
+
+  test('is otherwise a problem of the identity', () => {
+    expect(refuseIdentity({})).toEqual(refused('identity-not-accepted'))
+  })
 })
 
 describe('who may sign in', () => {

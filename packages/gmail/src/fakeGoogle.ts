@@ -1,0 +1,245 @@
+import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
+import { once } from 'node:events'
+import { createServer, type IncomingMessage } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { isSameAddress } from '@open-requests/core/addresses'
+import { GMAIL_READ_ONLY_SCOPE, type GoogleClient } from '@open-requests/core/gmailSignIn'
+import type { Email, Person, Thread } from '@open-requests/core/mail'
+import type { GoogleAddresses } from './googleClient.ts'
+
+export type FakeAccount = { subject: string; address: string; threads: Thread[] }
+
+export type FakeAnswer = { status: number; body: unknown }
+
+export type FakeRequest = { method: string; path: string; query: Record<string, string>; form: Record<string, string> }
+
+export type FakeBehavior = {
+  account: FakeAccount
+  errorAtPermission: string | null
+  givenScopes: string[]
+  changedClaims: Record<string, unknown>
+  changeIdentityToken: (token: string) => string
+  answers: Record<string, FakeAnswer>
+}
+
+export type FakeGoogle = {
+  addresses: GoogleAddresses
+  requests: FakeRequest[]
+  behavior: FakeBehavior
+  close: () => Promise<void>
+}
+
+type Permission = { account: FakeAccount; query: Record<string, string> }
+
+const LOCAL_ADDRESS = '127.0.0.1'
+const ISSUER = 'https://accounts.google.com'
+const LIFETIME_OF_TOKENS_IN_SECONDS = 3600
+const KEY_LENGTH_IN_BITS = 2048
+const GMAIL_PATH = '/gmail/v1/users/me'
+const EVERY_SCOPE = ['openid', 'https://www.googleapis.com/auth/userinfo.email', GMAIL_READ_ONLY_SCOPE]
+
+const answer = (body: unknown, status = 200): FakeAnswer => ({ status, body })
+const refuse = (error: string, status = 400): FakeAnswer => answer({ error }, status)
+
+const encodePart = (part: unknown): string => Buffer.from(JSON.stringify(part)).toString('base64url')
+
+const writePeople = (people: Person[]): string => people.map(({ name, address }) => `"${name}" <${address}>`).join(', ')
+
+const writeMessage = ({ id, sentAt, from, to, cc, subject, body }: Email, owner: string) => ({
+  id,
+  internalDate: String(Date.parse(sentAt)),
+  labelIds: isSameAddress(from.address, owner) ? ['SENT'] : ['INBOX'],
+  payload: {
+    mimeType: 'text/plain',
+    headers: [
+      { name: 'From', value: writePeople([from]) },
+      { name: 'To', value: writePeople(to) },
+      { name: 'Cc', value: writePeople(cc) },
+      { name: 'Subject', value: subject },
+    ],
+    body: { data: Buffer.from(body).toString('base64url') },
+  },
+})
+
+const readForm = async (request: IncomingMessage): Promise<Record<string, string>> => {
+  const chunks: Buffer[] = []
+  for await (const chunk of request) chunks.push(chunk as Buffer)
+  return Object.fromEntries(new URLSearchParams(Buffer.concat(chunks).toString()))
+}
+
+const createIdentityKey = () => {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: KEY_LENGTH_IN_BITS })
+  const keyId = randomUUID()
+  return {
+    certificates: { [keyId]: publicKey.export({ type: 'spki', format: 'pem' }) },
+    signIdentity: (claims: Record<string, unknown>): string => {
+      const content = `${encodePart({ alg: 'RS256', kid: keyId, typ: 'JWT' })}.${encodePart(claims)}`
+      return `${content}.${sign('sha256', Buffer.from(content), privateKey).toString('base64url')}`
+    },
+  }
+}
+
+export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount): Promise<FakeGoogle> => {
+  const { certificates, signIdentity } = createIdentityKey()
+  const requests: FakeRequest[] = []
+  const behavior: FakeBehavior = {
+    account,
+    errorAtPermission: null,
+    givenScopes: EVERY_SCOPE,
+    changedClaims: {},
+    changeIdentityToken: (token) => token,
+    answers: {},
+  }
+  const permissions = new Map<string, Permission>()
+  const refreshTokens = new Map<string, FakeAccount>()
+  const accessTokens = new Map<string, FakeAccount>()
+
+  const hasLastingPermission = ({ subject }: FakeAccount): boolean =>
+    [...refreshTokens.values()].some((known) => known.subject === subject)
+
+  const startAccess = (owner: FakeAccount) => {
+    const accessToken = randomUUID()
+    accessTokens.set(accessToken, owner)
+    return { access_token: accessToken, expires_in: LIFETIME_OF_TOKENS_IN_SECONDS, token_type: 'Bearer' }
+  }
+
+  const givePermission = (query: Record<string, string>): string => {
+    const returnAddress = new URL(query.redirect_uri ?? '')
+    returnAddress.searchParams.set('state', query.state ?? '')
+    if (behavior.errorAtPermission === null) {
+      const code = randomUUID()
+      permissions.set(code, { account: behavior.account, query })
+      returnAddress.searchParams.set('code', code)
+    } else {
+      returnAddress.searchParams.set('error', behavior.errorAtPermission)
+    }
+    return returnAddress.href
+  }
+
+  const exchangeCode = ({ code = '', code_verifier = '', redirect_uri }: Record<string, string>): FakeAnswer => {
+    const permission = permissions.get(code)
+    permissions.delete(code)
+    const proof = createHash('sha256').update(code_verifier).digest('base64url')
+    if (permission?.query.code_challenge !== proof || permission.query.redirect_uri !== redirect_uri) {
+      return refuse('invalid_grant')
+    }
+    const { account: owner, query } = permission
+    const isLasting = query.access_type === 'offline' && (query.prompt === 'consent' || !hasLastingPermission(owner))
+    const refreshToken = isLasting ? randomUUID() : undefined
+    if (refreshToken !== undefined) refreshTokens.set(refreshToken, owner)
+    const issuedAt = Math.floor(Date.now() / 1000)
+    const identityToken = signIdentity({
+      iss: ISSUER,
+      aud: client.clientId,
+      sub: owner.subject,
+      email: owner.address,
+      email_verified: true,
+      nonce: query.nonce,
+      iat: issuedAt,
+      exp: issuedAt + LIFETIME_OF_TOKENS_IN_SECONDS,
+      ...behavior.changedClaims,
+    })
+    return answer({
+      ...startAccess(owner),
+      scope: behavior.givenScopes.join(' '),
+      id_token: behavior.changeIdentityToken(identityToken),
+      refresh_token: refreshToken,
+    })
+  }
+
+  const giveToken = (form: Record<string, string>): FakeAnswer => {
+    if (form.client_id !== client.clientId || form.client_secret !== client.clientSecret) {
+      return refuse('invalid_client', 401)
+    }
+    if (form.grant_type === 'authorization_code') return exchangeCode(form)
+    const owner = refreshTokens.get(form.refresh_token ?? '')
+    return owner ? answer(startAccess(owner)) : refuse('invalid_grant')
+  }
+
+  const withdrawPermission = (token: string): FakeAnswer => {
+    const owner = refreshTokens.get(token)
+    if (owner === undefined) return refuse('invalid_token')
+    for (const tokens of [refreshTokens, accessTokens]) {
+      for (const [known, { subject }] of tokens) if (subject === owner.subject) tokens.delete(known)
+    }
+    return answer({})
+  }
+
+  const readGmail = (path: string, query: Record<string, string>, authorization = ''): FakeAnswer => {
+    const owner = accessTokens.get(authorization.replace('Bearer ', ''))
+    if (owner === undefined) return refuse('invalid_token', 401)
+    if (path === `${GMAIL_PATH}/profile`) return answer({ emailAddress: owner.address })
+    if (path === `${GMAIL_PATH}/threads`) {
+      const start = Number(query.pageToken ?? 0)
+      const end = start + Number(query.maxResults ?? owner.threads.length)
+      return answer({
+        threads: owner.threads.slice(start, end).map(({ id }) => ({ id })),
+        nextPageToken: end < owner.threads.length ? String(end) : undefined,
+      })
+    }
+    const thread = owner.threads.find(({ id }) => path === `${GMAIL_PATH}/threads/${encodeURIComponent(id)}`)
+    return thread
+      ? answer({ id: thread.id, messages: thread.emails.map((email) => writeMessage(email, owner.address)) })
+      : refuse('notFound', 404)
+  }
+
+  const chooseAnswer = ({ method, path, query, form }: FakeRequest, authorization: string | undefined): FakeAnswer => {
+    const wanted = behavior.answers[path]
+    if (wanted) return wanted
+    switch (`${method} ${path}`) {
+      case 'POST /token':
+        return giveToken(form)
+      case 'GET /certificates':
+        return answer(certificates)
+      case 'POST /revoke':
+        return withdrawPermission(form.token ?? query.token ?? '')
+      default:
+        return method === 'GET' && path.startsWith(GMAIL_PATH)
+          ? readGmail(path, query, authorization)
+          : refuse('notFound', 404)
+    }
+  }
+
+  const server = createServer(async (request, response) => {
+    const { pathname: path, searchParams } = new URL(request.url ?? '/', `http://${LOCAL_ADDRESS}`)
+    const asked = {
+      method: request.method ?? '',
+      path,
+      query: Object.fromEntries(searchParams),
+      form: await readForm(request),
+    }
+    requests.push(asked)
+    if (asked.method === 'GET' && path === '/permission') {
+      response.writeHead(302, { Location: givePermission(asked.query) }).end()
+      return
+    }
+    const { status, body } = chooseAnswer(asked, request.headers.authorization)
+    response
+      .writeHead(status, {
+        'Content-Type': 'application/json',
+        'Cache-Control': `max-age=${LIFETIME_OF_TOKENS_IN_SECONDS}`,
+      })
+      .end(JSON.stringify(body))
+  }).listen(0, LOCAL_ADDRESS)
+  await once(server, 'listening')
+  const address = `http://${LOCAL_ADDRESS}:${(server.address() as AddressInfo).port}`
+
+  return {
+    addresses: {
+      endpoints: {
+        oauth2AuthBaseUrl: `${address}/permission`,
+        oauth2TokenUrl: `${address}/token`,
+        oauth2FederatedSignonPemCertsUrl: `${address}/certificates`,
+        oauth2RevokeUrl: `${address}/revoke`,
+      },
+      rootUrl: `${address}/`,
+    },
+    requests,
+    behavior,
+    close: async () => {
+      server.closeAllConnections()
+      server.close()
+      await once(server, 'close')
+    },
+  }
+}

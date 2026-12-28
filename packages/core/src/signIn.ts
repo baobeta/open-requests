@@ -3,6 +3,7 @@ import type { SignInRefusal } from './accountView.ts'
 import { isSameAddress } from './addresses.ts'
 import { GMAIL_READ_ONLY_SCOPE, LONGEST_SIGN_IN_IN_MINUTES, readGrantParts } from './gmailSignIn.ts'
 import { SIGN_IN_ANSWER_PATH } from './localServer.ts'
+import { nameCauseAtGoogle, type GoogleProblem } from './googleProblem.ts'
 import type { GoogleIdentity, SignInAttempt } from './people.ts'
 import type { ServerSettings } from './serverSettings.ts'
 
@@ -17,7 +18,7 @@ export type SignInAnswer = {
   error: string | null
 }
 
-export type Refused = { outcome: 'refused'; refusal: SignInRefusal }
+export type Refused = { outcome: 'refused'; refusal: SignInRefusal; cause?: string }
 
 export type Grant = { refreshToken: string | null }
 
@@ -27,12 +28,15 @@ const LONGEST_SIGN_IN_IN_MILLISECONDS = LONGEST_SIGN_IN_IN_MINUTES * 60_000
 
 const refuse = (refusal: SignInRefusal): Refused => ({ outcome: 'refused', refusal })
 
+export const describeReturnAddress = ({ publicAddress }: Pick<ServerSettings, 'publicAddress'>): string =>
+  `${publicAddress}${SIGN_IN_ANSWER_PATH}`
+
 export const buildSignInWish = (
-  { publicAddress }: Pick<ServerSettings, 'publicAddress'>,
+  settings: Pick<ServerSettings, 'publicAddress'>,
   { state, nonce, codeChallenge }: SignInSecrets,
   asksForPermission: boolean,
 ): SignInWish => ({
-  redirectAddress: `${publicAddress}${SIGN_IN_ANSWER_PATH}`,
+  redirectAddress: describeReturnAddress(settings),
   scopes: SCOPES,
   asksForPermission,
   state,
@@ -53,6 +57,16 @@ export const readSignInAnswer = (
   if (error !== null) return refuse(error === REFUSED_BY_PERSON ? 'refused-by-person' : 'google-problem')
   return code ? { outcome: 'code', code, attempt } : refuse('other-sign-in')
 }
+
+export const refuseAfterProblem = (problem: GoogleProblem): Refused => ({
+  ...refuse('google-problem'),
+  cause: nameCauseAtGoogle(problem),
+})
+
+export const refuseIdentity = (problem: GoogleProblem): Refused =>
+  problem.status === undefined && problem.code === undefined
+    ? refuse('identity-not-accepted')
+    : refuseAfterProblem(problem)
 
 const claimsSchema = z.object({
   sub: z.string().min(1),

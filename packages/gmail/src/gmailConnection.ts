@@ -26,9 +26,15 @@ import {
   mustWaitForGoogle,
   PAUSE_IN_MINUTES,
   PAUSE_NOTICE,
-  type GoogleProblem,
 } from '@open-requests/core/googleProblem'
-import { decodeBody, readGoogleProblem, type GmailReader, type SignIn } from './googleClient.ts'
+import {
+  askGoogle,
+  decodeBody,
+  type Answered,
+  type GmailReader,
+  type RefusedByGoogle,
+  type SignIn,
+} from './googleClient.ts'
 import { readMailFile, writeMailFile } from '@open-requests/files/mailFiles'
 import type { Store } from '@open-requests/store/store'
 import { awaitRedirect } from './signInRedirect.ts'
@@ -39,10 +45,6 @@ const STATE_LENGTH_IN_BYTES = 32
 const THREADS_AT_ONCE = 5
 
 type Say = (text: string) => void
-
-type Answered<Answer> = { outcome: 'answered'; answer: Answer }
-
-type Refused = { outcome: 'refused'; problem: GoogleProblem }
 
 type FoundThreads = { ids: string[]; hasMore: boolean }
 
@@ -66,18 +68,10 @@ export type FetchParts = {
   say: Say
 }
 
-const explainRefusal = ({ problem }: Refused): Failure => ({
+const explainRefusal = ({ problem }: RefusedByGoogle): Failure => ({
   outcome: 'failed',
   reason: describeGoogleProblem(problem),
 })
-
-const askGoogle = async <Answer>(ask: () => Promise<Answer>): Promise<Answered<Answer> | Refused> => {
-  try {
-    return { outcome: 'answered', answer: await ask() }
-  } catch (error) {
-    return { outcome: 'refused', problem: readGoogleProblem(error) }
-  }
-}
 
 const askGooglePatiently = async <Answer>(
   ask: () => Promise<Answer>,
