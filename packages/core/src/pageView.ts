@@ -28,7 +28,16 @@ import {
   type StepFilter,
   type ViewName,
 } from './pageState.ts'
-import { countOf, endWithFullStop, formatDay, formatFullDay, joinDetails, onOneLine, quoted } from './wording.ts'
+import {
+  countOf,
+  endWithFullStop,
+  formatDay,
+  formatFullDay,
+  joinDetails,
+  onOneLine,
+  quoted,
+  TRY_AGAIN_OR_TELL,
+} from './wording.ts'
 
 export type PageMaterial = PageContext & { list: PageList }
 
@@ -111,11 +120,10 @@ export const LOADING: Note = {
 
 const LIST_NOT_LOADED = 'The list did not load'
 const NEW_LIST_NOT_LOADED = 'The new list did not load'
-const TRY_AGAIN_OR_TELL = 'Try again in a moment. If this stays, tell the person who runs this tool.'
 
 export const SERVER_NOT_REACHED: Note = {
   title: LIST_NOT_LOADED,
-  text: `The page cannot reach its server. ${TRY_AGAIN_OR_TELL}`,
+  text: `The page cannot reach its server. ${TRY_AGAIN_OR_TELL}.`,
 }
 
 const HELP_WITHOUT_SIGN_IN = 'Make sure that “vp run start” is still running in the terminal, then try again.'
@@ -125,7 +133,7 @@ export type ListProblemView = Note & { action: 'try-again' | 'fetch-emails' | nu
 const describeWhyNotLoaded = ({ status, text }: ServerAnswer, isSignedIn: boolean): string => {
   if (status === EMAILS_MISSING && text) return endWithFullStop(text)
   if (!isSignedIn) return HELP_WITHOUT_SIGN_IN
-  return status === null ? SERVER_NOT_REACHED.text : `The server could not answer. ${TRY_AGAIN_OR_TELL}`
+  return status === null ? SERVER_NOT_REACHED.text : `The server could not answer. ${TRY_AGAIN_OR_TELL}.`
 }
 
 export const describeListProblem = (
@@ -617,7 +625,9 @@ const viewConflict = ({ items }: PageList, { conflicts: [conflict], savedMarks }
 const viewNotes = ({ list, drafts }: PageMaterial, state: PageState, isProjectSaved: boolean): Note[] => {
   const { failedSave, marksProblem } = state
   const listedIds = list.items.map(({ id }) => id)
-  const draftsNote = list.items.length > 0 && !list.ownMail ? viewDraftsNote(drafts) : null
+  const canPrepareDrafts = !list.ownMail
+  const draftsNote =
+    list.items.length > 0 && (canPrepareDrafts || drafts.outcome === 'broken') ? viewDraftsNote(drafts) : null
   return [
     ...(draftsNote ? [draftsNote] : []),
     ...(marksProblem === null ? [] : [describeMissingMarks(marksProblem)]),

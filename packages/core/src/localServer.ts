@@ -156,7 +156,7 @@ export const refuseFailedAnswer = (status: number | undefined): Refusal => {
   if (status === TOO_LARGE) return { status: TOO_LARGE, text: 'This change is too large' }
   return isFaultOfTheRequest(status)
     ? NOT_FOUND
-    : { status: 500, text: 'The page could not answer. The terminal shows the reason' }
+    : { status: 500, text: 'This tool could not answer. Try again, or tell the person who runs it' }
 }
 
 export const refuseFailure = ({ reason, mustFetchAgain }: ReadFailure): Refusal =>
@@ -182,7 +182,9 @@ export const readPort = (text: string): number | null => {
   return Number.isInteger(port) && port > 0 && port <= HIGHEST_PORT ? port : null
 }
 
-export const describeStartFailure = (errorCode: string, port: number): string =>
-  errorCode === 'EADDRINUSE'
+export const describeStartFailure = (errorCode: string, port: number, canChoosePort = true): string => {
+  if (errorCode !== 'EADDRINUSE') return `The page could not start on port ${port} (${errorCode})`
+  return canChoosePort
     ? `Port ${port} is already in use. Stop the other program, or choose another port: vp run start --port ${port + 1}`
-    : `The page could not start on port ${port} (${errorCode})`
+    : `Port ${port} is already in use, and this command has no other port. Stop the other program, then try again`
+}

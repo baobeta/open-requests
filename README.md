@@ -88,7 +88,7 @@ If the page says "Your choices are not saved", it also says why. They stay on th
 1. The mailbox hands over threads in one fixed format.
 2. A finder lists the questions in each thread: prepared answers, word rules or Claude.
 3. Fixed rules check that each quote is really in an email from outside the firm, find the project and count the days.
-4. The server keeps the list in memory and gives it to the page. It reads the saved drafts again each time the page loads. It only answers on this computer. Without a sign-in, the only thing that the page can change is the mark of a listed question, such as "answered". With a sign-in, it can also ask for new emails, sign out and delete the data of the person who is signed in.
+4. The server gives the list to the page. It makes the list of the invented emails once, when it starts, and the list of a signed-in person from the database each time the page asks. It reads the saved drafts again each time the page loads. It only answers on this computer. Without a sign-in, the only thing that the page can change is the mark of a listed question, such as "answered". With a sign-in, it can also ask for new emails, sign out and delete the data of the person who is signed in.
 
 | Folder | Job |
 | --- | --- |

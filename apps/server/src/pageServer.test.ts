@@ -139,14 +139,14 @@ test.each(['/', LIST_PATH, DRAFTS_PATH, MARKS_PATH])('answers a request for only
 test('shows a new draft without a restart', async () => {
   let saved = noDrafts
   const server = build({ readDrafts: async () => saved, list: Promise.resolve(listWithQuestion) })
-  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body)).toEqual({
+  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body, false)).toEqual({
     outcome: 'read',
     drafts: [],
     unlistedCount: 0,
   })
   const draft = { requestId, nextStep: 'person' as const, messages: [], sources: [], reason: 'It needs a promise' }
   saved = { outcome: 'read', drafts: [draft] }
-  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body)).toEqual({
+  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body, false)).toEqual({
     outcome: 'read',
     drafts: [draft],
     unlistedCount: 0,
@@ -155,7 +155,7 @@ test('shows a new draft without a restart', async () => {
 
 test('still serves the list when the drafts cannot be read', async () => {
   const server = build({ readDrafts: async () => ({ outcome: 'broken', reason: 'Not a list' }) })
-  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body)).toEqual({
+  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body, false)).toEqual({
     outcome: 'broken',
     reason: expect.stringContaining('Not a list'),
   })
@@ -225,7 +225,7 @@ describe('marks', () => {
   }
   const contentOf = ({ statusCode, body }: LightMyRequestResponse) => ({ status: statusCode, text: body })
   const readMarks = async (server: FastifyInstance) => {
-    const loaded = readLoadedMarks(contentOf(await visit(server, MARKS_PATH)))
+    const loaded = readLoadedMarks(contentOf(await visit(server, MARKS_PATH)), false)
     if (loaded.outcome === 'failed') throw new Error(loaded.reason)
     return loaded.marks
   }
@@ -235,10 +235,13 @@ describe('marks', () => {
     const marked = await send(buildWithQuestions(), questionId, waiting)
     expectSecurityHeaders(marked.headers)
     const saved = { mark: waiting.mark, version: 1, changedAt: NOW }
-    expect(readMarkAnswer(contentOf(marked))).toEqual({ outcome: 'saved', saved })
+    expect(readMarkAnswer(contentOf(marked), false)).toEqual({ outcome: 'saved', saved })
     expect(await readMarks(build())).toMatchObject({ [questionId]: saved })
     const putBack = await send(buildWithQuestions(), questionId, { mark: null, seenVersion: 1 })
-    expect(readMarkAnswer(contentOf(putBack))).toMatchObject({ outcome: 'saved', saved: { mark: null, version: 2 } })
+    expect(readMarkAnswer(contentOf(putBack), false)).toMatchObject({
+      outcome: 'saved',
+      saved: { mark: null, version: 2 },
+    })
   })
 
   test('somebody with an old page gets the mark that was saved first, and changes nothing', async () => {
@@ -246,13 +249,15 @@ describe('marks', () => {
     await send(server, 'late', answered)
     const saved = { mark: answered.mark, version: 1, changedAt: NOW }
     for (const wish of [waiting, { mark: null, seenVersion: 0 }])
-      expect(readMarkAnswer(contentOf(await send(server, 'late', wish)))).toEqual({ outcome: 'conflict', saved })
+      expect(readMarkAnswer(contentOf(await send(server, 'late', wish)), false)).toEqual({ outcome: 'conflict', saved })
     expect(await readMarks(server)).toMatchObject({ late: saved })
   })
 
   test('a long question can be marked', async () => {
     const server = buildWithQuestions()
-    expect(readMarkAnswer(contentOf(await send(server, LONG_QUESTION, answered)))).toMatchObject({ outcome: 'saved' })
+    expect(readMarkAnswer(contentOf(await send(server, LONG_QUESTION, answered)), false)).toMatchObject({
+      outcome: 'saved',
+    })
     expect(await readMarks(server)).toHaveProperty([LONG_QUESTION])
   })
 
@@ -297,8 +302,8 @@ describe('marks', () => {
   test('the page learns why the database did not save or read a mark', async () => {
     const failed = { outcome: 'failed' as const, reason: 'The database could not be opened (ECONNREFUSED)' }
     const server = buildWithQuestions({ marks: { readMarks: async () => failed, changeMark: async () => failed } })
-    expect(readMarkAnswer(contentOf(await send(server, 'a', answered)))).toEqual(failed)
-    expect(readLoadedMarks(contentOf(await visit(server, MARKS_PATH)))).toEqual(failed)
+    expect(readMarkAnswer(contentOf(await send(server, 'a', answered)), false)).toEqual(failed)
+    expect(readLoadedMarks(contentOf(await visit(server, MARKS_PATH)), false)).toEqual(failed)
   })
 
   test('the terminal never shows the question when a change fails', async () => {
@@ -349,7 +354,10 @@ test('an error tells the browser nothing, and the terminal only its code', async
   const written = vi.spyOn(process.stdout, 'write')
   const error = Object.assign(new Error('When is the visit? in /Users/mia/drafts.json'), { code: 'EACCES' })
   const answer = await visit(build({ readDrafts: () => Promise.reject(error), reportFailure }), DRAFTS_PATH)
-  expect(answer).toMatchObject({ statusCode: 500, body: 'The page could not answer. The terminal shows the reason' })
+  expect(answer).toMatchObject({
+    statusCode: 500,
+    body: 'This tool could not answer. Try again, or tell the person who runs it',
+  })
   expectSecurityHeaders(answer.headers)
   expect(reportFailure.mock.calls).toEqual([[`${DRAFTS_PATH} could not be answered (EACCES)`]])
   expect(written).not.toHaveBeenCalled()

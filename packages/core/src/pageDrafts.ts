@@ -18,6 +18,9 @@ import { contactsOf, filesOf } from './projectFiles.ts'
 import { findDraftContext, type RequestMaterial } from './requestTools.ts'
 import { findRole, ROLE_NOT_KNOWN, ROLES, type PersonRole, type PersonWithSigns, type Role } from './roles.ts'
 import { describeBrokenDrafts, type SavedDrafts } from './savedDrafts.ts'
+import { TRY_AGAIN_OR_TELL } from './wording.ts'
+
+const CHECK_THE_SERVER = 'Make sure that vp run start is still running, then reload this page'
 
 export type PageDraftMessage = Person & {
   copyTo: Person | null
@@ -169,9 +172,8 @@ export const findRoleOnPage = ({ roles = [] }: PageDrafts, person: PersonWithSig
   return role === ROLE_NOT_KNOWN ? null : role
 }
 
-export const readPageDrafts = (text: string): PageDrafts =>
+export const readPageDrafts = (text: string, isSignedIn: boolean): PageDrafts =>
   pageDraftsSchema.safeParse(parseJson(text)).data ?? {
     outcome: 'broken',
-    reason:
-      'The server did not send a list of drafts. Make sure that vp run start is still running, then reload this page',
+    reason: `The server did not send a list of drafts. ${isSignedIn ? TRY_AGAIN_OR_TELL : CHECK_THE_SERVER}`,
   }

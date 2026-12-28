@@ -12,7 +12,7 @@ const stop = async (message: string, close = async () => {}): Promise<never> => 
 if (!(await isPageBuilt(PAGE_DIRECTORY))) await stop(PAGE_NOT_BUILT)
 const { server, address, close } = await openTrial(PAGE_DIRECTORY, console.error)
 const start = await startServer(server, TRIAL_PORT)
-if (start.outcome === 'failed') await stop(describeStartFailure(start.reason, TRIAL_PORT), close)
+if (start.outcome === 'failed') await stop(describeStartFailure(start.reason, TRIAL_PORT, false), close)
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {

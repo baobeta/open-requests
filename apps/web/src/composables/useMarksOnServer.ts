@@ -12,9 +12,13 @@ import {
 import { askServer, sendChange, type ShownPerson } from './useServer.ts'
 
 const sendMark = async (personId: ShownPerson, { itemId, ...wish }: MarkToSend) =>
-  readMarkAnswer(await sendChange(MARKS_PATH, personId, writeMarkWish({ questionId: itemId, ...wish })))
+  readMarkAnswer(
+    await sendChange(MARKS_PATH, personId, writeMarkWish({ questionId: itemId, ...wish })),
+    personId !== null,
+  )
 
-const loadMarks = async (personId: ShownPerson) => readLoadedMarks(await askServer(MARKS_PATH, personId))
+const loadMarks = async (personId: ShownPerson) =>
+  readLoadedMarks(await askServer(MARKS_PATH, personId), personId !== null)
 
 export const useMarksOnServer = (
   personId: ShownPerson,

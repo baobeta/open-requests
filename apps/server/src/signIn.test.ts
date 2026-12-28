@@ -364,7 +364,10 @@ test('an internal error at an https address is reported, and is not a refusal of
   const publicServer = world.createServer({ publicAddress: 'https://requests.firm.example' }, { ...people, storeOf })
   const ask = (url: string, host: string) => publicServer.inject({ url, headers: { host, cookie } })
   const answer = await ask(MARKS_PATH, 'requests.firm.example')
-  expect(answer).toMatchObject({ statusCode: 500, body: 'The page could not answer. The terminal shows the reason' })
+  expect(answer).toMatchObject({
+    statusCode: 500,
+    body: 'This tool could not answer. Try again, or tell the person who runs it',
+  })
   expect(await ask(MARKS_PATH, '127.0.0.1:4310')).toMatchObject({ statusCode: 403 })
   expect(await ask('/%zz', 'requests.firm.example')).toMatchObject({ statusCode: 401 })
   expect(reported).toEqual([`${MARKS_PATH} could not be answered (EACCES)`])
@@ -395,7 +398,7 @@ describe('two people', () => {
 
   const readMarks = async ({ open }: TestBrowser) => {
     const { statusCode, body } = await open(MARKS_PATH)
-    const loaded = readLoadedMarks({ status: statusCode, text: body })
+    const loaded = readLoadedMarks({ status: statusCode, text: body }, true)
     return loaded.outcome === 'read' ? loaded.marks : loaded
   }
 

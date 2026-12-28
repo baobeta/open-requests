@@ -1,4 +1,4 @@
-import { expect, test } from 'vite-plus/test'
+import { describe, expect, test } from 'vite-plus/test'
 import type { SavedMark } from './markChange.ts'
 import { readLoadedMarks, readMarkAnswer, readMarkWish, writeMarkWish } from './markMessages.ts'
 
@@ -49,12 +49,12 @@ test.each([
 const answerOf = (content: unknown, status = 200) => ({ status, text: JSON.stringify(content) })
 
 test.each(['saved', 'conflict'] as const)('the page reads the answer “%s”', (outcome) => {
-  expect(readMarkAnswer(answerOf({ outcome, saved }))).toEqual({ outcome, saved })
+  expect(readMarkAnswer(answerOf({ outcome, saved }), false)).toEqual({ outcome, saved })
 })
 
 test('the page reads why a mark was not saved', () => {
   const failed = { outcome: 'failed', reason: 'The database could not be opened (ECONNREFUSED)' }
-  expect(readMarkAnswer(answerOf(failed))).toEqual(failed)
+  expect(readMarkAnswer(answerOf(failed), false)).toEqual(failed)
 })
 
 test.each([
@@ -65,8 +65,8 @@ test.each([
   { status: 502, text: null },
 ])('the page says to look at the server when nothing useful came back: %o', (answer) => {
   const failed = { outcome: 'failed', reason: expect.stringContaining('The server did not answer') }
-  expect(readMarkAnswer(answer)).toEqual(failed)
-  expect(readLoadedMarks(answer)).toEqual(failed)
+  expect(readMarkAnswer(answer, false)).toEqual(failed)
+  expect(readLoadedMarks(answer, false)).toEqual(failed)
 })
 
 test.each([
@@ -77,19 +77,19 @@ test.each([
   [413, 'too long'],
   [415, 'do not fit together'],
 ])('a change that the server refuses with %i has its own reason', (status, words) => {
-  const refused = readMarkAnswer({ status, text: null })
+  const refused = readMarkAnswer({ status, text: null }, false)
   expect(refused).toEqual({ outcome: 'refused', reason: expect.stringContaining(words) })
 })
 
 test('a server that failed may have saved the change, so this is not a refusal', () => {
-  expect(readMarkAnswer({ status: 500, text: null })).toEqual({
+  expect(readMarkAnswer({ status: 500, text: null }, false)).toEqual({
     outcome: 'failed',
     reason: expect.stringContaining('The terminal shows the reason'),
   })
 })
 
 test('a server that knows no marks yet does not fit to the page', () => {
-  expect(readLoadedMarks({ status: 404, text: null })).toEqual({
+  expect(readLoadedMarks({ status: 404, text: null }, false)).toEqual({
     outcome: 'failed',
     reason: expect.stringContaining('do not fit together'),
   })
@@ -97,5 +97,23 @@ test('a server that knows no marks yet does not fit to the page', () => {
 
 test('the page reads the saved marks with their versions', () => {
   const loaded = { outcome: 'read', marks: { a: saved, b: { ...saved, mark: null } } }
-  expect(readLoadedMarks(answerOf(loaded))).toEqual(loaded)
+  expect(readLoadedMarks(answerOf(loaded), false)).toEqual(loaded)
+})
+
+describe('a person who signed in', () => {
+  const STATUSES = [null, 400, 403, 404, 405, 413, 415, 500, 502]
+
+  test.each(STATUSES)('reads nothing about a command or the terminal, also after %s', (status) => {
+    const answer = { status, text: null }
+    for (const read of [readMarkAnswer(answer, true), readLoadedMarks(answer, true)]) {
+      expect(read).toMatchObject({ reason: expect.any(String) })
+      expect(JSON.stringify(read)).not.toMatch(/vp run|terminal/)
+    }
+  })
+
+  test.each([null, 500, 502])('is asked to tell the person who runs the tool when %s stays', (status) => {
+    expect(readMarkAnswer({ status, text: null }, true)).toMatchObject({
+      reason: expect.stringContaining('tell the person who runs this tool'),
+    })
+  })
 })

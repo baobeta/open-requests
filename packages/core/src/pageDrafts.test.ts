@@ -217,17 +217,20 @@ test('says what to do when the drafts cannot be read', () => {
     outcome: 'broken',
     reason: expect.stringMatching(/^Not a list\. .*Check the database/),
   })
-  expect(readPageDrafts(JSON.stringify(broken))).toEqual(broken)
+  expect(readPageDrafts(JSON.stringify(broken), false)).toEqual(broken)
 })
 
 test('the page reads the drafts exactly as they were sent', () => {
-  expect(readPageDrafts(JSON.stringify(build()))).toEqual(build())
+  expect(readPageDrafts(JSON.stringify(build()), false)).toEqual(build())
 })
 
 test.each(['', '{}', '<html></html>'])(
   'the page treats an answer that is not a set of drafts as broken: "%s"',
   (text) => {
-    expect(readPageDrafts(text)).toEqual({ outcome: 'broken', reason: expect.stringContaining('vp run start') })
+    expect(readPageDrafts(text, false)).toEqual({ outcome: 'broken', reason: expect.stringContaining('vp run start') })
+    const seenAfterSignIn = readPageDrafts(text, true)
+    expect(seenAfterSignIn).toEqual({ outcome: 'broken', reason: expect.stringContaining('tell the person who runs') })
+    expect(JSON.stringify(seenAfterSignIn)).not.toMatch(/vp run|terminal/)
   },
 )
 
@@ -246,7 +249,7 @@ test('the page knows the role of the person who asked and of each receiver, and 
   expect(findRoleOnPage(drafts, { address: 'joris@pipe-planning.example' })).toBe('outside partner')
   expect(findRoleOnPage(drafts, { ...mia, isColleague: true })).toBe('colleague')
   expect(JSON.stringify(drafts)).not.toContain('clara@notary.example')
-  expect(readPageDrafts(JSON.stringify(drafts))).toEqual(drafts)
+  expect(readPageDrafts(JSON.stringify(drafts), false)).toEqual(drafts)
 })
 
 test('the page knows the role of the person who asked when there is no draft or the drafts are broken', () => {
@@ -260,9 +263,9 @@ test('the page knows that a message goes to a colleague', () => {
   const messages = [{ to: mia.address, copyTo: null, text: 'Please send the layout.' }]
   const drafts = buildPageDrafts({ outcome: 'read', drafts: [{ ...draft, messages }] }, material)
   const [message] =
-    readPageDrafts(JSON.stringify(drafts)).outcome === 'read' ? (findDraft(drafts, item.id)?.messages ?? []) : []
+    readPageDrafts(JSON.stringify(drafts), false).outcome === 'read' ? (findDraft(drafts, item.id)?.messages ?? []) : []
   expect(message && findRoleOnPage(drafts, message)).toBe('colleague')
-  expect(readPageDrafts(JSON.stringify(drafts))).toEqual(drafts)
+  expect(readPageDrafts(JSON.stringify(drafts), false)).toEqual(drafts)
 })
 
 test('nothing is said about a role that is not known', () => {

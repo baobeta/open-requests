@@ -10,6 +10,8 @@ export const formatFullDay = (date: string): string =>
 
 export const quoted = (words: string): string => `“${words}”`
 
+export const TRY_AGAIN_OR_TELL = 'Try again in a moment. If this stays, tell the person who runs this tool'
+
 export const endWithFullStop = (text: string): string => {
   const trimmed = text.trim()
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`

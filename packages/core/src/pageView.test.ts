@@ -783,6 +783,13 @@ describe('the own emails of a person', () => {
     expect(viewPage(nothingToRead, open(nothingToRead)).title).not.toContain('No emails have the label')
   })
 
+  test('come with a note when the prepared replies could not be read, but not when there are none', () => {
+    const broken: PageDrafts = { outcome: 'broken', reason: 'The disk is full' }
+    const shown = { ...materialOf({ ...list, ownMail }), drafts: broken }
+    expect(viewPage(shown, fresh).notes).toMatchObject([{ title: 'The drafts could not be read' }])
+    expect(viewPage(materialOf({ ...list, ownMail }), fresh).notes).toEqual([])
+  })
+
   test('show the day when they were fetched, and the invented ones the day of the list', () => {
     const shown = materialOf({ ...list, ownMail })
     expect(viewPage(shown, fresh).origin[0]?.text).toMatch(/threads?, fetched on 9 November\.$/)

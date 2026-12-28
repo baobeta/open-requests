@@ -273,7 +273,7 @@ test('without a sign-in the page does not look at the header that says where a r
 test('emails that are missing in the database have their own answer, because the person can fetch them again', () => {
   expect(refuseFailure({ outcome: 'failed', reason: 'The disk is full' })).toEqual({
     status: 500,
-    text: 'The page could not answer. The terminal shows the reason',
+    text: 'This tool could not answer. Try again, or tell the person who runs it',
   })
   expect(refuseFailure({ outcome: 'failed', reason: 'Fetch again', mustFetchAgain: true })).toEqual({
     status: 410,
@@ -289,7 +289,7 @@ test('says nothing about the inside when an answer fails', () => {
   expect(refuseFailedAnswer(403)).toEqual({ status: 404, text: 'Not found' })
   expect(refuseFailedAnswer(undefined)).toEqual({
     status: 500,
-    text: 'The page could not answer. The terminal shows the reason',
+    text: 'This tool could not answer. Try again, or tell the person who runs it',
   })
 })
 
@@ -318,6 +318,9 @@ test.each([
 test('says clearly that the port is busy and what to do', () => {
   expect(describeStartFailure('EADDRINUSE', 4310)).toBe(
     'Port 4310 is already in use. Stop the other program, or choose another port: vp run start --port 4311',
+  )
+  expect(describeStartFailure('EADDRINUSE', 4320, false)).toBe(
+    'Port 4320 is already in use, and this command has no other port. Stop the other program, then try again',
   )
   expect(describeStartFailure('EACCES', 80)).toBe('The page could not start on port 80 (EACCES)')
 })

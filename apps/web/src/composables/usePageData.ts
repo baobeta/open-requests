@@ -17,8 +17,9 @@ const loadPageData = async (personId: ShownPerson): Promise<LoadedPage> => {
   ])
   const list = readPageList(listAnswer.text ?? '')
   if (list === null) return { outcome: 'failed', answer: listAnswer }
-  const drafts = readPageDrafts(draftsAnswer.text ?? '')
-  return { outcome: 'loaded', data: { list, drafts, savedMarks: readLoadedMarks(marksAnswer) } }
+  const isSignedIn = personId !== null
+  const drafts = readPageDrafts(draftsAnswer.text ?? '', isSignedIn)
+  return { outcome: 'loaded', data: { list, drafts, savedMarks: readLoadedMarks(marksAnswer, isSignedIn) } }
 }
 
 export const usePageData = (personId: ShownPerson) => {
