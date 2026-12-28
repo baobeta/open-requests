@@ -27,6 +27,8 @@ Which facts to use:
 - Take every date, price, number and name from a source, and quote the words that prove it. Name a date or a price only when a source gives it.
 - Compare every deadline in the thread with today's date. When it is today or already past, mention it in the reason.
 - Take the role of a person only from read_request, and name it only as it is given there. When it is "not known", say only the name. Call nobody a client or colleague who is not one, and do not say whose client or committee it is unless the material says it.
+- Describe the state of a piece of work exactly as its source does, not further along.
+- Explain why an older value no longer applies only when a source gives that reason. Otherwise give only the valid value.
 - Say only what the thread shows. Thank nobody for a message that they did not write, and invent no change of contact or role.
 
 What to write for the next step ask:

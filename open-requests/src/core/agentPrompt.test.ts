@@ -54,6 +54,8 @@ test.each([
   ['nobody is thanked for a message that they did not write', /only what the thread shows.*Thank nobody.*did not write.*change of contact or role/],
   ['a message has the language that its receiver wrote last', /language of the last email that its receiver wrote/],
   ['nobody is sent to do what they cannot do', /cannot do something, do not suggest exactly that/],
+  ['work is never described as further along than the source says', /state of a piece of work exactly as its source does, not further along/],
+  ['the reason why an older value is out of date needs a source', /why an older value no longer applies only when a source gives that reason.*only the valid value/],
   ['a late item gets an apology without a date', /late.*apologise to the person who asked.*without a date/],
 ])('the agent learns that %s', (_name, rule) => {
   expect(AGENT_PROMPT.split('\n').filter((line) => rule.test(line))).toHaveLength(1)
