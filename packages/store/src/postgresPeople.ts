@@ -71,20 +71,21 @@ export const createPeople = (database: Database): People => {
         const [taken] = await queries.delete(signInAttempt).where(eq(signInAttempt.stateHash, stateHash)).returning()
         return taken ? { outcome: 'taken', attempt: { ...taken, createdAt: taken.createdAt.toISOString() } } : MISSING
       }),
-    signIn: ({ subject, address }, sealToken, now) =>
+    signIn: ({ subject, address }, token, now) =>
       ask('person', (queries) =>
         queries.transaction(async (transaction) => {
           const signedInAt = new Date(now)
           const latest = { address, lastSignedInAt: signedInAt }
-          if (sealToken === null) {
+          if ('canOpen' in token) {
             const [known] = await transaction
-              .select({ personId: person.personId })
+              .select({ personId: person.personId, sealedToken: gmailConnection.sealedToken })
               .from(person)
               .innerJoin(gmailConnection, eq(gmailConnection.personId, person.personId))
               .where(and(eq(person.googleSubject, subject), eq(gmailConnection.needsSignIn, false)))
-            if (!known) return { outcome: 'no-token' }
-            await transaction.update(person).set(latest).where(eq(person.personId, known.personId))
-            return { outcome: 'signed-in', person: { ...known, address } }
+            if (!known || !token.canOpen(known.sealedToken, known.personId)) return { outcome: 'no-token' }
+            const { personId } = known
+            await transaction.update(person).set(latest).where(eq(person.personId, personId))
+            return { outcome: 'signed-in', person: { personId, address } }
           }
           const [saved] = await transaction
             .insert(person)
@@ -92,7 +93,7 @@ export const createPeople = (database: Database): People => {
             .onConflictDoUpdate({ target: person.googleSubject, set: latest })
             .returning({ personId: person.personId, address: person.address })
           if (!saved) throw new Error('The database returned no person')
-          const granted = { sealedToken: sealToken(saved.personId), grantedAt: signedInAt, needsSignIn: false }
+          const granted = { sealedToken: token.seal(saved.personId), grantedAt: signedInAt, needsSignIn: false }
           await transaction
             .insert(gmailConnection)
             .values({ personId: saved.personId, ...granted })

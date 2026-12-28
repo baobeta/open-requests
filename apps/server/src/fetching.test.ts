@@ -198,7 +198,7 @@ describe('a fetch that fails', () => {
         const opened = openToken(sealedToken, personId, testSettings)
         return opened.outcome === 'opened' ? sealToken(opened.token, personId, testSettings.tokenKey) : ''
       }
-      await world.people.signIn(mia, sealAgain, STARTED_AT)
+      await world.people.signIn(mia, { seal: sealAgain }, STARTED_AT)
       return changeToken(...change)
     })
     world.google.behavior.answers['/token'] = EXPIRED
@@ -236,6 +236,18 @@ describe('the key of the sealed token', () => {
       outcome: 'opened',
       mustBeSealedAgain: false,
     })
+  })
+
+  test('that is lost needs one new sign-in and not two, because Google is asked for the permission again', async () => {
+    const old = await signInAndFetch()
+    await useServerWith({ tokenKey: NEW_KEY, tokenKeyBefore: null })
+    const browser = await comeBack(old)
+    world.passMinutes(6)
+    await browser.signIn()
+    expect(world.google.requests.filter(({ query }) => query.prompt === 'consent')).toHaveLength(1)
+    const { mailbox } = await waitForFetch(browser)
+    expect(mailbox).toMatchObject({ needsSignIn: false, problem: null, fetchedAt: '2026-11-20T09:06:00.000Z' })
+    expect(world.reported).toEqual([])
   })
 
   test('that is lost asks for a new sign-in', async () => {

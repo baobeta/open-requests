@@ -12,14 +12,16 @@ import type { Saved, Store } from './store.ts'
 
 type Missing = { outcome: 'missing' }
 
-export type SealForPerson = (personId: string) => string
+export type NewToken = { seal: (personId: string) => string }
+
+export type SavedToken = { canOpen: (sealedToken: string, personId: string) => boolean }
 
 export type People = {
   saveAttempt: (attempt: SignInAttempt) => Promise<Saved | Failure>
   takeAttempt: (stateHash: string) => Promise<{ outcome: 'taken'; attempt: SignInAttempt } | Missing | Failure>
   signIn: (
     identity: Pick<GoogleIdentity, 'subject' | 'address'>,
-    sealToken: SealForPerson | null,
+    token: NewToken | SavedToken,
     now: string,
   ) => Promise<{ outcome: 'signed-in'; person: SignedInPerson } | { outcome: 'no-token' } | Failure>
   startSession: (personId: string, tokenHash: string, now: string) => Promise<Saved | Failure>

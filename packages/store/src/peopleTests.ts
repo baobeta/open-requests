@@ -8,7 +8,7 @@ import type { FetchOfPerson, SignInAttempt } from '@open-requests/core/people'
 import { MOST_STARTED_SIGN_INS } from '@open-requests/core/session'
 import { hashThread } from './hashes.ts'
 import type { Database, Queries } from './openDatabase.ts'
-import type { People } from './people.ts'
+import type { NewToken, People, SavedToken } from './people.ts'
 import { createPeople } from './postgresPeople.ts'
 import { createStore } from './postgresStore.ts'
 import {
@@ -55,7 +55,8 @@ const lastFetch: FetchOfPerson = {
   hasMore: true,
 }
 
-const sealFor = (token: string) => (personId: string) => `${token} of ${personId}`
+const sealFor = (token: string): NewToken => ({ seal: (personId) => `${token} of ${personId}` })
+const SAVED_TOKEN: SavedToken = { canOpen: () => true }
 
 const makeAttempt = (settings: Partial<SignInAttempt> = {}): SignInAttempt => ({
   stateHash: randomUUID(),
@@ -142,7 +143,7 @@ export const testPeople = (
     test('the same Google account with a new address stays the same person', async () => {
       const subject = randomUUID()
       const personId = await signInAs(subject, 'mia@firm.example')
-      expect(await people.signIn({ subject, address: 'mia.berg@firm.example' }, null, LATER)).toEqual({
+      expect(await people.signIn({ subject, address: 'mia.berg@firm.example' }, SAVED_TOKEN, LATER)).toEqual({
         outcome: 'signed-in',
         person: { personId, address: 'mia.berg@firm.example' },
       })
@@ -185,7 +186,7 @@ export const testPeople = (
 
     test('nobody becomes a person without a token, so nothing stays when somebody gives up', async () => {
       const identity = { subject: randomUUID(), address: 'mia@firm.example' }
-      expect(await people.signIn(identity, null, EARLIER)).toEqual({ outcome: 'no-token' })
+      expect(await people.signIn(identity, SAVED_TOKEN, EARLIER)).toEqual({ outcome: 'no-token' })
       expect(await countPeople(identity.subject)).toBe(0)
     })
 
@@ -195,9 +196,27 @@ export const testPeople = (
       expect(await people.changeToken(personId, `token of ${personId}`, { needsSignIn: true })).toEqual({
         outcome: 'saved',
       })
-      expect(await people.signIn({ subject, address: 'new@firm.example' }, null, LATER)).toEqual({
+      expect(await people.signIn({ subject, address: 'new@firm.example' }, SAVED_TOKEN, LATER)).toEqual({
         outcome: 'no-token',
       })
+      const [row] = await askDatabase(async (queries) =>
+        queries.select().from(personTable).where(eq(personTable.personId, personId)),
+      )
+      expect(row).toMatchObject({ address: 'mia@firm.example', lastSignedInAt: new Date(EARLIER) })
+    })
+
+    test('a saved token that cannot be opened any more counts as none, and the person stays as before', async () => {
+      const subject = randomUUID()
+      const personId = await signInAs(subject, 'mia@firm.example')
+      const asked: string[][] = []
+      const canOpen: SavedToken['canOpen'] = (...parts) => {
+        asked.push(parts)
+        return false
+      }
+      expect(await people.signIn({ subject, address: 'new@firm.example' }, { canOpen }, LATER)).toEqual({
+        outcome: 'no-token',
+      })
+      expect(asked).toEqual([[`token of ${personId}`, personId]])
       const [row] = await askDatabase(async (queries) =>
         queries.select().from(personTable).where(eq(personTable.personId, personId)),
       )
@@ -218,8 +237,10 @@ export const testPeople = (
 
     test('nothing of a sign-in is saved when its token cannot be sealed', async () => {
       const subject = randomUUID()
-      const failsToSeal = () => {
-        throw new Error('some-refresh-token')
+      const failsToSeal: NewToken = {
+        seal: () => {
+          throw new Error('some-refresh-token')
+        },
       }
       const failed = await people.signIn({ subject, address: 'mia@firm.example' }, failsToSeal, EARLIER)
       expect(failed).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table person') })

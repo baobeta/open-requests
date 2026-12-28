@@ -17,15 +17,15 @@ import {
 } from '@open-requests/core/signIn'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import { hashSecret } from '@open-requests/store/hashes'
-import type { People } from '@open-requests/store/people'
-import { sealToken } from '@open-requests/store/sealedToken'
+import type { NewToken, People, SavedToken } from '@open-requests/store/people'
+import { openToken, sealToken } from '@open-requests/store/sealedToken'
 import type { PersonFetches } from './personFetches.ts'
 import type { Sessions } from './sessions.ts'
 
 export type SignInParts = {
   google: Pick<GoogleSignIn, 'start' | 'finish' | 'revokeAccess'>
   people: Pick<People, 'saveAttempt' | 'takeAttempt' | 'signIn' | 'requireSignIn'>
-  settings: Pick<ServerSettings, 'tokenKey'>
+  settings: Pick<ServerSettings, 'tokenKey' | 'tokenKeyBefore'>
   sessions: Sessions
   fetches: Pick<PersonFetches, 'start'>
   readCurrentTime: () => Date
@@ -87,9 +87,11 @@ export const addSignInRoutes = (
       if (refreshToken === null) return refuseSignIn(reply, refused)
       return refuseAndRemember(reply, describeWithdrawal(refused, await google.revokeAccess(refreshToken)))
     }
-    const seal =
-      refreshToken === null ? null : (personId: string) => sealToken(refreshToken, personId, settings.tokenKey)
-    const signedIn = await people.signIn(identity, seal, readCurrentTime().toISOString())
+    const token: NewToken | SavedToken =
+      refreshToken === null
+        ? { canOpen: (sealedToken, personId) => openToken(sealedToken, personId, settings).outcome === 'opened' }
+        : { seal: (personId) => sealToken(refreshToken, personId, settings.tokenKey) }
+    const signedIn = await people.signIn(identity, token, readCurrentTime().toISOString())
     if (signedIn.outcome === 'failed') return refuseAfterGrant(signedIn.reason)
     if (signedIn.outcome === 'no-token') {
       const decision = decideWithoutToken(read.attempt)

@@ -36,7 +36,7 @@ test(
     const enter = async (name: string): Promise<string> => {
       const signedIn = await people.signIn(
         { subject: name, address: `${name}@mail.example` },
-        () => `sealed-token-of-${name}`,
+        { seal: () => `sealed-token-of-${name}` },
         NOW,
       )
       if (signedIn.outcome !== 'signed-in') throw new Error('Not signed in')
