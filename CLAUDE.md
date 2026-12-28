@@ -25,10 +25,12 @@ Every file belongs to one side.
 - Turn errors from outside into values before they reach the core.
 - Never put a real key, name or email in code, tests, logs or the browser.
 
-**React pages**
+**Vue pages**
 
 - State changes and everything calculated for display are pure functions in the core.
-- Components only show values and report clicks. Loading and saving happen in the shell.
+- Components use `<script setup lang="ts">`. They only show values and report clicks. Loading and saving happen in composables in the shell.
+- Use VueUse for browser features and Reka UI for interactive parts. Write your own only when they have none.
+- Show email and draft text only as text. `v-html` is forbidden.
 
 ## 2. No comments
 
@@ -54,4 +56,4 @@ Every file belongs to one side.
 
 Run `npm run typecheck && npm test` in the package you changed.
 
-In `open-requests/`, `src/codeRules.test.ts` fails when a comment appears or when the core stops being pure. `tsconfig.core.json` also compiles the core without Node and browser types. Fix the code, never the check.
+In `open-requests/`, `src/codeRules.test.ts` fails when a comment or `v-html` appears, also in `.vue` files, or when the core stops being pure. `tsconfig.core.json` also compiles the core without Node and browser types. Fix the code, never the check.

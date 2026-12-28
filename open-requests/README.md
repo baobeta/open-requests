@@ -34,6 +34,7 @@ Run them inside `open-requests/`.
 | `npm start -- --finder rules` | Shows the page with the word rules | Free |
 | `npm start -- --finder claude-haiku-5-5` | Shows the page with a Claude model. Checks every thread once at each start | **Paid** |
 | `npm start -- --port 4311` | Uses another port | Free |
+| `npm run dev` | Shows the page with hot reload while you change it. Takes the data from a running `npm start`, normally at port 4310. For another port: `DATA_PORT=4311 npm run dev` | Free |
 | `npm run -s list` | Prints the list in the terminal, found by the word rules | Free |
 | `npm run -s score` | Compares the word rules with the known answers and saves the result in `results/` | Free |
 | `npm run -s score -- --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
@@ -72,7 +73,7 @@ Your choices are saved only in this browser. They include the text of the questi
 | `src/shell/` | Does: commands, calls to Claude, the page server, the MCP server, the drafts file |
 | `src/shell/page/` | Shows the page and saves your choices |
 
-The code rules are in [CLAUDE.md](../CLAUDE.md), and `src/codeRules.test.ts` checks two of them: no comments in TypeScript and styles, and a core without side effects.
+The code rules are in [CLAUDE.md](../CLAUDE.md), and `src/codeRules.test.ts` checks three of them: no comments in TypeScript, Vue files and styles, a core without side effects, and no email text shown as HTML.
 
 ## Prepare replies
 
