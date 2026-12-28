@@ -60,6 +60,7 @@ const openPostgres = (address: string): Database => {
   })
   const continueWithoutLostConnection = (): void => {}
   pool.on('error', continueWithoutLostConnection)
+  pool.on('connect', (client) => client.on('error', continueWithoutLostConnection))
   const queries = connectToServer(pool)
   return keepOpen({
     queries,
