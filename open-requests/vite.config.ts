@@ -5,6 +5,7 @@ import { defineConfig } from 'vite'
 import { DEFAULT_PORT, LOCAL_ADDRESS } from './src/core/localServer.ts'
 
 const PAGE_FOLDER = resolve(import.meta.dirname, 'src/shell/page')
+const FOLDERS_FOR_THE_PAGE = ['src', 'node_modules'].map((folder) => resolve(import.meta.dirname, folder))
 
 export default defineConfig({
   root: PAGE_FOLDER,
@@ -15,5 +16,8 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rolldownOptions: { output: { codeSplitting: false } },
   },
-  server: { proxy: { '/api': `http://${LOCAL_ADDRESS}:${process.env.DATA_PORT ?? DEFAULT_PORT}` } },
+  server: {
+    fs: { allow: FOLDERS_FOR_THE_PAGE },
+    proxy: { '/api': `http://${LOCAL_ADDRESS}:${process.env.DATA_PORT ?? DEFAULT_PORT}` },
+  },
 })
