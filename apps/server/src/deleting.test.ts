@@ -107,19 +107,13 @@ test('a fetch that is still running when its person is deleted writes nothing an
 })
 
 test('a fetch that has read the emails when its person is deleted still saves and reports nothing', async () => {
-  const { storeOf } = world.people
+  const { finishJob } = world.jobs
   const deletions: unknown[] = []
   let browser: TestBrowser | null = null
-  vi.spyOn(world.people, 'storeOf').mockImplementation((personId) => {
-    const store = storeOf(personId)
-    return {
-      ...store,
-      saveThreads: async (...threads) => {
-        await vi.waitFor(() => expect(browser).not.toBeNull())
-        if (browser) deletions.push((await deleteAccount(browser)).json())
-        return store.saveThreads(...threads)
-      },
-    }
+  vi.spyOn(world.jobs, 'finishJob').mockImplementationOnce(async (...end) => {
+    await vi.waitFor(() => expect(browser).not.toBeNull())
+    if (browser) deletions.push((await deleteAccount(browser)).json())
+    return finishJob(...end)
   })
   ;({ browser } = await world.signInAs(mia))
   await vi.waitFor(() => expect(deletions).toEqual([EVERYTHING_GONE]))

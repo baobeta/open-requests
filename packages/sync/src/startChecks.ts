@@ -10,6 +10,12 @@ export type Checks = {
   stop: () => Promise<void>
 }
 
+export const CHECKED_BY_ANOTHER_PROGRAM: Checks = {
+  wake: () => {},
+  stopCheckOf: () => {},
+  stop: async () => {},
+}
+
 const createWakeablePause = (pause: WorkerParts['pause']) => {
   let alarm = new AbortController()
   let isWoken = false

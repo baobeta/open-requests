@@ -15,6 +15,7 @@
     "@open-requests/gmail": "workspace:*",
     "@open-requests/mailbox": "workspace:*",
     "@open-requests/store": "workspace:*",
+    "@open-requests/sync": "workspace:*",
     "fastify": "catalog:"
   },
   "devDependencies": {

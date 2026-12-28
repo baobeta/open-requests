@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, lt, lte, or, sql } from 'drizzle-orm'
-import { nameMailboxOf, NO_CONNECTION, readFetchOfPerson, type GmailConnection } from '@open-requests/core/people'
+import { nameMailboxOf, readFetchOfPerson, type GmailConnection } from '@open-requests/core/people'
 import { findLimitsOfEnded, MOST_STARTED_SIGN_INS } from '@open-requests/core/session'
 import { readThreadRows } from '@open-requests/core/threadChecks'
 import { createTableQueries } from './askTable.ts'
@@ -172,15 +172,6 @@ export const createPeople = (database: Database): People => {
           return [{ connection, threads: await selectThreads(transaction, nameMailboxOf(personId)) }]
         }, SAME_MOMENT),
       ),
-    saveLastFetch: (personId, lastFetch) =>
-      ask('gmail_connection', async (queries) => {
-        const changed = await queries
-          .update(gmailConnection)
-          .set({ lastFetch })
-          .where(eq(gmailConnection.personId, personId))
-          .returning({ personId: gmailConnection.personId })
-        return changed.length > 0 ? SAVED : NO_CONNECTION
-      }),
     changeToken: (personId, seenSealedToken, change) =>
       ask('gmail_connection', async (queries) => {
         const isSeenToken = and(

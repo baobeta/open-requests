@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { SIGN_IN_ANSWER_PATH, SIGN_IN_PATH } from '@open-requests/core/localServer'
-import { reportProblemOfFetch } from '@open-requests/core/personFetch'
+import { reportLostDatabase } from '@open-requests/core/mailboxCheck'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { ATTEMPT_COOKIE } from '@open-requests/core/session'
 import {
@@ -19,7 +19,7 @@ import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import { hashSecret } from '@open-requests/store/hashes'
 import type { NewToken, People, SavedToken } from '@open-requests/store/people'
 import { openToken, sealToken } from '@open-requests/store/sealedToken'
-import type { PersonFetches } from './personFetches.ts'
+import type { PersonChecks } from './personChecks.ts'
 import type { Sessions } from './sessions.ts'
 
 export type SignInParts = {
@@ -27,7 +27,7 @@ export type SignInParts = {
   people: Pick<People, 'saveAttempt' | 'takeAttempt' | 'signIn' | 'requireSignIn'>
   settings: Pick<ServerSettings, 'tokenKey' | 'tokenKeyBefore'>
   sessions: Sessions
-  fetches: Pick<PersonFetches, 'start'>
+  personChecks: Pick<PersonChecks, 'planAfterSignIn'>
   readCurrentTime: () => Date
   reportFailure: (description: string) => void
 }
@@ -39,7 +39,7 @@ const refuseAfterFailure = (cause: string): Refused => ({ outcome: 'refused', re
 
 export const addSignInRoutes = (
   server: FastifyInstance,
-  { google, people, settings, sessions, fetches, readCurrentTime, reportFailure }: SignInParts,
+  { google, people, settings, sessions, personChecks, readCurrentTime, reportFailure }: SignInParts,
 ): void => {
   const refuseSignIn = (reply: FastifyReply, refused: Refused): FastifyReply => {
     reportFailure(reportRefusal(refused))
@@ -102,8 +102,8 @@ export const addSignInRoutes = (
     if (ended.outcome === 'failed') return refuseAfterGrant(ended.reason)
     const started = await sessions.start(reply, signedIn.person.personId)
     if (started.outcome === 'failed') return refuseAfterGrant(started.reason)
-    const fetching = await fetches.start(signedIn.person.personId)
-    if (fetching.outcome === 'failed') reportFailure(reportProblemOfFetch(fetching.reason))
+    const planned = await personChecks.planAfterSignIn(signedIn.person.personId)
+    if (planned.outcome === 'failed') reportFailure(reportLostDatabase('plan-checks', planned))
     return reply.redirect(PAGE)
   })
 }

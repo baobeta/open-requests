@@ -45,11 +45,13 @@ import type { SavedDrafts } from '@open-requests/core/savedDrafts'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { SESSION_COOKIE } from '@open-requests/core/session'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
+import type { Jobs } from '@open-requests/store/jobs'
 import type { People } from '@open-requests/store/people'
 import type { Store } from '@open-requests/store/store'
+import type { Checks } from '@open-requests/sync/startChecks'
 import { deletePerson } from './deletePerson.ts'
 import { nameError, type ServerError } from './errorNames.ts'
-import { createPersonFetches, type PersonFetchesParts } from './personFetches.ts'
+import { createPersonChecks } from './personChecks.ts'
 import { openPersonMailbox } from './personMailbox.ts'
 import { createSessions } from './sessions.ts'
 import { addSignInRoutes } from './signInRoutes.ts'
@@ -71,12 +73,13 @@ type CommonParts = {
 
 export type PageServerParts = CommonParts & Omit<ShownMailbox, 'readList'> & { list: Promise<PageList> }
 
-export type PageServerWithSignInParts = CommonParts &
-  Pick<PersonFetchesParts, 'createReader' | 'pause'> & {
-    settings: ServerSettings
-    google: GoogleSignIn
-    people: People
-  }
+export type PageServerWithSignInParts = CommonParts & {
+  settings: ServerSettings
+  google: GoogleSignIn
+  people: People
+  jobs: Pick<Jobs, 'planJob' | 'readJob'>
+  checks: Pick<Checks, 'wake' | 'stopCheckOf'>
+}
 
 type RefusedVisitor = { outcome: 'refused'; refusal: Refusal }
 
@@ -227,7 +230,7 @@ export const createPageServer = ({ list, ...parts }: PageServerParts): FastifyIn
 export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): FastifyInstance => {
   const { settings, reportFailure } = parts
   const sessions = createSessions(parts)
-  const fetches = createPersonFetches(parts)
+  const personChecks = createPersonChecks(parts)
   const people = new WeakMap<FastifyRequest, SignedInPerson>()
 
   const readPerson = (request: FastifyRequest): SignedInPerson => {
@@ -252,23 +255,22 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
     findVisitor,
     openMailbox: (request) => openPersonMailbox(readPerson(request), parts),
   })
-  server.addHook('onClose', fetches.waitForAll)
-  addSignInRoutes(server, { ...parts, sessions, fetches })
+  addSignInRoutes(server, { ...parts, sessions, personChecks })
   server.get(SESSION_PATH, async (request, reply) => {
     const visitor = await sessions.findVisitor(request)
     if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, failureParts)
     if (visitor.outcome === 'no-session') return needSignIn(settings.label)
     const { personId, address } = visitor.person
-    const described = await fetches.describe(personId)
+    const described = await personChecks.describe(personId)
     if (described.outcome === 'failed') return refuseAfterFailure(request, reply, described, failureParts)
     return { outcome: 'signed-in', personId, address, label: settings.label, mailbox: described.mailbox }
   })
   server.post(FETCH_PATH, async (request, reply) => {
-    const started = await fetches.start(readPerson(request).personId)
+    const started = await personChecks.start(readPerson(request).personId)
     return started.outcome === 'failed' ? refuseAfterFailure(request, reply, started, failureParts) : started
   })
   server.delete(ACCOUNT_PATH, async (request, reply) => {
-    const deleted = await deletePerson(readPerson(request).personId, { ...parts, fetches })
+    const deleted = await deletePerson(readPerson(request).personId, parts)
     if (deleted.outcome === 'failed') return refuseAfterFailure(request, reply, deleted, failureParts)
     reply.clearCookie(SESSION_COOKIE.name, SESSION_COOKIE.attributes)
     return deleted

@@ -1,4 +1,3 @@
-import { setTimeout as pause } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import type { FastifyInstance } from 'fastify'
 import {
@@ -8,6 +7,7 @@ import {
   PAGE_NOT_BUILT,
   readPort,
 } from '@open-requests/core/localServer'
+import { CHECKS_NEED_WORKER } from '@open-requests/core/mailboxCheck'
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import type { PageList } from '@open-requests/core/pageList'
 import { readServerSettings, type ServerSettings } from '@open-requests/core/serverSettings'
@@ -15,8 +15,13 @@ import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/goog
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
 import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 import { openPeople, openStore } from '@open-requests/store/openStore'
+import { CHECKED_BY_ANOTHER_PROGRAM } from '@open-requests/sync/startChecks'
+import { startMailboxChecks } from '@open-requests/sync/startMailboxChecks'
 import { PAGE_DIRECTORY } from './pageFolder.ts'
 import { createPageServer, createPageServerWithSignIn, isPageBuilt, startServer } from './pageServer.ts'
+import { stopOnSignal } from './stopOnSignal.ts'
+
+const LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS = 60_000
 
 const stop: (message: string) => never = (message) => {
   console.error(message)
@@ -51,17 +56,33 @@ const startOrStop = async (server: FastifyInstance, address: string): Promise<vo
 const startWithSignIn = async (settings: ServerSettings): Promise<void> => {
   const opened = openPeople(process.env)
   if (opened.outcome === 'failed') stop(opened.reason)
+  const { people, jobs, isFolder } = opened
+  let checks = CHECKED_BY_ANOTHER_PROGRAM
   const server = createPageServerWithSignIn({
     pageDirectory: PAGE_DIRECTORY,
     readCurrentTime,
     reportFailure: console.error,
     settings,
     google: createGoogleSignIn(settings),
-    people: opened.people,
-    createReader: (refreshToken) => createGmailReader(settings.client, refreshToken),
-    pause,
+    people,
+    jobs,
+    checks: { wake: () => checks.wake(), stopCheckOf: (personId) => checks.stopCheckOf(personId) },
   })
   await startOrStop(server, settings.publicAddress)
+  if (isFolder)
+    checks = startMailboxChecks({
+      people,
+      jobs,
+      settings,
+      createReader: (refreshToken) => createGmailReader(settings.client, refreshToken),
+      longestPause: LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS,
+      report: console.error,
+    })
+  else console.log(CHECKS_NEED_WORKER)
+  stopOnSignal(async () => {
+    await Promise.all([server.close(), checks.stop()])
+    await people.close()
+  })
 }
 
 const startWithoutSignIn = async (finder: string): Promise<void> => {

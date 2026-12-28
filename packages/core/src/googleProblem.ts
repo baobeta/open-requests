@@ -59,5 +59,3 @@ export const findKindOfProblem = (problem: GoogleProblem): KindOfProblem => {
   if (hasReason(problem, FIRM_REASONS)) return 'firm'
   return problem.status === NOT_SIGNED_IN || hasReason(problem, SIGN_IN_REASONS) ? 'sign-in' : 'unreachable'
 }
-
-export const needsNewSignIn = (problem: GoogleProblem): boolean => findKindOfProblem(problem) === 'sign-in'

@@ -10,13 +10,13 @@ import type { ServerSettings } from '@open-requests/core/serverSettings'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import type { People } from '@open-requests/store/people'
 import { openToken } from '@open-requests/store/sealedToken'
-import type { PersonFetches } from './personFetches.ts'
+import type { Checks } from '@open-requests/sync/startChecks'
 
 export type DeletePersonParts = {
   google: Pick<GoogleSignIn, 'revokeAccess'>
   people: Pick<People, 'readConnection' | 'deletePerson' | 'removeTraces'>
   settings: Pick<ServerSettings, 'tokenKey' | 'tokenKeyBefore'>
-  fetches: Pick<PersonFetches, 'forget'>
+  checks: Pick<Checks, 'stopCheckOf'>
   reportFailure: (description: string) => void
 }
 
@@ -35,12 +35,12 @@ const withdrawPermission = async (
 }
 
 export const deletePerson = async (personId: string, parts: DeletePersonParts): Promise<DeletionAnswer | Failure> => {
-  const { people, fetches, reportFailure } = parts
+  const { people, checks, reportFailure } = parts
   const read = await people.readConnection(personId)
   if (read.outcome === 'failed') return read
   const deleted = await people.deletePerson(personId)
   if (deleted.outcome === 'failed') return deleted
-  fetches.forget(personId)
+  checks.stopCheckOf(personId)
   const withdrawal =
     read.outcome === 'missing'
       ? NOTHING_TO_WITHDRAW

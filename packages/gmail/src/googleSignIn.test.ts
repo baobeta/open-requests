@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/tes
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import { markColleagues } from '@open-requests/core/colleagues'
 import { convertGmailThreads } from '@open-requests/core/gmailThread'
-import { mustWaitForGoogle, needsNewSignIn } from '@open-requests/core/googleProblem'
+import { findKindOfProblem } from '@open-requests/core/googleProblem'
 import { OAuth2Client } from 'google-auth-library'
 import { startFakeGoogle, type FakeBehavior, type FakeGoogle } from './fakeGoogle.ts'
 import { GMAIL_READ_ONLY_SCOPE } from '@open-requests/core/gmailSignIn'
@@ -301,7 +301,7 @@ describe('the permission of a person', () => {
     })
     const reader = createGmailReader(client, refreshToken, google.addresses)
     const problem = readGoogleProblem(await reader.readProfile().catch((error: unknown) => error))
-    expect([needsNewSignIn(problem), mustWaitForGoogle(problem)]).toEqual([true, false])
+    expect(findKindOfProblem(problem)).toBe('sign-in')
   })
 
   test('counts as withdrawn when Google does not know it any more', async () => {
@@ -320,7 +320,7 @@ describe('the permission of a person', () => {
       body: { error: { errors: [{ reason: 'rateLimitExceeded' }] } },
     }
     const problem = readGoogleProblem(await reader.readProfile().catch((error: unknown) => error))
-    expect([needsNewSignIn(problem), mustWaitForGoogle(problem)]).toEqual([false, true])
+    expect(findKindOfProblem(problem)).toBe('too-fast')
   })
 })
 

@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { setTimeout as pause } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import type { FastifyInstance } from 'fastify'
 import { INVENTED_FIRM_DOMAIN, inventedPeople } from '@open-requests/core/case'
@@ -14,7 +13,7 @@ import { startFakeGoogle, type FakeAccount, type FakeBehavior } from '@open-requ
 import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/googleClient'
 import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 import { openPeople } from '@open-requests/store/openStore'
-import type { People } from '@open-requests/store/people'
+import { startMailboxChecks } from '@open-requests/sync/startMailboxChecks'
 import { createPageServerWithSignIn } from './pageServer.ts'
 
 export type Trial = {
@@ -27,6 +26,7 @@ export type Trial = {
 export const TRIAL_PORT = 4312
 
 const DELAY_OF_INVENTED_GOOGLE_IN_MILLISECONDS = 50
+const LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS = 5_000
 const KEY_LENGTH_IN_BYTES = 32
 const INVENTED_CLIENT = { clientId: 'invented-client', clientSecret: 'invented-secret' }
 const { mia, tom, anna } = inventedPeople
@@ -75,8 +75,7 @@ const readInventedSettings = (): ServerSettings =>
     ),
   ).settings
 
-const openPeopleIn = (folder: string): People =>
-  expectNoFailure(openPeople({ DATABASE_URL: pathToFileURL(folder).href })).people
+const openPeopleIn = (folder: string) => expectNoFailure(openPeople({ DATABASE_URL: pathToFileURL(folder).href }))
 
 export const openTrial = async (
   pageDirectory: string,
@@ -89,7 +88,15 @@ export const openTrial = async (
   google.behavior.delayInMilliseconds = DELAY_OF_INVENTED_GOOGLE_IN_MILLISECONDS
   const folder = await mkdtemp(join(tmpdir(), 'open-requests-sign-in-trial-'))
   const databaseFolder = join(folder, 'database')
-  const people = openPeopleIn(databaseFolder)
+  const { people, jobs } = openPeopleIn(databaseFolder)
+  const checks = startMailboxChecks({
+    people,
+    jobs,
+    settings,
+    createReader: (refreshToken) => createGmailReader(settings.client, refreshToken, google.addresses),
+    longestPause: LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS,
+    report: reportFailure,
+  })
   const server = createPageServerWithSignIn({
     pageDirectory,
     readCurrentTime: () => new Date(),
@@ -97,15 +104,15 @@ export const openTrial = async (
     settings,
     google: createGoogleSignIn(settings, google.addresses),
     people,
-    createReader: (refreshToken) => createGmailReader(settings.client, refreshToken, google.addresses),
-    pause,
+    jobs,
+    checks,
   })
   return {
     server,
     address: `http://${LOCAL_ADDRESS}:${TRIAL_PORT}`,
     databaseFolder,
     close: async () => {
-      await server.close()
+      await Promise.all([server.close(), checks.stop()])
       await people.close()
       await google.close()
       await rm(folder, { recursive: true, force: true })

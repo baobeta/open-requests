@@ -1,6 +1,5 @@
 import type { Failure } from '@open-requests/core/commandResult'
 import type {
-  FetchOfPerson,
   GmailConnection,
   GoogleIdentity,
   KnownPerson,
@@ -37,7 +36,6 @@ export type People = {
   readMailbox: (
     personId: string,
   ) => Promise<{ outcome: 'read'; connection: GmailConnection; threads: StoredThread[] } | Missing | Failure>
-  saveLastFetch: (personId: string, lastFetch: FetchOfPerson) => Promise<Saved | Failure>
   changeToken: (
     personId: string,
     seenSealedToken: string,

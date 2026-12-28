@@ -27,6 +27,7 @@ export const openStore = (environment: Record<string, string | undefined>, mailb
 export const openPeople = (environment: Record<string, string | undefined>) =>
   useDatabase(environment, (database) => ({
     outcome: 'opened',
+    isFolder: database.isFolder,
     people: createPeople(database),
     jobs: createJobs(database),
   }))

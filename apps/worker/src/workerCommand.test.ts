@@ -1,0 +1,59 @@
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { expect, test } from 'vite-plus/test'
+
+const LONGEST_TEST_IN_MILLISECONDS = 30_000
+const SETTINGS = {
+  GOOGLE_CLIENT_ID: 'some-id',
+  GOOGLE_CLIENT_SECRET: 'some-secret',
+  PUBLIC_ADDRESS: '',
+  TOKEN_KEY: Buffer.alloc(32, 1).toString('base64'),
+  TOKEN_KEY_BEFORE: '',
+  SIGN_IN_ADDRESSES: 'mia@firm.example',
+  GMAIL_LABEL: 'Clients',
+  FIRM_DOMAIN: '',
+  CHECK_EVERY_MINUTES: '',
+  DATABASE_URL: 'postgres://some-user:some-password@127.0.0.1:1/nowhere',
+}
+const COMMAND = ['src/workerCommand.ts']
+const SECRETS = /some-secret|some-password|some-user|mia@/
+
+const chooseEnvironment = (change: Partial<typeof SETTINGS> = {}) => ({ ...process.env, ...SETTINGS, ...change })
+
+test.each([
+  ['a database in a folder', { DATABASE_URL: 'file:///nowhere/database' }, 'needs a Postgres server'],
+  ['no database', { DATABASE_URL: '' }, 'needs a Postgres server'],
+  ['a missing setting', { GMAIL_LABEL: '' }, 'GMAIL_LABEL is missing'],
+])(
+  'the worker does not start with %s, and says why in one line',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  (_name, change, words) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, COMMAND, {
+      encoding: 'utf8',
+      env: chooseEnvironment(change),
+    })
+    expect(status).toBe(1)
+    expect(stdout).toBe('')
+    expect(stderr).toContain(words)
+    expect(stderr.trim().split('\n')).toHaveLength(1)
+    expect(stderr).not.toMatch(SECRETS)
+  },
+)
+
+test.each(['SIGINT', 'SIGTERM'] as const)(
+  'the worker goes on without a database, tells no secret, and ends soon after %s',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  async (signal) => {
+    const worker = spawn(process.execPath, COMMAND, { env: chooseEnvironment() })
+    let printed = ''
+    worker.stdout.on('data', (text: Buffer) => (printed += text.toString()))
+    worker.stderr.on('data', (text: Buffer) => (printed += text.toString()))
+    await expect.poll(() => printed, { timeout: LONGEST_TEST_IN_MILLISECONDS / 2 }).toContain('ECONNREFUSED')
+    expect(worker.exitCode).toBeNull()
+    worker.kill(signal)
+    const [exitCode] = await once(worker, 'exit')
+    expect(exitCode).toBe(0)
+    expect(printed).toContain('The worker checks the emails')
+    expect(printed).not.toMatch(SECRETS)
+  },
+)

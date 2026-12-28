@@ -81,17 +81,12 @@ test('a page that opens while a check saves gets the list and the emails of the 
   const { thread: visit } = makeCase('visit', 'direct', 'Visit', [])
   const lastFetch = { fetchedAt: NOW, query: '', label: 'Clients', threadIds: ['visit'], hasMore: false }
   await people.storeOf(personId).saveThreads([visit], NOW)
-  await people.saveLastFetch(personId, {
-    ...lastFetch,
-    leftOutCount: 0,
-    withoutTextCount: 0,
-    leftOutIds: [],
-    withoutTextOf: {},
-  })
-
   const opened = await databaseOfWorker.open()
   if (opened.outcome === 'failed') throw new Error(opened.reason)
   const read = await useAndRelease(opened, async (queries) => {
+    await queries.execute(
+      sql`update gmail_connection set last_fetch = ${JSON.stringify(lastFetch)}::jsonb where person_id = ${personId}`,
+    )
     const { reading } = await queries.transaction(async (transaction) => {
       await transaction.execute(sql`lock table thread in access exclusive mode`)
       const startedReading = people.readMailbox(personId)

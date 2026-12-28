@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { vi } from 'vite-plus/test'
 import { readAccountAnswer, type AccountAnswer } from '@open-requests/core/accountMessages'
@@ -12,8 +13,12 @@ import { startFakeGoogle, type FakeAccount, type FakeGoogle } from '@open-reques
 import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/googleClient'
 import { hashSecret } from '@open-requests/store/hashes'
 import { openInMemoryDatabase, type Database } from '@open-requests/store/openDatabase'
+import type { Jobs } from '@open-requests/store/jobs'
 import type { People } from '@open-requests/store/people'
+import { createJobs } from '@open-requests/store/postgresJobs'
 import { createPeople } from '@open-requests/store/postgresPeople'
+import { checkMailbox } from '@open-requests/sync/checkMailbox'
+import { startChecks, type Checks } from '@open-requests/sync/startChecks'
 import { createPageServerWithSignIn } from './pageServer.ts'
 import { createTestBrowser, PUBLIC_ADDRESS, type TestBrowser } from './testBrowser.ts'
 
@@ -23,6 +28,8 @@ export const STARTED_AT = '2026-11-20T09:00:00.000Z'
 export const PAGE = '<h1>Page</h1>'
 
 const MILLISECONDS_PER_MINUTE = 60_000
+const UNTIL_A_CLICK_IN_MILLISECONDS = 60 * MILLISECONDS_PER_MINUTE
+const WHOLE_INTERVAL = 1
 
 export const testSettings: ServerSettings = {
   client: { clientId: 'some-id', clientSecret: 'some-secret' },
@@ -49,9 +56,11 @@ export const eve = makeAccount('eve')
 
 export type TestWorld = {
   people: People
+  jobs: Jobs
   google: FakeGoogle
   reported: string[]
   server: FastifyInstance
+  readNow: () => string
   passMinutes: (minutes: number) => void
   createServer: (change?: Partial<ServerSettings>, people?: People) => FastifyInstance
   signInAs: (account: FakeAccount) => Promise<{ browser: TestBrowser; answer: LightMyRequestResponse }>
@@ -72,29 +81,61 @@ export const openTestWorld = async (): Promise<TestWorld> => {
   await writeFile(join(pageDirectory, 'index.html'), PAGE)
   const database = await openStartedDatabase()
   const people = createPeople(database)
+  const jobs = createJobs(database)
+  const startedChecks: Checks[] = []
   const google = await startFakeGoogle(testSettings.client, mia)
   const reported: string[] = []
   let now = new Date(STARTED_AT)
+  const readCurrentTime = () => now
+
+  const startChecksOf = (settings: ServerSettings, peopleOfServer: People): Checks => {
+    const started = startChecks({
+      jobs,
+      settings,
+      readCurrentTime,
+      longestPause: UNTIL_A_CLICK_IN_MILLISECONDS,
+      pause: (milliseconds, signal) => wait(milliseconds, undefined, { signal }),
+      chooseOffset: () => WHOLE_INTERVAL,
+      report: (line) => reported.push(line),
+      check: (job, signal) =>
+        checkMailbox(job, {
+          people: peopleOfServer,
+          jobs,
+          settings,
+          createReader: (refreshToken) => createGmailReader(settings.client, refreshToken, google.addresses),
+          pause: async () => {},
+          readCurrentTime,
+          signal,
+        }),
+    })
+    startedChecks.push(started)
+    return started
+  }
 
   const createServer: TestWorld['createServer'] = (change = {}, peopleOfServer = people) => {
     const settings = { ...testSettings, ...change }
-    return createPageServerWithSignIn({
+    const checks = startChecksOf(settings, peopleOfServer)
+    const server = createPageServerWithSignIn({
       pageDirectory,
-      readCurrentTime: () => now,
+      readCurrentTime,
       reportFailure: (description) => reported.push(description),
       settings,
       google: createGoogleSignIn(settings, google.addresses),
       people: peopleOfServer,
-      createReader: (refreshToken) => createGmailReader(settings.client, refreshToken, google.addresses),
-      pause: async () => {},
+      jobs,
+      checks,
     })
+    server.addHook('onClose', checks.stop)
+    return server
   }
 
   const world: TestWorld = {
     people,
+    jobs,
     google,
     reported,
     server: createServer(),
+    readNow: () => now.toISOString(),
     passMinutes: (minutes) => {
       now = new Date(now.getTime() + minutes * MILLISECONDS_PER_MINUTE)
     },
@@ -111,6 +152,7 @@ export const openTestWorld = async (): Promise<TestWorld> => {
     },
     close: async () => {
       await world.server.close()
+      await Promise.all(startedChecks.map((checks) => checks.stop()))
       await google.close()
       await database.close()
       await rm(pageDirectory, { recursive: true })

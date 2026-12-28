@@ -104,6 +104,11 @@ export const testPeople = (
       return signedIn.person.personId
     }
 
+    const noteFetch = (personId: string, noted: unknown) =>
+      askDatabase(async (queries) =>
+        queries.update(connectionTable).set({ lastFetch: noted }).where(eq(connectionTable.personId, personId)),
+      )
+
     const signInSomebody = () => {
       const subject = randomUUID()
       return signInAs(subject, `${subject}@firm.example`)
@@ -242,7 +247,7 @@ export const testPeople = (
     test('a new token replaces the refused one, and the last fetch stays', async () => {
       const identity = { subject: randomUUID(), address: 'mia@firm.example' }
       const personId = await signInAs(identity.subject, identity.address)
-      await people.saveLastFetch(personId, lastFetch)
+      await noteFetch(personId, lastFetch)
       await people.changeToken(personId, `token of ${personId}`, { needsSignIn: true })
       expect(await people.signIn(identity, sealFor('new token'), LATER)).toMatchObject({ outcome: 'signed-in' })
       expect(await people.readConnection(personId)).toEqual({
@@ -273,9 +278,9 @@ export const testPeople = (
       expect(rows).toEqual([])
     })
 
-    test('a changed token and a new fetch keep everything else', async () => {
+    test('a changed token keeps everything else', async () => {
       const personId = await signInSomebody()
-      expect(await people.saveLastFetch(personId, lastFetch)).toEqual({ outcome: 'saved' })
+      await noteFetch(personId, lastFetch)
       expect(await people.changeToken(personId, `token of ${personId}`, { sealedToken: 'sealed again' })).toEqual({
         outcome: 'saved',
       })
@@ -323,7 +328,7 @@ export const testPeople = (
     test('a mailbox is read with its connection and only its own emails, and is missing for somebody unknown', async () => {
       const [personId, otherId] = [await signInSomebody(), await signInSomebody()]
       await fillMailbox(personId)
-      await people.saveLastFetch(personId, lastFetch)
+      await noteFetch(personId, lastFetch)
       expect(await people.readMailbox(personId)).toMatchObject({
         outcome: 'read',
         connection: { sealedToken: `token of ${personId}`, lastFetch },
@@ -335,19 +340,13 @@ export const testPeople = (
 
     test('a last fetch that cannot be read counts as missing', async () => {
       const personId = await signInSomebody()
-      await askDatabase(async (queries) =>
-        queries
-          .update(connectionTable)
-          .set({ lastFetch: { threadIds: 7 } })
-          .where(eq(connectionTable.personId, personId)),
-      )
+      await noteFetch(personId, { threadIds: 7 })
       expect(await people.readConnection(personId)).toMatchObject({ outcome: 'read', connection: { lastFetch: null } })
     })
 
     test('the connection of a person who is gone cannot be saved', async () => {
       const personId = await signInSomebody()
       await people.deletePerson(personId)
-      expect(await people.saveLastFetch(personId, lastFetch)).toMatchObject({ outcome: 'failed' })
       expect(await people.changeToken(personId, `token of ${personId}`, { needsSignIn: true })).toEqual({
         outcome: 'other-token-is-there',
       })

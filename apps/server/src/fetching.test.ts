@@ -30,6 +30,9 @@ afterEach(() => world.close())
 const startFetch = async (browser: TestBrowser): Promise<unknown> =>
   JSON.parse((await browser.send(FETCH_PATH, { method: 'POST' })).body)
 
+const reportOfCheck = (problem: string) =>
+  expect.stringMatching(new RegExp(`^The check [0-9a-f-]+ failed \\(${problem}\\)$`))
+
 const notStarted = (words: string) => ({ outcome: 'not-started', reason: expect.stringContaining(words) })
 
 const signInAndFetch = async (): Promise<TestBrowser> => {
@@ -107,6 +110,7 @@ describe('the emails of a person', () => {
 
   test('stay as they were when every thread of a new fetch is gone before it could be read', async () => {
     const browser = await signInAndFetch()
+    world.google.openMailbox(mia).forgetHistory()
     world.google.behavior.answers[`${THREADS}/${mia.threads[0]?.id}`] = { status: 404, body: {} }
     world.passMinutes(5)
     await startFetch(browser)
@@ -151,18 +155,60 @@ describe('the emails of a person', () => {
     expect(await startFetch(browser)).toEqual(notStarted('5 minutes'))
     expect(world.google.requests.filter(({ path }) => path === THREADS)).toHaveLength(1)
     world.passMinutes(0.1)
-    const together = await Promise.all([startFetch(browser), startFetch(browser)])
-    expect(together).toEqual(expect.arrayContaining([{ outcome: 'started' }, notStarted('already')]))
+    await Promise.all([startFetch(browser), startFetch(browser)])
     await waitForFetch(browser)
+    expect(world.google.requests.filter(({ path }) => path === THREADS)).toHaveLength(2)
   })
 })
 
-test('a server that stops lets a running fetch finish first, so nothing opens the database afterwards', async () => {
+describe('a new sign-in', () => {
+  const FORBIDDEN = { status: 403, body: { error: { errors: [{ reason: 'domainPolicy' }] } } }
+
+  test('checks the emails again when the firm had forbidden it, and Google was not asked in between', async () => {
+    world.google.behavior.answers[PROFILE] = FORBIDDEN
+    const browser = await signInAndFetch()
+    const personId = await world.personIdOf(browser)
+    expect((await readAccount(browser)).mailbox.problem).toContain('administrator')
+    expect(await world.jobs.readJob(personId)).toMatchObject({ job: { dueAt: null } })
+    world.google.behavior.answers = {}
+    world.passMinutes(1)
+    await browser.signIn()
+    expect((await waitForFetch(browser)).mailbox).toMatchObject({ problem: null, fetchedAt: world.readNow() })
+  })
+
+  test('shortly after a check leaves the next check at its time', async () => {
+    const browser = await signInAndFetch()
+    const personId = await world.personIdOf(browser)
+    world.passMinutes(4)
+    await browser.signIn()
+    expect(await world.jobs.readJob(personId)).toMatchObject({
+      job: { dueAt: '2026-11-20T09:15:00.000Z', isAskedByPerson: false },
+    })
+    expect(world.google.requests.filter(({ path }) => path === THREADS)).toHaveLength(1)
+  })
+})
+
+test('a server that stops does not wait for a running check, and the next server does it again', async () => {
   world.google.behavior.delayInMilliseconds = 20
   const { browser } = await world.signInAs(mia)
   expect((await readAccount(browser)).mailbox.isFetching).toBe(true)
   await world.server.close()
-  expect((await readConnectionOf(browser)).lastFetch?.fetchedAt).toBe(STARTED_AT)
+  expect((await readConnectionOf(browser)).lastFetch).toBeNull()
+  expect(world.reported).toEqual([])
+  world.server = world.createServer()
+  await vi.waitFor(async () => expect((await readConnectionOf(browser)).lastFetch?.fetchedAt).toBe(STARTED_AT))
+})
+
+test('a click while the worker does not run says so after some time', async () => {
+  const browser = await signInAndFetch()
+  const personId = await world.personIdOf(browser)
+  world.passMinutes(6)
+  await world.jobs.planJob(personId, { dueAt: world.readNow(), isAskedByPerson: true })
+  expect((await readAccount(browser)).mailbox).toMatchObject({ isFetching: true, problem: null })
+  world.passMinutes(5)
+  const { mailbox } = await readAccount(browser)
+  expect(mailbox).toMatchObject({ isFetching: false, problem: expect.stringContaining('has not started yet') })
+  expect(await startFetch(browser)).toEqual(notStarted('has not started yet'))
 })
 
 describe('a fetch that fails', () => {
@@ -178,7 +224,7 @@ describe('a fetch that fails', () => {
       problem: expect.stringContaining('Sign in again'),
     })
     expect(await readList(browser)).toMatchObject({ threadCount: 1 })
-    expect(world.reported).toEqual(['A fetch failed (400 invalid_grant)'])
+    expect(world.reported).toEqual([reportOfCheck('sign-in')])
     expect(await startFetch(browser)).toEqual(notStarted('Sign in again'))
 
     world.google.behavior.answers = {}
@@ -188,10 +234,10 @@ describe('a fetch that fails', () => {
   })
 
   test.each([
-    ['Google has a problem', { status: 404, body: {} }, 'could not be reached', '404'],
-    ['Google asks for a pause again and again', TOO_FAST, 'limits', '403 rateLimitExceeded'],
-    ['Google sends something unknown', { status: 200, body: { threads: 'none' } }, 'does not know', null],
-  ])('because %s, keeps the sign-in and the earlier emails', async (_name, answer, words, cause) => {
+    ['Google has a problem', { status: 404, body: {} }, 'could not be reached', 'unreachable'],
+    ['Google asks for a pause again and again', TOO_FAST, 'limits', 'too-fast'],
+    ['Google sends something unknown', { status: 200, body: { threads: 'none' } }, 'does not know', 'unknown-answer'],
+  ])('because %s, keeps the sign-in and the earlier emails', async (_name, answer, words, problemInReport) => {
     const browser = await signInAndFetch()
     world.passMinutes(6)
     world.google.behavior.answers[THREADS] = answer
@@ -203,7 +249,7 @@ describe('a fetch that fails', () => {
       problem: expect.stringContaining(words),
     })
     expect(await readList(browser)).toMatchObject({ threadCount: 1 })
-    expect(world.reported).toEqual([cause === null ? expect.stringContaining(words) : `A fetch failed (${cause})`])
+    expect(world.reported).toEqual([reportOfCheck(problemInReport)])
     world.google.behavior.answers = {}
     world.passMinutes(1)
     expect(await startFetch(browser)).toEqual({ outcome: 'started' })
@@ -231,31 +277,21 @@ describe('a fetch that fails', () => {
     const { mailbox } = await waitForFetch(browser)
     storeOf.mockRestore()
     expect(mailbox.problem).toContain('Try again')
-    expect(world.reported).toEqual(['A fetch failed (EACCES)'])
+    expect(world.reported).toEqual([reportOfCheck('unexpected')])
     world.passMinutes(1)
     expect(await startFetch(browser)).toEqual({ outcome: 'started' })
     await waitForFetch(browser)
   })
 
-  test.each(['the emails', 'the time of the fetch'])(
-    'because the database did not save %s, does not count as fetched',
-    async (whatFails) => {
-      const failed = { outcome: 'failed' as const, reason: 'The disk is full' }
-      const { storeOf } = world.people
-      if (whatFails === 'the emails')
-        vi.spyOn(world.people, 'storeOf').mockImplementation((id) => ({
-          ...storeOf(id),
-          saveThreads: async () => failed,
-        }))
-      else vi.spyOn(world.people, 'saveLastFetch').mockResolvedValue(failed)
-      const { browser } = await world.signInAs(mia)
-      expect((await waitForFetch(browser)).mailbox).toMatchObject({
-        fetchedAt: null,
-        problem: expect.stringContaining('could not be fetched and saved'),
-      })
-      expect(world.reported).toEqual(['A fetch failed (The disk is full)'])
-    },
-  )
+  test('because the database did not save the emails, does not count as fetched', async () => {
+    vi.spyOn(world.jobs, 'finishJob').mockResolvedValueOnce({ outcome: 'failed', reason: 'The disk is full' })
+    const { browser } = await world.signInAs(mia)
+    expect((await waitForFetch(browser)).mailbox).toMatchObject({
+      fetchedAt: null,
+      problem: expect.stringContaining('could not be fetched and saved'),
+    })
+    expect(world.reported).toEqual([reportOfCheck('database')])
+  })
 
   test('to start, or whose state is not known, is a failure of the server and never a sign-out', async () => {
     const browser = await signInAndFetch()
@@ -273,7 +309,7 @@ describe('a fetch that fails', () => {
     vi.spyOn(world.people, 'readConnection').mockResolvedValueOnce({ outcome: 'failed', reason: 'The disk is full' })
     const { browser, answer } = await world.signInAs(mia)
     expect(answer.headers.location).toBe('/')
-    expect(world.reported).toEqual(['A fetch failed (The disk is full)'])
+    expect(world.reported).toEqual(['The checks could not be planned (The disk is full)'])
     expect((await readAccount(browser)).mailbox).toMatchObject({ isFetching: false, fetchedAt: null })
   })
 

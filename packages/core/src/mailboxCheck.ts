@@ -197,3 +197,11 @@ export const PAUSE_AFTER_BREAK_IN_MILLISECONDS = MINUTES_AFTER_BREAK * MILLISECO
 
 export const reportBrokenChecks = (cause: string): string =>
   `The checks of the mailboxes broke and start again in ${countOf(MINUTES_AFTER_BREAK, 'minute')} (${cause})`
+
+export const CHECKS_NEED_WORKER =
+  'The emails are only checked while the worker runs. Start it in a second terminal with vp run worker'
+
+export const WORKER_NEEDS_SERVER =
+  'The worker needs a Postgres server in DATABASE_URL. With a database in a folder, vp run start --mailbox gmail checks the emails itself'
+
+export const WORKER_RUNS = 'The worker checks the emails of everybody who is signed in. Press Control and C to stop'

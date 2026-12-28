@@ -1,14 +1,16 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { readAccountAnswer } from './accountMessages.ts'
+import type { JobState } from './mailboxCheck.ts'
 import {
   buildFetchWish,
+  describeCheck,
   describeFetch,
   describeMailbox,
-  describeProblemOfFetch,
   forgetOtherLabel,
   mayFetchNow,
   mustFetchOtherLabel,
   NOT_FETCHING,
+  planAfterSignIn,
 } from './personFetch.ts'
 
 const lastFetch = {
@@ -26,7 +28,7 @@ const connection = { needsSignIn: false, grantedAt: '2026-11-12T08:00:00.000Z', 
 const failedAt = (time: string) => ({
   isFetching: false,
   problem: 'Try again later',
-  startedAt: at(time).toISOString(),
+  lastFailedTryAt: at(time).toISOString(),
 })
 const at = (time: string) => new Date(`2026-11-12T${time}.000Z`)
 
@@ -140,15 +142,91 @@ describe('what the page learns about the mailbox', () => {
   })
 })
 
-test.each([
-  [{ status: 429 }, 'limits'],
-  [{ status: 401, answer: { error: 'invalid_client' } }, 'person who runs this tool'],
-  [{ status: 403, answer: { error: { errors: [{ reason: 'accessNotConfigured' }] } } }, 'person who runs this tool'],
-  [{ status: 403, answer: { error: { errors: [{ reason: 'domainPolicy' }] } } }, 'administrator'],
-  [{ status: 400, answer: { error: 'invalid_grant' } }, 'Sign in again'],
-  [{ code: 'TimeoutError' }, 'could not be reached'],
-])('a problem of Google is told in words for the page: %o', (problem, words) => {
-  const text = describeProblemOfFetch(problem)
-  expect(text).toContain(words)
-  expect(text).not.toMatch(/vp run|--|\.env/)
+const checkedJob: JobState = {
+  dueAt: at('10:15:00').toISOString(),
+  lockedUntil: null,
+  isAskedByPerson: false,
+  lastProblem: null,
+  lastTriedAt: at('10:00:00').toISOString(),
+}
+
+describe('a check in the background', () => {
+  test('that ended well does not hold back the next one, for example for another label', () => {
+    expect(describeCheck(checkedJob, at('10:00:10'))).toEqual(NOT_FETCHING)
+  })
+
+  const running = { ...checkedJob, dueAt: null, lockedUntil: at('10:10:00').toISOString() }
+  const wanted = { ...checkedJob, dueAt: at('10:06:00').toISOString(), isAskedByPerson: true }
+  const NOT_STARTED = expect.stringContaining('has not started yet')
+
+  test('runs as long as a worker has it, and shows no problem from before', () => {
+    const failedBefore: JobState = { ...running, lastProblem: 'unreachable' }
+    expect(describeCheck(failedBefore, at('10:09:59'))).toEqual({
+      isFetching: true,
+      problem: null,
+      lastFailedTryAt: at('10:00:00').toISOString(),
+    })
+    expect(describeCheck(failedBefore, at('10:10:00'))).toMatchObject({ isFetching: false })
+  })
+
+  test('counts as running from the click on, before a worker takes it', () => {
+    expect(describeCheck(wanted, at('10:06:00'))).toMatchObject({ isFetching: true, problem: null })
+    expect(describeCheck(wanted, at('10:05:59'))).toMatchObject({ isFetching: false })
+    expect(describeCheck({ ...wanted, isAskedByPerson: false }, at('10:06:00'))).toMatchObject({ isFetching: false })
+  })
+
+  test('that nobody starts for 5 minutes is told, because the worker does not run', () => {
+    expect(describeCheck(wanted, at('10:10:59'))).toMatchObject({ isFetching: true })
+    const forgotten = describeCheck(wanted, at('10:11:00'))
+    expect(forgotten).toMatchObject({ isFetching: false, problem: NOT_STARTED })
+    expect(mayFetchNow(connection, forgotten, at('10:11:00'))).toEqual({ outcome: 'not-started', reason: NOT_STARTED })
+  })
+
+  test('that nobody planned yet is quiet', () => {
+    expect(describeCheck(null, at('10:00:00'))).toEqual(NOT_FETCHING)
+  })
+
+  test.each<[JobState['lastProblem'], string]>([
+    ['too-fast', 'limits'],
+    ['client', 'person who runs this tool'],
+    ['disabled', 'person who runs this tool'],
+    ['firm', 'administrator'],
+    ['sign-in', 'Sign in again'],
+    ['unreachable', 'could not be reached'],
+    ['unknown-answer', 'does not know'],
+    ['emails-gone', 'gone before'],
+    ['too-slow', 'took too long'],
+    ['database', 'could not be fetched and saved'],
+    ['unexpected', 'could not be fetched and saved'],
+  ])('that failed is told in words for the page: %s', (lastProblem, words) => {
+    const { problem } = describeCheck({ ...checkedJob, lastProblem }, at('10:01:00'))
+    expect(problem).toContain(words)
+    expect(problem).not.toMatch(/vp run|--|\.env/)
+  })
+})
+
+describe('after a sign-in', () => {
+  const settings = { checkEveryMinutes: 15, label: 'Clients' }
+  const planAt = (
+    time: string,
+    known: Parameters<typeof planAfterSignIn>[0] = connection,
+    job: JobState | null = null,
+    label = 'Clients',
+  ) => planAfterSignIn(known, describeCheck(job, at(time)), { ...settings, label }, at(time))
+
+  test('the emails are checked at once', () => {
+    const now = { dueAt: at('10:00:00').toISOString(), isAskedByPerson: true }
+    expect(planAt('10:00:00', { ...connection, lastFetch: null })).toEqual(now)
+    expect(planAt('10:00:00')).toEqual(now)
+  })
+
+  test('they are checked at once also when the last check failed for a reason that only a person can solve', () => {
+    const forbidden: JobState = { ...checkedJob, dueAt: null, lastProblem: 'firm' }
+    expect(planAt('10:01:00', connection, forbidden)).toMatchObject({ isAskedByPerson: true })
+  })
+
+  test('they are checked at the usual time when they are fresh, so many sign-ins do not flood Google', () => {
+    expect(planAt('09:04:00')).toEqual({ dueAt: at('09:19:00').toISOString(), isAskedByPerson: false })
+    expect(planAt('09:04:00', connection, null, 'Projects')).toMatchObject({ isAskedByPerson: true })
+  })
 })

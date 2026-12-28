@@ -2,6 +2,7 @@ import { describeStartFailure, PAGE_NOT_BUILT } from '@open-requests/core/localS
 import { PAGE_DIRECTORY } from './pageFolder.ts'
 import { isPageBuilt, startServer } from './pageServer.ts'
 import { openTrial, TRIAL_PORT } from './signInTrial.ts'
+import { stopOnSignal } from './stopOnSignal.ts'
 
 const stop = async (message: string, close = async () => {}): Promise<never> => {
   console.error(message)
@@ -14,11 +15,6 @@ const { server, address, close } = await openTrial(PAGE_DIRECTORY, console.error
 const start = await startServer(server, TRIAL_PORT)
 if (start.outcome === 'failed') await stop(describeStartFailure(start.reason, TRIAL_PORT, false), close)
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, async () => {
-    await close()
-    process.exit(0)
-  })
-}
+stopOnSignal(close)
 console.log('Nothing in this trial is real: the emails, the people and the Google are invented')
 console.log(`Open ${address}\nPress Control and C to stop`)

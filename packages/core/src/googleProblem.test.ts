@@ -1,11 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
-import {
-  findKindOfProblem,
-  isAlreadyWithdrawn,
-  mustWaitForGoogle,
-  nameCauseAtGoogle,
-  needsNewSignIn,
-} from './googleProblem.ts'
+import { findKindOfProblem, isAlreadyWithdrawn, mustWaitForGoogle, nameCauseAtGoogle } from './googleProblem.ts'
 
 describe('a problem with Google', () => {
   const legacy = (reason: string) => ({ error: { code: 403, message: 'No', errors: [{ reason }] } })
@@ -47,7 +41,7 @@ describe('what a problem means for the sign-in of a person', () => {
       { status: 403, answer: { error: { errors: [{ reason: 'insufficientPermissions' }] } } },
     ],
   ])('%s needs a new sign-in, and no pause', (_name, problem) => {
-    expect(needsNewSignIn(problem)).toBe(true)
+    expect(findKindOfProblem(problem)).toBe('sign-in')
     expect(mustWaitForGoogle(problem)).toBe(false)
   })
 
@@ -59,7 +53,7 @@ describe('what a problem means for the sign-in of a person', () => {
     ['a problem at Google', { status: 503 }],
     ['no connection', { code: 'ECONNREFUSED' }],
   ])('%s does not need a new sign-in', (_name, problem) => {
-    expect(needsNewSignIn(problem)).toBe(false)
+    expect(findKindOfProblem(problem)).not.toBe('sign-in')
   })
 
   test('a permission that Google no longer knows is already withdrawn', () => {
