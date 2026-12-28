@@ -20,7 +20,7 @@ const BUTTON_LOOK = 'min-h-11 rounded-lg border border-pine-ink px-3 font-semibo
       <div class="min-w-0">
         <ToastTitle class="font-semibold wrap-anywhere">{{ conflict.title }}</ToastTitle>
         <ToastDescription class="text-caption text-pine-ink">
-          <span class="block truncate first-letter:uppercase">{{ conflict.question }}</span>
+          <span class="block truncate">{{ conflict.question }}</span>
           <span class="block wrap-anywhere">{{ conflict.mine }}</span>
         </ToastDescription>
       </div>

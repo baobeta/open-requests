@@ -327,6 +327,16 @@ describe('the rows', () => {
     ])
   })
 
+  test('start with a capital letter, also when the email does not, so the spoken and the shown words are the same', () => {
+    const quote = 'when is the visit?'
+    const small = materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-02'), { quote })]))
+    const view = viewPage(small, open(small))
+    expect(view.rows).toMatchObject([{ text: VISIT, label: `Anna Roth, Solar A, 18 days. ${VISIT}` }])
+    expect(view.question?.title).toBe(VISIT)
+    const [id = ''] = view.rows.map((row) => row.id)
+    expect(viewPage(small, changeQuestion(small, open(small), id, { kind: 'answered' })).notice?.question).toBe(VISIT)
+  })
+
   test('leave the list when the question is cleared', () => {
     expect(rowIds(answer(fresh, a))).toEqual([b, c])
   })
@@ -645,9 +655,10 @@ describe('an empty view says what it means and what to do next', () => {
     const material = materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-02'))]))
     const [id = ''] = material.list.items.map((item) => item.id)
     const state = changeQuestion(material, open(material), id, { kind: 'answered' })
-    expect(viewPage(material, state).empty?.text).toBe(
-      'You cleared 1 question. If that was a mistake, you can put it back.',
-    )
+    expect(viewPage(material, state).empty).toMatchObject({
+      text: 'Everything is answered. Nobody is waiting for you.',
+      action: { label: 'Show cleared questions', isQuiet: true },
+    })
     expect(follow(material, state)).toMatchObject({ view: 'cleared', selectedId: id })
   })
 

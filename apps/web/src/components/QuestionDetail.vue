@@ -32,7 +32,7 @@ const emit = defineEmits<{
             :is="titleTag"
             :id="QUESTION_TITLE_ID"
             tabindex="-1"
-            class="mt-1 w-fit rounded-xs text-heading font-bold tracking-tight text-balance first-letter:uppercase md:text-question"
+            class="mt-1 w-fit rounded-xs text-heading font-bold tracking-tight text-balance md:text-question"
           >
             {{ question.title }}
           </component>

@@ -20,9 +20,7 @@ const NO_TIME_LIMIT = Number.POSITIVE_INFINITY
     >
       <div class="min-w-0 flex-1 py-1">
         <ToastTitle class="font-semibold wrap-anywhere">{{ notice.change }}</ToastTitle>
-        <ToastDescription class="truncate text-caption text-pine-ink first-letter:uppercase">{{
-          notice.question
-        }}</ToastDescription>
+        <ToastDescription class="truncate text-caption text-pine-ink">{{ notice.question }}</ToastDescription>
         <p v-if="notice.changesToUndo" class="text-caption text-pine-ink">{{ notice.changesToUndo }}</p>
       </div>
       <button

@@ -15,7 +15,7 @@ defineProps<{ row: RowView }>()
       {{ row.wait }}
     </span>
   </p>
-  <p class="mt-0.5 line-clamp-3 font-medium text-pretty wrap-anywhere first-letter:uppercase">{{ row.text }}</p>
+  <p class="mt-0.5 line-clamp-3 font-medium text-pretty wrap-anywhere">{{ row.text }}</p>
   <p v-if="row.signs.length > 0" class="mt-1.5 flex flex-wrap gap-1.5">
     <SignBadge v-for="sign in row.signs" :key="sign.text" :sign="sign" />
   </p>

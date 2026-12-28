@@ -92,7 +92,7 @@ export type QuestionView = {
   naming: { label: string; name: string; problem: string | null } | null
 }
 
-export type EmptyAction = { label: string; place: Partial<Place> } | { label: string; fetches: true }
+export type EmptyAction = { label: string; place: Partial<Place>; isQuiet?: true } | { label: string; fetches: true }
 
 export type EmptyView = { text: string; action: EmptyAction | null }
 
@@ -197,6 +197,8 @@ const NOTHING_FOR_STEP: Record<NextStep, string> = {
   person: 'There is no question here that you must decide.',
 }
 
+const writeTitle = (quote: string): string => startWithCapital(onOneLine(quote))
+
 const hasAnyDraft = (drafts: PageDrafts): boolean => drafts.outcome === 'read' && drafts.drafts.length > 0
 
 const longestWait = (items: ListItem[]): number =>
@@ -280,7 +282,7 @@ const viewQuestionRow = (
   project: hasKnownProject(list) ? item.project : subjectOf(list.threads, item.threadId),
   wait: item.daysWaiting < 1 ? 'Today' : countOf(item.daysWaiting, 'day'),
   isLongWait: view !== 'cleared' && item.daysWaiting >= LONG_WAIT_DAYS,
-  text: onOneLine(item.quote),
+  text: writeTitle(item.quote),
   signs: signsOf(item, marks[item.id], findDraft(drafts, item.id)),
   isSelected: item.id === selectedId,
 })
@@ -402,8 +404,8 @@ const describeNothingLeft = (list: PageList, countEverywhere: CountEverywhere): 
     }
   if (cleared > 0)
     return {
-      text: `You cleared ${countOf(cleared, 'question')}. If that was a mistake, you can put ${cleared === 1 ? 'it' : 'them'} back.`,
-      action: { label: 'Show cleared questions', place: { view: 'cleared', project: null } },
+      text: 'Everything is answered. Nobody is waiting for you.',
+      action: { label: 'Show cleared questions', place: { view: 'cleared', project: null }, isQuiet: true },
     }
   return {
     text: `${countOf(threadCount, 'thread was', 'threads were')} checked. You have nothing to do here.`,
@@ -542,7 +544,7 @@ const viewQuestion = (
   return {
     id: item.id,
     asker: describeAsker(item, thread, material),
-    title: onOneLine(item.quote),
+    title: writeTitle(item.quote),
     status: mark ? describeMark(mark) : null,
     changeOfOthers: isChangedByOthers ? describeChangeOfOthers(mark ?? null) : null,
     warning: describeWarning(item),
@@ -609,7 +611,7 @@ const viewNotice = ({ items }: PageList, state: PageState): PageView['notice'] =
   const change = describeChange(marks[item.id])
   return {
     change: failedSave && hasUnsavedChange(state, [item.id]) ? `${quoted(change)} is not saved yet` : change,
-    question: onOneLine(item.quote),
+    question: writeTitle(item.quote),
     changesToUndo: changes.length > 1 ? `${changes.length} changes can be undone` : null,
   }
 }
@@ -636,7 +638,7 @@ const viewConflict = ({ items }: PageList, { conflicts: [conflict], savedMarks }
   return {
     title: describeMarkConflict(savedMarks[item.id] ?? NEVER_MARKED),
     mine: `Your choice: ${conflict.mine ? describeMark(conflict.mine) : VIEW_LABELS.open}`,
-    question: onOneLine(item.quote),
+    question: writeTitle(item.quote),
   }
 }
 
