@@ -20,6 +20,9 @@ const CHECKED_FILE = /\.(?:tsx?|css|vue|html)$/
 const FOLDER_NOT_WRITTEN_BY_US = /(?:^|\/)(?:node_modules|dist)\//
 const PURE_FOLDER = /^packages\/(?:core|cases)\/src\//
 const PAGE_FOLDER = /^apps\/web\/src\//
+const CHECK_SWITCHED_OFF = /\b(?:fmt|lint|typeAware)\s*:\s*false\b/g
+const QUALITY_BLOCKS = ['fmt', 'lint', 'staged']
+const CHECK_IN_VERIFY = 'vp check --deny-warnings'
 
 const findComments = (source: string): string[] => source.match(COMMENT_START) ?? []
 const findCommentsInMarkup = (source: string): string[] => [
@@ -28,6 +31,10 @@ const findCommentsInMarkup = (source: string): string[] => [
 ]
 const findHtmlFromText = (source: string): string[] => source.match(HTML_FROM_TEXT) ?? []
 const findImpureCode = (source: string): string[] => source.match(IMPURE_CODE) ?? []
+const findSwitchedOffChecks = (source: string): string[] => source.match(CHECK_SWITCHED_OFF) ?? []
+const findMissingQualityBlocks = (source: string): string[] =>
+  QUALITY_BLOCKS.filter((block) => !new RegExp(`^  ${block}: \\{`, 'm').test(source))
+const readRootFile = (path: string): string => readFileSync(join(WORKSPACE_ROOT, path), 'utf8')
 const findForbiddenImports = (source: string): string[] =>
   [...source.matchAll(IMPORT_PATH)].map(([, path = '']) => path).filter((path) => !PURE_IMPORT.test(path))
 
@@ -126,6 +133,27 @@ test.each(sourceFiles)('$path has no comments', ({ path, source }) => {
 
 test.each(pageFiles)('$path shows emails and drafts only as text', ({ source }) => {
   expect(findHtmlFromText(source)).toEqual([])
+})
+
+test.each(['check: { lint: false }', 'check: { fmt: false }', 'options: { typeAware: false }'])(
+  'a switched off check is noticed: %s',
+  (source) => {
+    expect(findSwitchedOffChecks(source)).not.toEqual([])
+  },
+)
+
+test('a missing quality block is noticed', () => {
+  expect(findMissingQualityBlocks('export default defineConfig({\n  fmt: {\n  },\n})')).toEqual(['lint', 'staged'])
+})
+
+test('format, lint and the check of staged files are switched on', () => {
+  const settings = readRootFile('vite.config.ts')
+  expect(findSwitchedOffChecks(settings)).toEqual([])
+  expect(findMissingQualityBlocks(settings)).toEqual([])
+})
+
+test('the verify command checks format and lint', () => {
+  expect(JSON.parse(readRootFile('package.json')).scripts.verify).toContain(CHECK_IN_VERIFY)
 })
 
 test('the checks read the files of every package', () => {
