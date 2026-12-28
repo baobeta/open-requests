@@ -33,7 +33,7 @@ const { isWide, hasRail } = useScreenSize()
     </PageBar>
     <slot />
     <footer v-if="!hasRail && view" class="on-pine bg-pine px-4 py-2.5 md:px-5 md:py-1.5">
-      <OriginNotes :notes="view.origin" :look="isWide ? 'one-line' : 'full'" />
+      <OriginNotes :notes="view.origin" :look="isWide ? 'in-a-row' : 'full'" />
     </footer>
   </div>
 </template>

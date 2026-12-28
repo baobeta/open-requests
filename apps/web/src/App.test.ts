@@ -237,6 +237,13 @@ describe('opening the page', () => {
     expect(document.body.textContent).toContain(`3 conversations, as of ${day}`)
   })
 
+  test.each(['tablet', 'phone'] as const)('on a %s the notes at the bottom are never cut off', async (screen) => {
+    await openPage(screen)
+    const notes = [...document.querySelectorAll('footer p')]
+    expect(notes.map(({ textContent }) => textContent).join(' ')).toContain('Questions found by')
+    expect(notes.filter(({ classList }) => classList.contains('truncate'))).toEqual([])
+  })
+
   test('on a phone it shows the list, and a question covers it until the person goes back', async () => {
     await openPage('phone')
     expect(openQuestion()).toBe('')
