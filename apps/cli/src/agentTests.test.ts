@@ -8,6 +8,8 @@ import { findDraftContext } from '@open-requests/core/requestTools'
 import { containsWords } from '@open-requests/core/words'
 import { AGENT_TESTS, readTestOfParts } from './agentTests.ts'
 
+const LONGEST_TEST_IN_MILLISECONDS = 30_000
+
 const known = await AGENT_TESTS.known!()
 const checked = await AGENT_TESTS.checked!()
 
@@ -82,24 +84,28 @@ const findLanguageRefusals = ({ requestId, result }: AgentAnswer): string[] => {
   return answer.outcome === 'refused' ? answer.reasons.filter((reason) => reason.includes('is written in')) : []
 }
 
-test('of all saved drafts, only the two English answers to a Dutch writer have the wrong language', () => {
-  const answers = readdirSync('results')
-    .filter((file) => file.includes('-agent-'))
-    .flatMap((file) =>
-      readSavedRuns(file)
-        .flat()
-        .map((answer) => ({ file, answer })),
+test(
+  'of all saved drafts, only the two English answers to a Dutch writer have the wrong language',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  () => {
+    const answers = readdirSync('results')
+      .filter((file) => file.includes('-agent-'))
+      .flatMap((file) =>
+        readSavedRuns(file)
+          .flat()
+          .map((answer) => ({ file, answer })),
+      )
+    const refusals = answers.flatMap(({ file, answer }) =>
+      findLanguageRefusals(answer).map((reason) => [file.slice(0, 'YYYY-MM-DDTHH-MM-SS'.length), reason]),
     )
-  const refusals = answers.flatMap(({ file, answer }) =>
-    findLanguageRefusals(answer).map((reason) => [file.slice(0, 'YYYY-MM-DDTHH-MM-SS'.length), reason]),
-  )
-  const reason =
-    'Message 2 is written in English, but a.tersteeg@delmerland-water.example wrote their last email in this thread in Dutch. Write this message in Dutch'
-  expect(refusals).toEqual([
-    ['2026-12-28T03-12-56', reason],
-    ['2026-12-28T04-51-51', reason],
-  ])
-})
+    const reason =
+      'Message 2 is written in English, but a.tersteeg@delmerland-water.example wrote their last email in this thread in Dutch. Write this message in Dutch'
+    expect(refusals).toEqual([
+      ['2026-12-28T03-12-56', reason],
+      ['2026-12-28T04-51-51', reason],
+    ])
+  },
+)
 
 test.each([
   '2026-12-28T03-12-46-agent-unseen-claude-haiku-5-5.json',

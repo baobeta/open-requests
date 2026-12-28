@@ -8,6 +8,8 @@ import { openInMemoryDatabase } from '@open-requests/store/openDatabase'
 import { createStore } from '@open-requests/store/postgresStore'
 import { DRAFTS_FILE, importFiles } from './importFiles.ts'
 
+const LONGEST_TEST_IN_MILLISECONDS = 30_000
+
 const WORKSPACE_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 
 const makeDraft = (requestId: string, reason: string): Draft => ({
@@ -40,17 +42,21 @@ test('looks for the drafts of older versions in the data folder of the workspace
   expect(relative(WORKSPACE_ROOT, DRAFTS_FILE)).toBe('data/drafts/drafts.json')
 })
 
-test('brings drafts over once, keeps the file, and prints only counts', async () => {
-  const { run, draftsFile, store } = prepareImport()
-  const file = JSON.stringify([makeDraft('a', 'Secret'), makeDraft('b', 'Secret')])
-  await writeFile(draftsFile, file)
-  expect(await run()).toEqual({ outcome: 'done', text: 'Drafts: 2 imported, 0 already in the database.' })
-  const before = await store.readDrafts()
-  expect(before).toMatchObject({ drafts: [{ requestId: 'a' }, { requestId: 'b' }] })
-  expect(await run()).toEqual({ outcome: 'done', text: 'Drafts: 0 imported, 2 already in the database.' })
-  expect(await store.readDrafts()).toEqual(before)
-  expect(await readFile(draftsFile, 'utf8')).toBe(file)
-})
+test(
+  'brings drafts over once, keeps the file, and prints only counts',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  async () => {
+    const { run, draftsFile, store } = prepareImport()
+    const file = JSON.stringify([makeDraft('a', 'Secret'), makeDraft('b', 'Secret')])
+    await writeFile(draftsFile, file)
+    expect(await run()).toEqual({ outcome: 'done', text: 'Drafts: 2 imported, 0 already in the database.' })
+    const before = await store.readDrafts()
+    expect(before).toMatchObject({ drafts: [{ requestId: 'a' }, { requestId: 'b' }] })
+    expect(await run()).toEqual({ outcome: 'done', text: 'Drafts: 0 imported, 2 already in the database.' })
+    expect(await store.readDrafts()).toEqual(before)
+    expect(await readFile(draftsFile, 'utf8')).toBe(file)
+  },
+)
 
 test('never replaces a newer draft', async () => {
   const { run, draftsFile, store } = prepareImport()

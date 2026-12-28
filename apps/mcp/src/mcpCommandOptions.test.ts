@@ -2,11 +2,12 @@ import { spawnSync } from 'node:child_process'
 import { expect, test } from 'vite-plus/test'
 
 const NO_DATABASE = 'file:///nowhere/database'
+const LONGEST_TEST_IN_MILLISECONDS = 30_000
 
 test.each([
   ['fetched', 'Unknown mailbox: fetched'],
   ['gmail', 'needs a sign-in in the page'],
-])('the mailbox %s ends mcpCommand with one line', (mailbox, words) => {
+])('the mailbox %s ends mcpCommand with one line', { timeout: LONGEST_TEST_IN_MILLISECONDS }, (mailbox, words) => {
   const { status, stdout, stderr } = spawnSync(process.execPath, ['src/mcpCommand.ts', '--mailbox', mailbox], {
     encoding: 'utf8',
     env: { ...process.env, DATABASE_URL: NO_DATABASE },

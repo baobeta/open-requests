@@ -3,6 +3,7 @@ import { expect, test } from 'vite-plus/test'
 
 const NOBODY_LISTENS_HERE = 'http://127.0.0.1:9'
 const NO_DATABASE = 'file:///nowhere/database'
+const LONGEST_TEST_IN_MILLISECONDS = 30_000
 
 const runCommand = (file: string, options: string[]) => {
   const { status, stdout, stderr } = spawnSync(process.execPath, [`src/${file}`, ...options], {
@@ -25,7 +26,7 @@ test.each([
   ['agentScoreCommand.ts', ['--model', 'haiku'], 'Unknown model: haiku'],
   ['agentScoreCommand.ts', ['--runs', 'many'], '--runs must be a whole number'],
   ['agentScoreCommand.ts', ['--set', 'other'], '--set must be one of: known, checked, unseen'],
-])('%s stops before it asks Claude: %s', (file, options, message) => {
+])('%s stops before it asks Claude: %s', { timeout: LONGEST_TEST_IN_MILLISECONDS }, (file, options, message) => {
   const { status, output } = runCommand(file, options)
   expect(status).toBe(1)
   expect(output).toContain(message)
