@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, gte, sql } from 'drizzle-orm'
-import { lockJob } from '@open-requests/core/mailboxCheck'
+import { lockJob, readStoredProblem } from '@open-requests/core/mailboxCheck'
 import { nameMailboxOf, NO_CONNECTION } from '@open-requests/core/people'
 import { createTableQueries } from './askTable.ts'
 import type { CheckedMail, Jobs, NothingDue, TakenJob } from './jobs.ts'
@@ -11,26 +11,56 @@ import { gmailConnection, job, person } from './tables.ts'
 const SAVED = { outcome: 'saved' } as const
 const JOB_LOST = { outcome: 'job-lost' } as const
 const KIND = 'check-mailbox'
+const MISSING = { outcome: 'missing' } as const
 const NOTHING_PLANNED: NothingDue = { outcome: 'nothing-due', nextDueAt: null }
 
 const readyAt = sql<Date | null>`coalesce(${job.lockedUntil}, ${job.dueAt})`.mapWith(job.dueAt)
 
+const readTime = (time: Date | null): string | null => time?.toISOString() ?? null
+
 const writeTime = (time: string | null): Date | null => (time === null ? null : new Date(time))
 
-const earlierOf = (time: string | null) => sql`least(${job.dueAt}, ${sql.param(writeTime(time), job.dueAt)})`
+const timeOf = (time: string | null) => sql.param(writeTime(time), job.dueAt)
+
+const earlierOf = (time: string | null) => sql`least(${job.dueAt}, ${timeOf(time)})`
+
+const wasPlannedBefore = (time: string) => sql`coalesce(${job.dueAt} <= ${timeOf(time)}, false)`
+
+const planNext = (nextDueAt: string | null, mail: CheckedMail | null) => {
+  if (mail === null) return { dueAt: earlierOf(nextDueAt) }
+  const isAnswered = wasPlannedBefore(mail.lastFetch.fetchedAt)
+  return {
+    dueAt: sql`case when ${isAnswered} then ${timeOf(nextDueAt)} else ${earlierOf(nextDueAt)} end`,
+    isAskedByPerson: sql`${job.isAskedByPerson} and not ${isAnswered}`,
+  }
+}
+
+const readJobRow = ([found]: (typeof job.$inferSelect)[]) =>
+  found
+    ? {
+        outcome: 'read' as const,
+        job: {
+          dueAt: readTime(found.dueAt),
+          lockedUntil: readTime(found.lockedUntil),
+          isAskedByPerson: found.isAskedByPerson,
+          lastProblem: readStoredProblem(found.lastProblem),
+          lastTriedAt: readTime(found.lastTriedAt),
+        },
+      }
+    : MISSING
 
 const takeFirstDue = async (queries: Queries, now: string): Promise<TakenJob | null> => {
   const lockedUntil = lockJob(new Date(now))
   const firstDue = queries
     .select({ jobId: job.jobId })
     .from(job)
-    .where(sql`${readyAt} <= ${sql.param(new Date(now), job.dueAt)}`)
+    .where(sql`${readyAt} <= ${timeOf(now)}`)
     .orderBy(sql`${job.isAskedByPerson} desc`, readyAt)
     .limit(1)
     .for('update', { skipLocked: true })
   const [taken] = await queries
     .update(job)
-    .set({ lockedUntil: new Date(lockedUntil), dueAt: null, isAskedByPerson: false })
+    .set({ lockedUntil: new Date(lockedUntil), dueAt: null, isAskedByPerson: false, lastTriedAt: new Date(now) })
     .where(eq(job.jobId, sql`(${firstDue})`))
     .returning({ jobId: job.jobId, personId: job.personId, tries: job.tries })
   return taken ? { ...taken, lockedUntil } : null
@@ -43,7 +73,7 @@ const findNextDue = async (queries: Queries): Promise<NothingDue> => {
     .where(sql`${readyAt} is not null`)
     .orderBy(readyAt)
     .limit(1)
-  return { outcome: 'nothing-due', nextDueAt: next?.readyAt?.toISOString() ?? null }
+  return { outcome: 'nothing-due', nextDueAt: readTime(next?.readyAt ?? null) }
 }
 
 const writeMail = async (
@@ -67,16 +97,16 @@ export const createJobs = (database: Database): Jobs => {
 
   const endJob = (
     { jobId, personId, lockedUntil }: TakenJob,
-    end: { nextDueAt: string | null; tries: number; lastProblem: string | null },
-    mail: CheckedMail | null,
+    nextDueAt: string | null,
+    result: { tries?: number; lastProblem?: string | null },
+    mail: CheckedMail | null = null,
   ) =>
     ask('job', (queries) =>
       queries.transaction(async (transaction) => {
         if (!(await keepOwner(transaction, personId))) return JOB_LOST
-        const { nextDueAt, tries, lastProblem } = end
         const ended = await transaction
           .update(job)
-          .set({ dueAt: earlierOf(nextDueAt), lockedUntil: null, tries, lastProblem })
+          .set({ ...planNext(nextDueAt, mail), lockedUntil: null, ...result })
           .where(and(eq(job.jobId, jobId), eq(job.lockedUntil, new Date(lockedUntil))))
           .returning({ jobId: job.jobId })
         if (ended.length === 0) return JOB_LOST
@@ -104,6 +134,8 @@ export const createJobs = (database: Database): Jobs => {
           return SAVED
         }),
       ),
+    readJob: (personId) =>
+      readTable('job', readJobRow, async (queries) => queries.select().from(job).where(eq(job.personId, personId))),
     readPeopleWithoutJob: (visitedSince) =>
       readTable(
         'job',
@@ -131,7 +163,8 @@ export const createJobs = (database: Database): Jobs => {
         return taken === null ? findNextDue(queries) : { outcome: 'taken', job: taken }
       })
     },
-    finishJob: (taken, { nextDueAt, mail }) => endJob(taken, { nextDueAt, tries: 0, lastProblem: null }, mail),
-    failJob: (taken, { problem, tries, nextDueAt }) => endJob(taken, { nextDueAt, tries, lastProblem: problem }, null),
+    finishJob: (taken, { nextDueAt, mail }) => endJob(taken, nextDueAt, { tries: 0, lastProblem: null }, mail),
+    releaseJob: (taken, { nextDueAt }) => endJob(taken, nextDueAt, {}),
+    failJob: (taken, { problem, tries, nextDueAt }) => endJob(taken, nextDueAt, { tries, lastProblem: problem }),
   }
 }

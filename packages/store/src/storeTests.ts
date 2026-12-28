@@ -99,6 +99,7 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
         'person',
         'session',
         'sign_in_attempt',
+        'spending',
         'thread',
         'thread_check',
       ])

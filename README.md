@@ -197,7 +197,7 @@ This deletes the data of all people, and all drafts and choices. To delete only 
 2. If you use a Postgres server, run this in its database. It empties the tables of this tool:
 
    ```sql
-   truncate table thread, thread_check, draft, mark, person, gmail_connection, session, sign_in_attempt, job;
+   truncate table thread, thread_check, draft, mark, person, gmail_connection, session, sign_in_attempt, job, spending;
    ```
 3. Everybody who signed in removes the app in [their Google Account](https://myaccount.google.com/linkedapps), because this way does not withdraw the permission at Google.
 4. Backups of `data/` or of the server still have the emails. Delete them too.

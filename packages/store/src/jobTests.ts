@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
+import type { JobState } from '@open-requests/core/mailboxCheck'
 import type { FetchOfPerson } from '@open-requests/core/people'
 import type { CheckedMail, Jobs, TakenJob } from './jobs.ts'
 import type { Database, Queries } from './openDatabase.ts'
@@ -95,6 +96,12 @@ export const testJobs = (
 
     const readJobs = (personId: string) =>
       askDatabase(async (queries) => queries.select().from(jobTable).where(eq(jobTable.personId, personId)))
+
+    const readState = async (personId: string): Promise<JobState> => {
+      const read = await jobs.readJob(personId)
+      if (read.outcome !== 'read') throw new Error('No job')
+      return read.job
+    }
 
     const readConnection = async (personId: string) => {
       const read = await people.readConnection(personId)
@@ -200,18 +207,77 @@ export const testJobs = (
       expect(await take()).toMatchObject({ personId, tries: 0 })
     })
 
-    test.each(['finishJob', 'failJob'] as const)(
-      'what is planned while a job runs is not lost when it ends with %s',
-      async (end) => {
-        const personId = await planFor()
-        const running = await take()
-        await jobs.planJob(personId, { dueAt: at('09:00:30'), isAskedByPerson: true })
-        expect(await jobsOfOther.takeDueJob(at('09:01:00'))).toMatchObject({ outcome: 'nothing-due' })
-        if (end === 'finishJob') await jobs.finishJob(running, { nextDueAt: NEXT_CHECK, mail: null })
-        else await jobs.failJob(running, { problem: 'sign-in', tries: 1, nextDueAt: null })
-        expect(await readJobs(personId)).toMatchObject([{ dueAt: new Date(at('09:00:30')), isAskedByPerson: true }])
-      },
-    )
+    test('the state of a check tells when it was tried, whether it runs and how it ended', async () => {
+      const personId = await signInSomebody()
+      expect(await jobs.readJob(personId)).toEqual({ outcome: 'missing' })
+      await jobs.planJob(personId, { dueAt: at('08:59:00'), isAskedByPerson: true })
+      const planned: JobState = {
+        dueAt: at('08:59:00'),
+        lockedUntil: null,
+        isAskedByPerson: true,
+        lastProblem: null,
+        lastTriedAt: null,
+      }
+      expect(await readState(personId)).toEqual(planned)
+      const running = await take()
+      const ofRunning = { ...planned, dueAt: null, isAskedByPerson: false, lastTriedAt: NOW }
+      expect(await readState(personId)).toEqual({ ...ofRunning, lockedUntil: LOCK_END })
+      await jobs.failJob(running, { problem: 'unreachable', tries: 1, nextDueAt: NEXT_CHECK })
+      expect(await readState(personId)).toEqual({ ...ofRunning, dueAt: NEXT_CHECK, lastProblem: 'unreachable' })
+      await jobs.finishJob(await take(NEXT_CHECK), { nextDueAt: null, mail: null })
+      expect(await readState(personId)).toEqual({ ...ofRunning, lastTriedAt: NEXT_CHECK })
+    })
+
+    test('a problem that a newer version of this tool wrote is shown as an unexpected one', async () => {
+      const personId = await planFor()
+      await askDatabase(async (queries) => {
+        await queries.update(jobTable).set({ lastProblem: 'from-the-future' })
+      })
+      expect((await readState(personId)).lastProblem).toBe('unexpected')
+    })
+
+    test('a check that was stopped in the middle is not counted as a try, and comes back', async () => {
+      const personId = await planFor()
+      await jobs.failJob(await take(), { problem: 'unreachable', tries: 2, nextDueAt: NOW })
+      const stopped = await take()
+      expect(await jobs.releaseJob(stopped, { nextDueAt: NOW })).toEqual(SAVED)
+      expect(await readState(personId)).toMatchObject({ dueAt: NOW, lockedUntil: null, lastProblem: 'unreachable' })
+      expect(await take()).toEqual(stopped)
+      expect(await jobs.releaseJob({ ...stopped, lockedUntil: at('09:05:00') }, { nextDueAt: NOW })).toEqual(LOST)
+    })
+
+    test.each([
+      ['fails', (job: TakenJob) => jobs.failJob(job, { problem: 'sign-in', tries: 1, nextDueAt: null })],
+      ['ends without emails', (job: TakenJob) => jobs.finishJob(job, { nextDueAt: NEXT_CHECK, mail: null })],
+      ['is stopped', (job: TakenJob) => jobs.releaseJob(job, { nextDueAt: NEXT_CHECK })],
+    ])('what is planned while a check runs is not lost when the check %s', async (_name, end) => {
+      const personId = await planFor()
+      const running = await take()
+      await jobs.planJob(personId, { dueAt: at('09:00:30'), isAskedByPerson: true })
+      expect(await jobsOfOther.takeDueJob(at('09:01:00'))).toMatchObject({ outcome: 'nothing-due' })
+      await end(running)
+      expect(await readState(personId)).toMatchObject({ dueAt: at('09:00:30'), isAskedByPerson: true })
+    })
+
+    test('a wish for new emails during a check is answered by the emails of this check', async () => {
+      const personId = await planFor()
+      const running = await take()
+      await jobs.planJob(personId, { dueAt: at('09:00:30'), isAskedByPerson: true })
+      const mail = makeMail(['a'])
+      mail.lastFetch.fetchedAt = at('09:01:00')
+      expect(await jobs.finishJob(running, { nextDueAt: NEXT_CHECK, mail })).toEqual(SAVED)
+      expect(await readState(personId)).toMatchObject({ dueAt: NEXT_CHECK, isAskedByPerson: false })
+    })
+
+    test('a wish that came after the emails were read gets its own check', async () => {
+      const personId = await planFor()
+      const running = await take()
+      await jobs.planJob(personId, { dueAt: at('09:01:01'), isAskedByPerson: true })
+      const mail = makeMail(['a'])
+      mail.lastFetch.fetchedAt = at('09:01:00')
+      await jobs.finishJob(running, { nextDueAt: NEXT_CHECK, mail })
+      expect(await readState(personId)).toMatchObject({ dueAt: at('09:01:01'), isAskedByPerson: true })
+    })
 
     test('a worker that was too slow saves nothing, because another one has its job', async () => {
       const personId = await planFor()

@@ -1,5 +1,17 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, foreignKey, integer, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  check,
+  date,
+  doublePrecision,
+  foreignKey,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core'
 
 const optionalTime = (name: string) => timestamp(name, { withTimezone: true })
 
@@ -104,9 +116,23 @@ export const job = pgTable(
     lockedUntil: optionalTime('locked_until'),
     tries: integer('tries').notNull(),
     lastProblem: text('last_problem'),
+    lastTriedAt: optionalTime('last_tried_at'),
     isAskedByPerson: boolean('is_asked_by_person').notNull(),
   },
   (table) => [check('job_kind_is_known', sql`${table.kind} = 'check-mailbox'`)],
+)
+
+export const spending = pgTable(
+  'spending',
+  {
+    personId: personWhoOwnsTheRow(),
+    day: date('day', { mode: 'string' }).notNull(),
+    finder: text('finder').notNull(),
+    inputTokens: integer('input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    cents: doublePrecision('cents').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.personId, table.day, table.finder] })],
 )
 
 export const session = pgTable('session', {

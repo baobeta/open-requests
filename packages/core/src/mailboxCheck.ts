@@ -1,11 +1,34 @@
+import { z } from 'zod'
 import type { Failure } from './commandResult.ts'
 import { buildLabelQuery, EVERY_THREAD_IS_GONE } from './gmailFetch.ts'
-import { findKindOfProblem, type GoogleProblem, type KindOfProblem } from './googleProblem.ts'
+import { findKindOfProblem, type GoogleProblem } from './googleProblem.ts'
 import type { FetchOfPerson, GmailConnection } from './people.ts'
 import type { ServerSettings } from './serverSettings.ts'
 import { decideSignIn } from './signIn.ts'
 
-export type ProblemOfCheck = KindOfProblem | 'unknown-answer' | 'emails-gone' | 'too-slow' | 'database' | 'unexpected'
+const problemOfCheckSchema = z.enum([
+  'too-fast',
+  'client',
+  'disabled',
+  'firm',
+  'sign-in',
+  'unreachable',
+  'unknown-answer',
+  'emails-gone',
+  'too-slow',
+  'database',
+  'unexpected',
+])
+
+export type ProblemOfCheck = z.infer<typeof problemOfCheckSchema>
+
+export type JobState = {
+  dueAt: string | null
+  lockedUntil: string | null
+  isAskedByPerson: boolean
+  lastProblem: ProblemOfCheck | null
+  lastTriedAt: string | null
+}
 
 export type EndOfCheck =
   | { outcome: 'checked' }
@@ -56,6 +79,9 @@ const planIn = (minutes: number, now: Date): CheckPlan => ({ outcome: 'planned',
 const readDueTime = (plan: CheckPlan): string | null => (plan.outcome === 'planned' ? plan.dueAt : null)
 
 const canPass = (problem: ProblemOfCheck): boolean => !PROBLEMS_THAT_ONLY_A_PERSON_CAN_SOLVE.includes(problem)
+
+export const readStoredProblem = (stored: string | null): ProblemOfCheck | null =>
+  stored === null ? null : (problemOfCheckSchema.safeParse(stored).data ?? 'unexpected')
 
 export const findEarliestVisit = (now: Date): string =>
   new Date(now.getTime() - DAYS_OF_CHECKS_AFTER_A_VISIT * MILLISECONDS_PER_DAY).toISOString()
