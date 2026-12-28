@@ -60,7 +60,7 @@ test.each([
 
 test('says clearly that the port is busy and what to do', () => {
   expect(describeStartFailure('EADDRINUSE', 4310)).toBe(
-    'Port 4310 is already in use. Stop the other program, or choose another port: npm start -- --port 4311',
+    'Port 4310 is already in use. Stop the other program, or choose another port: vp run start --port 4311',
   )
   expect(describeStartFailure('EACCES', 80)).toBe('The page could not start on port 80 (EACCES)')
 })

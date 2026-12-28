@@ -170,5 +170,5 @@ export const findRoleOnPage = ({ roles = [] }: PageDrafts, address: string): Rol
 export const readPageDrafts = (text: string): PageDrafts =>
   pageDraftsSchema.safeParse(parseJson(text)).data ?? {
     outcome: 'broken',
-    reason: 'The server did not send a list of drafts. Make sure that npm start is still running, then reload this page',
+    reason: 'The server did not send a list of drafts. Make sure that vp run start is still running, then reload this page',
   }

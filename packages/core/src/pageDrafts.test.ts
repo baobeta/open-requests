@@ -173,7 +173,7 @@ test('the page reads the drafts exactly as they were sent', () => {
 })
 
 test.each(['', '{}', '<html></html>'])('the page treats an answer that is not a set of drafts as broken: "%s"', (text) => {
-  expect(readPageDrafts(text)).toEqual({ outcome: 'broken', reason: expect.stringContaining('npm start') })
+  expect(readPageDrafts(text)).toEqual({ outcome: 'broken', reason: expect.stringContaining('vp run start') })
 })
 
 const materialWithRoles: RequestMaterial = {

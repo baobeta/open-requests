@@ -69,6 +69,6 @@ describe('the sign-in on this computer', () => {
   })
 
   test.each([null, '', '{}', '{"refreshToken":""}'])('asks to connect when the file has "%s"', (text) => {
-    expect(readSavedToken(text)).toEqual(failed('npm run gmail-connect'))
+    expect(readSavedToken(text)).toEqual(failed('vp run gmail-connect'))
   })
 })

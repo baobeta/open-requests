@@ -179,11 +179,11 @@ test('fetching gives up when Google still limits the speed after three pauses', 
 })
 
 test('fetching without a sign-in asks to connect first', async () => {
-  expect(await fetchWith({})).toEqual(failed('npm run gmail-connect'))
+  expect(await fetchWith({})).toEqual(failed('vp run gmail-connect'))
 })
 
 test.each([
-  ['an ended sign-in', { readProfile: async () => Promise.reject(googleError(400, { error: 'invalid_grant' })) }, 'npm run gmail-connect'],
+  ['an ended sign-in', { readProfile: async () => Promise.reject(googleError(400, { error: 'invalid_grant' })) }, 'vp run gmail-connect'],
   ['an unknown profile', { readProfile: async () => ({}) }, 'does not know'],
   ['an unknown list', { listThreads: async () => ({ threads: 'none' }) }, 'does not know'],
   ['an unknown thread', { readThread: async () => 'thread' }, 'does not know'],

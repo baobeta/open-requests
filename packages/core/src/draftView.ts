@@ -177,6 +177,6 @@ export const viewDraftsNote = (drafts: PageDrafts): Note | null => {
   if (drafts.drafts.length > 0) return null
   return {
     title: 'No drafts yet',
-    text: 'To let Claude prepare replies, run “npm run agent” in a second terminal, then reload this page. It costs money.',
+    text: 'To let Claude prepare replies, run “vp run agent” in a second terminal, then reload this page. It costs money.',
   }
 }

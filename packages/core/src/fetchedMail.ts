@@ -26,7 +26,7 @@ export const readFetchedMail = (text: string | null): { outcome: 'read'; mail: F
   const saved = fetchedMailSchema.safeParse(parseJson(text ?? ''))
   return saved.success
     ? { outcome: 'read', mail: saved.data }
-    : { outcome: 'failed', reason: 'There are no fetched emails that can be read. Run npm run gmail-fetch first' }
+    : { outcome: 'failed', reason: 'There are no fetched emails that can be read. Run vp run gmail-fetch first' }
 }
 
 export const nameGmailMailbox = ({ ownAddress, label }: FetchedMail): string =>

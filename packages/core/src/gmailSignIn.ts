@@ -22,7 +22,7 @@ export const GMAIL_READ_ONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.read
 export const LONGEST_SIGN_IN_IN_MINUTES = 5
 export const RETURN_TO_TERMINAL = 'You can close this tab. The terminal shows if the connection worked'
 
-const CONNECT_COMMAND = 'npm run gmail-connect'
+const CONNECT_COMMAND = 'vp run gmail-connect'
 const CLIENT_SETTINGS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] as const
 const REDIRECT_PATH = '/'
 const REFUSED_BY_PERSON = 'access_denied'
@@ -86,7 +86,7 @@ export const readSavedToken = (text: string | null): SavedToken => {
     : failed(`This computer is not connected to Gmail. Run ${CONNECT_COMMAND} first`)
 }
 
-export const CONNECTED = 'Connected to Gmail. This tool can only read. Run npm run gmail-fetch to fetch emails'
+export const CONNECTED = 'Connected to Gmail. This tool can only read. Run vp run gmail-fetch to fetch emails'
 
 export const describeUnwrittenFile = (path: string, errorCode: string): string =>
   `The file ${path} could not be written (${errorCode})`

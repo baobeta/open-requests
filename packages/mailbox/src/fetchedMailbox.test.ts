@@ -44,7 +44,7 @@ test('shows the open questions of the fetched emails, without projects or prepar
 test('asks to fetch first when there are no fetched emails', async () => {
   expect(await openMailbox('fetched', threadsFile)).toEqual({
     outcome: 'failed',
-    reason: expect.stringContaining('npm run gmail-fetch'),
+    reason: expect.stringContaining('vp run gmail-fetch'),
   })
 })
 

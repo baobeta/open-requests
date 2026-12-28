@@ -5,9 +5,9 @@ describe('a problem with Google', () => {
   const legacy = (reason: string) => ({ error: { code: 403, message: 'No', errors: [{ reason }] } })
 
   test.each([
-    ['an ended sign-in', { status: 400, answer: { error: 'invalid_grant' } }, 'npm run gmail-connect'],
-    ['a refused sign-in', { status: 401, answer: legacy('authError') }, 'npm run gmail-connect'],
-    ['a missing permission', { status: 403, answer: legacy('insufficientPermissions') }, 'npm run gmail-connect'],
+    ['an ended sign-in', { status: 400, answer: { error: 'invalid_grant' } }, 'vp run gmail-connect'],
+    ['a refused sign-in', { status: 401, answer: legacy('authError') }, 'vp run gmail-connect'],
+    ['a missing permission', { status: 403, answer: legacy('insufficientPermissions') }, 'vp run gmail-connect'],
     ['a wrong client', { status: 401, answer: { error: 'invalid_client' } }, 'GOOGLE_CLIENT_ID'],
     ['a disabled API', { status: 403, answer: legacy('accessNotConfigured') }, 'Enable the Gmail API'],
     ['a disabled API in the new form', { status: 403, answer: { error: { details: [{ reason: 'SERVICE_DISABLED' }] } } }, 'Enable the Gmail API'],

@@ -92,7 +92,7 @@ export const LOADING: Note = {
 
 export const LOADING_FAILED: Note = {
   title: 'The list did not load',
-  text: 'Make sure that “npm start” is still running in the terminal, then try again.',
+  text: 'Make sure that “vp run start” is still running in the terminal, then try again.',
 }
 
 const NOT_SAVED: Note = {

@@ -4,7 +4,7 @@ export const LIST_PATH = '/api/list'
 export const DRAFTS_PATH = '/api/drafts'
 
 export const PLAIN_TEXT = 'text/plain; charset=utf-8'
-export const PAGE_NOT_BUILT = 'The page is not built yet. Start it with npm start, which also builds it'
+export const PAGE_NOT_BUILT = 'The page is not built yet. Start it with vp run start, which also builds it'
 
 const READING_METHODS = ['GET', 'HEAD']
 const HIGHEST_PORT = 65535
@@ -67,5 +67,5 @@ export const readPort = (text: string): number | null => {
 
 export const describeStartFailure = (errorCode: string, port: number): string =>
   errorCode === 'EADDRINUSE'
-    ? `Port ${port} is already in use. Stop the other program, or choose another port: npm start -- --port ${port + 1}`
+    ? `Port ${port} is already in use. Stop the other program, or choose another port: vp run start --port ${port + 1}`
     : `The page could not start on port ${port} (${errorCode})`

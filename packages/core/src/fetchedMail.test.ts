@@ -18,7 +18,7 @@ test('fetched emails are read exactly as they were saved', () => {
 })
 
 test.each([null, '', '[]', '{"threads":[]}'])('asks to fetch when the file has "%s"', (text) => {
-  expect(readFetchedMail(text)).toEqual({ outcome: 'failed', reason: expect.stringContaining('npm run gmail-fetch') })
+  expect(readFetchedMail(text)).toEqual({ outcome: 'failed', reason: expect.stringContaining('vp run gmail-fetch') })
 })
 
 test('names the mailbox after its owner and the label', () => {

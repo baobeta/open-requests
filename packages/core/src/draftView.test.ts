@@ -192,7 +192,7 @@ describe('copying', () => {
 describe('the note about drafts', () => {
   test('explains how to prepare drafts and that it costs money', () => {
     const note = viewDraftsNote({ outcome: 'read', drafts: [], unlistedCount: 0 })
-    expect(note?.text).toMatch(/npm run agent.*costs money/)
+    expect(note?.text).toMatch(/vp run agent.*costs money/)
   })
 
   test('disappears as soon as every saved draft is shown', () => {
