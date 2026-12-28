@@ -17,7 +17,7 @@ export type People = {
   saveAttempt: (attempt: SignInAttempt) => Promise<Saved | Failure>
   takeAttempt: (stateHash: string) => Promise<{ outcome: 'taken'; attempt: SignInAttempt } | Missing | Failure>
   signIn: (
-    identity: GoogleIdentity,
+    identity: Pick<GoogleIdentity, 'subject' | 'address'>,
     sealToken: SealForPerson | null,
     now: string,
   ) => Promise<{ outcome: 'signed-in'; person: SignedInPerson; hasToken: boolean } | Failure>

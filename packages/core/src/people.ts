@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { Failure } from './commandResult.ts'
 
-export type GoogleIdentity = { subject: string; address: string }
+export type GoogleIdentity = { subject: string; address: string; domain: string | null }
 
 export type SignedInPerson = { personId: string; address: string }
 

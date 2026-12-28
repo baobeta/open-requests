@@ -67,9 +67,17 @@ export const SIGN_IN_TOOK_TOO_LONG: Failure = failed(
 
 const grantSchema = z.object({ refresh_token: z.string().min(1).nullish(), scope: z.string().nullish() })
 
-export const readGrantedToken = (grant: unknown): SavedToken => {
+export const readGrantParts = (grant: unknown): { mayReadGmail: boolean; refreshToken: string | null } => {
   const { refresh_token: refreshToken, scope } = grantSchema.safeParse(grant).data ?? {}
-  if (!scope?.split(' ').includes(GMAIL_READ_ONLY_SCOPE)) {
+  return {
+    mayReadGmail: scope?.split(' ').includes(GMAIL_READ_ONLY_SCOPE) ?? false,
+    refreshToken: refreshToken ?? null,
+  }
+}
+
+export const readGrantedToken = (grant: unknown): SavedToken => {
+  const { mayReadGmail, refreshToken } = readGrantParts(grant)
+  if (!mayReadGmail) {
     return failed(`Google gave no permission to read Gmail. Nothing was saved. ${CONNECT_AGAIN}`)
   }
   return refreshToken

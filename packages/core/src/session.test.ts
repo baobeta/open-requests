@@ -1,0 +1,45 @@
+import { describe, expect, test } from 'vite-plus/test'
+import { ATTEMPT_COOKIE, decideSession, SESSION_COOKIE } from './session.ts'
+
+const at = (time: string) => `2026-11-12T${time}.000Z`
+const decide = (createdAt: string, lastUsedAt: string, now: string) =>
+  decideSession({ createdAt: at(createdAt), lastUsedAt: at(lastUsedAt) }, new Date(at(now)))
+
+describe('a session', () => {
+  test.each([
+    ['right after the sign-in', '09:00:00', '09:00:00', '09:00:00'],
+    ['shortly before one hour without use', '09:00:00', '09:00:00', '09:59:59'],
+    ['shortly before 8 hours when it is used', '09:00:00', '16:30:00', '16:59:59'],
+  ])('is valid %s', (_name, createdAt, lastUsedAt, now) => {
+    expect(decide(createdAt, lastUsedAt, now)).toMatchObject({ outcome: 'valid' })
+  })
+
+  test.each([
+    ['after one hour without use', '09:00:00', '09:00:00', '10:00:00'],
+    ['after 8 hours, also when it was just used', '09:00:00', '16:59:59', '17:00:00'],
+  ])('has ended %s', (_name, createdAt, lastUsedAt, now) => {
+    expect(decide(createdAt, lastUsedAt, now)).toEqual({ outcome: 'ended' })
+  })
+
+  test('has ended when its times cannot be read', () => {
+    const broken = { createdAt: 'some time', lastUsedAt: at('09:00:00') }
+    expect(decideSession(broken, new Date(at('09:00:00')))).toEqual({ outcome: 'ended' })
+  })
+
+  test('writes its last use at most once a minute', () => {
+    expect(decide('09:00:00', '09:10:00', '09:10:59')).toEqual({ outcome: 'valid', mustWriteUse: false })
+    expect(decide('09:00:00', '09:10:00', '09:11:00')).toEqual({ outcome: 'valid', mustWriteUse: true })
+  })
+})
+
+describe('the cookies', () => {
+  const attributes = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' }
+
+  test('of the session cannot be read by a script and only go to this address, for at most 8 hours', () => {
+    expect(SESSION_COOKIE).toEqual({ name: '__Host-session', attributes: { ...attributes, maxAge: 28_800 } })
+  })
+
+  test('of a started sign-in have the same protection and end after 5 minutes', () => {
+    expect(ATTEMPT_COOKIE).toEqual({ name: '__Host-sign-in', attributes: { ...attributes, maxAge: 300 } })
+  })
+})
