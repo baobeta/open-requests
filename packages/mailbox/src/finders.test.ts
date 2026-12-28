@@ -3,7 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { expect, test, vi } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import { CLAUDE_INSTRUCTIONS_VERSION } from '@open-requests/core/claudePrompt'
-import { createClaudeFinder, createFinder } from './finders.ts'
+import { createClaudeClient, createClaudeFinder, createFinder } from './finders.ts'
 
 const { mia, anna } = inventedPeople
 const { thread } = makeCase('x', 'direct', 'Visit', [
@@ -47,6 +47,10 @@ test('counts the tokens of a reply that was cut off', async () => {
   const answer = await createClaudeFinder(client, 'some-model', reportTokens)(thread)
   expect(answer.outcome).toBe('failed')
   expect(reportTokens).toHaveBeenCalledWith({ input: 900, output: 80 })
+})
+
+test('a request that failed is not sent and paid again behind the back of the limit', () => {
+  expect(createClaudeClient().maxRetries).toBe(0)
 })
 
 test('finds questions with word rules and prepared answers without a Claude client', async () => {

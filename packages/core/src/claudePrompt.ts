@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { TokensUsed } from './aiSpending.ts'
 import { parseJson } from './json.ts'
 import { isOutside, type Person, type Thread } from './mail.ts'
 import type { FinderAnswer, FoundQuestion } from './questions.ts'
@@ -60,6 +61,13 @@ export const describeThread = ({ emails }: Thread): string =>
     null,
     2,
   )
+
+export const LONGEST_REPLY_IN_TOKENS = 16_000
+
+export const countMostTokens = (thread: Thread): TokensUsed => ({
+  input: SYSTEM_PROMPT.length + describeThread(thread).length,
+  output: LONGEST_REPLY_IN_TOKENS,
+})
 
 export type ClaudeReply = { stopReason: string | null; text: string | undefined }
 

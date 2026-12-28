@@ -2,12 +2,17 @@ import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { prepareAnswer } from '@open-requests/cases/prepared'
 import type { TokensUsed } from '@open-requests/core/aiSpending'
-import { claudeAnswerSchema, describeThread, readClaudeReply, SYSTEM_PROMPT } from '@open-requests/core/claudePrompt'
+import {
+  claudeAnswerSchema,
+  describeThread,
+  LONGEST_REPLY_IN_TOKENS,
+  readClaudeReply,
+  SYSTEM_PROMPT,
+} from '@open-requests/core/claudePrompt'
 import { describeUnknownFinder, readFinderChoice } from '@open-requests/core/finder'
 import { findWithWordRules } from '@open-requests/core/wordRules'
 import type { QuestionFinder } from './checkThreads.ts'
 
-const LONGEST_REPLY_IN_TOKENS = 16000
 const THINKING_EFFORT = 'medium'
 
 type ReportTokens = (tokens: TokensUsed) => void
@@ -31,6 +36,8 @@ const wordRulesFinder: QuestionFinder = async (thread) => ({ outcome: 'checked',
 
 const preparedFinder: QuestionFinder = async ({ id }) => prepareAnswer(id)
 
+export const createClaudeClient = (): Anthropic => new Anthropic({ maxRetries: 0 })
+
 export const createFinder = (finderName: string, reportTokens: ReportTokens): QuestionFinder => {
   const choice = readFinderChoice(finderName)
   switch (choice.kind) {
@@ -39,7 +46,7 @@ export const createFinder = (finderName: string, reportTokens: ReportTokens): Qu
     case 'rules':
       return wordRulesFinder
     case 'claude':
-      return createClaudeFinder(new Anthropic(), choice.model, reportTokens)
+      return createClaudeFinder(createClaudeClient(), choice.model, reportTokens)
     case 'unknown':
       throw new Error(describeUnknownFinder(choice))
   }

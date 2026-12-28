@@ -1,6 +1,12 @@
 import { expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from './case.ts'
-import { describeThread, readClaudeReply } from './claudePrompt.ts'
+import {
+  countMostTokens,
+  describeThread,
+  LONGEST_REPLY_IN_TOKENS,
+  readClaudeReply,
+  SYSTEM_PROMPT,
+} from './claudePrompt.ts'
 
 const { mia, anna } = inventedPeople
 const { thread } = makeCase('x', 'direct', 'Visit', [
@@ -174,6 +180,17 @@ test.each([
 
 test('accepts an answer that is quoted from later mail', () => {
   expect(statusWhenProvenBy('No', 'Visit', 'Is it still in November?', 'No', 'Any news?\n> No')).toBe('answered')
+})
+
+test('the highest possible cost of a check counts every character that is sent and the longest reply', () => {
+  const longer = {
+    ...thread,
+    emails: thread.emails.map((email) => ({ ...email, body: `${email.body}${'x'.repeat(500)}` })),
+  }
+  const { input, output } = countMostTokens(thread)
+  expect(input).toBeGreaterThan(SYSTEM_PROMPT.length)
+  expect(countMostTokens(longer).input).toBe(input + 500 * thread.emails.length)
+  expect(output).toBe(LONGEST_REPLY_IN_TOKENS)
 })
 
 test.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])('fails with the reason on %s', (stopReason) => {

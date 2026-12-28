@@ -7,6 +7,7 @@ import {
   type AiFinder,
   type TokensUsed,
 } from '@open-requests/core/aiSpending'
+import { countMostTokens } from '@open-requests/core/claudePrompt'
 import type { Spending } from '@open-requests/store/people'
 import type { createFinder } from './finders.ts'
 
@@ -34,6 +35,9 @@ export const createLimitedFinder =
       const findQuestions = makeFinder(finderName, (tokens) => used.push(tokens))
       try {
         return await findQuestions(thread)
+      } catch (error) {
+        if (used.length === 0) used.push(countMostTokens(thread))
+        throw error
       } finally {
         for (const tokens of used) await noteCost(day, tokens)
       }

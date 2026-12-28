@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vite-plus/test'
 import { AI_LIMIT_REACHED, SPENDING_NOT_SAVED, type AiFinder } from '@open-requests/core/aiSpending'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
+import { countMostTokens } from '@open-requests/core/claudePrompt'
 import type { FinderAnswer } from '@open-requests/core/questions'
 import type { CostOfCheck, Spending } from '@open-requests/store/people'
 import { createLimitedFinder } from './limitedFinder.ts'
@@ -17,15 +18,20 @@ const aiFinder: AiFinder = {
   centsPerPersonAndDay: 10,
   centsPerDay: 100,
 }
+const PRICE_OF_ONE_CENT_PER_REPLY = { inputCentsPerMillion: 0, outputCentsPerMillion: 62.5, largeRequest: null }
 const TOKENS_FOR_FOUR_CENTS = { input: 2, output: 1 }
 
-const prepare = (change: Partial<Spending> = {}, answer = async (): Promise<FinderAnswer> => CHECKED) => {
+const prepare = (
+  change: Partial<Spending> = {},
+  answer = async (): Promise<FinderAnswer> => CHECKED,
+  { usedTokens = [TOKENS_FOR_FOUR_CENTS], price = aiFinder.price } = {},
+) => {
   let now = new Date('2026-11-12T23:00:00.000Z')
   const costs: CostOfCheck[] = []
   const reported: unknown[] = []
   const askClaude = vi.fn(answer)
   const makeFinder: typeof createFinder = (_name, reportTokens) => async () => {
-    reportTokens(TOKENS_FOR_FOUR_CENTS)
+    usedTokens.forEach(reportTokens)
     return askClaude()
   }
   const spending: Spending = {
@@ -39,10 +45,11 @@ const prepare = (change: Partial<Spending> = {}, answer = async (): Promise<Find
     },
     ...change,
   }
-  const check = createLimitedFinder(makeFinder, { aiFinder, spending, readCurrentTime: () => now })(
-    aiFinder.finder,
-    (tokens) => reported.push(tokens),
-  )
+  const check = createLimitedFinder(makeFinder, {
+    aiFinder: { ...aiFinder, price },
+    spending,
+    readCurrentTime: () => now,
+  })(aiFinder.finder, (tokens) => reported.push(tokens))
   return {
     check: (id: string) => check(makeThread(id)),
     costs,
@@ -82,6 +89,20 @@ test('a check that failed after Claude answered is paid and noted too', async ()
   const { check, costs } = prepare({}, () => Promise.reject(new Error('Not readable')))
   await expect(check('a')).rejects.toThrow('Not readable')
   expect(costs).toHaveLength(1)
+})
+
+test('a call that breaks off without telling its cost is noted with the highest possible cost', async () => {
+  const { check, costs, askClaude } = prepare({}, () => Promise.reject(new Error('No connection')), {
+    usedTokens: [],
+    price: PRICE_OF_ONE_CENT_PER_REPLY,
+  })
+  await expect(check('a')).rejects.toThrow('No connection')
+  expect(costs).toEqual([
+    { day: '2026-11-12', finder: 'claude-invented', tokens: countMostTokens(makeThread('a')), cents: 1 },
+  ])
+  for (let call = 2; call <= aiFinder.centsPerPersonAndDay; call += 1) await expect(check('a')).rejects.toThrow()
+  expect(await check('a')).toEqual(AI_LIMIT_REACHED)
+  expect(askClaude).toHaveBeenCalledTimes(aiFinder.centsPerPersonAndDay)
 })
 
 test('Claude is not asked when it is not known what was spent', async () => {
