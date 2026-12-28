@@ -205,10 +205,26 @@ describe('the top of the list', () => {
   })
 
   test('says when the project of a question is not known', () => {
-    const material = materialOf(listOf([checked(ask('a', 'Lease', '2026-11-02'))]))
+    const material = materialOf(
+      listOf([checked(ask('a', 'Lease', '2026-11-02')), checked(ask('b', 'Wind B', '2026-11-03'))]),
+    )
     const view = viewPage(material, chooseProject(material, open(material), 'Unsorted'))
     expect(view.title).toBe('1 person is waiting in unsorted emails')
+    expect(view.rows).toMatchObject([{ project: 'Unsorted' }])
     expect(view.question?.asker?.details).toBe('asked 18 days ago in unsorted emails')
+  })
+
+  test('shows the subject instead when the project of no question is known', () => {
+    const material = materialOf(
+      listOf([checked(ask('a', 'Lease', '2026-11-02')), checked(ask('b', 'Fence', '2026-11-03', paul))]),
+    )
+    const view = viewPage(material, chooseProject(material, open(material), 'Unsorted'))
+    expect(view.title).toBe('2 people are waiting')
+    expect(view.rows).toMatchObject([
+      { project: 'Lease', label: 'Anna Roth, Lease, 18 days. When is the visit?' },
+      { project: 'Fence' },
+    ])
+    expect(view.question?.asker?.details).toBe('asked 18 days ago')
   })
 
   test('says in every view what the person sees', () => {

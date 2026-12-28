@@ -204,6 +204,11 @@ const longestWait = (items: ListItem[]): number =>
 
 const describePlace = (project: string): string => (project === UNSORTED ? 'in unsorted emails' : `in ${project}`)
 
+const hasKnownProject = ({ items }: PageList): boolean => items.some(({ project }) => project !== UNSORTED)
+
+const subjectOf = (threads: Thread[], threadId: string): string =>
+  threads.find(({ id }) => id === threadId)?.emails[0]?.subject ?? threadId
+
 const addPlace = (text: string, project: string | null): string =>
   project === null ? text : `${text} ${describePlace(project)}`
 
@@ -267,12 +272,12 @@ const labelRow = (row: UnlabelledRow): RowView => ({
 
 const viewQuestionRow = (
   item: ListItem,
-  { drafts }: PageMaterial,
+  { list, drafts }: PageMaterial,
   { marks, selectedId, view }: PageState,
 ): UnlabelledRow => ({
   id: item.id,
   person: item.askedBy,
-  project: item.project,
+  project: hasKnownProject(list) ? item.project : subjectOf(list.threads, item.threadId),
   wait: item.daysWaiting < 1 ? 'Today' : countOf(item.daysWaiting, 'day'),
   isLongWait: view !== 'cleared' && item.daysWaiting >= LONG_WAIT_DAYS,
   text: onOneLine(item.quote),
@@ -339,7 +344,9 @@ const describeNothingOpen = (list: PageList, project: string | null): string => 
 
 type Heading = { title: string; detail: string }
 
-const describeHeading = ({ list, drafts }: PageMaterial, items: ListItem[], { view, project }: PageState): Heading => {
+const describeHeading = ({ list, drafts }: PageMaterial, items: ListItem[], state: PageState): Heading => {
+  const { view } = state
+  const project = hasKnownProject(list) ? state.project : null
   const amount = items.length
   switch (view) {
     case 'open':
@@ -512,27 +519,29 @@ const viewActions = (mark: Mark | undefined, draft: PageDraft | undefined, isNam
   }
 }
 
-const describeAsker = (item: ListItem, thread: Thread, drafts: PageDrafts): QuestionView['asker'] => {
+const describeAsker = (item: ListItem, thread: Thread, { list, drafts }: PageMaterial): QuestionView['asker'] => {
   const asker = thread.emails.find(({ id }) => id === item.emailId)?.from
   const asked = item.daysWaiting < 1 ? 'asked today' : `asked ${countOf(item.daysWaiting, 'day')} ago`
+  const place = hasKnownProject(list) ? ` ${describePlace(item.project)}` : ''
   return {
     name: item.askedBy,
-    details: joinDetails(asker ? findRoleOnPage(drafts, asker) : null, `${asked} ${describePlace(item.project)}`),
+    details: joinDetails(asker ? findRoleOnPage(drafts, asker) : null, `${asked}${place}`),
   }
 }
 
 const viewQuestion = (
   item: ListItem,
   thread: Thread,
-  drafts: PageDrafts,
+  material: PageMaterial,
   { marks, isChangedByOthers, isNaming, isNameMissing, copyResults }: PageState,
 ): QuestionView => {
+  const { drafts } = material
   const mark = marks[item.id]
   const draft = findDraft(drafts, item.id)
   const viewDraftNow = mark ? viewEarlierDraft : viewDraft
   return {
     id: item.id,
-    asker: describeAsker(item, thread, drafts),
+    asker: describeAsker(item, thread, material),
     title: onOneLine(item.quote),
     status: mark ? describeMark(mark) : null,
     changeOfOthers: isChangedByOthers ? describeChangeOfOthers(mark ?? null) : null,
@@ -568,12 +577,13 @@ const viewUncheckedThread = (thread: Thread, reason: string, drafts: PageDrafts)
   naming: null,
 })
 
-const viewSelected = ({ list, drafts }: PageMaterial, state: PageState): QuestionView | null => {
+const viewSelected = (material: PageMaterial, state: PageState): QuestionView | null => {
+  const { list, drafts } = material
   const item = list.items.find(({ id }) => id === state.selectedId)
   const unchecked = list.notChecked.find(({ threadId }) => threadId === state.selectedId)
   const thread = list.threads.find(({ id }) => id === (item?.threadId ?? unchecked?.threadId))
   if (!thread) return null
-  if (item) return viewQuestion(item, thread, drafts, state)
+  if (item) return viewQuestion(item, thread, material, state)
   return unchecked ? viewUncheckedThread(thread, unchecked.reason, drafts) : null
 }
 
