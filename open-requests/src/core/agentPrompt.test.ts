@@ -53,12 +53,20 @@ test.each([
   ['a message greets the person who gets it and is not to be forwarded', /greets and addresses the person who gets it.*never ask the person who asked to forward it/],
   ['nobody is thanked for a message that they did not write', /only what the thread shows.*Thank nobody.*did not write.*change of contact or role/],
   ['a message has the language that its receiver wrote last', /language of the last email that its receiver wrote/],
+  ['a wish for another language decides', /language of the last email.*person who asked wants another language.*receiver knows only another one.*use that language/],
   ['nobody is sent to do what they cannot do', /cannot do something, do not suggest exactly that/],
   ['work is never described as further along than the source says', /state of a piece of work exactly as its source does, not further along/],
-  ['the reason why an older value is out of date needs a source', /why an older value no longer applies only when a source gives that reason.*only the valid value/],
+  [
+    'an older value is left out, unless the person who asked wrote it themselves',
+    /old revision.*leave it out of the message\. Only when the person who asked wrote the older value themselves, say that it no longer applies, and say why only when a source gives the reason/,
+  ],
   ['a late item gets an apology without a date', /late.*apologise to the person who asked.*without a date/],
 ])('the agent learns that %s', (_name, rule) => {
   expect(AGENT_PROMPT.split('\n').filter((line) => rule.test(line))).toHaveLength(1)
+})
+
+test('only one instruction speaks about older values', () => {
+  expect(AGENT_PROMPT.split('\n').filter((line) => /old revision|older value|old value/.test(line))).toHaveLength(1)
 })
 
 test('the agent learns that the reason never claims that somebody was already asked or told', () => {
