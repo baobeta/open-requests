@@ -8,6 +8,7 @@ import { sql } from 'kysely'
 import { afterEach, beforeEach, expect, test } from 'vite-plus/test'
 import type { DatabaseChoice } from '@open-requests/core/databaseChoice'
 import { DATABASE_FOLDER, openDatabase, type Database } from './openDatabase.ts'
+import { createStore } from './postgresStore.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const SHORT_WAIT_IN_MILLISECONDS = 100
@@ -85,6 +86,13 @@ test('the database is kept in the data folder of the workspace', () => {
 test('asking whether there is a database does not create one', async () => {
   expect(await openFolder().exists()).toBe(false)
   expect(await readdir(directory)).toEqual([])
+})
+
+test('a folder that cannot be read is a failure, and not an empty database', async () => {
+  await writeFile(join(directory, 'data'), '')
+  const refused = { outcome: 'failed', reason: 'The database could not be opened (ENOTDIR)' }
+  expect(await openFolder().exists()).toEqual(refused)
+  expect(await createStore(openFolder(), 'some-mailbox').readThreads()).toEqual(refused)
 })
 
 test(

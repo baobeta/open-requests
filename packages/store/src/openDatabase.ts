@@ -23,7 +23,7 @@ const LONGEST_WAIT_FOR_SERVER_IN_MILLISECONDS = 10_000
 export type OpenedDatabase = { outcome: 'opened'; queries: Kysely<Tables>; release: () => Promise<void> }
 
 export type Database = {
-  exists: () => Promise<boolean>
+  exists: () => Promise<boolean | Failure>
   open: () => Promise<OpenedDatabase | Failure>
   close: () => Promise<void>
 }
@@ -106,8 +106,9 @@ const openFolder = (folder: string, longestWait: number): Database => {
       try {
         await access(join(folder, FILE_OF_EVERY_DATABASE))
         return true
-      } catch {
-        return false
+      } catch (error) {
+        const cause = nameCause(error)
+        return cause === 'ENOENT' ? false : describeUnopenedDatabase(cause)
       }
     },
     open: async () => {

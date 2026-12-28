@@ -61,8 +61,11 @@ export const createStore = (database: Database, mailboxId: string): Store => {
     table: TableName,
     readEntries: (rows: Row[]) => Entries,
     select: (queries: Kysely<Tables>) => Promise<Row[]>,
-  ): Promise<Entries | Failure> =>
-    (await database.exists()) ? ask(table, async (queries) => readEntries(await select(queries))) : readEntries([])
+  ): Promise<Entries | Failure> => {
+    const exists = await database.exists()
+    if (exists === false) return readEntries([])
+    return exists === true ? ask(table, async (queries) => readEntries(await select(queries))) : exists
+  }
 
   const changeLockedMark = async (
     transaction: Transaction<Tables>,
