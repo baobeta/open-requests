@@ -167,7 +167,11 @@ A session ends after 60 minutes without use, and after 8 hours at the latest.
 
 - **It only reads.** The permission does not allow this tool to send, change or delete an email.
 - **The Gmail permission is sealed with `TOKEN_KEY`, but the emails are not encrypted.** They are readable text in the database. Everybody who can open the database can read the emails of all people. Everybody who has the database and the `.env` file can also read their Gmail.
-- **To change the key,** make a new one for `TOKEN_KEY`, put the old one into `TOKEN_KEY_BEFORE` and start the page again. The permission of a person is sealed with the new key when their emails are fetched the next time. Remove `TOKEN_KEY_BEFORE` when everybody has done that. A person who has not must sign in again. If somebody else may have seen the old key, do not use `TOKEN_KEY_BEFORE`: then everybody signs in again.
+- **To change the key,** make a new one for `TOKEN_KEY`, put the old one into `TOKEN_KEY_BEFORE` and start the page again. The permission of a person is sealed with the new key when their emails are fetched the next time. Remove `TOKEN_KEY_BEFORE` when everybody has done that. A person who has not must sign in again.
+- **If somebody else may have seen the key,** a new key alone does not help: with a copy of the database, the old key still opens the old Gmail permissions, and Google still accepts them. Do this in this order, and change the key last:
+  1. Everybody who signed in chooses "Delete my emails and sign out". Whoever cannot do that removes the app in [their Google Account](https://myaccount.google.com/linkedapps). Only this ends the permission at Google.
+  2. In the Google Cloud console, open Clients in Google Auth platform, make a new client secret, put it into `GOOGLE_CLIENT_SECRET` and delete the old secret there. Without the old secret, a stolen permission cannot be used.
+  3. Make a new `TOKEN_KEY`, leave out `TOKEN_KEY_BEFORE` and start the page again. Then everybody signs in again.
 - **To stop somebody's access,** remove the address from `SIGN_IN_ADDRESSES` and start the page again. This does not delete the emails of that person. Ask the person to choose "Delete my emails and sign out" first.
 - **Nothing deletes old emails by itself.** Threads that lost the label are no longer shown, but stay in the database until the person deletes everything.
 - **While the Google project is in Testing, Google ends the permission after 7 days.** Then the page asks the person to sign in again. The earlier emails stay on the list.
@@ -175,7 +179,8 @@ A session ends after 60 minutes without use, and after 8 hours at the latest.
 - **Earlier emails that are repeated in a reply are left out.** This works for English, German, Dutch, French and Spanish mail programs. Text that somebody writes below the start of such a repeated email is lost too.
 - **Attachments are not read.** An email without readable text is left out, also when it is your answer. Its question then stays open.
 - **There are no projects, project files or prepared replies for real emails yet.** `vp run list`, `vp run agent` and the MCP server read the invented emails only.
-- **The page answers only on this computer,** so everybody must open it there.
+- **The page answers only on this computer,** so everybody must open it there. Use an address with `http` only on a computer that nobody else uses. A browser sends the cookie of your session to every program that answers at `http://127.0.0.1`, whatever its port is. Another program on this computer, or another user of it, can then use your session until it ends. While you are signed in, do not open a local page of a program that you do not trust in the same browser.
+- **It was tried with Chrome only.** Safari may refuse the sign-in at an address with `http`, because the cookies are marked as secure.
 
 **If you used the commands `gmail-connect` and `gmail-fetch` of an earlier version,** delete the folder `data/mail` by hand. It can hold a Gmail permission that is not encrypted, and emails. The tool does not read it any more. Also remove the old app in [your Google Account](https://myaccount.google.com/linkedapps). The emails that were fetched then stay in the database, and the page does not show them. To remove them too, see [Delete everything](#delete-everything).
 
@@ -288,7 +293,7 @@ Prepared answers only know the invented emails. For any other email they report 
 - [ ] Backups of `data/` and of the server are encrypted too, and the same people may open them.
 - [ ] `TOKEN_KEY` is kept apart from the database and from its backups. Whoever has the database and the `.env` file can read the Gmail of everybody who signed in.
 - [ ] Google has verified the project, or the firm runs it as an internal app of its own Google Workspace. In Testing, only the test users can sign in, and the permission ends after 7 days.
-- [ ] It is known who can read the database. In `data/database` it is your user account and the administrators of the computer. On a server it is everybody who can open that database. While the page runs, every user of the same computer can open it. With `--mailbox gmail` it asks for a sign-in and shows only the mailbox of that person. Without it, there is no sign-in, and it shows only invented emails.
+- [ ] It is known who can read the database. In `data/database` it is your user account and the administrators of the computer. On a server it is everybody who can open that database. While the page runs, every user of the same computer can open it. With `--mailbox gmail` it asks for a sign-in, but at an address with `http` this does not protect you from other users of the same computer: a program of theirs can receive the cookie of your session and read your list with it. So nobody else uses the computer. Without `--mailbox gmail` there is no sign-in, and the page shows only invented emails.
 - [ ] The folder of the database is not in a shared or synchronized folder, such as a network drive or a cloud folder.
 - [ ] No real email, name, address or key is in this repository, in tests or in `apps/cli/results/`. `vp run score` and `vp run agent-score` write texts to `apps/cli/results/`, so never use them with real email.
 - [ ] The setting `FIRM_DOMAIN` is the firm's real email domain. Without it, every colleague counts as outside.
