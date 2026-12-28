@@ -23,6 +23,18 @@ Open the address that the terminal prints, normally http://127.0.0.1:4310. Press
 
 **To use Claude,** put `ANTHROPIC_API_KEY=...` in a `.env` file in the root of the repository. Git ignores that file. The key stays in the server and is never sent to the browser.
 
+**The database** needs no setup. Emails, results, drafts and your choices are kept in `data/database/` on this computer. To use another place, put `DATABASE_URL=...` in the `.env` file:
+
+| `DATABASE_URL` | Where the data is kept |
+| --- | --- |
+| Not set | In `data/database/`, without a server |
+| `file:///full/path/to/folder` | In another folder, without a server. Never use a shared folder |
+| `postgres://user:password@host/name?sslmode=verify-full` | On a Postgres server, so several people see the same choices |
+
+A server on another computer must use `sslmode=verify-full`, or the tool refuses the address. A server on this computer needs no `sslmode`. The tool creates its tables itself, so the Postgres user needs the right to create a schema and tables in that database. The simplest is a user who owns the database.
+
+**If you used this tool before it had a database,** run `vp run import-files` once. It copies your old drafts and emails into the database.
+
 ## Commands
 
 Run them in the root of the repository. Options follow the name of the command, without `--` in between.
@@ -31,13 +43,14 @@ Run them in the root of the repository. Options follow the name of the command, 
 | --- | --- | --- |
 | `vp run start` | Builds the page and shows it with prepared answers | Free |
 | `vp run start --finder rules` | Shows the page with the word rules | Free |
-| `vp run start --finder claude-haiku-5-5` | Shows the page with a Claude model. Checks every thread once at each start | **Paid** |
+| `vp run start --finder claude-haiku-5-5` | Shows the page with a Claude model. Checks only threads that are new or changed since the last check | **Paid** |
 | `vp run start --mailbox fetched` | Shows the page with your own fetched emails and the word rules. See [Your own Gmail](#your-own-gmail) | Free |
 | `vp run start --port 4311` | Uses another port | Free |
 | `vp run dev` | Shows the page with hot reload while you change it. Takes the data from a running `vp run start`, normally at port 4310. For another port: `DATA_PORT=4311 vp run dev` | Free |
 | `vp run list` | Prints the list in the terminal, found by the word rules. Also with `--mailbox fetched` | Free |
 | `vp run gmail-connect` | Signs in to your Gmail once, with read access only | Free |
-| `vp run gmail-fetch --label "Clients"` | Fetches the emails with one label from your Gmail to this computer | Free |
+| `vp run gmail-fetch --label "Clients"` | Fetches the emails with one label from your Gmail into the database | Free |
+| `vp run import-files` | Copies `data/drafts/drafts.json` and `data/mail/threads.json` into the database. It never replaces newer data and never deletes a file, so you can run it again | Free |
 | `vp run score` | Compares the word rules with the known answers and saves the result in `apps/cli/results/` | Free |
 | `vp run score --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
 | `vp run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
@@ -47,11 +60,12 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run mcp` | Starts the MCP server. Claude Code or Claude Desktop normally does this for you | Free |
 | `vp run cases` | Prints the invented emails and their known answers | Free |
 | `vp run verify` | Checks format and lint, compiles every package and runs all tests. Run it before every commit | Free |
+| `vp run store-check` | Tests the database code with a real Postgres server in a container. Needs Docker. Run it before you commit a change to `packages/store` | Free |
 | `vp check --fix` | Formats the files and applies the safe lint fixes | Free |
 
 A commit hook formats and lints the files you stage. `vp install` sets it up. It does not run the tests, so `vp run verify` stays your job.
 
-`vp run agent` and `vp run agent-score` always cost money. In the other commands, only a finder name that starts with `claude-` does. One run over the first 28 short threads with Claude Haiku 5.5 cost about half a US cent. Reloading the page costs nothing, because the server keeps the result until you stop it.
+`vp run agent` and `vp run agent-score` always cost money. In the other commands, only a finder name that starts with `claude-` does. One run over the first 28 short threads with Claude Haiku 5.5 cost about half a US cent. Reloading the page costs nothing, and neither does a new start: the database keeps each result until the thread or the instructions for Claude change.
 
 ## The page
 
@@ -66,20 +80,23 @@ On a smaller screen the left side becomes a bar at the top. On a phone the open 
 
 "Check this" means that a person must decide: it is unclear if the question was answered, or the quoted words are not in the email.
 
-Your choices are saved only in this browser. They include the text of the question, so clearing the browser data deletes them. If a finder quotes a question with other words after a restart, the question counts as new and appears again.
+**Your choices are shared.** The server saves them in the database, so everybody who uses the same database sees them, also in another browser. They include the text of the question. The page loads the choices of others when it opens and when you come back to its window. When somebody else was faster, the page tells you and lets you choose: **Keep theirs** or **Use mine**. The browser itself remembers only the chosen project. There are no names yet, so the page says "Somebody else".
+
+If the page says "Your choices are not saved", it also says why. They stay on the screen, and the page tries again with your next choice. If a finder quotes a question with other words after a restart, the question counts as new and appears again.
 
 ## How it works
 
 1. The mailbox hands over threads in one fixed format.
 2. A finder lists the questions in each thread: prepared answers, word rules or Claude.
 3. Fixed rules check that each quote is really in an email from outside the firm, find the project and count the days.
-4. The server keeps the list in memory and gives it to the page. It reads the saved drafts again each time the page loads. It only answers on this computer and has nothing that changes data.
+4. The server keeps the list in memory and gives it to the page. It reads the saved drafts again each time the page loads. It only answers on this computer. The only thing that the page can change is the mark of a listed question, such as "answered".
 
 | Folder | Job |
 | --- | --- |
 | `packages/core/` | Decides: rules, scoring, what the page shows and what each click changes. No side effects |
 | `packages/cases/` | The invented emails, project files, contacts and roles, and their known answers. No side effects |
-| `packages/files/` | Reads and writes the drafts, the fetched emails and the Gmail sign-in in `data/` |
+| `packages/store/` | Keeps emails, results, drafts and marks in the database. How to change a table: [its README](packages/store/README.md) |
+| `packages/files/` | Reads and writes the Gmail sign-in and the note about the last fetch in `data/mail/` |
 | `packages/gmail/` | Signs in to Google and fetches threads |
 | `packages/mailbox/` | Opens a mailbox and checks its threads with a finder: prepared answers, word rules or Claude |
 | `packages/agent/` | The agent that prepares replies, and the request tools it uses |
@@ -122,7 +139,7 @@ vp run start --mailbox fetched
 ```
 
 1. `gmail-connect` prints an address. Open it in a browser on this computer and allow the access. Google warns that it has not verified the app: it is your own app. The command waits for 5 minutes at most.
-2. `gmail-fetch` saves threads on this computer. **Fetch one label, not the whole mailbox.** Then private emails and newsletters stay in Gmail, and the list is shorter. In Gmail, give the label to the emails that you want to check, and write its name after `--label`. If the result is 0 threads, check the name.
+2. `gmail-fetch` saves threads in the database. **Fetch one label, not the whole mailbox.** Then private emails and newsletters stay in Gmail, and the list is shorter. In Gmail, give the label to the emails that you want to check, and write its name after `--label`. If the result is 0 threads, check the name.
 
    | Option | What it does |
    | --- | --- |
@@ -130,19 +147,33 @@ vp run start --mailbox fetched
    | `--query "from:client.example newer_than:90d"` | A free query, as in the search box of Gmail. Not together with `--label` |
    | `--limit 100` | At most 100 threads. Without it: 50. The highest is 200 |
 
-   Without `--label` and `--query` it looks in the whole mailbox of the last 30 days. Threads without an email in the last 30 days are not fetched. To go further back with a label, write `--query 'label:"Clients" newer_than:90d'`. Google allows about 50 threads per minute, so the command sometimes waits for a minute. Each run replaces the emails of the run before.
+   Without `--label` and `--query` it looks in the whole mailbox of the last 30 days. Threads without an email in the last 30 days are not fetched. To go further back with a label, write `--query 'label:"Clients" newer_than:90d'`. Google allows about 50 threads per minute, so the command sometimes waits for a minute. The page shows only the emails of the last run. The emails of earlier runs stay in the database.
 3. `vp run start --mailbox fetched` shows the page with these emails. The page names the label above the number of threads. `vp run list --mailbox fetched` prints the list in the terminal.
 
 **What you should know**
 
 - **It only reads.** The sign-in does not allow this tool to send, change or delete an email.
-- **The emails and the sign-in are not encrypted.** They are in `data/mail/` on this computer. Git ignores this folder, and only your user account on the computer can open it. To remove everything, delete the folder and remove the app in [your Google Account](https://myaccount.google.com/linkedapps).
+- **The emails and the sign-in are not encrypted.** The emails are in the database, normally in `data/database/`, and the sign-in is in `data/mail/`. Git ignores both, and only your user account on the computer can open them. On a Postgres server, everybody who can open that database can read the emails.
+- **Nothing deletes old emails yet.** Every fetch adds to the database. To delete everything, see [Delete everything](#delete-everything).
 - **The sign-in ends after 7 days,** because the Google project is in Testing. It also ends when you change your Google password. Then run `vp run gmail-connect` again.
 - **The word rules are free and stay on this computer,** but they only notice question marks and count every later reply from you as an answer. With `--finder claude-haiku-5-5` the text of all fetched emails is sent to the Claude API, and it costs money. The MCP server with `--mailbox fetched` gives the emails to Claude Code or Claude Desktop.
 - **Only your own address counts as inside.** Emails from your colleagues count as coming from outside, so their questions are listed too, and their replies do not close a question.
 - **Earlier emails that are repeated in a reply are left out.** This works for English, German, Dutch, French and Spanish mail programs. Text that somebody writes below the start of such a repeated email is lost too.
 - **Attachments are not read.** An email without readable text is left out, also when it is your answer. Its question then stays open.
 - There are no projects, project files or prepared replies for fetched emails yet. `vp run agent` always works on the invented emails.
+
+### Delete everything
+
+This also deletes all drafts and choices. Stop the page and all other commands first.
+
+1. Delete the folders `data/database`, `data/mail` and `data/drafts`. If `DATABASE_URL` names another folder, delete that one too.
+2. If you use a Postgres server, run this in its database. It empties the tables of this tool:
+
+   ```sql
+   truncate table thread, thread_check, draft, mark;
+   ```
+3. Remove the app in [your Google Account](https://myaccount.google.com/linkedapps).
+4. Backups of `data/` or of the server still have the emails. Delete them too.
 
 ## Prepare replies
 
@@ -163,7 +194,7 @@ vp run agent --project "Solar A" --limit 2
 | `--again` | Also replaces drafts that exist |
 | `--model NAME` | Uses another Claude model. Without it: `claude-haiku-5-5` |
 
-**The agent does not know what you cleared in the browser,** because your choices are saved only there. Without `--project` or `--request` it may prepare, and charge you for, questions that you have already cleared. The page does not show those drafts.
+**The agent does not look at what you cleared,** although the choices are in the same database. Without `--project` or `--request` it may prepare, and charge you for, questions that you have already cleared. The page does not show those drafts.
 
 **2. With the MCP server, in Claude Code or Claude Desktop.** It needs no key here, and your use counts on your own Claude account. In both examples, replace `/PATH/TO/REPOSITORY` with the full path of this repository.
 
@@ -175,7 +206,13 @@ claude mcp add open-requests -- node /PATH/TO/REPOSITORY/apps/mcp/src/mcpCommand
 
 This registers it for the folder you are in. Add `--scope user` before `open-requests` to have it everywhere.
 
-Claude Desktop: open Settings, Developer, Edit Config, add this and restart Claude Desktop. If the file already has `mcpServers`, add only the `open-requests` part. Replace `/PATH/TO/NODE` with the answer of `which node`.
+**With a Postgres server,** the registration needs `DATABASE_URL` too, because the MCP server does not read the `.env` file. Without it, the drafts go into `data/database/` and the page does not show them. Claude keeps this address with its password in its own settings.
+
+```bash
+claude mcp add open-requests -e "DATABASE_URL=postgres://..." -- node /PATH/TO/REPOSITORY/apps/mcp/src/mcpCommand.ts
+```
+
+Claude Desktop: open Settings, Developer, Edit Config, add this and restart Claude Desktop. If the file already has `mcpServers`, add only the `open-requests` part. Replace `/PATH/TO/NODE` with the answer of `which node`. With a Postgres server, also add `"env": { "DATABASE_URL": "postgres://..." }` after `args`.
 
 ```json
 {
@@ -197,13 +234,13 @@ Then ask, for example: "List the open requests of Solar A and prepare a draft fo
 | List open questions and read their emails | Send, change or delete an email |
 | Search the files of the same project | Read files of another project |
 | Save one draft for each question | Mark a question as answered |
-| | Know what you cleared in the browser. Name the project or the question that you want |
+| | Know what you cleared on the page. Name the project or the question that you want |
 
 Fixed rules check each draft before it is saved: the receiver is known, each quote is really in its source, and each number and address comes from the emails or a quoted source. The answer goes to the person who asked. It goes to somebody else only when the person who asked names that person in their own email. Then the person who asked is in copy, and the page shows the copy and the quoted words above the message. When somebody else must give the missing input, two more rules apply. The person who asked gets no date and no promise such as "before your meeting", because nobody knows when the answer comes. And nobody is called "our client" or "our colleague" who is not one. Every message must be in the language that its receiver wrote last, or in a language that the receiver or the person who asked names. The rule says nothing when a text is too short to tell, or when the receiver's email also has words in the language of the message, such as an English notice at the end. The rules cannot prove that an answer is right. **Read every draft before you send it.**
 
 The agent command gives Claude only these tools. Claude Code and Claude Desktop may have other tools, for example for email or the internet. This project does not limit those.
 
-The drafts are in `data/drafts/drafts.json`, which Git ignores. A new draft replaces the old one for the same question. Delete the file to remove all drafts, or if the page says that the drafts could not be read. Two programs may save at the same time, for example the agent and Claude Code: one waits for the other, and no draft is lost.
+The drafts are in the database. A new draft replaces the old one for the same question. Two programs may save at the same time, for example the agent and Claude Code: one waits for the other, and no draft is lost. The old file `data/drafts/drafts.json` is only read by `vp run import-files`.
 
 If the page says that some saved drafts are not shown, they belong to questions that its finder does not list. Start the page and the agent with the same `--finder`.
 
@@ -229,7 +266,11 @@ Prepared answers only know the invented emails. For any other email they report 
 - [ ] Client emails are processed in the EU, under a contract that covers personal data. The direct Claude API used here is only for invented emails.
 - [ ] The same is agreed for the drafts: `vp run agent` sends whole emails and project files to Claude, and so does the MCP server through Claude Code or Claude Desktop.
 - [ ] The agent passes its test in [its plan](docs/plans/2026-12-27-open-requests-agent.md). Repeat it after every change to its instructions or model.
-- [ ] It is agreed who may see the list and the drafts, and how long results, drafts and saved choices are kept. `data/drafts/drafts.json` and the files in `data/mail/` are not encrypted.
+- [ ] It is agreed who may see the list and the drafts, and how long emails, results, drafts and saved choices are kept. Nothing deletes old emails yet: see [Delete everything](#delete-everything).
+- [ ] The disk of every computer with `data/` is encrypted, and so is the disk of the Postgres server. This tool encrypts nothing: emails, drafts, choices and results are readable text in `data/database` or on the server, and the Gmail sign-in is in `data/mail`.
+- [ ] Backups of `data/` and of the server are encrypted too, and the same people may open them.
+- [ ] It is known who can read the database. In `data/database` it is your user account and the administrators of the computer. On a server it is everybody who can open that database. While the page runs, every user of the same computer can open it, because it asks for no sign-in.
+- [ ] The folder of the database is not in a shared or synchronized folder, such as a network drive or a cloud folder.
 - [ ] No real email, name, address or key is in this repository, in tests or in `apps/cli/results/`. `vp run score` and `vp run agent-score` write texts to `apps/cli/results/`, so never use them with real email.
 - [ ] `FIRM_DOMAIN` in `packages/core/src/mail.ts` is the firm's real email domain. It is `firm.example` now, so with fetched email every colleague counts as outside.
 - [ ] A few project managers have compared the list with their own mailboxes, because invented emails cannot show how it does on real ones.
