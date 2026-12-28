@@ -5,7 +5,7 @@ import type { MarkChange, MarkOutcome, SavedMarks } from '@open-requests/core/ma
 import type { SavedDraft, SavedDrafts } from '@open-requests/core/savedDrafts'
 import type { StoredCheck, StoredThread } from '@open-requests/core/threadChecks'
 
-type Saved = { outcome: 'saved' }
+export type Saved = { outcome: 'saved' }
 
 export type Store = {
   saveThreads: (threads: Thread[], fetchedAt: string) => Promise<Saved | Failure>

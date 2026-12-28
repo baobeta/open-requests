@@ -91,7 +91,16 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
         await migrate()
         return queries.select().from(listedTables).where(eq(listedTables.schema, 'public'))
       })
-      expect(tables.map((table) => table.name).toSorted()).toEqual(['draft', 'mark', 'thread', 'thread_check'])
+      expect(tables.map((table) => table.name).toSorted()).toEqual([
+        'draft',
+        'gmail_connection',
+        'mark',
+        'person',
+        'session',
+        'sign_in_attempt',
+        'thread',
+        'thread_check',
+      ])
     })
 
     test('a new mailbox has no marks', async () => {

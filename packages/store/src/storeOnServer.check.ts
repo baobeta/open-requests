@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { expect, test } from 'vite-plus/test'
 import { chooseDatabase } from '@open-requests/core/databaseChoice'
 import { openDatabase, useAndRelease, type Database } from './openDatabase.ts'
+import { testPeople } from './peopleTests.ts'
 import { createStore } from './postgresStore.ts'
 import { testStore } from './storeTests.ts'
 
@@ -19,6 +20,7 @@ const openOnServer = (address = readServerAddress()): Database =>
   openDatabase({ outcome: 'chosen', kind: 'postgres', address })
 
 testStore('a Postgres server', () => ({ database: openOnServer(), databaseOfOther: openOnServer() }))
+testPeople('people on a Postgres server', () => ({ database: openOnServer(), databaseOfOther: openOnServer() }))
 
 test('many programs that start at once on an empty database all come up', async () => {
   const name = `empty-${randomUUID()}`

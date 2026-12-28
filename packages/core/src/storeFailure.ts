@@ -1,7 +1,15 @@
 import type { Failure } from './commandResult.ts'
 import { countOf } from './wording.ts'
 
-export type TableName = 'thread' | 'thread_check' | 'draft' | 'mark'
+export type TableName =
+  | 'thread'
+  | 'thread_check'
+  | 'draft'
+  | 'mark'
+  | 'person'
+  | 'gmail_connection'
+  | 'session'
+  | 'sign_in_attempt'
 
 const failed = (reason: string): Failure => ({ outcome: 'failed', reason })
 

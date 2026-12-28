@@ -1,0 +1,393 @@
+import { randomUUID } from 'node:crypto'
+import { eq, sql } from 'drizzle-orm'
+import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
+import { inventedPeople, makeCase } from '@open-requests/core/case'
+import type { Draft } from '@open-requests/core/draft'
+import type { MarkChange } from '@open-requests/core/markChange'
+import type { FetchOfPerson, SignInAttempt } from '@open-requests/core/people'
+import { hashThread } from './hashes.ts'
+import type { Database, Queries } from './openDatabase.ts'
+import type { People } from './people.ts'
+import { createPeople } from './postgresPeople.ts'
+import { createStore } from './postgresStore.ts'
+import {
+  draft as draftTable,
+  gmailConnection as connectionTable,
+  mark as markTable,
+  person as personTable,
+  session as sessionTable,
+  signInAttempt as attemptTable,
+  thread as threadTable,
+  threadCheck as checkTable,
+} from './tables.ts'
+
+const LONGEST_TEST_IN_MILLISECONDS = 60_000
+const PEOPLE_AT_ONCE = 8
+const EARLIER = '2026-11-12T09:00:00.000Z'
+const LATER = '2026-11-12T09:05:00.000Z'
+const MUCH_LATER = '2026-11-12T09:05:00.001Z'
+const REFUSED_WITHOUT_ITS_PERSON = '23503'
+const FINDER = 'claude-invented@1'
+
+const { mia, anna } = inventedPeople
+const question = { day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit?' }
+const { thread } = makeCase('a', 'direct', 'Visit', [question])
+const draft: Draft = { requestId: 'a-1', nextStep: 'person', messages: [], sources: [], reason: 'It needs a decision' }
+const change: MarkChange = { questionId: 'a-1', mark: { kind: 'answered' }, seenVersion: 0, changedAt: EARLIER }
+const check = {
+  threadId: thread.id,
+  finder: FINDER,
+  contentHash: hashThread(thread),
+  result: { outcome: 'checked' as const, found: [] },
+  checkedAt: EARLIER,
+}
+const lastFetch: FetchOfPerson = {
+  fetchedAt: LATER,
+  query: 'label:"Clients" newer_than:30d',
+  label: 'Clients',
+  threadIds: ['b', 'a'],
+}
+
+const sealFor = (token: string) => (personId: string) => `${token} of ${personId}`
+
+const makeAttempt = (settings: Partial<SignInAttempt> = {}): SignInAttempt => ({
+  stateHash: randomUUID(),
+  codeVerifier: 'some-verifier',
+  nonce: 'some-nonce',
+  askedForPermission: false,
+  createdAt: EARLIER,
+  ...settings,
+})
+
+export const testPeople = (
+  name: string,
+  openDatabases: () => { database: Database; databaseOfOther: Database },
+): void => {
+  describe(name, { timeout: LONGEST_TEST_IN_MILLISECONDS }, () => {
+    const { database, databaseOfOther } = openDatabases()
+    let people: People
+    let peopleOfOther: People
+    beforeEach(() => {
+      people = createPeople(database)
+      peopleOfOther = createPeople(databaseOfOther)
+    })
+    afterAll(() => Promise.all([...new Set([database, databaseOfOther])].map((opened) => opened.close())))
+
+    const askDatabase = async <Answer>(ask: (queries: Queries) => Promise<Answer>): Promise<Answer> => {
+      const opened = await database.open()
+      if (opened.outcome === 'failed') throw new Error(opened.reason)
+      try {
+        return await ask(opened.queries)
+      } finally {
+        await opened.release()
+      }
+    }
+
+    const signInAs = async (subject: string, address: string, now = EARLIER): Promise<string> => {
+      const signedIn = await people.signIn({ subject, address }, sealFor('token'), now)
+      if (signedIn.outcome === 'failed') throw new Error(signedIn.reason)
+      return signedIn.person.personId
+    }
+
+    const signInSomebody = () => {
+      const subject = randomUUID()
+      return signInAs(subject, `${subject}@firm.example`)
+    }
+
+    const fillMailbox = async (personId: string): Promise<void> => {
+      const store = people.storeOf(personId)
+      expect(await store.saveThreads([thread], EARLIER)).toEqual({ outcome: 'saved' })
+      expect(await store.saveCheck(check)).toEqual({ outcome: 'saved' })
+      expect(await store.saveDraft(draft, EARLIER)).toEqual({ outcome: 'saved' })
+      expect(await store.changeMark(change)).toMatchObject({ outcome: 'saved' })
+    }
+
+    const countRowsOf = (personId: string): Promise<Record<string, number>> =>
+      askDatabase(async (queries) => {
+        const mailboxId = `person:${personId}`
+        return {
+          person: (await queries.select().from(personTable).where(eq(personTable.personId, personId))).length,
+          connection: (await queries.select().from(connectionTable).where(eq(connectionTable.personId, personId)))
+            .length,
+          session: (await queries.select().from(sessionTable).where(eq(sessionTable.personId, personId))).length,
+          thread: (await queries.select().from(threadTable).where(eq(threadTable.mailboxId, mailboxId))).length,
+          check: (await queries.select().from(checkTable).where(eq(checkTable.mailboxId, mailboxId))).length,
+          draft: (await queries.select().from(draftTable).where(eq(draftTable.mailboxId, mailboxId))).length,
+          mark: (await queries.select().from(markTable).where(eq(markTable.mailboxId, mailboxId))).length,
+        }
+      })
+
+    test('the first sign-in creates a person with a sealed token', async () => {
+      const subject = randomUUID()
+      const signedIn = await people.signIn({ subject, address: 'mia@firm.example' }, sealFor('token'), EARLIER)
+      expect(signedIn).toEqual({
+        outcome: 'signed-in',
+        person: { personId: expect.stringMatching(/^[0-9a-f-]{36}$/), address: 'mia@firm.example' },
+        hasToken: true,
+      })
+      if (signedIn.outcome === 'failed') return
+      const { personId } = signedIn.person
+      expect(await people.readConnection(personId)).toEqual({
+        outcome: 'read',
+        connection: { sealedToken: `token of ${personId}`, grantedAt: EARLIER, needsSignIn: false, lastFetch: null },
+      })
+    })
+
+    test('the same Google account with a new address stays the same person', async () => {
+      const subject = randomUUID()
+      const personId = await signInAs(subject, 'mia@firm.example')
+      expect(await people.signIn({ subject, address: 'mia.berg@firm.example' }, null, LATER)).toEqual({
+        outcome: 'signed-in',
+        person: { personId, address: 'mia.berg@firm.example' },
+        hasToken: true,
+      })
+      const rows = await askDatabase(async (queries) =>
+        queries.select().from(personTable).where(eq(personTable.googleSubject, subject)),
+      )
+      expect(rows).toEqual([
+        {
+          personId,
+          googleSubject: subject,
+          address: 'mia.berg@firm.example',
+          firstSignedInAt: new Date(EARLIER),
+          lastSignedInAt: new Date(LATER),
+        },
+      ])
+    })
+
+    test('another Google account with the same address is another person', async () => {
+      const first = await signInAs(randomUUID(), 'mia@firm.example')
+      expect(await signInAs(randomUUID(), 'mia@firm.example')).not.toBe(first)
+    })
+
+    test('a sign-in from several windows at once creates one person', async () => {
+      const identity = { subject: randomUUID(), address: 'mia@firm.example' }
+      const outcomes = await Promise.all(
+        Array.from({ length: PEOPLE_AT_ONCE }, (_, index) =>
+          (index % 2 === 0 ? people : peopleOfOther).signIn(identity, sealFor(`token ${index}`), EARLIER),
+        ),
+      )
+      const ids = outcomes.map((signedIn) => (signedIn.outcome === 'signed-in' ? signedIn.person.personId : signedIn))
+      expect(new Set(ids).size).toBe(1)
+    })
+
+    test('says that there is no token until one was given, and again after Google refused it', async () => {
+      const identity = { subject: randomUUID(), address: 'mia@firm.example' }
+      const signedIn = await people.signIn(identity, null, EARLIER)
+      expect(signedIn).toMatchObject({ outcome: 'signed-in', hasToken: false })
+      if (signedIn.outcome === 'failed') return
+      const { personId } = signedIn.person
+      expect(await people.readConnection(personId)).toEqual({ outcome: 'missing' })
+      expect(await people.signIn(identity, sealFor('token'), EARLIER)).toMatchObject({ hasToken: true })
+      expect(await people.saveConnection(personId, { needsSignIn: true })).toEqual({ outcome: 'saved' })
+      expect(await people.signIn(identity, null, LATER)).toMatchObject({ hasToken: false })
+    })
+
+    test('a new token replaces the refused one, and the last fetch stays', async () => {
+      const identity = { subject: randomUUID(), address: 'mia@firm.example' }
+      const personId = await signInAs(identity.subject, identity.address)
+      await people.saveConnection(personId, { lastFetch, needsSignIn: true })
+      expect(await people.signIn(identity, sealFor('new token'), LATER)).toMatchObject({ hasToken: true })
+      expect(await people.readConnection(personId)).toEqual({
+        outcome: 'read',
+        connection: { sealedToken: `new token of ${personId}`, grantedAt: LATER, needsSignIn: false, lastFetch },
+      })
+    })
+
+    test('nothing of a sign-in is saved when its token cannot be sealed', async () => {
+      const subject = randomUUID()
+      const failsToSeal = () => {
+        throw new Error('some-refresh-token')
+      }
+      const failed = await people.signIn({ subject, address: 'mia@firm.example' }, failsToSeal, EARLIER)
+      expect(failed).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table person') })
+      expect(JSON.stringify(failed)).not.toMatch(/refresh|mia@/)
+      const rows = await askDatabase(async (queries) =>
+        queries.select().from(personTable).where(eq(personTable.googleSubject, subject)),
+      )
+      expect(rows).toEqual([])
+    })
+
+    test('a change of the connection keeps everything that it does not name', async () => {
+      const personId = await signInSomebody()
+      expect(await people.saveConnection(personId, { lastFetch })).toEqual({ outcome: 'saved' })
+      expect(await people.saveConnection(personId, { sealedToken: 'sealed again' })).toEqual({ outcome: 'saved' })
+      expect(await people.readConnection(personId)).toEqual({
+        outcome: 'read',
+        connection: { sealedToken: 'sealed again', grantedAt: EARLIER, needsSignIn: false, lastFetch },
+      })
+    })
+
+    test('a last fetch that cannot be read counts as missing', async () => {
+      const personId = await signInSomebody()
+      await askDatabase(async (queries) =>
+        queries
+          .update(connectionTable)
+          .set({ lastFetch: { threadIds: 7 } })
+          .where(eq(connectionTable.personId, personId)),
+      )
+      expect(await people.readConnection(personId)).toMatchObject({ outcome: 'read', connection: { lastFetch: null } })
+    })
+
+    test('the connection of a person who is gone cannot be saved', async () => {
+      const personId = await signInSomebody()
+      await people.deletePerson(personId)
+      expect(await people.saveConnection(personId, { lastFetch })).toMatchObject({ outcome: 'failed' })
+      expect(await people.readConnection(personId)).toEqual({ outcome: 'missing' })
+    })
+
+    test('a started sign-in can be taken once', async () => {
+      const attempt = makeAttempt({ askedForPermission: true })
+      expect(await people.saveAttempt(attempt)).toEqual({ outcome: 'saved' })
+      expect(await people.takeAttempt(randomUUID())).toEqual({ outcome: 'missing' })
+      expect(await people.takeAttempt(attempt.stateHash)).toEqual({ outcome: 'taken', attempt })
+      expect(await people.takeAttempt(attempt.stateHash)).toEqual({ outcome: 'missing' })
+    })
+
+    test('of many answers for the same sign-in at the same time only one gets it', async () => {
+      const attempt = makeAttempt()
+      await people.saveAttempt(attempt)
+      const taken = await Promise.all(
+        Array.from({ length: PEOPLE_AT_ONCE }, (_, index) =>
+          (index % 2 === 0 ? people : peopleOfOther).takeAttempt(attempt.stateHash),
+        ),
+      )
+      expect(taken.filter(({ outcome }) => outcome === 'taken')).toHaveLength(1)
+      expect(taken.filter(({ outcome }) => outcome === 'missing')).toHaveLength(PEOPLE_AT_ONCE - 1)
+    })
+
+    test('a new sign-in removes those that nobody finished within 5 minutes, and no others', async () => {
+      const old = makeAttempt()
+      const recent = makeAttempt({ createdAt: LATER })
+      await people.saveAttempt(old)
+      await people.saveAttempt(recent)
+      const readHashes = () =>
+        askDatabase(async (queries) => (await queries.select().from(attemptTable)).map(({ stateHash }) => stateHash))
+      expect(await readHashes()).toEqual(expect.arrayContaining([old.stateHash, recent.stateHash]))
+      const newest = makeAttempt({ createdAt: MUCH_LATER })
+      await people.saveAttempt(newest)
+      const hashes = await readHashes()
+      expect(hashes).toEqual(expect.arrayContaining([recent.stateHash, newest.stateHash]))
+      expect(hashes).not.toContain(old.stateHash)
+    })
+
+    test('a session is read back with its person, and not after it ended', async () => {
+      const subject = randomUUID()
+      const personId = await signInAs(subject, 'mia@firm.example')
+      const tokenHash = randomUUID()
+      expect(await people.readSession(tokenHash)).toEqual({ outcome: 'missing' })
+      expect(await people.startSession(personId, tokenHash, EARLIER)).toEqual({ outcome: 'saved' })
+      const person = { personId, address: 'mia@firm.example' }
+      expect(await people.readSession(tokenHash)).toEqual({
+        outcome: 'read',
+        session: { createdAt: EARLIER, lastUsedAt: EARLIER },
+        person,
+      })
+      expect(await people.touchSession(tokenHash, LATER)).toEqual({ outcome: 'saved' })
+      expect(await people.readSession(tokenHash)).toEqual({
+        outcome: 'read',
+        session: { createdAt: EARLIER, lastUsedAt: LATER },
+        person,
+      })
+      expect(await people.endSession(tokenHash)).toEqual({ outcome: 'saved' })
+      expect(await people.readSession(tokenHash)).toEqual({ outcome: 'missing' })
+    })
+
+    test('using or ending one session does not touch another one, and does not bring back an ended one', async () => {
+      const personId = await signInSomebody()
+      const [first, second] = [randomUUID(), randomUUID()]
+      await people.startSession(personId, first, EARLIER)
+      await people.startSession(personId, second, EARLIER)
+      await people.endSession(first)
+      await people.touchSession(first, LATER)
+      expect(await people.readSession(first)).toEqual({ outcome: 'missing' })
+      expect(await people.readSession(second)).toMatchObject({ session: { lastUsedAt: EARLIER } })
+    })
+
+    test('nobody gets a session without being a person', async () => {
+      expect(await people.startSession(randomUUID(), randomUUID(), EARLIER)).toEqual({
+        outcome: 'failed',
+        reason: expect.stringContaining(REFUSED_WITHOUT_ITS_PERSON),
+      })
+    })
+
+    test('one person never sees the threads, results, drafts or marks of another one', async () => {
+      const [first, second] = [await signInSomebody(), await signInSomebody()]
+      await fillMailbox(first)
+      const store = people.storeOf(second)
+      expect(await store.readThreads()).toEqual({ outcome: 'read', threads: [] })
+      expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [] })
+      expect(await store.readDrafts()).toEqual({ outcome: 'read', drafts: [] })
+      expect(await store.readMarks()).toEqual({ outcome: 'read', marks: {} })
+      expect(await people.storeOf(first).readThreads()).toMatchObject({ threads: [{ thread }] })
+    })
+
+    test('a person who is deleted leaves nothing behind, and everybody else keeps everything', async () => {
+      const [gone, staying] = [await signInSomebody(), await signInSomebody()]
+      const invented = createStore(database, `invented ${randomUUID()}`)
+      await invented.saveDraft(draft, EARLIER)
+      const tokenHashOfGone = randomUUID()
+      for (const [personId, tokenHash] of [
+        [gone, tokenHashOfGone],
+        [staying, randomUUID()],
+      ] as const) {
+        await fillMailbox(personId)
+        await people.startSession(personId, tokenHash, EARLIER)
+      }
+      const everything = { person: 1, connection: 1, session: 1, thread: 1, check: 1, draft: 1, mark: 1 }
+      expect(await countRowsOf(gone)).toEqual(everything)
+      expect(await people.deletePerson(gone)).toEqual({ outcome: 'saved' })
+      expect(await countRowsOf(gone)).toEqual({
+        person: 0,
+        connection: 0,
+        session: 0,
+        thread: 0,
+        check: 0,
+        draft: 0,
+        mark: 0,
+      })
+      expect(await countRowsOf(staying)).toEqual(everything)
+      expect(await invented.readDrafts()).toEqual({ outcome: 'read', drafts: [draft] })
+      expect(await people.readSession(tokenHashOfGone)).toEqual({ outcome: 'missing' })
+    })
+
+    test('a person is deleted completely or not at all', async () => {
+      const personId = await signInSomebody()
+      await fillMailbox(personId)
+      const before = await countRowsOf(personId)
+      await askDatabase(async (queries) => {
+        await queries.execute(
+          sql`create function refuse_to_delete() returns trigger language plpgsql as $$ begin raise exception 'refused'; end $$`,
+        )
+        await queries.execute(
+          sql`create trigger refuses_to_delete before delete on mark for each row execute function refuse_to_delete()`,
+        )
+      })
+      const refused = await people.deletePerson(personId)
+      await askDatabase(async (queries) => queries.execute(sql`drop function refuse_to_delete cascade`))
+      expect(refused).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table person') })
+      expect(await countRowsOf(personId)).toEqual(before)
+      expect(await people.deletePerson(personId)).toEqual({ outcome: 'saved' })
+    })
+
+    test('a Google account that comes back after it was deleted starts empty, as a new person', async () => {
+      const subject = randomUUID()
+      const before = await signInAs(subject, 'mia@firm.example')
+      await fillMailbox(before)
+      await people.deletePerson(before)
+      const after = await signInAs(subject, 'mia@firm.example', LATER)
+      expect(after).not.toBe(before)
+      expect(await people.storeOf(after).readThreads()).toEqual({ outcome: 'read', threads: [] })
+    })
+
+    test('a value that the database cannot keep is a failure that does not repeat it', async () => {
+      const refused = await people.signIn(
+        { subject: `${randomUUID()}\u0000`, address: 'mia@firm.example' },
+        sealFor('token'),
+        EARLIER,
+      )
+      expect(refused).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table person') })
+      expect(JSON.stringify(refused)).not.toMatch(/mia|token/)
+    })
+  })
+}

@@ -1,0 +1,46 @@
+import { z } from 'zod'
+import type { Failure } from './commandResult.ts'
+
+export type GoogleIdentity = { subject: string; address: string }
+
+export type SignedInPerson = { personId: string; address: string }
+
+export type StoredSession = { createdAt: string; lastUsedAt: string }
+
+export type SignInAttempt = {
+  stateHash: string
+  codeVerifier: string
+  nonce: string
+  askedForPermission: boolean
+  createdAt: string
+}
+
+export type FetchOfPerson = { fetchedAt: string; query: string; label: string; threadIds: string[] }
+
+export type GmailConnection = {
+  sealedToken: string
+  grantedAt: string
+  needsSignIn: boolean
+  lastFetch: FetchOfPerson | null
+}
+
+export type ConnectionChange = Partial<Pick<GmailConnection, 'sealedToken' | 'needsSignIn' | 'lastFetch'>>
+
+export const NO_CONNECTION: Failure = {
+  outcome: 'failed',
+  reason: 'This person is not connected to Gmail any more. Nothing was saved',
+}
+
+const MAILBOX_OF_PERSON = 'person:'
+
+export const nameMailboxOf = (personId: string): string => `${MAILBOX_OF_PERSON}${personId}`
+
+const fetchOfPersonSchema: z.ZodType<FetchOfPerson> = z.object({
+  fetchedAt: z.iso.datetime(),
+  query: z.string(),
+  label: z.string(),
+  threadIds: z.array(z.string()),
+})
+
+export const readFetchOfPerson = (stored: unknown): FetchOfPerson | null =>
+  fetchOfPersonSchema.safeParse(stored).data ?? null

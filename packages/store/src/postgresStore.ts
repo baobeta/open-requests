@@ -13,10 +13,9 @@ import {
   type SavedMark,
 } from '@open-requests/core/markChange'
 import { readDraftRows } from '@open-requests/core/savedDrafts'
-import { describeTableFailure, type TableName } from '@open-requests/core/storeFailure'
 import { chooseThreadsToSave, readCheckRows, readThreadRows } from '@open-requests/core/threadChecks'
-import { nameCause } from './errorCause.ts'
-import { useAndRelease, type Database, type Queries } from './openDatabase.ts'
+import { createTableQueries } from './askTable.ts'
+import type { Database, Queries } from './openDatabase.ts'
 import type { Store } from './store.ts'
 import { draft, mark, thread, threadCheck } from './tables.ts'
 import { hashQuestion, hashThread } from './hashes.ts'
@@ -45,28 +44,7 @@ const writeDraft = (content: Draft, savedAt: string) => ({
 })
 
 export const createStore = (database: Database, mailboxId: string): Store => {
-  const ask = async <Answer>(
-    table: TableName,
-    use: (queries: Queries) => Promise<Answer>,
-  ): Promise<Answer | Failure> => {
-    const opened = await database.open()
-    if (opened.outcome === 'failed') return opened
-    try {
-      return await useAndRelease(opened, use)
-    } catch (error) {
-      return describeTableFailure(table, nameCause(error))
-    }
-  }
-
-  const readTable = async <Row, Entries>(
-    table: TableName,
-    readEntries: (rows: Row[]) => Entries,
-    select: (queries: Queries) => Promise<Row[]>,
-  ): Promise<Entries | Failure> => {
-    const exists = await database.exists()
-    if (exists === false) return readEntries([])
-    return exists === true ? ask(table, async (queries) => readEntries(await select(queries))) : exists
-  }
+  const { ask, readTable } = createTableQueries(database)
 
   const changeLockedMark = async (transaction: Queries, change: MarkChange): Promise<MarkOutcome | Failure> => {
     const questionKey = hashQuestion(change.questionId)

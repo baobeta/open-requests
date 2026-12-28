@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, foreignKey, integer, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
+import { boolean, check, foreignKey, integer, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 
 const requiredTime = (name: string) => timestamp(name, { withTimezone: true }).notNull()
 
@@ -67,3 +67,39 @@ export const mark = pgTable(
     check('mark_waiting_names_a_person', sql`(${table.kind} = 'waiting') = (${table.waitingOn} is not null)`),
   ],
 )
+
+export const person = pgTable('person', {
+  personId: text('person_id').primaryKey(),
+  googleSubject: text('google_subject').notNull().unique(),
+  address: text('address').notNull(),
+  firstSignedInAt: requiredTime('first_signed_in_at'),
+  lastSignedInAt: requiredTime('last_signed_in_at'),
+})
+
+const personWhoOwnsTheRow = () =>
+  text('person_id')
+    .notNull()
+    .references(() => person.personId, { onDelete: 'cascade' })
+
+export const gmailConnection = pgTable('gmail_connection', {
+  personId: personWhoOwnsTheRow().primaryKey(),
+  sealedToken: text('sealed_token').notNull(),
+  grantedAt: requiredTime('granted_at'),
+  needsSignIn: boolean('needs_sign_in').notNull(),
+  lastFetch: jsonb('last_fetch'),
+})
+
+export const session = pgTable('session', {
+  tokenHash: text('token_hash').primaryKey(),
+  personId: personWhoOwnsTheRow(),
+  createdAt: requiredTime('created_at'),
+  lastUsedAt: requiredTime('last_used_at'),
+})
+
+export const signInAttempt = pgTable('sign_in_attempt', {
+  stateHash: text('state_hash').primaryKey(),
+  codeVerifier: text('code_verifier').notNull(),
+  nonce: text('nonce').notNull(),
+  askedForPermission: boolean('asked_for_permission').notNull(),
+  createdAt: requiredTime('created_at'),
+})
