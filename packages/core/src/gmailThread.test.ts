@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { convertGmailThreads, type GmailPart } from './gmailThread.ts'
+import { convertEachThread, convertGmailThreads, type GmailPart } from './gmailThread.ts'
 import { findWithWordRules } from './wordRules.ts'
 
 const OWNER = 'Mia@Mail.example'
@@ -225,5 +225,26 @@ test('one thread in an unknown form does not stop the others, and is counted', (
     outcome: 'converted',
     threads: [{ id: 't1' }],
     leftOutCount: 2,
+  })
+})
+
+test('converts threads one by one, so each one that could not be read keeps its name', () => {
+  const settings = { ownAddress: OWNER, decodeBody: (data: string) => data }
+  const thread = (id: string, ...messages: unknown[]) => ({ id, answer: { id, messages } })
+  const read = [
+    thread('visit', message({}), message({ id: 'm2', part: plain('') })),
+    thread('fence', message({ id: 'm3' })),
+    thread('no-text', message({ part: plain(' ') })),
+    { id: 'gone', answer: null },
+    { id: 'odd', answer: 'thread' },
+  ]
+  expect(convertEachThread(read, settings)).toEqual({
+    threads: [
+      { id: 'visit', emails: [expect.objectContaining({ id: 'm1' })] },
+      { id: 'fence', emails: [expect.objectContaining({ id: 'm3' })] },
+    ],
+    readIds: ['visit', 'fence', 'no-text', 'gone', 'odd'],
+    leftOutIds: ['gone', 'odd'],
+    withoutTextOf: { visit: 1, 'no-text': 1 },
   })
 })

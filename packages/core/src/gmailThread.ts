@@ -19,11 +19,20 @@ export type GmailPart = {
 
 export type ConversionSettings = { ownAddress: string; decodeBody: (data: string) => string }
 
+export type AskedThread = { id: string; answer: unknown }
+
+export type ReadThreads = {
+  threads: Thread[]
+  readIds: string[]
+  leftOutIds: string[]
+  withoutTextOf: Record<string, number>
+}
+
 export type ConvertedThreads =
   | { outcome: 'converted'; threads: Thread[]; leftOutCount: number; withoutTextCount: number }
   | Failure
 
-const SKIPPED_LABELS = ['DRAFT', 'SPAM', 'TRASH', 'CHAT']
+export const SKIPPED_LABELS = ['DRAFT', 'SPAM', 'TRASH', 'CHAT']
 const SENT_LABEL = 'SENT'
 const ATTACHED_EMAIL_START = 'message/'
 const UNKNOWN_SENDER: Person = { name: 'Unknown sender', address: '' }
@@ -117,5 +126,19 @@ export const convertGmailThreads = (answers: unknown[], settings: ConversionSett
     threads: readableThreads.filter(({ emails }) => emails.length > 0),
     leftOutCount: answers.length - gmailThreads.length,
     withoutTextCount: countEmails(threads) - countEmails(readableThreads),
+  }
+}
+
+export const convertEachThread = (asked: AskedThread[], settings: ConversionSettings): ReadThreads => {
+  const converted = asked.map(({ id, answer }) => ({ id, ...convertGmailThreads([answer], settings) }))
+  return {
+    threads: converted.flatMap((one) => (one.outcome === 'converted' ? one.threads : [])),
+    readIds: asked.map(({ id }) => id),
+    leftOutIds: converted.flatMap(({ id, outcome }) => (outcome === 'failed' ? [id] : [])),
+    withoutTextOf: Object.fromEntries(
+      converted.flatMap((one) =>
+        one.outcome === 'converted' && one.withoutTextCount > 0 ? [[one.id, one.withoutTextCount]] : [],
+      ),
+    ),
   }
 }
