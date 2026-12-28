@@ -211,11 +211,11 @@ test('counts a draft for a request that is not on the list instead of showing it
   expect(build()).toMatchObject({ drafts: [{ requestId: item.id }], unlistedCount: 0 })
 })
 
-test('says which file is broken and what to do', () => {
+test('says what to do when the drafts cannot be read', () => {
   const broken = buildPageDrafts({ outcome: 'broken', reason: 'Not a list' }, material)
   expect(broken).toEqual({
     outcome: 'broken',
-    reason: expect.stringMatching(/^Not a list\. .*delete data\/drafts\/drafts\.json/i),
+    reason: expect.stringMatching(/^Not a list\. .*Check the database/),
   })
   expect(readPageDrafts(JSON.stringify(broken))).toEqual(broken)
 })

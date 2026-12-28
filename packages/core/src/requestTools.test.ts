@@ -99,7 +99,7 @@ test('names the projects with open requests when the chosen one has none', () =>
   })
 })
 
-test('says that it does not know about drafts when their file is broken', () => {
+test('says that it does not know about drafts when they cannot be read', () => {
   expect(describeOpenRequests(material, { outcome: 'broken', reason: 'The file is broken' })).toMatchObject({
     content: {
       requests: [{ hasDraft: null }, { hasDraft: null }],
@@ -108,9 +108,9 @@ test('says that it does not know about drafts when their file is broken', () => 
   })
 })
 
-test('says which file is broken and what to do', () => {
+test('says what to do when the drafts cannot be read', () => {
   expect(describeOpenRequests(material, { outcome: 'broken', reason: 'The file is broken' })).toMatchObject({
-    content: { note: expect.stringContaining('Repair or delete data/drafts/drafts.json') },
+    content: { note: expect.stringContaining('Check the database, then try again') },
   })
 })
 

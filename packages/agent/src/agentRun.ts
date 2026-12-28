@@ -6,8 +6,8 @@ import { AGENT_PROMPT, describeTask } from '@open-requests/core/agentPrompt'
 import { describeRunWithoutDraft, type AgentResult, type AgentRun } from '@open-requests/core/agentResult'
 import type { Draft } from '@open-requests/core/draft'
 import type { ListItem } from '@open-requests/core/list'
-import type { DraftStore } from '@open-requests/files/draftStore'
 import type { TokensUsed } from '@open-requests/mailbox/finders'
+import type { DraftStore } from '@open-requests/store/store'
 import { createRequestServer, type RequestServerParts } from './mcpServer.ts'
 
 const LONGEST_REPLY_IN_TOKENS = 16000
@@ -31,8 +31,8 @@ const rememberSavedDraft = (drafts: DraftStore) => {
   let savedDraft: Draft | null = null
   const watchedDrafts: DraftStore = {
     readDrafts: drafts.readDrafts,
-    saveDraft: async (draft) => {
-      const saved = await drafts.saveDraft(draft)
+    saveDraft: async (draft, savedAt) => {
+      const saved = await drafts.saveDraft(draft, savedAt)
       if (saved.outcome === 'saved') savedDraft = draft
       return saved
     },

@@ -11,8 +11,8 @@
   "dependencies": {
     "@fastify/static": "catalog:",
     "@open-requests/core": "workspace:*",
-    "@open-requests/files": "workspace:*",
     "@open-requests/mailbox": "workspace:*",
+    "@open-requests/store": "workspace:*",
     "fastify": "catalog:"
   },
   "devDependencies": {

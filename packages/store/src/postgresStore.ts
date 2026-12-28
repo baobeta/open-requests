@@ -10,6 +10,7 @@ import {
   type MarkOutcome,
   type SavedMark,
 } from '@open-requests/core/markChange'
+import { readDraftRows } from '@open-requests/core/savedDrafts'
 import { describeTableFailure, type TableName } from '@open-requests/core/storeFailure'
 import { nameCause } from './errorCause.ts'
 import type { Database, OpenedDatabase } from './openDatabase.ts'
@@ -84,6 +85,30 @@ export const createStore = (database: Database, mailboxId: string): Store => {
   }
 
   return {
+    readDrafts: async () => {
+      if (!(await database.exists())) return readDraftRows([])
+      const drafts = await ask('draft', async (queries) => {
+        const rows = await queries
+          .selectFrom('draft')
+          .select('content')
+          .where('mailbox_id', '=', mailboxId)
+          .orderBy('saved_at')
+          .orderBy('question_id')
+          .execute()
+        return readDraftRows(rows.map(({ content }) => content))
+      })
+      return drafts.outcome === 'failed' ? { outcome: 'broken', reason: drafts.reason } : drafts
+    },
+    saveDraft: (draft, savedAt) =>
+      ask('draft', async (queries) => {
+        const entry = { content: JSON.stringify(draft), saved_at: savedAt }
+        await queries
+          .insertInto('draft')
+          .values({ mailbox_id: mailboxId, question_id: draft.requestId, ...entry })
+          .onConflict((conflict) => conflict.columns(['mailbox_id', 'question_id']).doUpdateSet(entry))
+          .execute()
+        return { outcome: 'saved' }
+      }),
     readMarks: async () => {
       if (!(await database.exists())) return readMarkRows([])
       return ask('mark', async (queries) =>

@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import type { Draft } from './draft.ts'
-import { describeBrokenDrafts, readSavedDrafts, replaceDraft, writeSavedDrafts } from './savedDrafts.ts'
+import { describeBrokenDrafts, readDraftRows, readSavedDrafts } from './savedDrafts.ts'
 
 const makeDraft = (requestId: string, reason = 'It needs a decision'): Draft => ({
   requestId,
@@ -10,9 +10,17 @@ const makeDraft = (requestId: string, reason = 'It needs a decision'): Draft => 
   reason,
 })
 
-test('reads the drafts that were written', () => {
+test('reads the drafts of the file and of the database in the same form', () => {
   const drafts = [makeDraft('a'), makeDraft('b')]
-  expect(readSavedDrafts(writeSavedDrafts(drafts))).toEqual({ outcome: 'read', drafts })
+  expect(readSavedDrafts(JSON.stringify(drafts))).toEqual({ outcome: 'read', drafts })
+  expect(readDraftRows(drafts)).toEqual({ outcome: 'read', drafts })
+})
+
+test('counts the entries of the database that are not drafts, and shows nothing of them', () => {
+  expect(readDraftRows([makeDraft('a'), { requestId: 'when is the visit?' }])).toEqual({
+    outcome: 'broken',
+    reason: 'The table draft has 1 entry that cannot be read',
+  })
 })
 
 test('reads drafts that were saved before a message could have a copy', () => {
@@ -31,16 +39,8 @@ test.each(['', '{', '{}', '[{"requestId":"a"}]', 'null'])('reports a broken file
   expect(readSavedDrafts(text)).toEqual({ outcome: 'broken', reason: expect.stringContaining('not a list of drafts') })
 })
 
-test('says which file to repair or delete', () => {
-  const saved = readSavedDrafts('{')
-  expect(saved.outcome === 'broken' && describeBrokenDrafts(saved.reason)).toBe(
-    'The file with the saved drafts is not a list of drafts. Repair or delete data/drafts/drafts.json, then try again. Without the file you start with no drafts',
+test('says what to do when the drafts cannot be read', () => {
+  expect(describeBrokenDrafts('The database could not be opened (ECONNREFUSED)')).toBe(
+    'The database could not be opened (ECONNREFUSED). The saved drafts were not changed. Check the database, then try again',
   )
-})
-
-test('a new draft replaces the old one for the same request and keeps the others', () => {
-  const drafts = [makeDraft('a'), makeDraft('b')]
-  const newDraft = makeDraft('a', 'Nobody is known who can help')
-  expect(replaceDraft(drafts, newDraft)).toEqual([makeDraft('b'), newDraft])
-  expect(drafts).toEqual([makeDraft('a'), makeDraft('b')])
 })

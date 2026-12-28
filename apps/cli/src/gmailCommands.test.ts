@@ -1,10 +1,12 @@
 import { spawnSync } from 'node:child_process'
 import { expect, test } from 'vite-plus/test'
 
+const NO_DATABASE = 'file:///nowhere/database'
+
 const run = (command: string, ...options: string[]) =>
   spawnSync(process.execPath, [`src/${command}.ts`, ...options], {
     encoding: 'utf8',
-    env: { ...process.env, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' },
+    env: { ...process.env, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', DATABASE_URL: NO_DATABASE },
   })
 
 test.each([

@@ -14,7 +14,7 @@ import {
   type ToolResult,
 } from '@open-requests/core/requestTools'
 import type { PersonRole } from '@open-requests/core/roles'
-import type { DraftStore } from '@open-requests/files/draftStore'
+import type { DraftStore } from '@open-requests/store/store'
 
 export type RequestServerParts = {
   requests: Pick<OpenList, 'items'> & { threads: Thread[] }
@@ -22,6 +22,7 @@ export type RequestServerParts = {
   files: ProjectFile[]
   contacts: Contact[]
   roles: PersonRole[]
+  readCurrentTime: () => Date
 }
 
 const INSTRUCTIONS = [
@@ -41,7 +42,14 @@ const answerWith = (result: ToolResult): CallToolResult =>
     ? { content: [{ type: 'text', text: JSON.stringify(result.content, null, 2) }] }
     : { content: [{ type: 'text', text: result.reasons.join('\n') }], isError: true }
 
-export const createRequestServer = ({ requests, drafts, files, contacts, roles }: RequestServerParts): McpServer => {
+export const createRequestServer = ({
+  requests,
+  drafts,
+  files,
+  contacts,
+  roles,
+  readCurrentTime,
+}: RequestServerParts): McpServer => {
   const material = { ...requests, files, contacts, roles }
   const server = new McpServer({ name: 'open-requests', version: '0.1.0' }, { instructions: INSTRUCTIONS })
 
@@ -97,9 +105,9 @@ export const createRequestServer = ({ requests, drafts, files, contacts, roles }
     },
     async (draft) => {
       const checked = checkDraft(draft, findDraftContext(material, draft.requestId))
-      return checked.outcome === 'refused'
-        ? answerWith({ outcome: 'failed', reasons: checked.reasons })
-        : answerWith(describeDraftResult(checked.draft, await drafts.saveDraft(checked.draft)))
+      if (checked.outcome === 'refused') return answerWith({ outcome: 'failed', reasons: checked.reasons })
+      const saved = await drafts.saveDraft(checked.draft, readCurrentTime().toISOString())
+      return answerWith(describeDraftResult(checked.draft, saved))
     },
   )
 

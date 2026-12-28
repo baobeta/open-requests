@@ -6,8 +6,7 @@ import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Draft } from '@open-requests/core/draft'
 import { buildList } from '@open-requests/core/list'
 import type { PersonRole } from '@open-requests/core/roles'
-import { readSavedDrafts, replaceDraft, type SavedDrafts } from '@open-requests/core/savedDrafts'
-import type { DraftStore } from '@open-requests/files/draftStore'
+import type { DraftStore } from '@open-requests/store/store'
 import { createRequestServer } from './mcpServer.ts'
 
 const { mia, anna, grid } = inventedPeople
@@ -42,11 +41,11 @@ const draft: Draft = {
 }
 
 const createMemoryStore = (): DraftStore => {
-  let saved: SavedDrafts = readSavedDrafts(null)
+  const saved = new Map<string, Draft>()
   return {
-    readDrafts: async () => saved,
+    readDrafts: async () => ({ outcome: 'read', drafts: [...saved.values()] }),
     saveDraft: async (newDraft) => {
-      saved = { outcome: 'read', drafts: replaceDraft(saved.outcome === 'read' ? saved.drafts : [], newDraft) }
+      saved.set(newDraft.requestId, newDraft)
       return { outcome: 'saved' }
     },
   }
@@ -60,9 +59,15 @@ afterEach(async () => {
 const connect = async (drafts = createMemoryStore()): Promise<Client> => {
   const client = new Client({ name: 'test', version: '1' })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  await createRequestServer({ requests: { items, threads: [thread] }, drafts, files, contacts, roles }).connect(
-    serverSide,
-  )
+  const readCurrentTime = () => new Date('2026-12-28T10:00:00Z')
+  await createRequestServer({
+    requests: { items, threads: [thread] },
+    drafts,
+    files,
+    contacts,
+    roles,
+    readCurrentTime,
+  }).connect(serverSide)
   await client.connect(clientSide)
   clients.push(client)
   return client
@@ -149,13 +154,13 @@ test.each([
   expect(await call(await connect(), name, input)).toMatchObject({ isError: true })
 })
 
-test('says that nothing was saved when the file cannot be written', async () => {
+test('says that nothing was saved when the database cannot be used', async () => {
   const drafts: DraftStore = {
-    readDrafts: async () => ({ outcome: 'broken', reason: 'The file is broken' }),
-    saveDraft: async () => ({ outcome: 'failed', reason: 'The file is broken' }),
+    readDrafts: async () => ({ outcome: 'broken', reason: 'The database could not be opened' }),
+    saveDraft: async () => ({ outcome: 'failed', reason: 'The database could not be opened' }),
   }
   expect(await call(await connect(drafts), 'save_draft', draft)).toEqual({
     isError: true,
-    text: 'The draft was not saved. The file is broken',
+    text: 'The draft was not saved. The database could not be opened',
   })
 })

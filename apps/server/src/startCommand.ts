@@ -10,8 +10,8 @@ import {
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import type { PageList } from '@open-requests/core/pageList'
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
-import { createDraftStore, DRAFTS_FILE } from '@open-requests/files/draftStore'
 import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
+import { openStore } from '@open-requests/store/openStore'
 import { createPageServer, isPageBuilt, startServer } from './pageServer.ts'
 
 const PAGE_DIRECTORY = fileURLToPath(new URL('../../web/dist', import.meta.url))
@@ -35,16 +35,19 @@ const port = readPort(values.port) ?? stop('--port must be a whole number from 1
 
 if (!(await isPageBuilt(PAGE_DIRECTORY))) stop(PAGE_NOT_BUILT)
 
+const storage = openStore(process.env, choice.mailbox)
+if (storage.outcome === 'failed') stop(storage.reason)
+const { store } = storage
+
 const opened = await openMailbox(choice.mailbox)
 if (opened.outcome === 'failed') stop(opened.reason)
 const { mailbox } = opened
 
 const checkedMail = Promise.withResolvers<PageList>()
-const { readDrafts } = createDraftStore(DRAFTS_FILE)
 const server = createPageServer({
   pageDirectory: PAGE_DIRECTORY,
   list: checkedMail.promise,
-  readDrafts,
+  readDrafts: store.readDrafts,
   projectFiles: mailbox.files,
   contacts: mailbox.contacts,
   roles: mailbox.roles,

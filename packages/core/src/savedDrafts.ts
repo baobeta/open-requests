@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { draftSchema, type Draft } from './draft.ts'
 import { parseJson } from './json.ts'
+import { readRows } from './storedRows.ts'
 
 export type SavedDrafts = { outcome: 'read'; drafts: Draft[] } | { outcome: 'broken'; reason: string }
 
@@ -16,12 +17,10 @@ export const readSavedDrafts = (savedText: string | null): SavedDrafts => {
     : { outcome: 'broken', reason: 'The file with the saved drafts is not a list of drafts' }
 }
 
+export const readDraftRows = (contents: unknown[]): SavedDrafts => {
+  const read = readRows('draft', draftSchema, contents)
+  return read.outcome === 'read' ? { outcome: 'read', drafts: read.rows } : { outcome: 'broken', reason: read.reason }
+}
+
 export const describeBrokenDrafts = (reason: string): string =>
-  `${reason}. Repair or delete data/drafts/drafts.json, then try again. Without the file you start with no drafts`
-
-export const replaceDraft = (drafts: Draft[], draft: Draft): Draft[] => [
-  ...drafts.filter(({ requestId }) => requestId !== draft.requestId),
-  draft,
-]
-
-export const writeSavedDrafts = (drafts: Draft[]): string => `${JSON.stringify(drafts, null, 2)}\n`
+  `${reason}. The saved drafts were not changed. Check the database, then try again`

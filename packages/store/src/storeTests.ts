@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
+import type { Draft } from '@open-requests/core/draft'
 import type { MarkChange } from '@open-requests/core/markChange'
 import type { Mark } from '@open-requests/core/marks'
 import { migrate } from './migrate.ts'
@@ -18,6 +19,14 @@ const answer = (change: Partial<MarkChange> = {}): MarkChange => ({
   seenVersion: 0,
   changedAt: EARLIER,
   ...change,
+})
+
+const makeDraft = (requestId: string, reason = 'It needs a decision'): Draft => ({
+  requestId,
+  nextStep: 'person',
+  messages: [],
+  sources: [],
+  reason,
 })
 
 export const testStore = (name: string, openDatabase: () => Database): void => {
@@ -141,6 +150,67 @@ export const testStore = (name: string, openDatabase: () => Database): void => {
     test('one mailbox does not see the marks of another one', async () => {
       await store.changeMark(answer())
       expect(await createStore(database, randomUUID()).readMarks()).toEqual({ outcome: 'read', marks: {} })
+    })
+
+    test('has no drafts before the first one is saved', async () => {
+      expect(await store.readDrafts()).toEqual({ outcome: 'read', drafts: [] })
+    })
+
+    test('keeps one draft for each request, the newest one last', async () => {
+      expect(await store.saveDraft(makeDraft('a'), EARLIER)).toEqual({ outcome: 'saved' })
+      await store.saveDraft(makeDraft('b'), EARLIER)
+      await store.saveDraft(makeDraft('a', 'Nobody is known who can help'), LATER)
+      expect(await createStore(database, mailboxId).readDrafts()).toEqual({
+        outcome: 'read',
+        drafts: [makeDraft('b'), makeDraft('a', 'Nobody is known who can help')],
+      })
+    })
+
+    test('a draft with messages and sources comes back unchanged', async () => {
+      const draft: Draft = {
+        requestId: 'a',
+        nextStep: 'reply',
+        messages: [{ to: 'anna@client.example', copyTo: null, text: 'Hello Anna,\n"yes" \\ it’s 23,000 €.' }],
+        sources: [{ sourceId: 'fence', quote: 'The fence costs 23,000 €.' }],
+        reason: 'The file has the price',
+      }
+      await store.saveDraft(draft, EARLIER)
+      expect(await store.readDrafts()).toEqual({ outcome: 'read', drafts: [draft] })
+    })
+
+    test('loses no draft when two programs save many at once', async () => {
+      const requestIds = Array.from({ length: 20 }, (_, index) => `request ${index}`)
+      const otherStore = createStore(database, mailboxId)
+      const saved = await Promise.all(
+        requestIds.map((requestId, index) =>
+          (index % 2 === 0 ? store : otherStore).saveDraft(makeDraft(requestId), EARLIER),
+        ),
+      )
+      expect(saved).toEqual(requestIds.map(() => ({ outcome: 'saved' })))
+      const read = await store.readDrafts()
+      const readIds = read.outcome === 'read' ? read.drafts.map(({ requestId }) => requestId) : []
+      expect(readIds.toSorted()).toEqual(requestIds.toSorted())
+    })
+
+    test('reports a broken entry until its request gets a new draft, and still saves other drafts', async () => {
+      const broken = { mailbox_id: mailboxId, question_id: 'when is the visit?', content: '{"requestId":7}' }
+      await askDatabase((queries) =>
+        queries
+          .insertInto('draft')
+          .values({ ...broken, saved_at: EARLIER })
+          .execute(),
+      )
+      const problem = { outcome: 'broken', reason: 'The table draft has 1 entry that cannot be read' }
+      expect(await store.readDrafts()).toEqual(problem)
+      expect(await store.saveDraft(makeDraft('a'), LATER)).toEqual({ outcome: 'saved' })
+      expect(await store.readDrafts()).toEqual(problem)
+      expect(await store.saveDraft(makeDraft('when is the visit?'), LATER)).toEqual({ outcome: 'saved' })
+      expect(await store.readDrafts()).toMatchObject({ outcome: 'read' })
+    })
+
+    test('one mailbox does not see the drafts of another one', async () => {
+      await store.saveDraft(makeDraft('a'), EARLIER)
+      expect(await createStore(database, randomUUID()).readDrafts()).toEqual({ outcome: 'read', drafts: [] })
     })
   })
 }

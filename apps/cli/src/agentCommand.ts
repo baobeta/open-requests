@@ -6,9 +6,9 @@ import { reportAgentRun } from '@open-requests/core/agentResult'
 import { describeBrokenDrafts } from '@open-requests/core/savedDrafts'
 import { prepareDrafts } from '@open-requests/agent/agentRun'
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
-import { createDraftStore, DRAFTS_FILE } from '@open-requests/files/draftStore'
 import type { TokensUsed } from '@open-requests/mailbox/finders'
 import { inventedMailbox } from '@open-requests/mailbox/mailbox'
+import { openStore } from '@open-requests/store/openStore'
 
 const stop: (message: string) => never = (message) => {
   console.error(message)
@@ -32,8 +32,10 @@ if (modelProblem) stop(modelProblem)
 const limit = Number(values.limit)
 if (!Number.isInteger(limit) || limit < 1) stop('--limit must be a whole number of 1 or more')
 
-const drafts = createDraftStore(DRAFTS_FILE)
-const saved = await drafts.readDrafts()
+const storage = openStore(process.env, 'invented')
+if (storage.outcome === 'failed') stop(storage.reason)
+const { store } = storage
+const saved = await store.readDrafts()
 if (saved.outcome === 'broken') stop(describeBrokenDrafts(saved.reason))
 
 const { files, contacts, roles, readNow } = inventedMailbox
@@ -48,7 +50,7 @@ console.log(`Requests to prepare with ${model}: ${choice.requests.length}`)
 const tokens: TokensUsed = { input: 0, output: 0 }
 const runs = await prepareDrafts(
   choice.requests,
-  { requests, drafts, files, contacts, roles },
+  { requests, drafts: store, files, contacts, roles, readCurrentTime: () => new Date() },
   {
     client: new Anthropic(),
     model,
@@ -60,9 +62,10 @@ const runs = await prepareDrafts(
   },
   (run) => console.log(`\n${reportAgentRun(run)}`),
 )
+await store.close()
 
 const savedCount = runs.filter(({ result }) => result.outcome === 'saved').length
-console.log(`\nDrafts saved: ${savedCount} of ${runs.length}, in ${DRAFTS_FILE}`)
+console.log(`\nDrafts saved: ${savedCount} of ${runs.length}, in the database`)
 console.log(`Agent tokens: ${tokens.input} in, ${tokens.output} out\nNothing was sent`)
 
 if (savedCount < runs.length) process.exitCode = 1

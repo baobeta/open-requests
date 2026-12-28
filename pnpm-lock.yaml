@@ -302,6 +302,9 @@ importers:
       '@open-requests/mailbox':
         specifier: workspace:*
         version: link:../../packages/mailbox
+      '@open-requests/store':
+        specifier: workspace:*
+        version: link:../../packages/store
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -324,12 +327,12 @@ importers:
       '@open-requests/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@open-requests/files':
-        specifier: workspace:*
-        version: link:../../packages/files
       '@open-requests/mailbox':
         specifier: workspace:*
         version: link:../../packages/mailbox
+      '@open-requests/store':
+        specifier: workspace:*
+        version: link:../../packages/store
     devDependencies:
       '@open-requests/cases':
         specifier: workspace:*
@@ -352,12 +355,12 @@ importers:
       '@open-requests/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@open-requests/files':
-        specifier: workspace:*
-        version: link:../../packages/files
       '@open-requests/mailbox':
         specifier: workspace:*
         version: link:../../packages/mailbox
+      '@open-requests/store':
+        specifier: workspace:*
+        version: link:../../packages/store
       fastify:
         specifier: 'catalog:'
         version: 5.12.10
@@ -441,12 +444,12 @@ importers:
       '@open-requests/core':
         specifier: workspace:*
         version: link:../core
-      '@open-requests/files':
-        specifier: workspace:*
-        version: link:../files
       '@open-requests/mailbox':
         specifier: workspace:*
         version: link:../mailbox
+      '@open-requests/store':
+        specifier: workspace:*
+        version: link:../store
       zod:
         specifier: 'catalog:'
         version: 4.6.7

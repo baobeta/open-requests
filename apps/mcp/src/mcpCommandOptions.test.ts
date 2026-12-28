@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { expect, test } from 'vite-plus/test'
 
 const FETCHED_EMAILS_WITH_THE_PREPARED_FINDER = ['--mailbox', 'fetched', '--finder', 'prepared']
+const NO_DATABASE = 'file:///nowhere/database'
 
 test('fetched emails with the prepared finder end mcpCommand with one line', () => {
   const { status, stdout, stderr } = spawnSync(
@@ -9,7 +10,7 @@ test('fetched emails with the prepared finder end mcpCommand with one line', () 
     ['src/mcpCommand.ts', ...FETCHED_EMAILS_WITH_THE_PREPARED_FINDER],
     {
       encoding: 'utf8',
-      env: { ...process.env, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' },
+      env: { ...process.env, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', DATABASE_URL: NO_DATABASE },
     },
   )
   expect(status).toBe(1)

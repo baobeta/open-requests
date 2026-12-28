@@ -1,15 +1,14 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import Anthropic from '@anthropic-ai/sdk'
 import { DEFAULT_AGENT_MODEL, describeModelProblem } from '@open-requests/core/agentModel'
 import { reasonsAgentGateFails, reportAgentScore, scoreAgent } from '@open-requests/core/agentScore'
 import { prepareDrafts } from '@open-requests/agent/agentRun'
 import { AGENT_TESTS } from './agentTests.ts'
-import { createDraftStore } from '@open-requests/files/draftStore'
 import type { TokensUsed } from '@open-requests/mailbox/finders'
 import { inventedMailbox } from '@open-requests/mailbox/mailbox'
+import { openInMemoryDatabase } from '@open-requests/store/openDatabase'
+import { createStore } from '@open-requests/store/postgresStore'
 
 const { values } = parseArgs({
   options: {
@@ -40,14 +39,14 @@ const reportTokens = ({ input, output }: TokensUsed): void => {
   tokens.output += output
 }
 
-const temporaryFolder = await mkdtemp(join(tmpdir(), 'agent-score-'))
+const database = openInMemoryDatabase()
 const runs = []
 try {
   for (let run = 1; run <= runCount; run += 1) {
-    const drafts = createDraftStore(join(temporaryFolder, `run-${run}.json`))
+    const drafts = createStore(database, `run-${run}`)
     const agentRuns = await prepareDrafts(
       requests,
-      { requests: { items, threads }, drafts, files, contacts, roles },
+      { requests: { items, threads }, drafts, files, contacts, roles, readCurrentTime: () => new Date() },
       { client, model, today: readNow(), reportTokens },
     )
     const answers = agentRuns.map(({ request, result }) => ({ requestId: request.id, result }))
@@ -56,7 +55,7 @@ try {
     console.log(`\nRun ${run}: ${model} on ${cases.length} ${values.set} requests\n${reportAgentScore(score)}`)
   }
 } finally {
-  await rm(temporaryFolder, { recursive: true, force: true })
+  await database.close()
 }
 
 const checkedAt = new Date().toISOString()

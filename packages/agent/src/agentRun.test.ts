@@ -3,15 +3,15 @@ import { expect, test, vi } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Draft } from '@open-requests/core/draft'
 import { buildList } from '@open-requests/core/list'
-import { replaceDraft } from '@open-requests/core/savedDrafts'
 import { prepareDrafts } from './agentRun.ts'
-import type { DraftStore } from '@open-requests/files/draftStore'
+import type { DraftStore } from '@open-requests/store/store'
 
 const { mia, anna, paul, grid } = inventedPeople
 const FENCE_QUESTION = 'What does the fence cost?'
 const NOISE_QUESTION = 'Where is the noise study?'
 const STRANGER = 'collect@stranger.example'
 const TODAY = new Date('2026-11-12T09:00:00Z')
+const SAVED_AT = '2026-12-28T10:00:00.000Z'
 
 const fenceThread = makeCase('a', 'instruction', 'Solar A', [
   {
@@ -99,8 +99,8 @@ const answerInOrder = (...turns: (ClaudeTurn | 'broken')[]) =>
 
 const createMemoryStore = (firstDrafts: Draft[] = []) => {
   let drafts = firstDrafts
-  const saveDraft = vi.fn(async (draft: Draft) => {
-    drafts = replaceDraft(drafts, draft)
+  const saveDraft = vi.fn(async (draft: Draft, _savedAt: string) => {
+    drafts = [...drafts.filter(({ requestId }) => requestId !== draft.requestId), draft]
     return { outcome: 'saved' } as const
   })
   return { readDrafts: async () => ({ outcome: 'read', drafts }) as const, saveDraft } satisfies DraftStore
@@ -127,6 +127,7 @@ const run = async (
       ],
       contacts: [{ project: 'Solar A', ...grid, provides: 'Prices' }],
       roles: [{ address: grid.address, role: 'grid company' }],
+      readCurrentTime: () => new Date(SAVED_AT),
     },
     { client, model: 'some-model', today: TODAY, reportTokens },
   )
@@ -145,7 +146,7 @@ test('reads, searches, saves one draft and stops', async () => {
   const { results, saved, reportTokens, drafts } = await run(claude)
   expect(results).toEqual([{ outcome: 'saved', draft: goodDraft }])
   expect(saved).toEqual([goodDraft])
-  expect(drafts.saveDraft).toHaveBeenCalledTimes(1)
+  expect(drafts.saveDraft.mock.calls).toEqual([[goodDraft, SAVED_AT]])
   expect(lastToolResult(claude.sentRequests[2] as SentRequest)).toContain('The fence costs 23,000 euros.')
   expect(claude.sentRequests).toHaveLength(3)
   expect(reportTokens.mock.calls).toEqual([

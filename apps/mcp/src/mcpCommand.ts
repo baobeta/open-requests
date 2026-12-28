@@ -2,9 +2,9 @@ import { parseArgs } from 'node:util'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
-import { createDraftStore, DRAFTS_FILE } from '@open-requests/files/draftStore'
 import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
 import { createRequestServer } from '@open-requests/agent/mcpServer'
+import { openStore } from '@open-requests/store/openStore'
 
 const log = (message: string): void => console.error(message)
 
@@ -14,11 +14,20 @@ try {
   })
   const choice = chooseMailbox(values, 'prepared')
   if (choice.outcome === 'failed') throw new Error(choice.reason)
+  const storage = openStore(process.env, choice.mailbox)
+  if (storage.outcome === 'failed') throw new Error(storage.reason)
   const opened = await openMailbox(choice.mailbox)
   if (opened.outcome === 'failed') throw new Error(opened.reason)
   const requests = await checkMailbox(opened.mailbox, choice.finder, log)
   const { files, contacts, roles } = opened.mailbox
-  const server = createRequestServer({ requests, drafts: createDraftStore(DRAFTS_FILE), files, contacts, roles })
+  const server = createRequestServer({
+    requests,
+    drafts: storage.store,
+    files,
+    contacts,
+    roles,
+    readCurrentTime: () => new Date(),
+  })
   await server.connect(new StdioServerTransport())
   log('The MCP server for open requests is ready')
 } catch (error) {

@@ -12,8 +12,8 @@
     "@modelcontextprotocol/sdk": "catalog:",
     "@open-requests/agent": "workspace:*",
     "@open-requests/core": "workspace:*",
-    "@open-requests/files": "workspace:*",
-    "@open-requests/mailbox": "workspace:*"
+    "@open-requests/mailbox": "workspace:*",
+    "@open-requests/store": "workspace:*"
   },
   "devDependencies": {
     "@open-requests/cases": "workspace:*",

@@ -21,7 +21,8 @@
     "@open-requests/core": "workspace:*",
     "@open-requests/files": "workspace:*",
     "@open-requests/gmail": "workspace:*",
-    "@open-requests/mailbox": "workspace:*"
+    "@open-requests/mailbox": "workspace:*",
+    "@open-requests/store": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",
