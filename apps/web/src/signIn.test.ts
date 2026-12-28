@@ -556,6 +556,7 @@ describe('when somebody else signed in in the same browser', () => {
     signInAsTom()
     await comeBackToTheWindow()
     expectPageOfTom()
+    expect(shownPersons[LIST_PATH]).toBe('id-of-tom')
     expect(text()).not.toContain('Nothing was changed')
   })
 
