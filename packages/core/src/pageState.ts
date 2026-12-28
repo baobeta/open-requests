@@ -19,7 +19,7 @@ export type StepFilter = 'all' | NextStep
 
 export type Place = { view: ViewName; project: string | null; step: StepFilter }
 
-export type LastChange = { itemId: string; previousMark: Mark | null }
+export type Change = { itemId: string; previousMark: Mark | null }
 
 export type MessageId = 'answer' | 'question'
 
@@ -31,7 +31,7 @@ export type PageState = Place &
     isChangedByOthers: boolean
     isNaming: boolean
     isNameMissing: boolean
-    lastChange: LastChange | null
+    changes: Change[]
     copyResults: CopyResult[]
   }
 
@@ -88,7 +88,7 @@ export const openPage = (context: PageContext, saved: SavedChoices): PageState =
     isChangedByOthers: false,
     isNaming: false,
     isNameMissing: false,
-    lastChange: null,
+    changes: [],
     copyResults: [],
   })
 
@@ -111,7 +111,7 @@ export const startNaming = (state: PageState): PageState => ({ ...state, isNamin
 
 export const stopNaming = (state: PageState): PageState => ({ ...state, isNaming: false })
 
-export const dismissNotice = (state: PageState): PageState => ({ ...state, lastChange: null })
+export const dismissNotice = (state: PageState): PageState => ({ ...state, changes: [] })
 
 export const rememberCopy = (state: PageState, copyResult: CopyResult): PageState => {
   if (state.selectedId !== copyResult.requestId) return state
@@ -124,6 +124,11 @@ const chooseNext = (rowIds: string[], rowId: string): string | null => {
   return next === undefined || next === rowId ? null : next
 }
 
+const addChange = ({ changes, marks }: PageState, itemId: string): Change[] => [
+  ...changes,
+  { itemId, previousMark: marks[itemId] ?? null },
+]
+
 export const changeQuestion = (
   context: PageContext,
   state: PageState,
@@ -135,7 +140,7 @@ export const changeQuestion = (
     ...changeMarkOnPage(state, itemId, mark),
     isChangedByOthers: false,
     isNaming: false,
-    lastChange: { itemId, previousMark: state.marks[itemId] ?? null },
+    changes: addChange(state, itemId),
   }
   const staysInList = visibleRowIds(context, changed).includes(itemId)
   return selectRow(changed, staysInList ? itemId : chooseNext(visibleRowIds(context, state), itemId))
@@ -176,7 +181,7 @@ const findPlaceShowing = (context: PageContext, state: PageState, item: ListItem
 }
 
 export const undoLastChange = (context: PageContext, state: PageState): PageState => {
-  const { lastChange } = state
+  const lastChange = state.changes.at(-1)
   const item = context.list.items.find(({ id }) => id === lastChange?.itemId)
   if (!lastChange || !item) return state
   const undone: PageState = {
@@ -184,14 +189,14 @@ export const undoLastChange = (context: PageContext, state: PageState): PageStat
     ...changeMarkOnPage(state, item.id, lastChange.previousMark),
     isChangedByOthers: false,
     isNaming: false,
-    lastChange: null,
+    changes: state.changes.slice(0, -1),
   }
   return selectRow({ ...undone, ...findPlaceShowing(context, undone, item) }, item.id)
 }
 
 export const adoptMarks = (context: PageContext, state: PageState, adopted: MarksOnPage): PageState => {
   if (adopted.marks === state.marks) return adopted === state ? state : { ...state, ...adopted }
-  const { lastChange, selectedId } = state
+  const { changes, selectedId } = state
   const isChanged = (itemId: string): boolean => !isSameMark(state.marks[itemId] ?? null, adopted.marks[itemId] ?? null)
   const mustChoose = adopted.conflicts.some(({ itemId }) => itemId === selectedId)
   const isOpenQuestionChanged = selectedId !== null && isChanged(selectedId) && !mustChoose
@@ -199,7 +204,7 @@ export const adoptMarks = (context: PageContext, state: PageState, adopted: Mark
     ...state,
     ...adopted,
     isChangedByOthers: state.isChangedByOthers || isOpenQuestionChanged,
-    lastChange: lastChange && isChanged(lastChange.itemId) ? null : lastChange,
+    changes: changes.filter(({ itemId }) => !isChanged(itemId)),
   })
 }
 
@@ -207,16 +212,19 @@ export const adoptList = (context: PageContext, state: PageState, loaded: Loaded
   const isStillListed =
     findSelectedQuestion(context, state) !== undefined ||
     context.list.notChecked.some(({ threadId }) => threadId === state.selectedId)
-  const kept = isStillListed ? state : { ...state, isChangedByOthers: false }
+  const listedIds = listIds(context)
+  const kept: PageState = {
+    ...state,
+    isChangedByOthers: isStillListed && state.isChangedByOthers,
+    changes: state.changes.filter(({ itemId }) => listedIds.includes(itemId)),
+  }
   return fitToScreen(context, adoptMarks(context, kept, adoptLoadedMarks(kept, loaded)))
 }
 
 export const chooseMine = (context: PageContext, state: PageState): PageState => {
   const [conflict] = state.conflicts
   if (!conflict) return state
-  const { itemId } = conflict
-  const lastChange: LastChange = { itemId, previousMark: state.marks[itemId] ?? null }
-  return fitToScreen(context, { ...state, ...replaceTheirs(state), lastChange })
+  return fitToScreen(context, { ...state, ...replaceTheirs(state), changes: addChange(state, conflict.itemId) })
 }
 
 export const chooseMarksForBrowser = (

@@ -15,6 +15,7 @@ import {
   selectRow,
   startNaming,
   takeAction,
+  undoLastChange,
   type PageState,
   type SavedChoices,
 } from './pageState.ts'
@@ -509,12 +510,22 @@ describe('the actions', () => {
 
 test('repeats what was changed and for which question', () => {
   expect(viewPage(plain, fresh).notice).toBeNull()
-  expect(viewPage(plain, answer(fresh, a)).notice).toEqual({ change: 'Marked as answered', question: VISIT })
-  expect(viewPage(plain, waitOnTom(fresh, a)).notice).toEqual({ change: 'Waiting on Tom Falk', question: VISIT })
+  expect(viewPage(plain, answer(fresh, a)).notice).toEqual({
+    change: 'Marked as answered',
+    question: VISIT,
+    changesToUndo: null,
+  })
+  expect(viewPage(plain, waitOnTom(fresh, a)).notice).toMatchObject({ change: 'Waiting on Tom Falk', question: VISIT })
   expect(viewPage(plain, changeQuestion(plain, fresh, a, { kind: 'not-a-question' })).notice?.change).toBe(
     'Marked as not a question',
   )
   expect(viewPage(plain, changeQuestion(plain, answer(fresh, a), a, null)).notice?.change).toBe('Back on the open list')
+})
+
+test('says how many changes can be undone when it is more than one', () => {
+  const twice = answer(answer(fresh, a), b)
+  expect(viewPage(plain, twice).notice?.changesToUndo).toBe('2 changes can be undone')
+  expect(viewPage(plain, undoLastChange(plain, twice)).notice?.changesToUndo).toBeNull()
 })
 
 test('says in one line what somebody else did with the open question, and keeps the form for a name', () => {

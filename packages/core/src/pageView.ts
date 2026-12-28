@@ -109,7 +109,7 @@ export type PageView = {
   rows: RowView[]
   empty: EmptyView | null
   question: QuestionView | null
-  notice: { change: string; question: string } | null
+  notice: { change: string; question: string; changesToUndo: string | null } | null
   conflict: ConflictView | null
 }
 
@@ -589,9 +589,14 @@ const describeChange = (mark: Mark | undefined): string => {
   }
 }
 
-const viewNotice = ({ items }: PageList, { lastChange, marks }: PageState): PageView['notice'] => {
-  const item = items.find(({ id }) => id === lastChange?.itemId)
-  return item ? { change: describeChange(marks[item.id]), question: onOneLine(item.quote) } : null
+const viewNotice = ({ items }: PageList, { changes, marks }: PageState): PageView['notice'] => {
+  const item = items.find(({ id }) => id === changes.at(-1)?.itemId)
+  if (!item) return null
+  return {
+    change: describeChange(marks[item.id]),
+    question: onOneLine(item.quote),
+    changesToUndo: changes.length > 1 ? `${changes.length} changes can be undone` : null,
+  }
 }
 
 const startWithCapital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`

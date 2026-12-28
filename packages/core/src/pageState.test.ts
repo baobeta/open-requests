@@ -278,8 +278,18 @@ describe('undo', () => {
       view: 'open',
       marks: {},
       selectedId: 'b1',
-      lastChange: null,
+      changes: [],
     })
+  })
+
+  test('goes back step by step, also through several changes of one question', () => {
+    const changed = ['b1', 'a1'].reduce((state, id) => mark(state, id), fresh)
+    const twice = mark(chooseView(wide, changed, 'cleared'), 'a1', waiting)
+    const once = undoLastChange(wide, twice)
+    expect(once).toMatchObject({ marks: { b1: answered, a1: answered }, selectedId: 'a1' })
+    const second = undoLastChange(wide, once)
+    expect(second).toMatchObject({ marks: { b1: answered }, selectedId: 'a1' })
+    expect(undoLastChange(wide, second)).toMatchObject({ marks: {}, selectedId: 'b1', changes: [] })
   })
 
   test('returns to the person it was waiting on', () => {
@@ -315,8 +325,8 @@ describe('undo', () => {
 
   test('stays possible while the person looks at other questions', () => {
     const elsewhere = chooseView(wide, selectRow(mark(fresh, 'b1'), 'a2'), 'cleared')
-    expect(elsewhere.lastChange).toEqual({ itemId: 'b1', previousMark: null })
-    expect(dismissNotice(elsewhere)).toEqual({ ...elsewhere, lastChange: null })
+    expect(elsewhere.changes).toEqual([{ itemId: 'b1', previousMark: null }])
+    expect(dismissNotice(elsewhere)).toEqual({ ...elsewhere, changes: [] })
   })
 })
 
@@ -371,9 +381,10 @@ describe('marks of other people', () => {
   })
 
   test('do not take away undo, except for the question they changed', () => {
-    const state = answerWith(mark(fresh, 'b1'), 'saved', save(answered))
-    expect(loadInto(state, { a1: save(answered) }).lastChange).toEqual({ itemId: 'b1', previousMark: null })
-    expect(loadInto(state, { b1: save(waiting, 2) }).lastChange).toBeNull()
+    const state = mark(answerWith(mark(fresh, 'b1'), 'saved', save(answered)), 'a2')
+    const [changeOfB1, changeOfA2] = state.changes
+    expect(loadInto(state, { a1: save(answered) }).changes).toEqual([changeOfB1, changeOfA2])
+    expect(loadInto(state, { b1: save(waiting, 2) }).changes).toEqual([changeOfA2])
   })
 
   test('that are the same as here change nothing', () => {
@@ -383,7 +394,7 @@ describe('marks of other people', () => {
 
   test('win when they were first, until the person uses the own mark', () => {
     const late = answerWith(mark(fresh, 'b1'), 'conflict', save(waiting))
-    expect(late).toMatchObject({ marks: { b1: waiting }, selectedId: 'a1', lastChange: null })
+    expect(late).toMatchObject({ marks: { b1: waiting }, selectedId: 'a1', changes: [] })
     const mine = chooseMine(wide, late)
     expect(mine).toMatchObject({ marks: { b1: answered }, conflicts: [], selectedId: 'a1' })
     expect(undoLastChange(wide, mine).marks).toEqual({ b1: waiting })
@@ -396,7 +407,7 @@ describe('marks of other people', () => {
   test('meet the marks that an older page left in the browser, which stay there until they are saved', () => {
     const marksInBrowser = JSON.stringify({ a1: answered })
     const state = openPage(wide, { ...nothingSaved, marksInBrowser })
-    expect(state).toMatchObject({ marks: { a1: answered }, lastChange: null })
+    expect(state).toMatchObject({ marks: { a1: answered }, changes: [] })
     expect(chooseMarksForBrowser(wide, state, marksInBrowser)).toBe(marksInBrowser)
     const saved = answerWith(state, 'saved', save(answered))
     expect(chooseMarksForBrowser(wide, saved, marksInBrowser)).toBeNull()
@@ -448,6 +459,12 @@ describe('a new list while the page is open', () => {
     expect(adoptList(withNewQuestion, open, noMarks).selectedId).toBe('c1')
     expect(adoptList(withNewQuestion, { ...open, isChangedByOthers: true }, noMarks).selectedId).toBe('c1')
     expect(adoptList({ ...withNewQuestion, isWide: false }, open, noMarks).selectedId).toBeNull()
+  })
+
+  test('forgets the changes of questions that are gone, so undo never stops at one of them', () => {
+    const before = mark(mark(fresh, 'a1'), 'b1')
+    const after = adoptList(withNewQuestion, before, noMarks)
+    expect(after.changes).toEqual([{ itemId: 'a1', previousMark: null }])
   })
 
   test('brings the saved choices with it', () => {

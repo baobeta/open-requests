@@ -1,4 +1,4 @@
-import { useTitle } from '@vueuse/core'
+import { useThrottleFn, useTitle } from '@vueuse/core'
 import { computed, shallowRef, watch, type Ref } from 'vue'
 import type { DraftMessageView } from '@open-requests/core/draftView'
 import { keepTheirs } from '@open-requests/core/pageMarks'
@@ -35,6 +35,11 @@ import type { ShownPerson } from './useServer.ts'
 import { useSavedChoices } from './useSavedChoices.ts'
 import { useScreenSize } from './useScreenSize.ts'
 import { useSteadyFocus } from './useSteadyFocus.ts'
+
+const SHORTEST_TIME_BETWEEN_ACTIONS_IN_MILLISECONDS = 500
+
+const ignoreDoubleClick = <Arguments extends unknown[]>(act: (...parts: Arguments) => void) =>
+  useThrottleFn(act, SHORTEST_TIME_BETWEEN_ACTIONS_IN_MILLISECONDS, false)
 
 export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageData>>) => {
   const { isWide } = useScreenSize()
@@ -94,12 +99,12 @@ export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageDa
     goTo: (place: Partial<Place>) => change((now, current) => goTo(now, current, place)),
     select: (rowId: string) => change((_, current) => selectRow(current, rowId)),
     close: () => change(closeQuestion),
-    act: (action: QuestionAction) => change((now, current) => takeAction(now, current, action)),
+    act: ignoreDoubleClick((action: QuestionAction) => change((now, current) => takeAction(now, current, action))),
     stopNaming: () => change((_, current) => stopNaming(current)),
     savePerson: (name: string) => change((now, current) => savePerson(now, current, name)),
-    undo: () => change(undoLastChange),
-    keepTheirs: () => change((now, current) => adoptMarks(now, current, keepTheirs(current))),
-    chooseMine: () => change(chooseMine),
+    undo: ignoreDoubleClick(() => change(undoLastChange)),
+    keepTheirs: ignoreDoubleClick(() => change((now, current) => adoptMarks(now, current, keepTheirs(current)))),
+    chooseMine: ignoreDoubleClick(() => change(chooseMine)),
     dismissNotice: () => change((_, current) => dismissNotice(current)),
   }
 }

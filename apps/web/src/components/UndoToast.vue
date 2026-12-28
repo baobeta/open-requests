@@ -12,7 +12,7 @@ const NO_TIME_LIMIT = Number.POSITIVE_INFINITY
 <template>
   <ToastProvider :duration="NO_TIME_LIMIT" label="Last change" disable-swipe>
     <ToastRoot
-      :key="`${notice.change} ${notice.question}`"
+      :key="`${notice.change} ${notice.question} ${notice.changesToUndo}`"
       open
       type="background"
       class="on-pine flex items-center gap-1 rounded-xl bg-ink py-1.5 pr-1.5 pl-4 text-detail text-surface shadow-floating motion-safe:animate-appear"
@@ -23,6 +23,7 @@ const NO_TIME_LIMIT = Number.POSITIVE_INFINITY
         <ToastDescription class="truncate text-caption text-pine-ink first-letter:uppercase">{{
           notice.question
         }}</ToastDescription>
+        <p v-if="notice.changesToUndo" class="text-caption text-pine-ink">{{ notice.changesToUndo }}</p>
       </div>
       <button
         type="button"

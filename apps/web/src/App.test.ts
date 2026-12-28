@@ -105,6 +105,7 @@ const drafts: PageDrafts = {
   ],
 }
 
+const LONGER_THAN_A_DOUBLE_CLICK_IN_MILLISECONDS = 1_000
 const SCREENS = { computer: 1440, tablet: 1024, phone: 390 }
 
 const { happyDOM: browser } = window as unknown as Pick<BrowserWindow, 'happyDOM'>
@@ -164,7 +165,10 @@ const findButton = (name: string): HTMLElement => {
   return button
 }
 
+const letTimePass = () => vi.setSystemTime(Date.now() + LONGER_THAN_A_DOUBLE_CLICK_IN_MILLISECONDS)
+
 const click = async (name: string) => {
+  letTimePass()
   findButton(name).click()
   await flushPromises()
 }
@@ -189,11 +193,13 @@ const saveName = async (name: string) => {
 }
 
 const press = async (key: string) => {
+  letTimePass()
   document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
   await flushPromises()
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
   localStorage.clear()
   answers = { [SESSION_PATH]: NO_SIGN_IN_NEEDED, [LIST_PATH]: list, [DRAFTS_PATH]: drafts }
   marksOnServer = {}
@@ -389,6 +395,30 @@ describe('clearing a question', () => {
     expect(document.body.textContent).not.toContain('Marked as answered')
   })
 
+  test('a double-click clears one question, not the next one too', async () => {
+    await openPage('computer')
+    await click('Mark as answered')
+    findButton('Mark as waiting on Clara Voss').click()
+    await flushPromises()
+    expect(openQuestion()).toBe(VISIT)
+    expect(rows()).toHaveLength(2)
+  })
+
+  test('undo goes back step by step, and a double-click on it goes one step', async () => {
+    await openPage('computer')
+    await click('Mark as answered')
+    await click('Not a question')
+    expect(document.body.textContent).toContain('2 changes can be undone')
+    await click('Undo')
+    findButton('Undo').click()
+    await flushPromises()
+    expect(openQuestion()).toBe(VISIT)
+    expect(rows()).toHaveLength(2)
+    await click('Undo')
+    expect(openQuestion()).toBe(PRICE)
+    expect(() => findButton('Undo')).toThrow()
+  })
+
   test('waiting on the person who must be asked first takes one click', async () => {
     await openPage('computer')
     await click('Mark as answered')
@@ -444,7 +474,7 @@ describe('clearing a question', () => {
   })
 
   test('undo stays until the person closes it', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     await openPage('computer')
     await click('Mark as answered')
     await vi.advanceTimersByTimeAsync(60_000)
