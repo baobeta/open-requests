@@ -1,6 +1,6 @@
 import { isSameAddress } from './addresses.ts'
 import { isAnswerFor } from './answerReceiver.ts'
-import { findClearLanguage } from './clearLanguage.ts'
+import { findClearLanguage, findPossibleLanguages } from './clearLanguage.ts'
 import type { Language } from './languages.ts'
 import type { Email } from './mail.ts'
 import { ownWordsOf } from './ownWords.ts'
@@ -10,11 +10,13 @@ type WrittenMessage = { to: string; copyTo: string | null; text: string }
 
 type Conversation = { askerAddress: string; emails: Email[] }
 
-type WantedLanguage = { languages: Language[]; because: string }
+type WantedLanguages = { languages: Language[]; because: string }
 
 const LANGUAGE_FOR_NEW_PEOPLE: Language = 'english'
 
 const nameOf = (language: Language): string => language.charAt(0).toUpperCase() + language.slice(1)
+
+const namesOf = (languages: Language[]): string => languages.map(nameOf).join(' or ')
 
 const findLastOwnWords = (address: string, emails: Email[]): string | undefined =>
   emails
@@ -22,25 +24,25 @@ const findLastOwnWords = (address: string, emails: Email[]): string | undefined 
     .map(({ body }) => ownWordsOf(body))
     .findLast((words) => wordsIn(words).length > 0)
 
-const findWantedLanguage = (message: WrittenMessage, { askerAddress, emails }: Conversation): WantedLanguage | null => {
+const findWantedLanguages = (message: WrittenMessage, { askerAddress, emails }: Conversation): WantedLanguages | null => {
   const wordsOfReceiver = findLastOwnWords(message.to, emails)
-  const language = findClearLanguage(wordsOfReceiver ?? findLastOwnWords(askerAddress, emails) ?? '')
-  if (language === null) return null
+  const languages = findPossibleLanguages(wordsOfReceiver ?? findLastOwnWords(askerAddress, emails) ?? '')
+  if (languages.length === 0) return null
   if (wordsOfReceiver !== undefined)
-    return { languages: [language], because: `${message.to} wrote their last email in this thread in ${nameOf(language)}` }
+    return { languages, because: `${message.to} wrote their last email in this thread in ${namesOf(languages)}` }
   return {
-    languages: isAnswerFor(message, askerAddress) ? [language] : [...new Set([LANGUAGE_FOR_NEW_PEOPLE, language])],
-    because: `${message.to} has not written in this thread, and the person who asked wrote last in ${nameOf(language)}`,
+    languages: isAnswerFor(message, askerAddress) ? languages : [...new Set([LANGUAGE_FOR_NEW_PEOPLE, ...languages])],
+    because: `${message.to} has not written in this thread, and the person who asked wrote last in ${namesOf(languages)}`,
   }
 }
 
 export const checkMessageLanguages = (messages: WrittenMessage[], conversation: Conversation): string[] =>
   messages.flatMap((message, index) => {
-    const wanted = findWantedLanguage(message, conversation)
+    const wanted = findWantedLanguages(message, conversation)
     const written = findClearLanguage(message.text)
     return wanted === null || written === null || wanted.languages.includes(written)
       ? []
       : [
-          `Message ${index + 1} is written in ${nameOf(written)}, but ${wanted.because}. Write this message in ${wanted.languages.map(nameOf).join(' or ')}`,
+          `Message ${index + 1} is written in ${nameOf(written)}, but ${wanted.because}. Write this message in ${namesOf(wanted.languages)}`,
         ]
   })

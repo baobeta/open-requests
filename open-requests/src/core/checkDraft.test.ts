@@ -381,6 +381,37 @@ describe('10. a message has the language of the person who gets it', () => {
     expect(reasonsFor(asking(texts.english, texts.english), { thread })).toEqual([])
   })
 
+  const englishNotice =
+    'This message is confidential and intended only for the person to whom it is addressed. If you are not that person, please delete it and tell us. We are not liable for any changes to this message.'
+
+  test.each([
+    ['German', 'Hallo Mia,\nwelcher Kabelquerschnitt ist geplant?\nViele Grüße\nSanne', texts.german],
+    ['Dutch', 'Beste Mia,\nWelke kabeldoorsnede is gepland?\nGroet, Sanne', texts.dutch],
+    ['French', 'Bonjour Mia,\nquelle section de câble est prévue ?\nCordialement\nSanne', 'Bonjour, merci pour votre message. Nous attendons encore la valeur et nous vous écrirons dès que nous l’aurons.'],
+    ['Spanish', 'Hola Mia:\n¿Qué sección de cable está prevista?\nSaludos\nSanne', 'Hola, gracias por su mensaje. Todavía esperamos el dato y le escribiremos cuando lo tengamos.'],
+    ['Polish', 'Dzień dobry,\njaki przekrój kabla jest planowany?\nPozdrawiam\nSanne', 'Dzień dobry, dziękujemy za wiadomość. Czekamy jeszcze na wartość i napiszemy do Państwa, gdy tylko ją otrzymamy.'],
+  ])('a short email in %s above an English notice gets an answer in its own language', (language, question, answer) => {
+    const thread = threadOf([sanne, `${question}\n\n${englishNotice}`])
+    expect(reasonsFor(asking(answer, texts.english), { thread })).toEqual([])
+    expect(reasonsFor(asking(texts.english, texts.english), { thread: threadOf([sanne, question]) })).toEqual([
+      expect.stringContaining(`Write this message in ${language}`),
+    ])
+  })
+
+  test('a language that is neither in the email nor in the notice below it is refused, and both are named', () => {
+    const thread = threadOf([sanne, `${dutchQuestion}\n\n${englishNotice}`])
+    expect(reasonsFor(asking(texts.german, texts.english), { thread })).toEqual([
+      expect.stringMatching(/Write this message in (?:English or Dutch|Dutch or English)$/),
+    ])
+  })
+
+  test('an address in capitals is still the address of the receiver', () => {
+    const thread = threadOf([sanne, dutchQuestion], [{ ...grid, address: grid.address.toUpperCase() }, texts.german])
+    expect(reasonsFor(asking(texts.dutch, texts.english), { thread })).toEqual([
+      expect.stringContaining(`${grid.address} wrote their last email in this thread in German`),
+    ])
+  })
+
   test('says nothing when the message is not clear', () => {
     expect(reasonsFor(asking(texts.unclear, texts.unclear), { thread: dutchThread })).toEqual([])
   })
