@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase, type Case } from './case.ts'
+import type { Mark } from './marks.ts'
 import type { PageDraft, PageDrafts } from './pageDrafts.ts'
 import { buildPageList, type PageList } from './pageList.ts'
 import { adoptLoadedMarks } from './pageMarks.ts'
@@ -51,8 +52,14 @@ const listOf = (results: ThreadResult[]): PageList =>
     now: new Date('2026-11-20T09:00:00Z'),
   })
 
+const NOW = new Date('2026-12-05T09:00:00Z')
 const noDrafts: PageDrafts = { outcome: 'read', drafts: [], unlistedCount: 0 }
-const materialOf = (list: PageList, drafts = noDrafts): PageMaterial => ({ list, drafts, isWide: true })
+const materialOf = (list: PageList, drafts = noDrafts): PageMaterial => ({
+  list,
+  drafts,
+  isWide: true,
+  now: NOW,
+})
 const nothingSaved: SavedChoices = { marks: { outcome: 'read', marks: {} }, marksInBrowser: null, project: null }
 const open = (material: PageMaterial): PageState => openPage(material, nothingSaved)
 
@@ -305,7 +312,12 @@ describe('the rows', () => {
   test('say in the other views what happened instead of the next step', () => {
     const state = changeQuestion(prepared, waitOnTom(open(prepared), a), b, { kind: 'not-a-question' })
     expect(viewPage(prepared, chooseView(prepared, state, 'waiting')).rows).toMatchObject([
-      { id: a, project: 'Solar A', isLongWait: true, signs: [{ kind: 'waiting', text: 'Waiting on Tom Falk' }] },
+      {
+        id: a,
+        project: 'Solar A',
+        isLongWait: true,
+        signs: [{ kind: 'waiting', text: 'Waiting on Tom Falk since today' }],
+      },
     ])
     expect(viewPage(prepared, chooseView(prepared, state, 'cleared')).rows).toMatchObject([
       { id: b, isLongWait: false, signs: [{ kind: 'cleared', text: 'Not a question' }] },
@@ -391,7 +403,7 @@ describe('the open question', () => {
   test('keeps its messages while it waits on someone, but no longer as something to do', () => {
     const state = chooseView(prepared, waitOnTom(open(prepared), a), 'waiting')
     expect(viewPage(prepared, state).question).toMatchObject({
-      status: 'Waiting on Tom Falk',
+      status: 'Waiting on Tom Falk since today',
       nextStep: { kind: 'ask', label: 'Prepared earlier', title: 'Messages to Joris Maas and Anna Roth' },
     })
   })
@@ -979,5 +991,38 @@ describe('the search', () => {
   test('stays when the last match leaves the list, so the person can clear it', () => {
     const cleared = changeQuestion(plain, searchFor(plain, fresh, 'wind b'), c, { kind: 'answered' })
     expect(viewPage(plain, cleared).search?.text).toBe('wind b')
+  })
+})
+
+describe('the day of a change', () => {
+  const savedOn = (days: Record<string, string>, mark: Mark): PageState =>
+    openPage(plain, {
+      ...nothingSaved,
+      marks: {
+        outcome: 'read',
+        marks: Object.fromEntries(
+          Object.entries(days).map(([id, day]) => [id, { mark, version: 1, changedAt: `${day}T15:00:00.000Z` }]),
+        ),
+      },
+    })
+
+  test('stands beside a cleared question, with the newest change first', () => {
+    const state = savedOn({ [a]: '2026-12-03', [b]: '2026-12-04' }, { kind: 'answered' })
+    const { rows } = viewPage(plain, chooseView(plain, answer(state, c), 'cleared'))
+    expect(rows.map(({ id, wait }) => [id, wait])).toEqual([
+      [c, 'Cleared today'],
+      [b, 'Cleared yesterday'],
+      [a, 'Cleared on 3 December'],
+    ])
+  })
+
+  test('says since when a question waits on someone', () => {
+    const state = savedOn({ [a]: '2026-12-03', [b]: '2026-12-04' }, { kind: 'waiting', on: 'Eva Keller' })
+    const view = viewPage(plain, selectRow(chooseView(plain, state, 'waiting'), a))
+    expect(view.rows.map(({ id, wait, signs }) => [id, wait, signs[0]?.text])).toEqual([
+      [a, '18 days', 'Waiting on Eva Keller since 3 December'],
+      [b, '9 days', 'Waiting on Eva Keller since yesterday'],
+    ])
+    expect(view.question?.status).toBe('Waiting on Eva Keller since 3 December')
   })
 })

@@ -33,6 +33,9 @@ const lastSeen = ({ savedMarks }: MarksOnPage, itemId: string): SavedMark => sav
 const isChanged = (page: MarksOnPage, itemId: string): boolean =>
   !isSameMark(shownMark(page, itemId), lastSeen(page, itemId).mark)
 
+export const findChangeTime = (page: MarksOnPage, itemId: string): string | null =>
+  isChanged(page, itemId) ? null : lastSeen(page, itemId).changedAt
+
 const isUnsent = (page: MarksOnPage, itemId: string): boolean =>
   isChanged(page, itemId) || page.unansweredSaves.some((save) => save.itemId === itemId)
 

@@ -1,4 +1,4 @@
-import { useThrottleFn, useTitle } from '@vueuse/core'
+import { useIntervalFn, useNow, useThrottleFn, useTitle } from '@vueuse/core'
 import { computed, shallowRef, watch, type Ref } from 'vue'
 import type { DraftMessageView } from '@open-requests/core/draftView'
 import { keepTheirs } from '@open-requests/core/pageMarks'
@@ -38,6 +38,7 @@ import { useSavedChoices } from './useSavedChoices.ts'
 import { useScreenSize } from './useScreenSize.ts'
 import { useSteadyFocus } from './useSteadyFocus.ts'
 
+const PAUSE_BETWEEN_CLOCK_TIMES_IN_MILLISECONDS = 60_000
 const SHORTEST_TIME_BETWEEN_ACTIONS_IN_MILLISECONDS = 500
 
 const ignoreDoubleClick = <Arguments extends unknown[]>(act: (...parts: Arguments) => void) =>
@@ -45,6 +46,7 @@ const ignoreDoubleClick = <Arguments extends unknown[]>(act: (...parts: Argument
 
 export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageData>>) => {
   const { isWide } = useScreenSize()
+  const now = useNow({ scheduler: (update) => useIntervalFn(update, PAUSE_BETWEEN_CLOCK_TIMES_IN_MILLISECONDS) })
   const { marksInBrowser, project: savedProject, isProjectSaved } = useSavedChoices()
   const copyText = useCopy()
 
@@ -52,6 +54,7 @@ export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageDa
     list: data.value.list,
     drafts: data.value.drafts,
     isWide: isWide.value,
+    now: now.value,
   }))
   const state = shallowRef(
     openPage(material.value, {

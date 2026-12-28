@@ -2,13 +2,14 @@ import type { NextStep } from './draft.ts'
 import type { ListItem, OpenList, UncheckedThread } from './list.ts'
 import type { Email, Thread } from './mail.ts'
 import type { LoadedMarks } from './markMessages.ts'
-import { isSameMark, readMarks, readPersonName, writeMarks, type Mark, type Marks } from './marks.ts'
+import { isSameMark, readMarks, readPersonName, writeMarks, type Mark } from './marks.ts'
 import { findDraft, type PageDrafts } from './pageDrafts.ts'
 import {
   addBrowserMarks,
   adoptLoadedMarks,
   changeMarkOnPage,
   dropSentBrowserMarks,
+  findChangeTime,
   replaceTheirs,
   showSavedMarks,
   type MarksOnPage,
@@ -52,23 +53,30 @@ const viewOfMark = (mark: Mark | null | undefined): ViewName => {
 
 const isInProject = (item: ListItem, project: string | null): boolean => project === null || item.project === project
 
+const byLongestWait = (first: ListItem, second: ListItem): number => second.daysWaiting - first.daysWaiting
+
+const byNewestChange = (page: MarksOnPage) => {
+  const timeOf = ({ id }: ListItem): number => Date.parse(findChangeTime(page, id) ?? '') || Infinity
+  return (first: ListItem, second: ListItem): number => (timeOf(first) < timeOf(second) ? 1 : -1)
+}
+
 export const questionsAt = (
   { list, drafts }: PageContext,
-  marks: Marks,
+  page: MarksOnPage,
   { view, project, step }: ListPart,
 ): ListItem[] => {
   const hasChosenStep = ({ id }: ListItem): boolean =>
     view !== 'open' || step === 'all' || findDraft(drafts, id)?.nextStep === step
   return list.items
-    .filter((item) => viewOfMark(marks[item.id]) === view && isInProject(item, project) && hasChosenStep(item))
-    .toSorted((first, second) => second.daysWaiting - first.daysWaiting)
+    .filter((item) => viewOfMark(page.marks[item.id]) === view && isInProject(item, project) && hasChosenStep(item))
+    .toSorted(view === 'cleared' ? byNewestChange(page) : byLongestWait)
 }
 
 const firstEmailOf = ({ list }: PageContext, searchedId: string): Email | undefined =>
   list.threads.find(({ id }) => id === searchedId)?.emails[0]
 
-export const findQuestions = (context: PageContext, marks: Marks, place: Place): ListItem[] =>
-  questionsAt(context, marks, place).filter(({ askedBy, quote, threadId }) =>
+export const findQuestions = (context: PageContext, page: MarksOnPage, place: Place): ListItem[] =>
+  questionsAt(context, page, place).filter(({ askedBy, quote, threadId }) =>
     matchesSearch(place.search, [askedBy, quote, firstEmailOf(context, threadId)?.subject ?? '']),
   )
 
@@ -80,7 +88,7 @@ export const findUnchecked = (context: PageContext, search: string): UncheckedTh
 export const visibleRowIds = (context: PageContext, state: PageState): string[] =>
   state.view === 'not-checked'
     ? findUnchecked(context, state.search).map(({ threadId }) => threadId)
-    : findQuestions(context, state.marks, state).map(({ id }) => id)
+    : findQuestions(context, state, state).map(({ id }) => id)
 
 export const selectRow = (state: PageState, rowId: string | null): PageState =>
   rowId === state.selectedId
@@ -196,8 +204,7 @@ export const savePerson = (context: PageContext, state: PageState, writtenName: 
 const findPlaceShowing = (context: PageContext, state: PageState, item: ListItem): Place => {
   const view = viewOfMark(state.marks[item.id])
   const project = isInProject(item, state.project) ? state.project : null
-  const isShownAt = (place: Place): boolean =>
-    findQuestions(context, state.marks, place).some(({ id }) => id === item.id)
+  const isShownAt = (place: Place): boolean => findQuestions(context, state, place).some(({ id }) => id === item.id)
   const place: Place = { view, project, step: 'all', search: '' }
   const withSearch: Place = { ...place, search: state.search }
   const besideSearch = isShownAt(withSearch) ? withSearch : place

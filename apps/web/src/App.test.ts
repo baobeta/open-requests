@@ -432,7 +432,7 @@ describe('clearing a question', () => {
     await click('Mark as answered')
     await click('Mark as waiting on Clara Voss')
     await click('Waiting on someone1')
-    expect(rows()).toEqual(['Paul Lind, Solar A, 15 days. When is the visit? Waiting on Clara Voss.'])
+    expect(rows()).toEqual(['Paul Lind, Solar A, 15 days. When is the visit? Waiting on Clara Voss since 20 November.'])
   })
 
   test('the person can name someone else', async () => {
@@ -465,7 +465,7 @@ describe('clearing a question', () => {
     await click('Not a question')
     expect(openQuestion()).toBe(VISIT)
     await click('Cleared1')
-    expect(rows()).toEqual(['Anna Roth, Solar A, 18 days. What does it cost? Not a question.'])
+    expect(rows()).toEqual(['Anna Roth, Solar A, Cleared on 20 November. What does it cost? Not a question.'])
     await click('Put back')
     await click('Open3')
     expect(rows()).toHaveLength(3)
@@ -616,7 +616,7 @@ describe('marks that everybody sees', () => {
     expect(shownText()).not.toContain('Somebody else')
     expect(readServer(PRICE)).toEqual({ kind: 'not-a-question' })
     await click('Cleared1')
-    expect(rows()).toEqual(['Anna Roth, Solar A, 18 days. What does it cost? Not a question.'])
+    expect(rows()).toEqual(['Anna Roth, Solar A, Cleared on 20 November. What does it cost? Not a question.'])
   })
 
   test('the second person is told what the first one did, and can keep it', async () => {
@@ -630,7 +630,7 @@ describe('marks that everybody sees', () => {
     expect(shownText()).not.toContain(CONFLICT)
     expect(readServer(PRICE)).toEqual({ kind: 'answered' })
     await click('Cleared1')
-    expect(rows()).toEqual(['Anna Roth, Solar A, 18 days. What does it cost? Answered.'])
+    expect(rows()).toEqual(['Anna Roth, Solar A, Cleared on 20 November. What does it cost? Answered.'])
   })
 
   test('the second person can use the own choice instead, and can undo that', async () => {

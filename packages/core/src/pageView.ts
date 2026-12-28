@@ -18,7 +18,7 @@ import { findDraft, findHelper, findRoleOnPage, type PageDraft, type PageDrafts 
 import { EMAILS_MISSING } from './localServer.ts'
 import type { ServerAnswer } from './markMessages.ts'
 import type { PageList } from './pageList.ts'
-import { hasUnsavedChange } from './pageMarks.ts'
+import { findChangeTime, hasUnsavedChange } from './pageMarks.ts'
 import {
   findQuestions,
   findUnchecked,
@@ -33,6 +33,8 @@ import {
 } from './pageState.ts'
 import {
   countOf,
+  describeSince,
+  describeWhen,
   endWithFullStop,
   formatDay,
   formatFullDay,
@@ -43,7 +45,9 @@ import {
   TRY_AGAIN_OR_TELL,
 } from './wording.ts'
 
-export type PageMaterial = PageContext & { list: PageList }
+export type PageMaterial = PageContext & { list: PageList; now: Date }
+
+type ChangeTime = { at: string; now: Date }
 
 type Choice = { label: string; count: number; isSelected: boolean }
 
@@ -229,8 +233,8 @@ const subjectOf = (threads: Thread[], threadId: string): string =>
 const addPlace = (text: string, project: string | null): string =>
   project === null ? text : `${text} ${describePlace(project)}`
 
-const countAt = (material: PageMaterial, { marks }: PageState, place: ListPart): number =>
-  place.view === 'not-checked' ? material.list.notChecked.length : questionsAt(material, marks, place).length
+const countAt = (material: PageMaterial, state: PageState, place: ListPart): number =>
+  place.view === 'not-checked' ? material.list.notChecked.length : questionsAt(material, state, place).length
 
 const viewViews = (material: PageMaterial, state: PageState): ViewChoice[] => {
   const shownViews = ALL_VIEWS.filter((view) => view !== 'not-checked' || material.list.notChecked.length > 0)
@@ -270,9 +274,23 @@ const viewSteps = (material: PageMaterial, state: PageState): StepChoice[] => {
   }))
 }
 
-const signsOf = (item: ListItem, mark: Mark | undefined, draft: PageDraft | undefined): Sign[] => {
+const changeTimeOf = ({ now }: PageMaterial, state: PageState, itemId: string): ChangeTime => ({
+  at: findChangeTime(state, itemId) ?? now.toISOString(),
+  now,
+})
+
+const describeMarkWithDay = (mark: Mark, { at, now }: ChangeTime): string =>
+  mark.kind === 'waiting' ? `${describeMark(mark)} ${describeSince(at, now)}` : describeMark(mark)
+
+type RowMaterial = { mark: Mark | undefined; draft: PageDraft | undefined; changeTime: ChangeTime }
+
+const signsOf = (item: ListItem, { mark, draft, changeTime }: RowMaterial): Sign[] => {
   const check: Sign[] = item.needsPersonToCheck ? [{ kind: 'check', text: CHECK_THIS }] : []
-  if (mark) return [{ kind: mark.kind === 'waiting' ? 'waiting' : 'cleared', text: describeMark(mark) }, ...check]
+  if (mark)
+    return [
+      { kind: mark.kind === 'waiting' ? 'waiting' : 'cleared', text: describeMarkWithDay(mark, changeTime) },
+      ...check,
+    ]
   return draft ? [{ kind: draft.nextStep, text: describeNextStep(draft) }, ...check] : check
 }
 
@@ -286,20 +304,24 @@ const labelRow = (row: UnlabelledRow): RowView => ({
     .join(' '),
 })
 
-const viewQuestionRow = (
-  item: ListItem,
-  { list, drafts }: PageMaterial,
-  { marks, selectedId, view }: PageState,
-): UnlabelledRow => ({
-  id: item.id,
-  person: item.askedBy,
-  project: hasKnownProject(list) ? item.project : subjectOf(list.threads, item.threadId),
-  wait: item.daysWaiting < 1 ? 'Today' : countOf(item.daysWaiting, 'day'),
-  isLongWait: view !== 'cleared' && item.daysWaiting >= LONG_WAIT_DAYS,
-  text: writeTitle(item.quote),
-  signs: signsOf(item, marks[item.id], findDraft(drafts, item.id)),
-  isSelected: item.id === selectedId,
-})
+const describeWait = ({ daysWaiting }: ListItem): string => (daysWaiting < 1 ? 'Today' : countOf(daysWaiting, 'day'))
+
+const viewQuestionRow = (item: ListItem, material: PageMaterial, state: PageState): UnlabelledRow => {
+  const { list, drafts } = material
+  const { marks, selectedId, view } = state
+  const isCleared = view === 'cleared'
+  const changeTime = changeTimeOf(material, state, item.id)
+  return {
+    id: item.id,
+    person: item.askedBy,
+    project: hasKnownProject(list) ? item.project : subjectOf(list.threads, item.threadId),
+    wait: isCleared ? `Cleared ${describeWhen(changeTime.at, changeTime.now)}` : describeWait(item),
+    isLongWait: !isCleared && item.daysWaiting >= LONG_WAIT_DAYS,
+    text: writeTitle(item.quote),
+    signs: signsOf(item, { mark: marks[item.id], draft: findDraft(drafts, item.id), changeTime }),
+    isSelected: item.id === selectedId,
+  }
+}
 
 const viewUncheckedRows = (material: PageMaterial, { selectedId, search }: PageState): UnlabelledRow[] =>
   findUnchecked(material, search).map(({ threadId, subject, reason }) => ({
@@ -316,7 +338,7 @@ const viewUncheckedRows = (material: PageMaterial, { selectedId, search }: PageS
 const viewRows = (material: PageMaterial, state: PageState): RowView[] =>
   (state.view === 'not-checked'
     ? viewUncheckedRows(material, state)
-    : findQuestions(material, state.marks, state).map((item) => viewQuestionRow(item, material, state))
+    : findQuestions(material, state, state).map((item) => viewQuestionRow(item, material, state))
   ).map(labelRow)
 
 const countPeople = (items: ListItem[], threads: Thread[]): number => {
@@ -468,7 +490,7 @@ const viewEmpty = (material: PageMaterial, state: PageState, itemsHere: ListItem
 const countMatches = (material: PageMaterial, state: PageState, place: Place): number =>
   place.view === 'not-checked'
     ? findUnchecked(material, place.search).length
-    : findQuestions(material, state.marks, place).length
+    : findQuestions(material, state, place).length
 
 const describeMatchElsewhere = (material: PageMaterial, state: PageState): string | null => {
   const countIn = (view: ViewName): number =>
@@ -528,12 +550,8 @@ const viewSubject = ({ id, emails: [firstEmail] }: Thread, item: ListItem | unde
   return splitAtQuote(subject, isAskedInFirstEmail && !isMarkedInBody ? item.quote : '')
 }
 
-const viewOtherQuestions = (
-  item: ListItem,
-  material: PageMaterial,
-  { marks }: PageState,
-): OtherQuestionsView | null => {
-  const others = questionsAt(material, marks, { view: 'open', project: null, step: 'all' }).filter(
+const viewOtherQuestions = (item: ListItem, material: PageMaterial, state: PageState): OtherQuestionsView | null => {
+  const others = questionsAt(material, state, { view: 'open', project: null, step: 'all' }).filter(
     ({ id, threadId }) => threadId === item.threadId && id !== item.id,
   )
   if (others.length === 0) return null
@@ -613,7 +631,7 @@ const viewQuestion = (item: ListItem, thread: Thread, material: PageMaterial, st
     id: item.id,
     asker: describeAsker(item, thread, material),
     title: writeTitle(item.quote),
-    status: mark ? describeMark(mark) : null,
+    status: mark ? describeMarkWithDay(mark, changeTimeOf(material, state, item.id)) : null,
     changeOfOthers: isChangedByOthers ? describeChangeOfOthers(mark ?? null) : null,
     warning: describeWarning(item),
     nextStep: draft ? viewDraftNow(draft, drafts, copyResults) : null,
@@ -733,7 +751,7 @@ const viewNotes = ({ list, drafts }: PageMaterial, isProjectSaved: boolean): Not
 
 export const viewPage = (material: PageMaterial, state: PageState, isProjectSaved = true): PageView => {
   const { list } = material
-  const itemsHere = questionsAt(material, state.marks, { ...state, step: 'all' })
+  const itemsHere = questionsAt(material, state, { ...state, step: 'all' })
   const rows = viewRows(material, state)
   const openEverywhere = countAt(material, state, { view: 'open', project: null, step: 'all' })
   return {

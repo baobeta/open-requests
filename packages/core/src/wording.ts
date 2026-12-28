@@ -8,6 +8,20 @@ export const formatDayWithYear = (date: string): string => `${formatDay(date)} $
 export const formatFullDay = (date: string): string =>
   `${formatDate(date, { weekday: 'long' })} ${formatDayWithYear(date)}`
 
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
+
+const isSameDay = (date: string, other: Date): boolean =>
+  formatDayWithYear(date) === formatDayWithYear(other.toISOString())
+
+const nameRecentDay = (date: string, now: Date): 'today' | 'yesterday' | null => {
+  if (isSameDay(date, now)) return 'today'
+  return isSameDay(date, new Date(now.getTime() - MILLISECONDS_PER_DAY)) ? 'yesterday' : null
+}
+
+export const describeWhen = (date: string, now: Date): string => nameRecentDay(date, now) ?? `on ${formatDay(date)}`
+
+export const describeSince = (date: string, now: Date): string => `since ${nameRecentDay(date, now) ?? formatDay(date)}`
+
 const DATE_FOR_COMPUTERS = /\b\d{4}-\d{2}-\d{2}\b/g
 
 const isRealDay = (date: string): boolean => {
