@@ -7,7 +7,7 @@ import type { Draft } from '@open-requests/core/draft'
 import { buildList } from '@open-requests/core/list'
 import type { PersonRole } from '@open-requests/core/roles'
 import { readSavedDrafts, replaceDraft, type SavedDrafts } from '@open-requests/core/savedDrafts'
-import type { DraftStore } from './draftStore.ts'
+import type { DraftStore } from '@open-requests/files/draftStore'
 import { createRequestServer } from './mcpServer.ts'
 
 const { mia, anna, grid } = inventedPeople

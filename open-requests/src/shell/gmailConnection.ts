@@ -29,7 +29,7 @@ import {
   type GoogleProblem,
 } from '@open-requests/core/googleProblem'
 import { decodeBody, readGoogleProblem, type GmailReader, type SignIn } from './googleClient.ts'
-import { readMailFile, writeMailFile } from './mailFiles.ts'
+import { readMailFile, writeMailFile } from '@open-requests/files/mailFiles'
 import { awaitRedirect } from './signInRedirect.ts'
 
 export const MILLISECONDS_PER_MINUTE = 60_000

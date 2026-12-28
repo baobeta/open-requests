@@ -4,7 +4,7 @@ import { DEFAULT_PORT, describeStartFailure, LOCAL_ADDRESS, PAGE_NOT_BUILT, read
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import type { PageList } from '@open-requests/core/pageList'
 import { checkMailbox } from './checkMailbox.ts'
-import { createDraftStore, DRAFTS_FILE } from './draftStore.ts'
+import { createDraftStore, DRAFTS_FILE } from '@open-requests/files/draftStore'
 import { openMailbox } from './fetchedMailbox.ts'
 import { createPageServer, isPageBuilt, startServer } from './pageServer.ts'
 

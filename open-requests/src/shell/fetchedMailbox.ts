@@ -2,7 +2,7 @@ import type { Failure } from '@open-requests/core/commandResult'
 import { nameGmailMailbox, readFetchedMail } from '@open-requests/core/fetchedMail'
 import type { MailboxKind } from '@open-requests/core/mailboxChoice'
 import { inventedMailbox, type Mailbox } from './mailbox.ts'
-import { readMailFile, THREADS_FILE } from './mailFiles.ts'
+import { readMailFile, THREADS_FILE } from '@open-requests/files/mailFiles'
 
 export type OpenedMailbox = { outcome: 'opened'; mailbox: Mailbox } | Failure
 

@@ -7,7 +7,7 @@ import { DEFAULT_AGENT_MODEL, describeModelProblem } from '@open-requests/core/a
 import { reasonsAgentGateFails, reportAgentScore, scoreAgent } from '@open-requests/core/agentScore'
 import { prepareDrafts } from './agentRun.ts'
 import { AGENT_TESTS } from './agentTests.ts'
-import { createDraftStore } from './draftStore.ts'
+import { createDraftStore } from '@open-requests/files/draftStore'
 import type { TokensUsed } from './finders.ts'
 import { inventedMailbox } from './mailbox.ts'
 

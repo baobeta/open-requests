@@ -6,7 +6,7 @@ import { reportAgentRun } from '@open-requests/core/agentResult'
 import { describeBrokenDrafts } from '@open-requests/core/savedDrafts'
 import { prepareDrafts } from './agentRun.ts'
 import { checkMailbox } from './checkMailbox.ts'
-import { createDraftStore, DRAFTS_FILE } from './draftStore.ts'
+import { createDraftStore, DRAFTS_FILE } from '@open-requests/files/draftStore'
 import type { TokensUsed } from './finders.ts'
 import { inventedMailbox } from './mailbox.ts'
 

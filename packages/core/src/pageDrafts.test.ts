@@ -164,7 +164,7 @@ test('counts a draft for a request that is not on the list instead of showing it
 
 test('says which file is broken and what to do', () => {
   const broken = buildPageDrafts({ outcome: 'broken', reason: 'Not a list' }, material)
-  expect(broken).toEqual({ outcome: 'broken', reason: expect.stringMatching(/^Not a list\. .*delete drafts\/drafts\.json/i) })
+  expect(broken).toEqual({ outcome: 'broken', reason: expect.stringMatching(/^Not a list\. .*delete data\/drafts\/drafts\.json/i) })
   expect(readPageDrafts(JSON.stringify(broken))).toEqual(broken)
 })
 

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import { GMAIL_READ_ONLY_SCOPE, writeSavedToken } from '@open-requests/core/gmailSignIn'
 import { connectGmail, fetchGmail, type ConnectParts, type FetchParts } from './gmailConnection.ts'
 import type { GmailReader, SignIn } from './googleClient.ts'
-import { writeMailFile } from './mailFiles.ts'
+import { writeMailFile } from '@open-requests/files/mailFiles'
 
 const environment = { GOOGLE_CLIENT_ID: 'some-id', GOOGLE_CLIENT_SECRET: 'some-secret' }
 const grant = { refresh_token: 'some-refresh', access_token: 'some-access', scope: GMAIL_READ_ONLY_SCOPE }

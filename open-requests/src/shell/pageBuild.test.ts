@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { expect, test } from 'vite-plus/test'
 import { build, isFileLoadingAllowed, resolveConfig, type Rolldown } from 'vite'
-import { THREADS_FILE, TOKEN_FILE } from './mailFiles.ts'
+import { THREADS_FILE, TOKEN_FILE } from '@open-requests/files/mailFiles'
 
 const LONGEST_BUILD = 30_000
 

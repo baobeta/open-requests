@@ -34,7 +34,7 @@ test.each(['', '{', '{}', '[{"requestId":"a"}]', 'null'])('reports a broken file
 test('says which file to repair or delete', () => {
   const saved = readSavedDrafts('{')
   expect(saved.outcome === 'broken' && describeBrokenDrafts(saved.reason)).toBe(
-    'The file with the saved drafts is not a list of drafts. Repair or delete drafts/drafts.json, then try again. Without the file you start with no drafts',
+    'The file with the saved drafts is not a list of drafts. Repair or delete data/drafts/drafts.json, then try again. Without the file you start with no drafts',
   )
 })
 

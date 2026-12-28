@@ -17,7 +17,7 @@ export const readSavedDrafts = (savedText: string | null): SavedDrafts => {
 }
 
 export const describeBrokenDrafts = (reason: string): string =>
-  `${reason}. Repair or delete drafts/drafts.json, then try again. Without the file you start with no drafts`
+  `${reason}. Repair or delete data/drafts/drafts.json, then try again. Without the file you start with no drafts`
 
 export const replaceDraft = (drafts: Draft[], draft: Draft): Draft[] => [
   ...drafts.filter(({ requestId }) => requestId !== draft.requestId),

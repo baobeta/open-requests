@@ -6,7 +6,7 @@ import { inventedPeople, makeCase } from '@open-requests/core/case'
 import { writeFetchedMail } from '@open-requests/core/fetchedMail'
 import { checkMailbox } from './checkMailbox.ts'
 import { openMailbox } from './fetchedMailbox.ts'
-import { writeMailFile } from './mailFiles.ts'
+import { writeMailFile } from '@open-requests/files/mailFiles'
 import { inventedMailbox } from './mailbox.ts'
 
 const owner = { name: 'Mia Berg', address: 'mia@mail.example', isOwn: true }

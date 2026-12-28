@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util'
 import { runCommand } from './commandOutput.ts'
 import { fetchGmail } from './gmailConnection.ts'
 import { createGmailReader } from './googleClient.ts'
-import { THREADS_FILE, TOKEN_FILE } from './mailFiles.ts'
+import { THREADS_FILE, TOKEN_FILE } from '@open-requests/files/mailFiles'
 
 await runCommand(async () => {
   const { values } = parseArgs({

@@ -14,7 +14,7 @@ import {
   type ToolResult,
 } from '@open-requests/core/requestTools'
 import type { PersonRole } from '@open-requests/core/roles'
-import type { DraftStore } from './draftStore.ts'
+import type { DraftStore } from '@open-requests/files/draftStore'
 
 export type RequestServerParts = {
   requests: Pick<OpenList, 'items'> & { threads: Thread[] }

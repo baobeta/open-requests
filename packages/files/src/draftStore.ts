@@ -11,7 +11,7 @@ import {
 } from '@open-requests/core/savedDrafts'
 import { takeLock } from './fileLock.ts'
 
-export const DRAFTS_FILE = fileURLToPath(new URL('../../drafts/drafts.json', import.meta.url))
+export const DRAFTS_FILE = fileURLToPath(new URL('../../../data/drafts/drafts.json', import.meta.url))
 
 export type DraftStore = {
   readDrafts: () => Promise<SavedDrafts>

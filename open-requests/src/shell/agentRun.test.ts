@@ -5,7 +5,7 @@ import type { Draft } from '@open-requests/core/draft'
 import { buildList } from '@open-requests/core/list'
 import { replaceDraft } from '@open-requests/core/savedDrafts'
 import { prepareDrafts } from './agentRun.ts'
-import type { DraftStore } from './draftStore.ts'
+import type { DraftStore } from '@open-requests/files/draftStore'
 
 const { mia, anna, paul, grid } = inventedPeople
 const FENCE_QUESTION = 'What does the fence cost?'
