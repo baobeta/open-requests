@@ -6,6 +6,7 @@ import {
   adoptAnswer,
   adoptLoadedMarks,
   chooseMarkToSend,
+  sendFailedSavesAgain,
   type MarksOnPage,
   type MarkToSend,
 } from '@open-requests/core/pageMarks'
@@ -56,4 +57,12 @@ export const useMarksOnServer = (
     mustLoad = isUsed
     if (isUsed) void talkToServer()
   })
+
+  const tryAgain = () => {
+    mustLoad = true
+    change(sendFailedSavesAgain)
+    void talkToServer()
+  }
+
+  return { tryAgain }
 }

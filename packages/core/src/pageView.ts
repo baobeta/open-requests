@@ -103,6 +103,7 @@ export type PageView = {
   projects: ProjectChoice[]
   origin: Note[]
   notes: Note[]
+  problems: Note[]
   title: string
   detail: string
   steps: StepChoice[]
@@ -157,7 +158,7 @@ const PROJECT_NOT_SAVED: Note = {
 
 const describeFailedSave = (reason: string): Note => ({
   title: 'Your choices are not saved',
-  text: `${endWithFullStop(reason)} Your choices are lost when you close the page. The page tries again with your next choice.`,
+  text: `Your last choices are not saved yet. Keep this page open and try again. ${endWithFullStop(reason)}`,
 })
 
 const describeMissingMarks = (reason: string): Note => ({
@@ -589,11 +590,13 @@ const describeChange = (mark: Mark | undefined): string => {
   }
 }
 
-const viewNotice = ({ items }: PageList, { changes, marks }: PageState): PageView['notice'] => {
+const viewNotice = ({ items }: PageList, state: PageState): PageView['notice'] => {
+  const { changes, marks, failedSave } = state
   const item = items.find(({ id }) => id === changes.at(-1)?.itemId)
   if (!item) return null
+  const change = describeChange(marks[item.id])
   return {
-    change: describeChange(marks[item.id]),
+    change: failedSave && hasUnsavedChange(state, [item.id]) ? `${quoted(change)} is not saved yet` : change,
     question: onOneLine(item.quote),
     changesToUndo: changes.length > 1 ? `${changes.length} changes can be undone` : null,
   }
@@ -627,18 +630,20 @@ const viewConflict = ({ items }: PageList, { conflicts: [conflict], savedMarks }
   }
 }
 
-const viewNotes = ({ list, drafts }: PageMaterial, state: PageState, isProjectSaved: boolean): Note[] => {
+const viewProblems = ({ items }: PageList, state: PageState): Note[] => {
   const { failedSave, marksProblem } = state
-  const listedIds = list.items.map(({ id }) => id)
+  const listedIds = items.map(({ id }) => id)
+  return [
+    ...(marksProblem === null ? [] : [describeMissingMarks(marksProblem)]),
+    ...(failedSave && hasUnsavedChange(state, listedIds) ? [describeFailedSave(failedSave.reason)] : []),
+  ]
+}
+
+const viewNotes = ({ list, drafts }: PageMaterial, isProjectSaved: boolean): Note[] => {
   const canPrepareDrafts = !list.ownMail
   const draftsNote =
     list.items.length > 0 && (canPrepareDrafts || drafts.outcome === 'broken') ? viewDraftsNote(drafts) : null
-  return [
-    ...(draftsNote ? [draftsNote] : []),
-    ...(marksProblem === null ? [] : [describeMissingMarks(marksProblem)]),
-    ...(failedSave && hasUnsavedChange(state, listedIds) ? [describeFailedSave(failedSave.reason)] : []),
-    ...(isProjectSaved ? [] : [PROJECT_NOT_SAVED]),
-  ]
+  return [...(draftsNote ? [draftsNote] : []), ...(isProjectSaved ? [] : [PROJECT_NOT_SAVED])]
 }
 
 export const viewPage = (material: PageMaterial, state: PageState, isProjectSaved = true): PageView => {
@@ -651,7 +656,8 @@ export const viewPage = (material: PageMaterial, state: PageState, isProjectSave
     views: viewViews(material, state),
     projects: viewProjects(material, state),
     origin: describeOrigin(list),
-    notes: viewNotes(material, state, isProjectSaved),
+    notes: viewNotes(material, isProjectSaved),
+    problems: viewProblems(list, state),
     ...describeHeading(material, itemsHere, state),
     steps: viewSteps(material, state),
     rows,

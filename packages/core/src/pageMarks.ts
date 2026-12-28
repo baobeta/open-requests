@@ -76,6 +76,8 @@ export const changeMarkOnPage = (page: MarksOnPage, itemId: string, mark: Mark |
   failedSave: null,
 })
 
+export const sendFailedSavesAgain = (page: MarksOnPage): MarksOnPage => ({ ...page, failedSave: null })
+
 export const chooseMarkToSend = (page: MarksOnPage): MarkToSend | null => {
   const itemIds = [
     ...Object.keys(page.marks),

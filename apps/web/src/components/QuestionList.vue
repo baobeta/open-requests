@@ -6,6 +6,7 @@ import { LIST_TITLE_ID } from '../composables/useSteadyFocus.ts'
 import EmptyMessage from './EmptyMessage.vue'
 import NoteBox from './NoteBox.vue'
 import QuestionRows from './QuestionRows.vue'
+import SaveProblems from './SaveProblems.vue'
 import StepFilterGroup from './StepFilterGroup.vue'
 
 const { view } = defineProps<{ view: PageView; isWide: boolean }>()
@@ -14,6 +15,7 @@ const emit = defineEmits<{
   select: [rowId: string]
   goTo: [place: Partial<Place>]
   fetchEmails: []
+  tryAgain: []
 }>()
 
 const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?.view ?? 'open')
@@ -34,6 +36,7 @@ const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?
       </div>
       <StepFilterGroup v-if="view.steps.length > 0" :steps="view.steps" @choose="(step) => emit('chooseStep', step)" />
       <slot />
+      <SaveProblems :problems="view.problems" @try-again="emit('tryAgain')" />
       <NoteBox v-for="note in view.notes" :key="note.title" :note="note" class="max-w-xl" />
     </div>
     <EmptyMessage

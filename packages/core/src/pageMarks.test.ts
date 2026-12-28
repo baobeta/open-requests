@@ -11,6 +11,7 @@ import {
   hasUnsavedChange,
   keepTheirs,
   replaceTheirs,
+  sendFailedSavesAgain,
   showSavedMarks,
   type MarksOnPage,
   type MarkToSend,
@@ -44,6 +45,12 @@ describe('the saved marks', () => {
   test('that cannot be read leave every question open, and the page knows why', () => {
     expect(showSavedMarks(failed)).toEqual({ ...nothingMarked, marksProblem: failed.reason })
   })
+})
+
+test('a choice that failed is only sent again when the person wants it', () => {
+  const page = sendAndGet(changeMarkOnPage(nothingMarked, 'a', answered), failed)
+  expect(chooseMarkToSend(page)).toBeNull()
+  expect(chooseMarkToSend(sendFailedSavesAgain(page))).toMatchObject({ itemId: 'a', mark: answered })
 })
 
 describe('a change', () => {

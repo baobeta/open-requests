@@ -10,6 +10,7 @@ import PageFrame from './PageFrame.vue'
 import QuestionDetail from './QuestionDetail.vue'
 import QuestionDialog from './QuestionDialog.vue'
 import QuestionList from './QuestionList.vue'
+import SaveProblems from './SaveProblems.vue'
 import UndoToast from './UndoToast.vue'
 
 const props = defineProps<{ personId: ShownPerson; data: PageData }>()
@@ -33,6 +34,7 @@ const {
   keepTheirs,
   chooseMine,
   dismissNotice,
+  tryAgain,
 } = useQuestionList(props.personId, toRef(props, 'data'))
 
 const [DefineLastChange, LastChange] = createReusableTemplate()
@@ -76,6 +78,7 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
           @select="select"
           @go-to="goTo"
           @fetch-emails="emit('fetchEmails')"
+          @try-again="tryAgain"
         >
           <slot name="account-notes" />
         </QuestionList>
@@ -90,8 +93,9 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
     </main>
     <QuestionDialog v-if="!isWide" :question-id="view.question?.id ?? null" @close="close" @closed="returnToList">
       <template #notice>
-        <div v-if="view.notice || view.conflict" class="grid grid-cols-[minmax(0,1fr)] gap-2 px-3 pb-3">
-          <LastChange />
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-2 px-3 pb-3 empty:hidden">
+          <SaveProblems :problems="view.problems" @try-again="tryAgain" />
+          <LastChange v-if="view.notice || view.conflict" />
         </div>
       </template>
       <OpenDetail :title-tag="DialogTitle" />

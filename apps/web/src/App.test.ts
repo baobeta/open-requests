@@ -661,6 +661,26 @@ describe('marks that everybody sees', () => {
     ])
   })
 
+  test.each(['computer', 'phone'] as const)(
+    'on a %s a choice that cannot be saved is a warning, and one click sends it again',
+    async (screen) => {
+      await openPage(screen)
+      if (screen === 'phone') await openRow(0)
+      canServerSave = false
+      await click('Mark as answered')
+      const place = screen === 'phone' ? '[role="dialog"] ' : ''
+      expect(textOf(`${place}[role="alert"]`)).toContain(NOT_SAVED)
+      expect(shownText()).toContain('“Marked as answered” is not saved yet')
+      await click('Try again')
+      expect(textOf(`${place}[role="alert"]`)).toContain(NOT_SAVED)
+      canServerSave = true
+      await click('Try again')
+      expect(shownText()).not.toContain('not saved')
+      expect(shownText()).toContain('Marked as answered')
+      expect(readServer(PRICE)).toEqual({ kind: 'answered' })
+    },
+  )
+
   test('a choice that was saved although its answer was lost can be undone and changed without a question', async () => {
     const loseAnswers = () =>
       vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
@@ -718,10 +738,10 @@ describe('marks that everybody sees', () => {
       path === MARKS_PATH ? new Response('', { status: 500 }) : answerRequest(path, options),
     )
     await openPage('computer')
-    expect(shownText()).toContain(NOT_READ)
+    expect(textOf('[role="alert"]')).toContain(NOT_READ)
     expect(rows()).toHaveLength(3)
     vi.stubGlobal('fetch', answerRequest)
-    await comeBackToTheWindow()
+    await click('Try again')
     expect(shownText()).not.toContain(NOT_READ)
     expect(rows()).toHaveLength(2)
   })

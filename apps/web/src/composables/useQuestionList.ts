@@ -73,7 +73,9 @@ export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageDa
     },
     { immediate: true },
   )
-  useMarksOnServer(personId, state, (decide) => change((now, current) => adoptMarks(now, current, decide(current))))
+  const { tryAgain } = useMarksOnServer(personId, state, (decide) =>
+    change((now, current) => adoptMarks(now, current, decide(current))),
+  )
   watch(
     () => state.value.project,
     (project) => {
@@ -105,6 +107,7 @@ export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageDa
     undo: ignoreDoubleClick(() => change(undoLastChange)),
     keepTheirs: ignoreDoubleClick(() => change((now, current) => adoptMarks(now, current, keepTheirs(current)))),
     chooseMine: ignoreDoubleClick(() => change(chooseMine)),
+    tryAgain,
     dismissNotice: () => change((_, current) => dismissNotice(current)),
   }
 }

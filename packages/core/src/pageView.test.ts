@@ -703,29 +703,40 @@ describe('the notes', () => {
     ])
   })
 
-  test('say why a choice could not be saved, and what happens to it', () => {
+  test('say as a problem why a choice could not be saved, and what the person can do', () => {
     const failedSave = { itemIds: [a], reason: 'The database could not be opened (EACCES)' }
-    expect(viewPage(prepared, { ...answer(open(prepared), a), failedSave }).notes).toEqual([
-      {
-        title: 'Your choices are not saved',
-        text: 'The database could not be opened (EACCES). Your choices are lost when you close the page. The page tries again with your next choice.',
-      },
-    ])
+    expect(viewPage(prepared, { ...answer(open(prepared), a), failedSave })).toMatchObject({
+      notes: [],
+      problems: [
+        {
+          title: 'Your choices are not saved',
+          text: 'Your last choices are not saved yet. Keep this page open and try again. The database could not be opened (EACCES).',
+        },
+      ],
+    })
+  })
+
+  test('do not let the message about the last change report success for a choice that was not saved', () => {
+    const changed = answer(answer(open(prepared), a), b)
+    const changeFor = (itemId: string) =>
+      viewPage(prepared, { ...changed, failedSave: { itemIds: [itemId], reason: 'The disk is full' } }).notice?.change
+    expect(changeFor(b)).toBe('“Marked as answered” is not saved yet')
+    expect(viewPage(prepared, changed).notice?.change).toBe('Marked as answered')
   })
 
   test('say so after an undo as long as the server may still have the choice, and not longer', () => {
     const failedSave = { itemIds: [a], reason: 'The database could not be opened (EACCES)' }
     const undone = { ...changeQuestion(prepared, answer(open(prepared), a), a, null), failedSave }
     const lostSave = { itemId: a, mark: { kind: 'answered' as const }, seenVersion: 0 }
-    expect(viewPage(prepared, { ...undone, unansweredSaves: [lostSave] }).notes).toMatchObject([
+    expect(viewPage(prepared, { ...undone, unansweredSaves: [lostSave] }).problems).toMatchObject([
       { title: 'Your choices are not saved' },
     ])
-    expect(viewPage(prepared, undone).notes).toEqual([])
+    expect(viewPage(prepared, undone).problems).toEqual([])
   })
 
   test('say that answered questions can look open when the saved choices could not be read', () => {
     const marksProblem = 'The database could not be opened (EACCES)'
-    expect(viewPage(prepared, { ...open(prepared), marksProblem }).notes).toEqual([
+    expect(viewPage(prepared, { ...open(prepared), marksProblem }).problems).toEqual([
       {
         title: 'The saved choices could not be read',
         text: 'The database could not be opened (EACCES). A question that is already answered can look open here.',
