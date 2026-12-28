@@ -182,6 +182,19 @@ describe('a check in the background', () => {
     expect(mayFetchNow(connection, forgotten, at('10:11:00'))).toEqual({ outcome: 'not-started', reason: NOT_STARTED })
   })
 
+  test('that was planned and is 5 minutes late is told too, although nobody clicked', () => {
+    expect(describeCheck(checkedJob, at('10:19:59'))).toMatchObject({ isFetching: false, problem: null })
+    expect(describeCheck(checkedJob, at('10:20:00'))).toMatchObject({ isFetching: false, problem: NOT_STARTED })
+    expect(describeCheck({ ...checkedJob, lastProblem: 'unreachable' }, at('10:20:00'))).toMatchObject({
+      problem: NOT_STARTED,
+    })
+  })
+
+  test('that broke off with its worker is told when no other worker goes on with it', () => {
+    expect(describeCheck(running, at('10:14:59'))).toMatchObject({ isFetching: false, problem: null })
+    expect(describeCheck(running, at('10:15:00'))).toMatchObject({ isFetching: false, problem: NOT_STARTED })
+  })
+
   test('that a worker took late still counts as running', () => {
     const lateStart: JobState = { ...wanted, lockedUntil: at('10:20:00').toISOString() }
     expect(describeCheck(lateStart, at('10:12:00'))).toMatchObject({ isFetching: true, problem: null })

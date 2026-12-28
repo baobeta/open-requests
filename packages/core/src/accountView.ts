@@ -4,7 +4,7 @@ import type { Note } from './draftView.ts'
 import { DAYS_OF_FETCHED_EMAILS, HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
 import { LONGEST_SIGN_IN_IN_MINUTES, PERMISSIONS_AT_GOOGLE } from './gmailSignIn.ts'
 import { describeBackgroundChecks } from './mailboxCheck.ts'
-import { SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES, SIGN_IN_AGAIN } from './personFetch.ts'
+import { CHECK_NOT_STARTED, SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES, SIGN_IN_AGAIN } from './personFetch.ts'
 import { countOf, endWithFullStop, quoted } from './wording.ts'
 
 export type AccountView = {
@@ -116,6 +116,8 @@ const describeFailedCheck = ({ needsSignIn, problem }: MailboxState): AccountNot
     ]
   if (problem === null) return []
   const text = `${endWithFullStop(problem)} ${EARLIER_EMAILS}`
+  if (problem === CHECK_NOT_STARTED)
+    return [{ title: 'New emails are not checked at the moment', text, isInformation: true }]
   return [{ title: 'The last check did not work', text, isInformation: true, canTryAgain: true }]
 }
 

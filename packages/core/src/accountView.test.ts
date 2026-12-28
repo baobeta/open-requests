@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { adoptAccount, NOTHING_IN_ADDRESS, startAccount } from './accountState.ts'
-import { buildAccountView, describeSignInRefusal, SIGN_IN_REFUSALS } from './accountView.ts'
+import { buildAccountView, describeSignInRefusal, EARLIER_EMAILS, SIGN_IN_REFUSALS } from './accountView.ts'
+import { CHECK_NOT_STARTED } from './personFetch.ts'
 
 test('says in its own words why a sign-in did not work', () => {
   expect(describeSignInRefusal('refused-by-person')).toMatch(/^You refused the access/)
@@ -192,6 +193,21 @@ describe('what the page shows about the sign-in', () => {
     expect(seeMailbox({ needsSignIn: true })).toMatchObject({
       account: { background: 'Your emails are not checked until you sign in again.' },
     })
+  })
+
+  test('is that nobody checks the emails now, without a way to try again that could not work', () => {
+    expect(seeMailbox({ problem: CHECK_NOT_STARTED })).toMatchObject({
+      account: {
+        notes: [
+          {
+            title: 'New emails are not checked at the moment',
+            text: `${CHECK_NOT_STARTED}. ${EARLIER_EMAILS}`,
+            isInformation: true,
+          },
+        ],
+      },
+    })
+    expect(JSON.stringify(seeMailbox({ problem: CHECK_NOT_STARTED }))).not.toContain('canTryAgain')
   })
 
   test('is a problem that a new sign-in solves, with no other way to try again', () => {

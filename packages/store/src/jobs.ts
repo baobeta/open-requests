@@ -4,7 +4,13 @@ import type { JobState, PlanAfterProblem, ProblemOfCheck } from '@open-requests/
 import type { FetchOfPerson } from '@open-requests/core/people'
 import type { Saved } from './store.ts'
 
-export type TakenJob = { jobId: string; personId: string; tries: number; lockedUntil: string }
+export type TakenJob = {
+  jobId: string
+  personId: string
+  tries: number
+  lockedUntil: string
+  wasAskedByPerson: boolean
+}
 
 export type CheckedMail = {
   threads: Thread[]

@@ -18,6 +18,7 @@ const makeJob = (personId: string): TakenJob => ({
   personId,
   tries: 0,
   lockedUntil: '2026-11-20T09:10:00.000Z',
+  wasAskedByPerson: false,
 })
 
 let checks: Checks

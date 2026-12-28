@@ -121,7 +121,13 @@ export const testJobs = (
       expect(await jobs.takeDueJob(NOW)).toEqual({ outcome: 'nothing-due', nextDueAt: NEXT_CHECK })
       expect(await jobs.takeDueJob(NEXT_CHECK)).toEqual({
         outcome: 'taken',
-        job: { jobId: expect.stringMatching(/^[0-9a-f-]{36}$/), personId, tries: 0, lockedUntil: at('09:25:00') },
+        job: {
+          jobId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+          personId,
+          tries: 0,
+          lockedUntil: at('09:25:00'),
+          wasAskedByPerson: false,
+        },
       })
     })
 
@@ -244,6 +250,16 @@ export const testJobs = (
       expect(await readState(personId)).toMatchObject({ dueAt: NOW, lockedUntil: null, lastProblem: 'unreachable' })
       expect(await take()).toEqual(stopped)
       expect(await jobs.releaseJob({ ...stopped, lockedUntil: at('09:05:00') }, { nextDueAt: NOW })).toEqual(LOST)
+    })
+
+    test('a person who waits for a check that was stopped still waits, and comes first again', async () => {
+      const waiting = await planFor(NOW, true)
+      const stopped = await take()
+      expect(stopped).toMatchObject({ personId: waiting, wasAskedByPerson: true })
+      expect(await jobs.releaseJob(stopped, { nextDueAt: NOW })).toEqual(SAVED)
+      expect(await readState(waiting)).toMatchObject({ dueAt: NOW, lockedUntil: null, isAskedByPerson: true })
+      await planFor(at('08:00:00'))
+      expect((await take()).personId).toBe(waiting)
     })
 
     test.each([

@@ -25,11 +25,12 @@ export const NOT_FETCHING: FetchState = { isFetching: false, problem: null, last
 export const SIGN_IN_AGAIN = 'Google no longer accepts the saved sign-in. Sign in again'
 const MAIL_NOT_SAVED = 'The emails could not be fetched and saved. Try again later'
 
-const CHECK_NOT_STARTED =
+export const CHECK_NOT_STARTED =
   'The check has not started yet. If this message stays, tell the person who runs this tool that the emails are not being checked'
 
 const WHOLE_INTERVAL = 1
 const LONGEST_WAIT_FOR_START_IN_MINUTES = 5
+const NOT_WAITING = -1
 const MILLISECONDS_PER_MINUTE = 60_000
 
 const WORDS_OF_PROBLEMS: Record<ProblemOfCheck, string> = {
@@ -57,11 +58,11 @@ export const describeCheck = (job: JobState | null, now: Date): FetchState => {
   const { dueAt, lockedUntil, isAskedByPerson, lastProblem, lastTriedAt } = job
   const lastFailedTryAt = lastProblem === null ? null : lastTriedAt
   const isRunning = lockedUntil !== null && minutesSince(lockedUntil, now) < 0
-  const minutesWaited = isAskedByPerson && dueAt !== null ? minutesSince(dueAt, now) : -1
-  const isWaiting = !isRunning && minutesWaited >= 0
-  if (isWaiting && minutesWaited >= LONGEST_WAIT_FOR_START_IN_MINUTES)
+  const readyAt = lockedUntil ?? dueAt
+  const minutesWaited = isRunning || readyAt === null ? NOT_WAITING : minutesSince(readyAt, now)
+  if (minutesWaited >= LONGEST_WAIT_FOR_START_IN_MINUTES)
     return { isFetching: false, problem: CHECK_NOT_STARTED, lastFailedTryAt }
-  const isFetching = isRunning || isWaiting
+  const isFetching = isRunning || (isAskedByPerson && minutesWaited >= 0)
   return {
     isFetching,
     problem: isFetching || lastProblem === null ? null : WORDS_OF_PROBLEMS[lastProblem],

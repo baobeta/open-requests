@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, gte, sql } from 'drizzle-orm'
+import { and, eq, gte, sql, type SQL } from 'drizzle-orm'
 import { lockJob, readStoredProblem } from '@open-requests/core/mailboxCheck'
 import { nameMailboxOf, NO_CONNECTION } from '@open-requests/core/people'
 import { createTableQueries } from './askTable.ts'
@@ -51,18 +51,27 @@ const readJobRow = ([found]: (typeof job.$inferSelect)[]) =>
 
 const takeFirstDue = async (queries: Queries, now: string): Promise<TakenJob | null> => {
   const lockedUntil = lockJob(new Date(now))
-  const firstDue = queries
-    .select({ jobId: job.jobId })
-    .from(job)
-    .where(sql`${readyAt} <= ${timeOf(now)}`)
-    .orderBy(sql`${job.isAskedByPerson} desc`, readyAt)
-    .limit(1)
-    .for('update', { skipLocked: true })
+  const firstDue = queries.$with('first_due').as(
+    queries
+      .select({ dueJobId: sql<string>`${job.jobId}`.as('due_job_id'), wasAskedByPerson: job.isAskedByPerson })
+      .from(job)
+      .where(sql`${readyAt} <= ${timeOf(now)}`)
+      .orderBy(sql`${job.isAskedByPerson} desc`, readyAt)
+      .limit(1)
+      .for('update', { skipLocked: true }),
+  )
   const [taken] = await queries
+    .with(firstDue)
     .update(job)
     .set({ lockedUntil: new Date(lockedUntil), dueAt: null, isAskedByPerson: false, lastTriedAt: new Date(now) })
-    .where(eq(job.jobId, sql`(${firstDue})`))
-    .returning({ jobId: job.jobId, personId: job.personId, tries: job.tries })
+    .from(firstDue)
+    .where(eq(job.jobId, firstDue.dueJobId))
+    .returning({
+      jobId: job.jobId,
+      personId: job.personId,
+      tries: job.tries,
+      wasAskedByPerson: firstDue.wasAskedByPerson,
+    })
   return taken ? { ...taken, lockedUntil } : null
 }
 
@@ -98,7 +107,7 @@ export const createJobs = (database: Database): Jobs => {
   const endJob = (
     { jobId, personId, lockedUntil }: TakenJob,
     nextDueAt: string | null,
-    result: { tries?: number; lastProblem?: string | null },
+    result: { tries?: number; lastProblem?: string | null; isAskedByPerson?: SQL },
     mail: CheckedMail | null = null,
   ) =>
     ask('job', (queries) =>
@@ -164,7 +173,8 @@ export const createJobs = (database: Database): Jobs => {
       })
     },
     finishJob: (taken, { nextDueAt, mail }) => endJob(taken, nextDueAt, { tries: 0, lastProblem: null }, mail),
-    releaseJob: (taken, { nextDueAt }) => endJob(taken, nextDueAt, {}),
+    releaseJob: (taken, { nextDueAt }) =>
+      endJob(taken, nextDueAt, { isAskedByPerson: sql`${job.isAskedByPerson} or ${taken.wasAskedByPerson}` }),
     failJob: (taken, { problem, tries, nextDueAt }) => endJob(taken, nextDueAt, { tries, lastProblem: problem }),
   }
 }
