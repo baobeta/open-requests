@@ -11,6 +11,7 @@ export type DraftMessageView = {
   copyNote: string
   text: string
   copyLabel: string
+  spokenCopyLabel: string
   copyStatus: string
   hasCopyFailed: boolean
 }
@@ -63,16 +64,21 @@ const describeCopy = ({ copyTo, wish }: PageDraftMessage): string => {
     : `${noteWithWords} Later they wrote: ${wish.laterWords.map(quoted).join(' ')} ${CHECK_RECEIVER}`
 }
 
-const viewMessage = (message: PageDraftMessage, copyOutcome: CopyResult['outcome'] | null): DraftMessageView => ({
-  id: identifyMessage(message),
-  receiver: message.name,
-  address: message.address,
-  copyNote: describeCopy(message),
-  text: message.text,
-  copyLabel: copyOutcome === 'copied' ? COPIED : 'Copy',
-  copyStatus: copyOutcome === null ? '' : copyOutcome === 'copied' ? COPIED : COPY_FAILED,
-  hasCopyFailed: copyOutcome === 'failed',
-})
+const viewMessage = (message: PageDraftMessage, copyOutcome: CopyResult['outcome'] | null): DraftMessageView => {
+  const id = identifyMessage(message)
+  const copyLabel = copyOutcome === 'copied' ? COPIED : 'Copy'
+  return {
+    id,
+    receiver: message.name,
+    address: message.address,
+    copyNote: describeCopy(message),
+    text: message.text,
+    copyLabel,
+    spokenCopyLabel: `${copyLabel}: ${id} to ${message.name}`,
+    copyStatus: copyOutcome === null ? '' : copyOutcome === 'copied' ? COPIED : COPY_FAILED,
+    hasCopyFailed: copyOutcome === 'failed',
+  }
+}
 
 const viewSource = ({ title, day, passages }: PageDraftSource) => ({
   title,

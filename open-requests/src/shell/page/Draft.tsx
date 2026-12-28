@@ -6,7 +6,7 @@ type DraftProps = { draft: DraftView; onCopy: (message: DraftMessageView) => voi
 type MessageProps = { message: DraftMessageView; onCopy: () => void }
 
 const Message = ({
-  message: { receiver, address, copyNote, text, copyLabel, copyStatus, hasCopyFailed },
+  message: { receiver, address, copyNote, text, copyLabel, spokenCopyLabel, copyStatus, hasCopyFailed },
   onCopy,
 }: MessageProps) => (
   <article className="draft-message">
@@ -14,7 +14,7 @@ const Message = ({
       <h4>To {receiver}</h4>
       <p>{address}</p>
       {copyNote && <p className="draft-copy">{copyNote}</p>}
-      <button type="button" aria-label={`${copyLabel}: message to ${receiver}`} onClick={onCopy}>
+      <button type="button" aria-label={spokenCopyLabel} onClick={onCopy}>
         {copyLabel}
       </button>
       <p role="status" className={hasCopyFailed ? undefined : 'only-read-aloud'}>

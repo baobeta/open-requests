@@ -128,6 +128,12 @@ describe('copying', () => {
     expect(messages.map(({ copyLabel }) => copyLabel)).toEqual(['Copy', 'Copied'])
   })
 
+  test('says aloud which of two messages to the same person a button copies', () => {
+    const answerToJoris = { ...toJoris, copyTo: { name: toAnna.name, address: toAnna.address }, isAnswer: true }
+    const { messages } = viewDraft({ ...ask, messages: [answerToJoris, toJoris] }, { requestId: 'a', messageId: 'answer', outcome: 'copied' })
+    expect(messages.map(({ spokenCopyLabel }) => spokenCopyLabel)).toEqual(['Copy: question to Joris Maas', 'Copied: answer to Joris Maas'])
+  })
+
   test('does not confirm a message to the same person about another question', () => {
     const { messages } = viewDraft(reply, { requestId: 'b', messageId: 'answer', outcome: 'copied' })
     expect(messages).toMatchObject([{ copyLabel: 'Copy', copyStatus: '' }])

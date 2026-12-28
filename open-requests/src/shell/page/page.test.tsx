@@ -39,6 +39,7 @@ const draft: DraftView = {
       copyNote: '',
       text: 'Hello Anna,\n\n<img src=x onerror=alert(1)>',
       copyLabel: 'Copied',
+      spokenCopyLabel: 'Copied: answer to Anna Roth',
       copyStatus: 'Copied',
       hasCopyFailed: false,
     },
@@ -115,11 +116,15 @@ test('a draft shows its receiver, sources, reason and warning before the buttons
 
 test('the copy and the wish stand next to the receiver, above the text', () => {
   const [message] = draft.messages
-  const copyNote = 'Copy to: Eva Lund (eva@client-a.example), who asked for this: “Send it to <b>Anna</b>”'
+  const copyNote = 'Copy to: Eva Lund (eva@client-a.example), who wrote: “Send it to <b>Anna</b>”'
   const page = showThread({ draft: { ...draft, messages: [{ ...message!, copyNote }] } })
-  expect(page).toContain('<p class="draft-copy">Copy to: Eva Lund (eva@client-a.example), who asked for this: “Send it to &lt;b&gt;Anna&lt;/b&gt;”</p>')
+  expect(page).toContain('<p class="draft-copy">Copy to: Eva Lund (eva@client-a.example), who wrote: “Send it to &lt;b&gt;Anna&lt;/b&gt;”</p>')
   expect(page.indexOf('Copy to: Eva')).toBeLessThan(page.indexOf('Hello Anna'))
   expect(showThread({ draft })).not.toContain('Copy to:')
+})
+
+test('the copy button says aloud which message it copies', () => {
+  expect(showThread({ draft })).toContain('aria-label="Copied: answer to Anna Roth"')
 })
 
 test('a successful copy is only read aloud, and a failed copy is shown', () => {
