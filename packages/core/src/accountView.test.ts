@@ -49,9 +49,9 @@ describe('what the page shows about the sign-in', () => {
   test.each(Object.entries(SIGN_IN_REFUSALS))('is why the sign-in did not work: %s', (code, text) => {
     expect(see({ outcome: 'sign-in-needed' }, code)).toEqual({
       screen: 'sign-in',
-      notes: [{ title: 'The sign-in did not work', text }],
+      notes: [{ title: 'The sign-in did not work', text: `${text}.` }],
     })
-    expect(seeMailbox({}, code)).toMatchObject({ screen: 'list', account: { notes: [{ text }] } })
+    expect(seeMailbox({}, code)).toMatchObject({ screen: 'list', account: { notes: [{ text: `${text}.` }] } })
   })
 
   test('is nothing about a refusal that this tool does not know', () => {
@@ -69,7 +69,7 @@ describe('what the page shows about the sign-in', () => {
   test('is what went wrong when the first fetch failed, and a way to try again', () => {
     expect(seeMailbox({ fetchedAt: null, problem: 'Try again later' })).toMatchObject({
       screen: 'before-first-fetch',
-      message: { title: 'Your emails were not fetched', text: 'Try again later' },
+      message: { title: 'Your emails were not fetched', text: 'Try again later.' },
       account: { canFetch: true, mustSignIn: false, notes: [] },
     })
     expect(seeMailbox({ fetchedAt: null })).toMatchObject({

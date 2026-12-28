@@ -19,7 +19,7 @@ const emit = defineEmits<{ chooseView: [view: ViewName]; chooseProject: [project
       class="max-lg:ml-auto"
       @choose="(project) => emit('chooseProject', project)"
     />
-    <slot />
+    <div class="min-w-0 empty:hidden max-lg:ml-auto"><slot /></div>
     <OriginNotes v-if="!isWide" :notes="view.origin" is-short class="w-full" />
     <nav aria-label="Views" class="max-lg:w-full lg:ml-auto">
       <ul class="flex gap-1">

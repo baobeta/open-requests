@@ -76,7 +76,7 @@ const describeStatus = ({ isFetching, fetchedAt }: MailboxState, now: Date): str
 const describeMissingFirstFetch = ({ isFetching, needsSignIn, problem }: MailboxState): Note => {
   if (isFetching) return FIRST_FETCH_RUNS
   const reason = needsSignIn ? SIGN_IN_AGAIN : `Choose “${CHECK_FOR_NEW_EMAIL}” to fetch them`
-  return { title: 'Your emails were not fetched', text: problem ?? reason }
+  return { title: 'Your emails were not fetched', text: endWithFullStop(problem ?? reason) }
 }
 
 const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore }: MailboxState): Note[] => {
@@ -100,7 +100,7 @@ const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore }: Mail
 export const buildAccountView = ({ answer, isAnswered, message }: AccountState, now: Date): ScreenView => {
   if (answer === null) return { screen: isAnswered ? 'failed' : 'loading' }
   if (answer.outcome === 'no-sign-in-needed') return { screen: 'list', account: null }
-  const messages = message === null ? [] : [message]
+  const messages = message === null ? [] : [{ ...message, text: endWithFullStop(message.text) }]
   if (answer.outcome === 'sign-in-needed') return { screen: 'sign-in', notes: messages }
   const { address, mailbox } = answer
   const account: AccountView = {

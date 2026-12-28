@@ -26,7 +26,7 @@ const isAskingToDelete = ref(false)
 <template>
   <DropdownMenuRoot>
     <DropdownMenuTrigger
-      class="flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-lg border border-pine-quiet-ink bg-pine px-3 text-left text-detail font-semibold text-surface md:min-h-9"
+      class="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg border border-pine-quiet-ink bg-pine px-3 text-left text-detail font-semibold text-surface md:min-h-9"
     >
       <component
         :is="account.isFetching ? LoaderCircle : CircleUser"
