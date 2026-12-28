@@ -192,9 +192,9 @@ const saveName = async (name: string) => {
   await flushPromises()
 }
 
-const press = async (key: string) => {
+const press = async (key: string, held: Pick<KeyboardEventInit, 'ctrlKey'> = {}) => {
   letTimePass()
-  document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+  document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...held }))
   await flushPromises()
 }
 
@@ -939,5 +939,37 @@ describe('a conversation that could not be checked', () => {
     expect(Object.values(marksOnServer)).toMatchObject([{ mark: { kind: 'no-reply-needed' } }])
     await click('Undo')
     expect(openQuestion()).toBe('Lease')
+  })
+})
+
+describe('shortcuts', () => {
+  const pressWithCtrl = (key: string) => press(key, { ctrlKey: true })
+
+  test('Ctrl+Enter presses the main button, and Ctrl+Z takes it back', async () => {
+    await openPage('computer')
+    expect(findButton('Mark as answered').getAttribute('aria-keyshortcuts')).toBe('Control+Enter')
+    await pressWithCtrl('Enter')
+    expect(openQuestion()).toBe(VISIT)
+    expect(rows()).toHaveLength(2)
+    expect(findButton('Undo').getAttribute('aria-keyshortcuts')).toBe('Control+Z')
+    await pressWithCtrl('z')
+    expect(openQuestion()).toBe(PRICE)
+    expect(rows()).toHaveLength(3)
+  })
+
+  test('Ctrl+Z in the search field changes only the text', async () => {
+    await openPage('computer')
+    await pressWithCtrl('Enter')
+    findSearch().focus()
+    await pressWithCtrl('z')
+    expect(rows()).toHaveLength(2)
+  })
+
+  test('Ctrl+Enter does not clear the question while the person writes a name', async () => {
+    await openPage('computer')
+    await click('Waiting on someone')
+    findField().focus()
+    await pressWithCtrl('Enter')
+    expect(rows()).toHaveLength(3)
   })
 })

@@ -6,6 +6,7 @@ import type { AccountView } from '@open-requests/core/accountView'
 import type { PageData } from '../composables/usePageData.ts'
 import type { ShownPerson } from '../composables/useServer.ts'
 import { useQuestionList } from '../composables/useQuestionList.ts'
+import { useShortcuts } from '../composables/useShortcuts.ts'
 import ConflictToast from './ConflictToast.vue'
 import PageFrame from './PageFrame.vue'
 import QuestionDetail from './QuestionDetail.vue'
@@ -39,6 +40,16 @@ const {
   dismissNotice,
   tryAgain,
 } = useQuestionList(props.personId, toRef(props, 'data'))
+
+useShortcuts({
+  'main-action': () => {
+    const { actions, naming } = view.value.question ?? {}
+    if (actions && !naming) act(actions.main.action)
+  },
+  undo: () => {
+    if (view.value.notice) undo()
+  },
+})
 
 const [DefineLastChange, LastChange] = createReusableTemplate()
 const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component }>()

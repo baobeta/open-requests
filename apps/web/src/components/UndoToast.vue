@@ -2,10 +2,12 @@
 import { Undo2, X } from '@lucide/vue'
 import { ToastClose, ToastDescription, ToastProvider, ToastRoot, ToastTitle, ToastViewport } from 'reka-ui'
 import type { PageView } from '@open-requests/core/pageView'
+import { nameShortcutHere } from '../composables/useShortcuts.ts'
 
 defineProps<{ notice: NonNullable<PageView['notice']> }>()
 const emit = defineEmits<{ undo: []; dismiss: [] }>()
 
+const shortcut = nameShortcutHere('undo')
 const NO_TIME_LIMIT = Number.POSITIVE_INFINITY
 </script>
 
@@ -26,6 +28,8 @@ const NO_TIME_LIMIT = Number.POSITIVE_INFINITY
       <button
         type="button"
         class="flex min-h-11 items-center gap-1.5 rounded-lg px-3 font-semibold hover:bg-quiet-ink md:min-h-9"
+        :aria-keyshortcuts="shortcut.forScreenReaders"
+        :title="`Undo (${shortcut.shown})`"
         @click="emit('undo')"
       >
         <Undo2 :size="16" aria-hidden="true" />

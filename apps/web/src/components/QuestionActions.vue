@@ -2,11 +2,14 @@
 import { computed } from 'vue'
 import type { QuestionAction } from '@open-requests/core/pageState'
 import type { ActionsView, QuestionView } from '@open-requests/core/pageView'
+import { nameShortcutHere } from '../composables/useShortcuts.ts'
 import PageButton from './PageButton.vue'
 import WaitingPopover from './WaitingPopover.vue'
 
 const { actions } = defineProps<{ actions: ActionsView; naming: QuestionView['naming'] }>()
 const emit = defineEmits<{ act: [action: QuestionAction]; stopNaming: []; savePerson: [name: string] }>()
+
+const shortcut = nameShortcutHere('main-action')
 
 const FITS_ON_ONE_LINE = 2
 const isOnOneLine = computed(() => actions.others.length <= FITS_ON_ONE_LINE)
@@ -38,10 +41,15 @@ const isOnOneLine = computed(() => actions.others.length <= FITS_ON_ONE_LINE)
     <p class="text-detail text-quiet-ink max-md:sr-only" :class="{ 'wide:order-first wide:mr-auto': isOnOneLine }">
       {{ actions.hint }}
     </p>
+    <kbd class="font-sans text-caption text-quiet-ink max-wide:hidden md:ml-auto" aria-hidden="true">
+      {{ shortcut.shown }}
+    </kbd>
     <PageButton
       :key="actions.main.label"
       kind="main"
       class="max-md:w-full md:ml-auto"
+      :aria-keyshortcuts="shortcut.forScreenReaders"
+      :title="`${actions.main.label} (${shortcut.shown})`"
       @click="emit('act', actions.main.action)"
     >
       {{ actions.main.label }}
