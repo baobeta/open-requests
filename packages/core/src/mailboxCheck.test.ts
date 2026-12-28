@@ -3,6 +3,7 @@ import { EVERY_THREAD_IS_GONE, UNKNOWN_GMAIL_ANSWER } from './gmailFetch.ts'
 import { LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS, PAUSE_IN_MINUTES } from './googleProblem.ts'
 import {
   chooseKindOfFetch,
+  describeBackgroundChecks,
   chooseWorkerPause,
   lockJob,
   LONGEST_CHECK_IN_MINUTES,
@@ -224,4 +225,15 @@ test('a check that runs as long as it may, and then still waits for Google, ends
 
 test('a mailbox whose person signed in again during the check is checked at once with the new sign-in', () => {
   expect(planAfterNewSignIn(NOW)).toBe(NOW.toISOString())
+})
+
+test.each([
+  [1, 'every minute'],
+  [15, 'every 15 minutes'],
+  [60, 'every hour'],
+  [90, 'every 90 minutes'],
+  [120, 'every 2 hours'],
+  [1440, 'every 24 hours'],
+])('people read how often their emails are checked: %s minutes', (minutes, words) => {
+  expect(describeBackgroundChecks({ checkEveryMinutes: minutes })).toContain(` ${words} in the background`)
 })

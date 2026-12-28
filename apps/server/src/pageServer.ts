@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import fastifyCookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
 import fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
-import { needSignIn, NO_SIGN_IN_NEEDED } from '@open-requests/core/accountMessages'
+import { describeEmailUse, needSignIn, NO_SIGN_IN_NEEDED } from '@open-requests/core/accountMessages'
 import type { Failure, ReadFailure } from '@open-requests/core/commandResult'
 import {
   ACCOUNT_PATH,
@@ -235,6 +235,7 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
   const sessions = createSessions(parts)
   const personChecks = createPersonChecks(parts)
   const takeTurn = createTurns()
+  const emailUse = describeEmailUse(settings)
   const people = new WeakMap<FastifyRequest, SignedInPerson>()
 
   const readPerson = (request: FastifyRequest): SignedInPerson => {
@@ -263,11 +264,11 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
   server.get(SESSION_PATH, async (request, reply) => {
     const visitor = await sessions.findVisitor(request)
     if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, failureParts)
-    if (visitor.outcome === 'no-session') return needSignIn(settings.label)
+    if (visitor.outcome === 'no-session') return needSignIn(emailUse)
     const { personId, address } = visitor.person
     const described = await personChecks.describe(personId)
     if (described.outcome === 'failed') return refuseAfterFailure(request, reply, described, failureParts)
-    return { outcome: 'signed-in', personId, address, label: settings.label, mailbox: described.mailbox }
+    return { outcome: 'signed-in', personId, address, emailUse, mailbox: described.mailbox }
   })
   server.post(FETCH_PATH, async (request, reply) => {
     const started = await personChecks.start(readPerson(request).personId)
@@ -281,9 +282,7 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
   })
   server.post(SIGN_OUT_PATH, async (request, reply) => {
     const ended = await sessions.end(request, reply)
-    return ended.outcome === 'failed'
-      ? refuseAfterFailure(request, reply, ended, failureParts)
-      : needSignIn(settings.label)
+    return ended.outcome === 'failed' ? refuseAfterFailure(request, reply, ended, failureParts) : needSignIn(emailUse)
   })
   return server
 }

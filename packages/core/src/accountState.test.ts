@@ -9,6 +9,7 @@ import {
   isDeletionUnclear,
   isFetchUnclear,
   mustAskAgain,
+  mustLookNowAndThen,
   NOTHING_IN_ADDRESS,
   startAccount,
   startDeletion,
@@ -19,7 +20,7 @@ const signedIn = (change: object = {}) => ({
   outcome: 'signed-in',
   personId: 'id-of-mia',
   address: 'mia@firm.example',
-  label: 'Clients',
+  emailUse: { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false },
   mailbox: {
     fetchedAt: '2026-11-20T09:00:00.000Z',
     hasMore: false,
@@ -31,7 +32,10 @@ const signedIn = (change: object = {}) => ({
     ...change,
   },
 })
-const SIGN_IN_NEEDED = { outcome: 'sign-in-needed', label: 'Clients' }
+const SIGN_IN_NEEDED = {
+  outcome: 'sign-in-needed',
+  emailUse: { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false },
+}
 const STARTED = JSON.stringify({ outcome: 'started' })
 const NOT_STARTED = JSON.stringify({ outcome: 'not-started', reason: 'Too early' })
 const DELETED = JSON.stringify({ outcome: 'deleted', notice: null })
@@ -87,6 +91,21 @@ describe('somebody else who signed in in the same browser', () => {
   })
 })
 
+describe('looking for new emails that a check in the background found', () => {
+  test('happens now and then for a person who is signed in and does nothing else', () => {
+    expect(mustLookNowAndThen(answered(signedIn()))).toBe(true)
+    expect(mustLookNowAndThen(answered(signedIn({ fetchedAt: null })))).toBe(true)
+  })
+
+  test('does not happen on the sign-in screen, for invented emails, or while something else is asked', () => {
+    expect(mustLookNowAndThen(startAccount(NOTHING_IN_ADDRESS))).toBe(false)
+    expect(mustLookNowAndThen(answered(SIGN_IN_NEEDED))).toBe(false)
+    expect(mustLookNowAndThen(answered({ outcome: 'no-sign-in-needed' }))).toBe(false)
+    expect(mustLookNowAndThen(answered(signedIn({ isFetching: true })))).toBe(false)
+    expect(mustLookNowAndThen(startDeletion(answered(signedIn())))).toBe(false)
+  })
+})
+
 describe('asking the server again', () => {
   test('happens only while emails are fetched', () => {
     expect(mustAskAgain(answered(signedIn({ isFetching: true })))).toBe(true)
@@ -117,7 +136,7 @@ test('a started fetch shows at once, and one that was not started says why', () 
   expect(adoptFetchStart(answered(signedIn()), null).message).toMatchObject({ text: expect.stringContaining('again') })
 })
 
-describe('the note that no new email was fetched', () => {
+describe('the note that no new check was started', () => {
   const refused = adoptFetchStart(answered(signedIn()), NOT_STARTED)
 
   test('does not come from a second click while the first one already fetches', () => {

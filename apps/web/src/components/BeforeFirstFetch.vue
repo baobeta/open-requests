@@ -11,7 +11,7 @@ const emit = defineEmits<{ fetchEmails: [] }>()
 
 <template>
   <LoadingMessage :message="message" :is-loading="account.isFetching">
-    <AccountNotes :account="account" />
+    <AccountNotes :account="account" @fetch-emails="emit('fetchEmails')" />
     <FetchButton v-if="account.canFetch" :account="account" @fetch-emails="emit('fetchEmails')" />
   </LoadingMessage>
 </template>

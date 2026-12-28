@@ -1,6 +1,7 @@
 import { expect, test } from 'vite-plus/test'
 import {
   describeDeletion,
+  describeEmailUse,
   needSignIn,
   NO_SIGN_IN_NEEDED,
   readAccountAnswer,
@@ -16,9 +17,10 @@ const mailbox = {
   problem: null,
   nextFetchAt: null,
 }
-const signedIn = { outcome: 'signed-in', personId: 'id-of-mia', address: 'mia@firm.example', label: 'Clients', mailbox }
+const emailUse = { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false }
+const signedIn = { outcome: 'signed-in', personId: 'id-of-mia', address: 'mia@firm.example', emailUse, mailbox }
 
-test.each([NO_SIGN_IN_NEEDED, needSignIn('Clients'), signedIn])('the page reads what the server says: %o', (answer) => {
+test.each([NO_SIGN_IN_NEEDED, needSignIn(emailUse), signedIn])('the page reads what the server says: %o', (answer) => {
   expect(readAccountAnswer(JSON.stringify(answer))).toEqual(answer)
 })
 
@@ -28,6 +30,14 @@ test.each(['', '{ broken', '{}', '{"outcome":"signed-in"}', '{"outcome":"other"}
     expect(readAccountAnswer(text)).toBeNull()
   },
 )
+
+test('the page learns what happens with the emails, and nothing about the price', () => {
+  const settings = { label: 'Clients', checkEveryMinutes: 15, aiFinder: null }
+  expect(describeEmailUse(settings)).toEqual(emailUse)
+  const price = { inputCentsPerMillion: 10, outputCentsPerMillion: 50, largeRequest: null }
+  const aiFinder = { finder: 'claude-haiku-5-5', price, centsPerPersonAndDay: 20 }
+  expect(describeEmailUse({ ...settings, aiFinder })).toEqual({ ...emailUse, isSentToClaude: true })
+})
 
 test('after deleting, the page tells the person about a permission that is still at Google', () => {
   const withdrawn = describeDeletion({ outcome: 'withdrawn' })

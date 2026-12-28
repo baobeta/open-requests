@@ -12,7 +12,7 @@ import { NO_SESSION } from './localServer.ts'
 import type { ServerAnswer } from './markMessages.ts'
 import { endWithFullStop } from './wording.ts'
 
-export type AccountNote = Note & { isInformation?: true }
+export type AccountNote = Note & { isInformation?: true; canTryAgain?: true }
 
 export type SignInInAddress = { refusal: string | null; permission: string | null }
 
@@ -26,7 +26,7 @@ export type AccountState = {
 type SignedInAnswer = Extract<AccountAnswer, { outcome: 'signed-in' }>
 
 const LIST_OF_INVENTED_EMAILS = 'invented emails'
-const NOT_FETCHED = 'No new email was fetched'
+const NOT_FETCHED = 'No new check was started'
 const TRY_AGAIN = 'The server did not answer. Try again in a moment'
 
 const EVERYTHING_ENDED = 'They are deleted from the database, and the permission of this tool at Google has ended'
@@ -75,7 +75,7 @@ export const startAccount = (signIn: SignInInAddress): AccountState => ({
 const isSignedIn = ({ answer }: AccountState): boolean => answer?.outcome === 'signed-in'
 
 const showSignIn = (answer: AccountAnswer | null): AccountAnswer | null =>
-  answer?.outcome === 'signed-in' ? needSignIn(answer.label) : answer
+  answer?.outcome === 'signed-in' ? needSignIn(answer.emailUse) : answer
 
 export const isDeletionUnclear = ({ answer, message }: AccountState): boolean =>
   answer?.outcome === 'signed-in' && message?.title === DELETION_UNCLEAR
@@ -176,6 +176,9 @@ export const chooseListToLoad = ({ answer }: AccountState): string | null => {
       return null
   }
 }
+
+export const mustLookNowAndThen = ({ answer, isDeleting }: AccountState): boolean =>
+  !isDeleting && answer?.outcome === 'signed-in' && !answer.mailbox.isFetching
 
 export const mustAskAgain = ({ answer, isDeleting }: AccountState): boolean =>
   !isDeleting && answer?.outcome === 'signed-in' && answer.mailbox.isFetching

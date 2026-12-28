@@ -65,6 +65,7 @@ const PROBLEMS_THAT_ONLY_A_PERSON_CAN_SOLVE: ProblemOfCheck[] = ['sign-in', 'fir
 const DAYS_OF_CHECKS_AFTER_A_VISIT = 14
 const DAYS_BETWEEN_FULL_FETCHES = 7
 const SHORTEST_PAUSE_OF_WORKER_IN_MILLISECONDS = 1_000
+const MINUTES_PER_HOUR = 60
 const MILLISECONDS_PER_MINUTE = 60_000
 const MILLISECONDS_PER_DAY = 24 * 60 * MILLISECONDS_PER_MINUTE
 
@@ -90,6 +91,15 @@ export const findEarliestVisit = (now: Date): string =>
 
 const comesToThePage = (lastOpenedAt: string, now: Date): boolean =>
   Date.parse(lastOpenedAt) > Date.parse(findEarliestVisit(now))
+
+const describeInterval = (minutes: number): string => {
+  const isInHours = minutes % MINUTES_PER_HOUR === 0
+  const [amount, unit] = isInHours ? [minutes / MINUTES_PER_HOUR, 'hour'] : [minutes, 'minute']
+  return amount === 1 ? unit : countOf(amount, unit)
+}
+
+export const describeBackgroundChecks = ({ checkEveryMinutes }: IntervalSetting): string =>
+  `Your emails are checked every ${describeInterval(checkEveryMinutes)} in the background, also after you sign out. Deleting your emails stops it, and so do ${countOf(DAYS_OF_CHECKS_AFTER_A_VISIT, 'day')} without a sign-in.`
 
 export const planNextTry = (earlierTries: number, problem: ProblemOfCheck, now: Date): CheckPlan => {
   const pause = PAUSES_BEFORE_NEXT_TRY_IN_MINUTES[earlierTries]

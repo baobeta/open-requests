@@ -772,7 +772,7 @@ const viewNotice = (list: PageList, state: PageState): PageView['notice'] => {
 }
 
 const describeDay = ({ ownMail, checkedAt }: PageList): string =>
-  ownMail?.fetchedAt ? `fetched on ${formatDay(ownMail.fetchedAt)}` : `as of ${formatDay(checkedAt)}`
+  ownMail?.fetchedAt ? `checked on ${formatDay(ownMail.fetchedAt)}` : `as of ${formatDay(checkedAt)}`
 
 const describeWithoutText = ({ ownMail }: PageList): string => {
   const count = ownMail?.withoutTextCount ?? 0

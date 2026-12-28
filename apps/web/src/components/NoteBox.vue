@@ -20,6 +20,7 @@ defineProps<{ note: Note; isWarning?: boolean }>()
     <div class="min-w-0 wrap-anywhere">
       <p class="font-semibold">{{ note.title }}</p>
       <p :class="isWarning ? 'text-ink' : 'text-quiet-ink'">{{ note.text }}</p>
+      <slot />
     </div>
   </div>
 </template>

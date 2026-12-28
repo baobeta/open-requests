@@ -15,7 +15,7 @@ const fetchUnlessBlocked = () => {
 
 <template>
   <div class="flex items-center gap-1 text-detail text-quiet-ink">
-    <p>{{ account.age }}</p>
+    <p>{{ account.status }}</p>
     <button
       type="button"
       :aria-label="CHECK_FOR_NEW_EMAIL"

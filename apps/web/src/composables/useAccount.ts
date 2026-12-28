@@ -1,4 +1,12 @@
-import { useIntervalFn, useNow, useTimeoutFn, useUrlSearchParams, useWindowFocus } from '@vueuse/core'
+import {
+  useDocumentVisibility,
+  useIdle,
+  useIntervalFn,
+  useNow,
+  useTimeoutFn,
+  useUrlSearchParams,
+  useWindowFocus,
+} from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
 import {
   adoptAccount,
@@ -10,6 +18,7 @@ import {
   isDeletionUnclear,
   isFetchUnclear,
   mustAskAgain,
+  mustLookNowAndThen,
   startAccount,
   startDeletion,
   type AccountState,
@@ -21,6 +30,8 @@ import type { ServerAnswer } from '@open-requests/core/markMessages'
 import { askServer, onOtherPerson, onSessionEnd, sendChange } from './useServer.ts'
 
 const PAUSE_BETWEEN_QUESTIONS_IN_MILLISECONDS = 2_000
+const PAUSE_BETWEEN_LOOKS_IN_MILLISECONDS = 60_000
+const TIME_WITHOUT_USE_IN_MILLISECONDS = 5 * 60_000
 const PAUSE_BETWEEN_CLOCK_TIMES_IN_MILLISECONDS = 30_000
 
 const takeSignInFromAddress = (): SignInInAddress => {
@@ -84,8 +95,14 @@ export const useAccount = () => {
 
   onSessionEnd(() => change(endSession))
   onOtherPerson(({ wasClickRefused }) => load(wasClickRefused))
-  watch(useWindowFocus(), (isUsed) => {
-    if (isUsed) void load()
+  const visibility = useDocumentVisibility()
+  const { idle: isUnused } = useIdle(TIME_WITHOUT_USE_IN_MILLISECONDS)
+  const isInUse = computed(() => visibility.value === 'visible' && !isUnused.value)
+  useIntervalFn(() => {
+    if (isInUse.value && mustLookNowAndThen(state.value)) void load()
+  }, PAUSE_BETWEEN_LOOKS_IN_MILLISECONDS)
+  watch([useWindowFocus(), isInUse], ([hasFocus, isUsed], [hadFocus, wasUsed]) => {
+    if ((hasFocus && !hadFocus) || (isUsed && !wasUsed)) void load()
   })
 
   return {

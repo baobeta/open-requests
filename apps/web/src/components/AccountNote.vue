@@ -6,5 +6,7 @@ defineProps<{ note: AccountNote }>()
 </script>
 
 <template>
-  <NoteBox :note="note" :role="note.isInformation ? 'status' : 'alert'" :is-warning="!note.isInformation" />
+  <NoteBox :note="note" :role="note.isInformation ? 'status' : 'alert'" :is-warning="!note.isInformation"
+    ><slot
+  /></NoteBox>
 </template>

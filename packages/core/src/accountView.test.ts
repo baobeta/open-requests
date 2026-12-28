@@ -19,7 +19,10 @@ test.each(['', 'something-else', 'constructor', '__proto__', '<b>refused</b>'])(
   },
 )
 
-const SIGN_IN_NEEDED = { outcome: 'sign-in-needed', label: 'Clients' }
+const emailUse = { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false }
+const SIGN_IN_NEEDED = { outcome: 'sign-in-needed', emailUse }
+const BACKGROUND =
+  'Your emails are checked every 15 minutes in the background, also after you sign out. Deleting your emails stops it, and so do 14 days without a sign-in.'
 const NOW = new Date('2026-11-20T09:10:00.000Z')
 const mailbox = {
   fetchedAt: '2026-11-20T09:00:00.000Z',
@@ -41,7 +44,7 @@ const seeMailbox = (change: object, refusalCode: string | null = null) =>
       outcome: 'signed-in',
       personId: 'id-of-mia',
       address: 'mia@firm.example',
-      label: 'Clients',
+      emailUse,
       mailbox: { ...mailbox, ...change },
     },
     refusalCode,
@@ -49,8 +52,10 @@ const seeMailbox = (change: object, refusalCode: string | null = null) =>
 
 const plainSignIn = {
   screen: 'sign-in',
-  about:
+  about: [
     'Sign in to see who is waiting for your answer. This tool only reads your Gmail, and only the emails with the label “Clients”.',
+    BACKGROUND,
+  ],
   notes: [],
 }
 
@@ -125,8 +130,8 @@ describe('what the page shows about the sign-in', () => {
       account: {
         personId: 'id-of-mia',
         address: 'mia@firm.example',
-        status: 'Emails fetched 10 minutes ago',
-        age: 'Fetched 10 minutes ago',
+        status: 'Checked 10 minutes ago',
+        background: BACKGROUND,
         fetchWait: null,
         isFetching: false,
         isDeleting: false,
@@ -136,7 +141,7 @@ describe('what the page shows about the sign-in', () => {
       },
     })
     expect(seeMailbox({ isFetching: true })).toMatchObject({
-      account: { status: 'Fetching your emails', canFetch: false },
+      account: { status: 'Checking now', canFetch: false },
     })
   })
 
@@ -157,8 +162,8 @@ describe('what the page shows about the sign-in', () => {
     ['2026-11-20T08:10:00.000Z', '1 hour ago'],
     ['2026-11-19T09:10:00.000Z', '1 day ago'],
     ['2026-11-10T09:10:00.000Z', '10 days ago'],
-  ])('is the age of emails fetched at %s: %s', (fetchedAt, age) => {
-    expect(seeMailbox({ fetchedAt })).toMatchObject({ account: { status: `Emails fetched ${age}` } })
+  ])('is the age of emails checked at %s: %s', (fetchedAt, age) => {
+    expect(seeMailbox({ fetchedAt })).toMatchObject({ account: { status: `Checked ${age}` } })
   })
 
   test('is that a new sign-in is needed, and that the list is from before', () => {
@@ -178,11 +183,36 @@ describe('what the page shows about the sign-in', () => {
     for (const word of words) expect(notes[0]?.text).toContain(word)
   })
 
-  test('is that a fetch failed, and that not every email was fetched', () => {
+  test('is on the sign-in screen that the emails go to Claude, when they do', () => {
+    const seen = see({ outcome: 'sign-in-needed', emailUse: { ...emailUse, isSentToClaude: true } })
+    expect(seen).toMatchObject({ about: [...plainSignIn.about, expect.stringMatching(/sent to Claude.*Anthropic/)] })
+  })
+
+  test('is that nothing is checked in the background until the person signs in again', () => {
+    expect(seeMailbox({ needsSignIn: true })).toMatchObject({
+      account: { background: 'Your emails are not checked until you sign in again.' },
+    })
+  })
+
+  test('is a problem that a new sign-in solves, with no other way to try again', () => {
+    const seen = seeMailbox({ needsSignIn: true, problem: 'Sign in again' })
+    expect(seen).toMatchObject({ account: { notes: [{ title: 'New emails cannot be checked' }] } })
+    expect(JSON.stringify(seen)).not.toContain('canTryAgain')
+  })
+
+  test('is that the last check failed, and that not every email was fetched', () => {
     expect(seeMailbox({ problem: 'Google limits this', hasMore: true })).toMatchObject({
       account: {
         canFetch: true,
-        notes: [{ text: expect.stringContaining('Google limits this') }, { text: expect.stringContaining('200') }],
+        notes: [
+          {
+            title: 'The last check did not work',
+            text: 'Google limits this. The list shows the emails from before.',
+            isInformation: true,
+            canTryAgain: true,
+          },
+          { text: expect.stringContaining('200') },
+        ],
       },
     })
   })

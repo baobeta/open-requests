@@ -84,7 +84,7 @@ watch(
         <NoteBox :note="problem" class="max-w-xl" role="alert" is-warning />
         <ProblemAction />
       </template>
-      <AccountNotes v-if="view.account" :account="view.account" />
+      <AccountNotes v-if="view.account" :account="view.account" @fetch-emails="emit('fetchEmails')" />
     </template>
   </OpenRequests>
   <PageFrame v-else :view="null">
@@ -103,7 +103,7 @@ watch(
       :is-loading="view.account?.isFetching"
       @try-again="loadAndFocus"
     >
-      <AccountNotes v-if="view.account" :account="view.account" />
+      <AccountNotes v-if="view.account" :account="view.account" @fetch-emails="emit('fetchEmails')" />
       <ProblemAction />
     </LoadingMessage>
   </PageFrame>

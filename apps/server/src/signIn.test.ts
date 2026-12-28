@@ -83,7 +83,7 @@ describe('a sign-in', () => {
     expect(await browser.open('/')).toMatchObject({ statusCode: 200, body: PAGE })
     expect(readAccountAnswer((await browser.open(SESSION_PATH)).body)).toEqual({
       outcome: 'sign-in-needed',
-      label: 'Clients',
+      emailUse: { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false },
     })
   })
 
@@ -302,7 +302,10 @@ describe('a session', () => {
     const { browser } = await world.signInAs(mia)
     const token = browser.cookies.get(SESSION) ?? ''
     const answer = await browser.send(SIGN_OUT_PATH, { method: 'POST' })
-    expect(readAccountAnswer(answer.body)).toEqual({ outcome: 'sign-in-needed', label: 'Clients' })
+    expect(readAccountAnswer(answer.body)).toEqual({
+      outcome: 'sign-in-needed',
+      emailUse: { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false },
+    })
     expect(browser.cookies.size).toBe(0)
     browser.cookies.set(SESSION, token)
     expect(await browser.open(LIST_PATH)).toMatchObject({ statusCode: 401 })

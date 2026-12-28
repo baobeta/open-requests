@@ -60,7 +60,10 @@ const focusMenuButton = () => unrefElement(menuButton)?.focus()
         :collision-padding="SPACE_TO_SCREEN_EDGE"
         class="z-20 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-strong-line bg-surface p-1.5 shadow-floating motion-safe:animate-appear"
       >
-        <DropdownMenuLabel class="px-2.5 py-2 text-caption text-quiet-ink">{{ account.status }}</DropdownMenuLabel>
+        <DropdownMenuLabel class="grid gap-1 px-2.5 py-2 text-caption text-quiet-ink">
+          <span class="font-semibold text-ink">{{ account.status }}</span>
+          <span>{{ account.background }}</span>
+        </DropdownMenuLabel>
         <DropdownMenuItem
           :class="ITEM_LOOK"
           :disabled="!account.canFetch || account.fetchWait !== null"

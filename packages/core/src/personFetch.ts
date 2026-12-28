@@ -90,7 +90,7 @@ const findWait = (
           buildWait(
             lastFetch.fetchedAt,
             SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES,
-            `Your emails were fetched less than ${SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES} minutes ago. Try again a little later`,
+            `Your emails were checked less than ${SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES} minutes ago. Try again a little later`,
           ),
         ]),
     ...(lastFailedTryAt === null || hasSignedInSince(lastFailedTryAt, grantedAt)
@@ -109,7 +109,7 @@ const findWait = (
 }
 
 export const mayFetchNow = (connection: DatedConnection, state: FetchState, now: Date): FetchDecision => {
-  if (state.isFetching) return notStarted('Your emails are already being fetched')
+  if (state.isFetching) return notStarted('Your emails are being checked already')
   if (connection.needsSignIn) return NOT_CONNECTED
   if (state.problem === CHECK_NOT_STARTED) return notStarted(CHECK_NOT_STARTED)
   const wait = findWait(connection, state, now)

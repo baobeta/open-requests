@@ -1,16 +1,17 @@
-import type { MailboxState } from './accountMessages.ts'
+import type { EmailUse, MailboxState } from './accountMessages.ts'
 import type { AccountNote, AccountState } from './accountState.ts'
 import type { Note } from './draftView.ts'
 import { DAYS_OF_FETCHED_EMAILS, HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
 import { LONGEST_SIGN_IN_IN_MINUTES, PERMISSIONS_AT_GOOGLE } from './gmailSignIn.ts'
+import { describeBackgroundChecks } from './mailboxCheck.ts'
 import { SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES, SIGN_IN_AGAIN } from './personFetch.ts'
-import { countOf, endWithFullStop, quoted, startWithCapital } from './wording.ts'
+import { countOf, endWithFullStop, quoted } from './wording.ts'
 
 export type AccountView = {
   personId: string
   address: string
   status: string
-  age: string
+  background: string
   isFetching: boolean
   isDeleting: boolean
   canFetch: boolean
@@ -21,7 +22,7 @@ export type AccountView = {
 
 export type ScreenView =
   | { screen: 'loading' | 'failed' }
-  | { screen: 'sign-in'; about: string; notes: AccountNote[] }
+  | { screen: 'sign-in'; about: string[]; notes: AccountNote[] }
   | { screen: 'before-first-fetch'; message: Note; account: AccountView }
   | { screen: 'list'; account: AccountView | null }
 
@@ -47,7 +48,7 @@ export type SignInRefusal = keyof typeof SIGN_IN_REFUSALS
 
 const PERMISSION_AFTER_REFUSAL = {
   ended:
-    'The permission that this tool had at Google has ended too, so new emails can only be fetched after you sign in again',
+    'The permission that this tool had at Google has ended too, so new emails can only be checked after you sign in again',
   stays: `The permission of this tool is still at Google. Remove it at ${PERMISSIONS_AT_GOOGLE}`,
 } as const
 
@@ -86,13 +87,13 @@ const describeAge = (time: string, now: Date): string => {
     : `${countOf(Math.floor(minutes / MINUTES_PER_DAY), 'day')} ago`
 }
 
-const FETCHING = 'Fetching your emails'
+const NOT_CHECKED_IN_BACKGROUND = 'Your emails are not checked until you sign in again.'
+const SENT_TO_CLAUDE =
+  'These emails are sent to Claude, an AI service of the company Anthropic, to find the open questions.'
 
-const describeStatus = ({ isFetching, fetchedAt }: MailboxState, now: Date): { status: string; age: string } => {
-  if (isFetching) return { status: FETCHING, age: FETCHING }
-  if (fetchedAt === null) return { status: 'No emails fetched yet', age: 'Not fetched yet' }
-  const age = `fetched ${describeAge(fetchedAt, now)}`
-  return { status: `Emails ${age}`, age: startWithCapital(age) }
+const describeStatus = ({ isFetching, fetchedAt }: MailboxState, now: Date): string => {
+  if (isFetching) return 'Checking now'
+  return fetchedAt === null ? 'Not checked yet' : `Checked ${describeAge(fetchedAt, now)}`
 }
 
 const describeFetchWait = ({ nextFetchAt }: MailboxState, now: Date): string | null => {
@@ -108,9 +109,19 @@ const describeMissingFirstFetch = ({ isFetching, needsSignIn, problem }: Mailbox
   return { title: 'Your emails were not fetched', text: endWithFullStop(problem ?? reason) }
 }
 
-const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore, leftOutCount }: MailboxState): Note[] => {
+const describeFailedCheck = ({ needsSignIn, problem }: MailboxState): AccountNote[] => {
+  if (needsSignIn)
+    return [
+      { title: 'New emails cannot be checked', text: `${endWithFullStop(problem ?? SIGN_IN_AGAIN)} ${EARLIER_EMAILS}` },
+    ]
+  if (problem === null) return []
+  const text = `${endWithFullStop(problem)} ${EARLIER_EMAILS}`
+  return [{ title: 'The last check did not work', text, isInformation: true, canTryAgain: true }]
+}
+
+const describeMailboxNotes = (mailbox: MailboxState): AccountNote[] => {
+  const { fetchedAt, hasMore, leftOutCount } = mailbox
   if (fetchedAt === null) return []
-  const reason = problem ?? (needsSignIn ? SIGN_IN_AGAIN : null)
   const missing = [
     ...(hasMore
       ? [
@@ -122,27 +133,29 @@ const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore, leftOu
       : []),
   ]
   return [
-    ...(reason === null
-      ? []
-      : [{ title: 'New emails cannot be fetched', text: `${endWithFullStop(reason)} ${EARLIER_EMAILS}` }]),
+    ...describeFailedCheck(mailbox),
     ...(missing.length > 0 ? [{ title: 'Some emails are missing', text: missing.join(' ') }] : []),
   ]
 }
 
-const describeSignIn = (label: string): string =>
-  `Sign in to see who is waiting for your answer. This tool only reads your Gmail, and only the emails with the label ${quoted(label)}.`
+const describeSignIn = ({ label, isSentToClaude, ...setting }: EmailUse): string[] => [
+  `Sign in to see who is waiting for your answer. This tool only reads your Gmail, and only the emails with the label ${quoted(label)}.`,
+  describeBackgroundChecks(setting),
+  ...(isSentToClaude ? [SENT_TO_CLAUDE] : []),
+]
 
 export const buildAccountView = ({ answer, isAnswered, isDeleting, message }: AccountState, now: Date): ScreenView => {
   if (answer === null) return { screen: isAnswered ? 'failed' : 'loading' }
   if (answer.outcome === 'no-sign-in-needed') return { screen: 'list', account: null }
   const messages = message === null ? [] : [{ ...message, text: endWithFullStop(message.text) }]
   if (answer.outcome === 'sign-in-needed')
-    return { screen: 'sign-in', about: describeSignIn(answer.label), notes: messages }
-  const { personId, address, mailbox } = answer
+    return { screen: 'sign-in', about: describeSignIn(answer.emailUse), notes: messages }
+  const { personId, address, emailUse, mailbox } = answer
   const account: AccountView = {
     personId,
     address,
-    ...describeStatus(mailbox, now),
+    status: describeStatus(mailbox, now),
+    background: mailbox.needsSignIn ? NOT_CHECKED_IN_BACKGROUND : describeBackgroundChecks(emailUse),
     isFetching: mailbox.isFetching,
     isDeleting,
     canFetch: !mailbox.isFetching && !mailbox.needsSignIn,

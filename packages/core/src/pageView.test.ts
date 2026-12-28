@@ -914,9 +914,9 @@ describe('the own emails of a person', () => {
     expect(viewPage(materialOf({ ...list, ownMail }), fresh).notes).toEqual([])
   })
 
-  test('show the day when they were fetched, and the invented ones the day of the list', () => {
+  test('show the day when they were checked, and the invented ones the day of the list', () => {
     const shown = materialOf({ ...list, ownMail })
-    expect(viewPage(shown, fresh).origin[0]?.text).toMatch(/conversations?, fetched on 9 November\.$/)
+    expect(viewPage(shown, fresh).origin[0]?.text).toMatch(/conversations?, checked on 9 November\.$/)
     expect(viewPage(plain, fresh).origin[0]?.text).toMatch(/conversations?, as of \d+ \w+\.$/)
   })
 })

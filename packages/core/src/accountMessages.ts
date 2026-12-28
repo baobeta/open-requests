@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { PERMISSIONS_AT_GOOGLE } from './gmailSignIn.ts'
 import { parseJson } from './json.ts'
+import type { ServerSettings } from './serverSettings.ts'
 import type { Withdrawal } from './signIn.ts'
 
 const mailboxSchema = z.object({
@@ -13,25 +14,39 @@ const mailboxSchema = z.object({
   nextFetchAt: z.string().nullable(),
 })
 
+const emailUseSchema = z.object({ label: z.string(), checkEveryMinutes: z.number(), isSentToClaude: z.boolean() })
+
 const accountAnswerSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('no-sign-in-needed') }),
-  z.object({ outcome: z.literal('sign-in-needed'), label: z.string() }),
+  z.object({ outcome: z.literal('sign-in-needed'), emailUse: emailUseSchema }),
   z.object({
     outcome: z.literal('signed-in'),
     personId: z.string(),
     address: z.string(),
-    label: z.string(),
+    emailUse: emailUseSchema,
     mailbox: mailboxSchema,
   }),
 ])
 
 export type MailboxState = z.infer<typeof mailboxSchema>
 
+export type EmailUse = z.infer<typeof emailUseSchema>
+
 export type AccountAnswer = z.infer<typeof accountAnswerSchema>
 
 export const NO_SIGN_IN_NEEDED: AccountAnswer = { outcome: 'no-sign-in-needed' }
 
-export const needSignIn = (label: string): AccountAnswer => ({ outcome: 'sign-in-needed', label })
+export const describeEmailUse = ({
+  label,
+  checkEveryMinutes,
+  aiFinder,
+}: Pick<ServerSettings, 'label' | 'checkEveryMinutes' | 'aiFinder'>): EmailUse => ({
+  label,
+  checkEveryMinutes,
+  isSentToClaude: aiFinder !== null,
+})
+
+export const needSignIn = (emailUse: EmailUse): AccountAnswer => ({ outcome: 'sign-in-needed', emailUse })
 
 export const readAccountAnswer = (text: string): AccountAnswer | null =>
   accountAnswerSchema.safeParse(parseJson(text)).data ?? null

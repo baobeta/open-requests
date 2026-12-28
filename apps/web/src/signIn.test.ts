@@ -21,7 +21,8 @@ import App from './App.vue'
 const { mia, anna } = inventedPeople
 const { happyDOM: browser } = window as unknown as Pick<BrowserWindow, 'happyDOM'>
 
-const SIGN_IN_NEEDED = needSignIn('Clients')
+const emailUse = { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false }
+const SIGN_IN_NEEDED = needSignIn(emailUse)
 const NOW = new Date('2026-11-20T09:10:00.000Z')
 const LONGEST_PAUSE_BETWEEN_QUESTIONS = 5_000
 const SCREENS = { computer: 1440, tablet: 1024, phone: 390 }
@@ -50,7 +51,7 @@ const signedIn = (mailbox: Partial<MailboxState> = {}): AccountAnswer => ({
   outcome: 'signed-in',
   personId: 'id-of-mia',
   address: 'mia@firm.example',
-  label: 'Clients',
+  emailUse,
   mailbox: {
     fetchedAt: '2026-11-20T09:00:00.000Z',
     hasMore: false,
@@ -158,6 +159,7 @@ describe('a person who is signed out', () => {
     expect(findSignIn()?.querySelector('img')?.getAttribute('alt')).toBe('Sign in with Google')
     expect(document.querySelector('h1')?.textContent).toContain('Open requests')
     expect(text()).toMatch(/only reads.*label “Clients”/)
+    expect(text()).toContain('checked every 15 minutes in the background, also after you sign out')
     expect(asked).toEqual([SESSION_PATH])
     expect(document.activeElement).toBe(document.body)
     expect(document.title).toBe('Open requests')
@@ -186,7 +188,8 @@ describe('a person who signed in', () => {
       expect(text()).toContain(VISIT)
       expect(findByName('mia@firm.example')).toBeTruthy()
       await openMenu()
-      expect(document.querySelector('[role="menu"]')?.textContent).toContain('Emails fetched 10 minutes ago')
+      expect(document.querySelector('[role="menu"]')?.textContent).toContain('Checked 10 minutes ago')
+      expect(document.querySelector('[role="menu"]')?.textContent).toContain('every 15 minutes in the background')
       expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())).toEqual([
         'Check for new email',
         'Sign out',
@@ -237,29 +240,29 @@ describe('a person who signed in', () => {
 
   test('sees why no new fetch was started', async () => {
     await openPage()
-    answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Fetched less than 5 minutes ago' }
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Checked less than 5 minutes ago' }
     await openMenu()
     await choose('Check for new email')
     const statuses = [...document.querySelectorAll('[role="status"]')].map(({ textContent }) => textContent)
-    expect(statuses).toContainEqual(expect.stringContaining('Fetched less than 5 minutes ago'))
+    expect(statuses).toContainEqual(expect.stringContaining('Checked less than 5 minutes ago'))
     expect(document.querySelector('[role="alert"]')).toBeNull()
   })
 
   test('hears the age of the emails with the button of the account menu', async () => {
     await openPage()
     const descriptionId = findByName('mia@firm.example').getAttribute('aria-describedby') ?? ''
-    expect(document.getElementById(descriptionId)?.textContent).toContain('Emails fetched 10 minutes ago')
+    expect(document.getElementById(descriptionId)?.textContent).toContain('Checked 10 minutes ago')
   })
 
   test('sees the age of the list beside its title, and can check for new email there', async () => {
     await openPage()
     const place = document.querySelector('section[aria-labelledby="list-title"]')
-    expect(place?.textContent).toContain('Fetched 10 minutes ago')
+    expect(place?.textContent).toContain('Checked 10 minutes ago')
     answers[`POST ${FETCH_PATH}`] = { outcome: 'started' }
     place?.querySelector<HTMLElement>('button[aria-label="Check for new email"]')?.click()
     await flushPromises()
     expect(countAsked(`POST ${FETCH_PATH}`)).toBe(1)
-    expect(place?.textContent).toContain('Fetching your emails')
+    expect(place?.textContent).toContain('Checking now')
   })
 
   test('sees when the next check is possible, and nothing is sent before', async () => {
@@ -293,11 +296,11 @@ describe('a person who signed in', () => {
 
   test('sees that a fetch runs already, and the new list when it is done', async () => {
     await openPage()
-    answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Your emails are already being fetched' }
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Your emails are being checked already' }
     answers[SESSION_PATH] = signedIn({ isFetching: true })
     await openMenu()
     await choose('Check for new email')
-    expect(text()).not.toContain('No new email was fetched')
+    expect(text()).not.toContain('No new check was started')
     answers[SESSION_PATH] = signedIn({ fetchedAt: '2026-11-20T09:10:02.000Z' })
     answers[LIST_PATH] = listOf(VISIT, FENCE)
     await waitForThePage()
@@ -312,11 +315,11 @@ describe('a person who signed in', () => {
     button.click()
     answers[SESSION_PATH] = signedIn({ fetchedAt: null, isFetching: true })
     await Promise.resolve()
-    answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Your emails are already being fetched' }
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Your emails are being checked already' }
     button.click()
     await flushPromises()
     expect(text()).toContain('Your emails are being fetched')
-    expect(text()).not.toContain('No new email was fetched')
+    expect(text()).not.toContain('No new check was started')
   })
 
   test('can sign in again when Google does not accept the sign-in any more, and keeps the earlier list', async () => {
@@ -380,6 +383,87 @@ describe('a person who signed in', () => {
     await choose('Sign out')
     expect(text()).toContain('You are still signed in')
     expect(text()).toContain(VISIT)
+  })
+})
+
+describe('a check that failed in the background', () => {
+  beforeEach(() => {
+    answers[SESSION_PATH] = signedIn({ problem: 'Google could not be reached' })
+  })
+  const findNote = () =>
+    [...document.querySelectorAll('[role="status"]')].find(({ textContent }) => textContent.includes('last check'))
+
+  test('is a quiet note over the list, with a way to try again', async () => {
+    await openPage()
+    expect(text()).toContain(VISIT)
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+    expect(findNote()?.textContent).toContain('The last check did not work')
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'started' }
+    findNote()?.querySelector('button')?.click()
+    await flushPromises()
+    expect(countAsked(`POST ${FETCH_PATH}`)).toBe(1)
+    expect(findNote()).toBeUndefined()
+    expect(text()).toContain('Checking now')
+  })
+
+  test('says when the next try is possible', async () => {
+    answers[SESSION_PATH] = signedIn({ problem: 'Google limits this', nextFetchAt: '2026-11-20T09:10:40.000Z' })
+    await openPage()
+    expect(findNote()?.querySelector('button')?.getAttribute('aria-disabled')).toBe('true')
+    expect(findNote()?.textContent).toContain('You can check again in 1 minute')
+  })
+})
+
+describe('new emails that a check in the background found', () => {
+  const PAUSE_BETWEEN_LOOKS = 60_000
+  const TIME_WITHOUT_USE = 5 * PAUSE_BETWEEN_LOOKS
+
+  const passTime = async (milliseconds: number) => {
+    await vi.advanceTimersByTimeAsync(milliseconds)
+    await flushPromises()
+  }
+
+  const findOnServer = () => {
+    answers[SESSION_PATH] = signedIn({ fetchedAt: '2026-11-20T09:10:30.000Z' })
+    answers[LIST_PATH] = listOf(VISIT, FENCE)
+  }
+
+  test('appear in the open page without a click', async () => {
+    await openPage()
+    findOnServer()
+    await passTime(PAUSE_BETWEEN_LOOKS)
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
+    expect(document.querySelector('#question-title')?.textContent).toContain(VISIT)
+    expect(countAsked(`POST ${FETCH_PATH}`)).toBe(0)
+  })
+
+  test('are not looked for while nobody uses the page, so the session can end, and at once afterwards', async () => {
+    await openPage()
+    await passTime(TIME_WITHOUT_USE)
+    const questions = countAsked(SESSION_PATH)
+    await passTime(TIME_WITHOUT_USE)
+    expect(countAsked(SESSION_PATH)).toBe(questions)
+    findOnServer()
+    window.dispatchEvent(new Event('mousemove'))
+    await flushPromises()
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
+  })
+
+  test('are not looked for in a hidden window', async () => {
+    await openPage()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    const questions = countAsked(SESSION_PATH)
+    await passTime(PAUSE_BETWEEN_LOOKS)
+    expect(countAsked(SESSION_PATH)).toBe(questions)
+    visibility.mockRestore()
+  })
+
+  test('are not looked for on the sign-in screen', async () => {
+    answers[SESSION_PATH] = SIGN_IN_NEEDED
+    await openPage()
+    await passTime(PAUSE_BETWEEN_LOOKS)
+    expect(countAsked(SESSION_PATH)).toBe(1)
   })
 })
 
