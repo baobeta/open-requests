@@ -40,6 +40,7 @@
     "@open-requests/cases": "workspace:*",
     "@open-requests/core": "workspace:*",
     "@open-requests/files": "workspace:*",
+    "@open-requests/gmail": "workspace:*",
     "@vueuse/core": "catalog:",
     "fastify": "catalog:",
     "google-auth-library": "catalog:",

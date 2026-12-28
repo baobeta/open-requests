@@ -1,8 +1,8 @@
 import { setTimeout as pause } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { runCommand } from './commandOutput.ts'
-import { fetchGmail } from './gmailConnection.ts'
-import { createGmailReader } from './googleClient.ts'
+import { fetchGmail } from '@open-requests/gmail/gmailConnection'
+import { createGmailReader } from '@open-requests/gmail/googleClient'
 import { THREADS_FILE, TOKEN_FILE } from '@open-requests/files/mailFiles'
 
 await runCommand(async () => {
