@@ -8,6 +8,7 @@ import {
   changeMarkOnPage,
   chooseMarkToSend,
   dropSentBrowserMarks,
+  hasUnsavedChange,
   keepTheirs,
   replaceTheirs,
   showSavedMarks,
@@ -136,6 +137,37 @@ describe('a change that was saved although its answer was lost', () => {
     const late = sendAndGet(changeMarkOnPage(page, 'a', null), { outcome: 'conflict', saved: save(waiting) })
     expect(late).toMatchObject({ marks: { a: waiting }, conflicts: [] })
     expect(chooseMarkToSend(late)).toBeNull()
+  })
+})
+
+describe('a change that the server refused', () => {
+  const refusal = { outcome: 'refused' as const, reason: 'This question is not in the list of the server any more' }
+  const page = sendAndGet(changeMarkOnPage(nothingMarked, 'a', answered), refusal)
+
+  test('stays on the screen, and the page knows why', () => {
+    expect(page).toMatchObject({ marks: { a: answered }, failedSave: { itemIds: ['a'], reason: refusal.reason } })
+    expect(chooseMarkToSend(page)).toBeNull()
+  })
+
+  test('is certainly not saved, so an undo has nothing to send', () => {
+    const undone = changeMarkOnPage(page, 'a', null)
+    expect(hasUnsavedChange(undone, ['a'])).toBe(false)
+    expect(chooseMarkToSend(undone)).toBeNull()
+  })
+
+  test('is never mistaken for the same mark of somebody else', () => {
+    const late = sendAndGet(changeMarkOnPage(page, 'a', waiting), { outcome: 'conflict', saved: save(answered) })
+    expect(late.conflicts).toEqual([{ itemId: 'a', mine: waiting }])
+  })
+
+  test('does not make the page forget an earlier change whose answer was lost', () => {
+    const lost = sendAndGet(changeMarkOnPage(nothingMarked, 'a', answered), failed)
+    const refused = sendAndGet(changeMarkOnPage(lost, 'a', waiting), refusal)
+    const recognized = sendAndGet(changeMarkOnPage(refused, 'a', waiting), {
+      outcome: 'conflict',
+      saved: save(answered),
+    })
+    expect(recognized.conflicts).toEqual([])
   })
 })
 

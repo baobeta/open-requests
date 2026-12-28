@@ -1,6 +1,5 @@
-import type { Failure } from './commandResult.ts'
-import { NEVER_MARKED, type MarkOutcome, type SavedMark, type SavedMarks } from './markChange.ts'
-import type { LoadedMarks, MarkWish } from './markMessages.ts'
+import { NEVER_MARKED, type SavedMark, type SavedMarks } from './markChange.ts'
+import type { LoadedMarks, MarkAnswer, MarkWish } from './markMessages.ts'
 import { changeMark, isSameMark, type Mark, type Marks } from './marks.ts'
 
 export type MarkConflict = { itemId: string; mine: Mark | null }
@@ -101,12 +100,17 @@ const showTheirs = (page: MarksOnPage, itemId: string, theirs: SavedMark): Marks
   }
 }
 
+const noteFailedSave = (page: MarksOnPage, itemId: string, reason: string): MarksOnPage => ({
+  ...page,
+  failedSave: { itemIds: [...(page.failedSave?.itemIds ?? []), itemId], reason },
+})
+
 const isOwnSave = ({ unansweredSaves }: MarksOnPage, itemId: string, { mark, version }: SavedMark): boolean =>
   unansweredSaves.some(
     (save) => save.itemId === itemId && save.seenVersion + 1 === version && isSameMark(save.mark, mark),
   )
 
-export const adoptAnswer = (page: MarksOnPage, sent: MarkToSend, answer: MarkOutcome | Failure): MarksOnPage => {
+export const adoptAnswer = (page: MarksOnPage, sent: MarkToSend, answer: MarkAnswer): MarksOnPage => {
   const { itemId } = sent
   const answered = { ...page, unansweredSaves: withoutSaves(page.unansweredSaves, itemId) }
   switch (answer.outcome) {
@@ -116,12 +120,10 @@ export const adoptAnswer = (page: MarksOnPage, sent: MarkToSend, answer: MarkOut
       return isOwnSave(page, itemId, answer.saved)
         ? { ...answered, savedMarks: { ...page.savedMarks, [itemId]: answer.saved } }
         : showTheirs(answered, itemId, answer.saved)
+    case 'refused':
+      return noteFailedSave(page, itemId, answer.reason)
     case 'failed':
-      return {
-        ...page,
-        unansweredSaves: addSave(page.unansweredSaves, sent),
-        failedSave: { itemIds: [...(page.failedSave?.itemIds ?? []), itemId], reason: answer.reason },
-      }
+      return noteFailedSave({ ...page, unansweredSaves: addSave(page.unansweredSaves, sent) }, itemId, answer.reason)
   }
 }
 

@@ -65,8 +65,8 @@ export const chooseRefusal = (request: PageRequest): Refusal | null => {
 export const refuseExpectation = (request: PageRequest): Refusal =>
   chooseRefusal(request) ?? { status: 417, text: 'This page cannot do what the request expects' }
 
-const isFaultOfTheRequest = (status: number | undefined): boolean =>
-  status !== undefined && status >= 400 && status < 500
+export const isFaultOfTheRequest = (status: number | null | undefined): boolean =>
+  typeof status === 'number' && status >= 400 && status < 500
 
 export const refuseFailedAnswer = (status: number | undefined): Refusal => {
   if (status === TOO_LARGE) return { status: TOO_LARGE, text: 'This change is too large' }

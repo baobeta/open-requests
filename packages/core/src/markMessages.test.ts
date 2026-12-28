@@ -76,10 +76,16 @@ test.each([
   [405, 'do not fit together'],
   [413, 'too long'],
   [415, 'do not fit together'],
-  [500, 'The terminal shows the reason'],
 ])('a change that the server refuses with %i has its own reason', (status, words) => {
   const refused = readMarkAnswer({ status, text: null })
-  expect(refused).toEqual({ outcome: 'failed', reason: expect.stringContaining(words) })
+  expect(refused).toEqual({ outcome: 'refused', reason: expect.stringContaining(words) })
+})
+
+test('a server that failed may have saved the change, so this is not a refusal', () => {
+  expect(readMarkAnswer({ status: 500, text: null })).toEqual({
+    outcome: 'failed',
+    reason: expect.stringContaining('The terminal shows the reason'),
+  })
 })
 
 test('a server that knows no marks yet does not fit to the page', () => {

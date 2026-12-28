@@ -1,13 +1,17 @@
 import { z } from 'zod'
 import type { Failure } from './commandResult.ts'
 import { parseJson } from './json.ts'
-import { NOT_FOUND } from './localServer.ts'
+import { isFaultOfTheRequest, NOT_FOUND } from './localServer.ts'
 import type { MarkChange, MarkOutcome, SavedMark, SavedMarks } from './markChange.ts'
 import { markSchema } from './marks.ts'
 
 export type MarkWish = Omit<MarkChange, 'changedAt'>
 
 export type LoadedMarks = { outcome: 'read'; marks: SavedMarks } | Failure
+
+export type MarkRefusal = { outcome: 'refused'; reason: string }
+
+export type MarkAnswer = MarkOutcome | MarkRefusal | Failure
 
 export type ServerAnswer = { status: number | null; text: string | null }
 
@@ -26,10 +30,7 @@ const REASONS_OF_REFUSALS: Partial<Record<number, string>> = {
   500: 'The server could not do this. The terminal shows the reason',
 }
 
-const describeMissingAnswer = ({ status }: ServerAnswer): Failure => ({
-  outcome: 'failed',
-  reason: REASONS_OF_REFUSALS[status ?? 0] ?? NO_ANSWER,
-})
+const describeMissingAnswer = ({ status }: ServerAnswer): string => REASONS_OF_REFUSALS[status ?? 0] ?? NO_ANSWER
 
 const versionSchema = z.int().nonnegative()
 
@@ -67,10 +68,15 @@ export const writeMarkWish = ({ mark, ...wish }: MarkWish): { method: 'PUT' | 'D
 export const readMarkWish = (method: string, body: string): MarkWish | null =>
   (method === 'DELETE' ? putBackSchema : newMarkSchema).safeParse(parseJson(body)).data ?? null
 
-export const readMarkAnswer = (answer: ServerAnswer): MarkOutcome | Failure =>
-  answer.status === NOT_FOUND.status
-    ? { outcome: 'failed', reason: QUESTION_IS_GONE }
-    : (markAnswerSchema.safeParse(parseJson(answer.text ?? '')).data ?? describeMissingAnswer(answer))
+export const readMarkAnswer = (answer: ServerAnswer): MarkAnswer => {
+  if (answer.status === NOT_FOUND.status) return { outcome: 'refused', reason: QUESTION_IS_GONE }
+  const reason = describeMissingAnswer(answer)
+  if (isFaultOfTheRequest(answer.status)) return { outcome: 'refused', reason }
+  return markAnswerSchema.safeParse(parseJson(answer.text ?? '')).data ?? { outcome: 'failed', reason }
+}
 
 export const readLoadedMarks = (answer: ServerAnswer): LoadedMarks =>
-  loadedMarksSchema.safeParse(parseJson(answer.text ?? '')).data ?? describeMissingAnswer(answer)
+  loadedMarksSchema.safeParse(parseJson(answer.text ?? '')).data ?? {
+    outcome: 'failed',
+    reason: describeMissingAnswer(answer),
+  }
