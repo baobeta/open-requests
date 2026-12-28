@@ -7,7 +7,7 @@ import { describeRunWithoutDraft, type AgentResult, type AgentRun } from '@open-
 import type { Draft } from '@open-requests/core/draft'
 import type { ListItem } from '@open-requests/core/list'
 import type { DraftStore } from '@open-requests/files/draftStore'
-import type { TokensUsed } from './finders.ts'
+import type { TokensUsed } from '@open-requests/mailbox/finders'
 import { createRequestServer, type RequestServerParts } from './mcpServer.ts'
 
 const LONGEST_REPLY_IN_TOKENS = 16000

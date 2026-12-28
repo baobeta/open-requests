@@ -3,10 +3,10 @@ import type { CommandResult } from '@open-requests/core/commandResult'
 import { buildList } from '@open-requests/core/list'
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import { reportList } from '@open-requests/core/report'
-import { checkThreads } from './checkThreads.ts'
+import { checkThreads } from '@open-requests/mailbox/checkThreads'
 import { runCommand } from './commandOutput.ts'
-import { openMailbox } from './fetchedMailbox.ts'
-import { createFinder } from './finders.ts'
+import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
+import { createFinder } from '@open-requests/mailbox/finders'
 
 await runCommand(async (): Promise<CommandResult> => {
   const { values } = parseArgs({

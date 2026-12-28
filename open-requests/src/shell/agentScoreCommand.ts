@@ -5,11 +5,11 @@ import { parseArgs } from 'node:util'
 import Anthropic from '@anthropic-ai/sdk'
 import { DEFAULT_AGENT_MODEL, describeModelProblem } from '@open-requests/core/agentModel'
 import { reasonsAgentGateFails, reportAgentScore, scoreAgent } from '@open-requests/core/agentScore'
-import { prepareDrafts } from './agentRun.ts'
+import { prepareDrafts } from '@open-requests/agent/agentRun'
 import { AGENT_TESTS } from './agentTests.ts'
 import { createDraftStore } from '@open-requests/files/draftStore'
-import type { TokensUsed } from './finders.ts'
-import { inventedMailbox } from './mailbox.ts'
+import type { TokensUsed } from '@open-requests/mailbox/finders'
+import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 
 const { values } = parseArgs({
   options: {

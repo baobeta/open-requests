@@ -4,7 +4,7 @@ import { agentCases } from '@open-requests/cases/agentCases'
 import { practiceCases } from '@open-requests/cases/practice'
 import { joinAgentTests, readAgentTest, type AgentTest } from '@open-requests/core/agentTest'
 import { buildList } from '@open-requests/core/list'
-import { inventedMailbox } from './mailbox.ts'
+import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 
 const CHECKED_PARTS = ['u', 'v']
 const UNSEEN_PARTS = ['w', 'x']

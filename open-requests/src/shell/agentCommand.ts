@@ -4,11 +4,11 @@ import { chooseRequests, DEFAULT_REQUEST_LIMIT } from '@open-requests/core/agent
 import { DEFAULT_AGENT_MODEL, describeModelProblem } from '@open-requests/core/agentModel'
 import { reportAgentRun } from '@open-requests/core/agentResult'
 import { describeBrokenDrafts } from '@open-requests/core/savedDrafts'
-import { prepareDrafts } from './agentRun.ts'
-import { checkMailbox } from './checkMailbox.ts'
+import { prepareDrafts } from '@open-requests/agent/agentRun'
+import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
 import { createDraftStore, DRAFTS_FILE } from '@open-requests/files/draftStore'
-import type { TokensUsed } from './finders.ts'
-import { inventedMailbox } from './mailbox.ts'
+import type { TokensUsed } from '@open-requests/mailbox/finders'
+import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 
 const stop: (message: string) => never = (message) => {
   console.error(message)

@@ -1,5 +1,5 @@
 import { reportCase } from '@open-requests/core/report'
-import { readCaseSet } from './caseSets.ts'
+import { readCaseSet } from '@open-requests/mailbox/caseSets'
 
 const [setName = 'practice'] = process.argv.slice(2)
 

@@ -284,6 +284,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 'catalog:'
         version: 1.32.3(zod@4.6.7)
+      '@open-requests/agent':
+        specifier: workspace:*
+        version: link:../packages/agent
       '@open-requests/cases':
         specifier: workspace:*
         version: link:../packages/cases
@@ -296,6 +299,9 @@ importers:
       '@open-requests/gmail':
         specifier: workspace:*
         version: link:../packages/gmail
+      '@open-requests/mailbox':
+        specifier: workspace:*
+        version: link:../packages/mailbox
       '@vueuse/core':
         specifier: 'catalog:'
         version: 15.1.0(vue@3.5.48(typescript@6.0.3))
@@ -345,6 +351,37 @@ importers:
       vue-tsc:
         specifier: 'catalog:'
         version: 3.4.5(typescript@6.0.3)
+
+  packages/agent:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: 'catalog:'
+        version: 1.25.0(zod@4.6.7)
+      '@modelcontextprotocol/sdk':
+        specifier: 'catalog:'
+        version: 1.32.3(zod@4.6.7)
+      '@open-requests/core':
+        specifier: workspace:*
+        version: link:../core
+      '@open-requests/files':
+        specifier: workspace:*
+        version: link:../files
+      '@open-requests/mailbox':
+        specifier: workspace:*
+        version: link:../mailbox
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/ui@5.1.2)(@vue/language-core@3.4.5)(happy-dom@21.0.4)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.5(typescript@6.0.3))
 
   packages/cases:
     dependencies:
@@ -408,6 +445,31 @@ importers:
       google-auth-library:
         specifier: 'catalog:'
         version: 11.4.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/ui@5.1.2)(@vue/language-core@3.4.5)(happy-dom@21.0.4)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.5(typescript@6.0.3))
+
+  packages/mailbox:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: 'catalog:'
+        version: 1.25.0(zod@4.6.7)
+      '@open-requests/cases':
+        specifier: workspace:*
+        version: link:../cases
+      '@open-requests/core':
+        specifier: workspace:*
+        version: link:../core
+      '@open-requests/files':
+        specifier: workspace:*
+        version: link:../files
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

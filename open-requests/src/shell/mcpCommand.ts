@@ -1,10 +1,10 @@
 import { parseArgs } from 'node:util'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
-import { checkMailbox } from './checkMailbox.ts'
+import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
 import { createDraftStore, DRAFTS_FILE } from '@open-requests/files/draftStore'
-import { openMailbox } from './fetchedMailbox.ts'
-import { createRequestServer } from './mcpServer.ts'
+import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
+import { createRequestServer } from '@open-requests/agent/mcpServer'
 
 const log = (message: string): void => console.error(message)
 

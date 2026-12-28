@@ -2,9 +2,9 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { reportScore } from '@open-requests/core/report'
 import { reasonsGateFails, scoreCases } from '@open-requests/core/score'
-import { readCaseSet } from './caseSets.ts'
-import { checkThreads } from './checkThreads.ts'
-import { createFinder, type TokensUsed } from './finders.ts'
+import { readCaseSet } from '@open-requests/mailbox/caseSets'
+import { checkThreads } from '@open-requests/mailbox/checkThreads'
+import { createFinder, type TokensUsed } from '@open-requests/mailbox/finders'
 
 const { values } = parseArgs({
   options: {

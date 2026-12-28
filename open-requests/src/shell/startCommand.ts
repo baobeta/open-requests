@@ -3,9 +3,9 @@ import { parseArgs } from 'node:util'
 import { DEFAULT_PORT, describeStartFailure, LOCAL_ADDRESS, PAGE_NOT_BUILT, readPort } from '@open-requests/core/localServer'
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import type { PageList } from '@open-requests/core/pageList'
-import { checkMailbox } from './checkMailbox.ts'
+import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
 import { createDraftStore, DRAFTS_FILE } from '@open-requests/files/draftStore'
-import { openMailbox } from './fetchedMailbox.ts'
+import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
 import { createPageServer, isPageBuilt, startServer } from './pageServer.ts'
 
 const PAGE_DIRECTORY = fileURLToPath(new URL('../../dist', import.meta.url))
