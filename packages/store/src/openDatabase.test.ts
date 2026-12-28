@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { afterEach, beforeEach, expect, test } from 'vite-plus/test'
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import type { DatabaseChoice } from '@open-requests/core/databaseChoice'
 import { DATABASE_FOLDER, openDatabase, type Database } from './openDatabase.ts'
 import { createStore } from './postgresStore.ts'
@@ -14,7 +14,13 @@ import { mark } from './tables.ts'
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const SHORT_WAIT_IN_MILLISECONDS = 100
 const PERMISSION_BITS = 0o777
+const OPEN_TO_EVERYBODY = 0o755
 const WORKSPACE_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const files = await importOriginal<typeof import('node:fs/promises')>()
+  return { ...files, chmod: vi.fn(files.chmod) }
+})
 
 let directory = ''
 beforeEach(async () => {
@@ -113,6 +119,28 @@ test(
   },
   LONGEST_TEST_IN_MILLISECONDS,
 )
+
+test(
+  'a folder that was open to other accounts is closed for them before anything is saved in it',
+  async () => {
+    await mkdir(folder(), { recursive: true })
+    await chmod(folder(), OPEN_TO_EVERYBODY)
+    await addMark(openFolder(), 'first')
+    expect((await stat(folder())).mode & PERMISSION_BITS).toBe(0o700)
+  },
+  LONGEST_TEST_IN_MILLISECONDS,
+)
+
+test('a folder that cannot be closed for other accounts is not used', async () => {
+  await mkdir(folder(), { recursive: true })
+  vi.mocked(chmod).mockRejectedValueOnce(Object.assign(new Error('refused'), { code: 'EPERM' }))
+  expect(await openFolder().open()).toEqual({
+    outcome: 'failed',
+    reason: 'The database could not be opened (EPERM)',
+  })
+  expect(await readdir(join(directory, 'data'))).toEqual(['database'])
+  expect(await readdir(folder())).toEqual([])
+})
 
 test(
   'loses nothing when several programs save at once',

@@ -1,4 +1,4 @@
-import { access, mkdir } from 'node:fs/promises'
+import { access, chmod, mkdir } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
@@ -128,6 +128,7 @@ const openFolderAlone = async (folder: string, longestWait: number): Promise<Ope
   if (lock === null) return describeBusyDatabase(basename(lockPath))
   try {
     await mkdir(folder, { recursive: true, mode: ONLY_OWNER_MAY_OPEN })
+    await chmod(folder, ONLY_OWNER_MAY_OPEN)
     const { queries, migrate, close } = connectInProcess(folder)
     const release = async (): Promise<void> => {
       try {
