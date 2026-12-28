@@ -36,13 +36,21 @@ test('says which file is broken, and imports nothing', () => {
 
 test('emails of an old file never replace those of a newer fetch', () => {
   const newer = { ...lastFetch, fetchedAt: '2026-11-13T09:00:00.000Z' }
-  expect(chooseMailToImport(mail, writeLastFetch(newer))).toEqual({ outcome: 'newer-is-there' })
+  expect(chooseMailToImport(mail, writeLastFetch(newer), [])).toEqual({ outcome: 'newer-is-there' })
   for (const text of [null, 'broken', writeLastFetch(lastFetch)])
-    expect(chooseMailToImport(mail, text)).toEqual({
+    expect(chooseMailToImport(mail, text, [])).toEqual({
       outcome: 'chosen',
       lastFetch: { ...lastFetch },
       threads: [thread],
     })
+})
+
+test('a thread that was stored after the old file was written keeps its newer emails, and is still shown', () => {
+  const store = (fetchedAt: string) => [{ thread, contentHash: 'some-hash', fetchedAt }]
+  const stored = store('2026-11-12T09:00:00.001Z')
+  expect(chooseMailToImport(mail, null, stored)).toEqual({ outcome: 'chosen', lastFetch, threads: [] })
+  for (const fetchedAt of [mail.fetchedAt, '2026-11-11T09:00:00.000Z'])
+    expect(chooseMailToImport(mail, null, store(fetchedAt))).toMatchObject({ threads: [thread] })
 })
 
 test('reports counts only', () => {

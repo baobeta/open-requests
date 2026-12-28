@@ -46,18 +46,18 @@ const importMail = async (
   { fetchedStore, lastFetchFile }: ImportParts,
 ): Promise<ImportedPart | Failure> => {
   if (mail === null) return { outcome: 'no-file' }
-  const choice = chooseMailToImport(mail, await readMailFile(lastFetchFile))
-  if (choice.outcome === 'newer-is-there') return choice
-  const { threads, lastFetch } = choice
   const stored = await fetchedStore.readThreads()
   if (stored.outcome === 'failed') return stored
+  const choice = chooseMailToImport(mail, await readMailFile(lastFetchFile), stored.threads)
+  if (choice.outcome === 'newer-is-there') return choice
+  const { threads, lastFetch } = choice
   const hashedThreads = threads.map((thread) => ({ thread, contentHash: hashThread(thread) }))
   const newCount = findChangedThreads(hashedThreads, stored.threads).length
   const saved = await fetchedStore.saveThreads(threads, lastFetch.fetchedAt)
   if (saved.outcome === 'failed') return saved
   const written = await writeMailFile(lastFetchFile, writeLastFetch(lastFetch))
   if (written.outcome === 'failed') return written
-  return { outcome: 'imported', newCount, knownCount: threads.length - newCount }
+  return { outcome: 'imported', newCount, knownCount: mail.threads.length - newCount }
 }
 
 export const importFiles = async (parts: ImportParts): Promise<CommandResult> => {

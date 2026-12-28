@@ -3,6 +3,7 @@ import type { Draft } from './draft.ts'
 import { readFetchedMail, readLastFetch, type FetchedMail, type LastFetch } from './fetchedMail.ts'
 import type { Thread } from './mail.ts'
 import { readSavedDrafts } from './savedDrafts.ts'
+import type { StoredThread } from './threadChecks.ts'
 
 const DRAFTS_FILE_NAME = 'data/drafts/drafts.json'
 const THREADS_FILE_NAME = 'data/mail/threads.json'
@@ -37,12 +38,19 @@ export const readFilesToImport = (draftsText: string | null, threadsText: string
 export const chooseMailToImport = (
   { threads, ...details }: FetchedMail,
   lastFetchText: string | null,
+  stored: StoredThread[],
 ): MailToImport => {
   const known = readLastFetch(lastFetchText)
   const isNewerThere = known.outcome === 'read' && Date.parse(known.lastFetch.fetchedAt) > Date.parse(details.fetchedAt)
-  return isNewerThere
-    ? { outcome: 'newer-is-there' }
-    : { outcome: 'chosen', threads, lastFetch: { ...details, threadIds: threads.map(({ id }) => id) } }
+  if (isNewerThere) return { outcome: 'newer-is-there' }
+  const newerIds = stored
+    .filter(({ fetchedAt }) => Date.parse(fetchedAt) > Date.parse(details.fetchedAt))
+    .map(({ thread }) => thread.id)
+  return {
+    outcome: 'chosen',
+    threads: threads.filter(({ id }) => !newerIds.includes(id)),
+    lastFetch: { ...details, threadIds: threads.map(({ id }) => id) },
+  }
 }
 
 const describePart = (name: string, fileName: string, part: ImportedPart): string => {

@@ -78,6 +78,15 @@ test('never replaces a newer draft', async () => {
   expect(await inventedStore.readDrafts()).toMatchObject({ drafts: [{ reason: 'Newer' }] })
 })
 
+test('never replaces a newer thread, also when the note about the last fetch is missing', async () => {
+  const { run, threadsFile, fetchedStore } = prepareImport()
+  const newer = makeCase('first', 'direct', 'Visit', [question, { ...question, day: '2026-11-13' }]).thread
+  await fetchedStore.saveThreads([newer], '2026-11-14T09:00:00.000Z')
+  await writeFile(threadsFile, JSON.stringify(mail))
+  expect(await run()).toMatchObject({ text: expect.stringContaining('Threads: 1 imported, 1 already') })
+  expect(await fetchedStore.readThreads()).toMatchObject({ threads: [{ thread: newer }, { thread: threads[1] }] })
+})
+
 test('missing files are no error, and nothing is written', async () => {
   const { run } = prepareImport()
   expect(await run()).toMatchObject({ outcome: 'done', text: expect.stringContaining('does not exist') })
