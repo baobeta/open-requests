@@ -3,12 +3,28 @@ import { connect, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { FastifyInstance, InjectOptions } from 'fastify'
-import { afterAll, afterEach, expect, test, vi } from 'vite-plus/test'
+import { afterAll, afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
-import { DRAFTS_PATH, LIST_PATH, LOCAL_ADDRESS, SECURITY_HEADERS } from '@open-requests/core/localServer'
+import {
+  DRAFTS_PATH,
+  LARGEST_CHANGE_IN_BYTES,
+  LIST_PATH,
+  LOCAL_ADDRESS,
+  MARKS_PATH,
+  SECURITY_HEADERS,
+} from '@open-requests/core/localServer'
+import {
+  buildMarkPath,
+  readLoadedMarks,
+  readMarkAnswer,
+  writeMarkWish,
+  type MarkWish,
+} from '@open-requests/core/markMessages'
 import { readPageDrafts } from '@open-requests/core/pageDrafts'
 import { buildPageList, readPageList, type PageList } from '@open-requests/core/pageList'
 import type { SavedDrafts } from '@open-requests/core/savedDrafts'
+import { openInMemoryDatabase } from '@open-requests/store/openDatabase'
+import { createStore } from '@open-requests/store/postgresStore'
 import { createPageServer, isPageBuilt, startServer, type PageServerParts } from './pageServer.ts'
 
 const { mia, anna } = inventedPeople
@@ -49,12 +65,16 @@ await Promise.all(
   ].map(([path = '', text = '']) => writeFile(join(pageDirectory, path), text)),
 )
 
+const NOW = '2026-11-20T09:00:00.000Z'
+const database = openInMemoryDatabase()
 const servers: FastifyInstance[] = []
 const build = (change: Partial<PageServerParts> = {}): FastifyInstance => {
   const server = createPageServer({
     pageDirectory,
     list: Promise.resolve(list),
     readDrafts: async () => noDrafts,
+    marks: createStore(database, directory),
+    readCurrentTime: () => new Date(NOW),
     projectFiles: [],
     contacts: [],
     roles: [],
@@ -69,7 +89,10 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()))
 })
 
-afterAll(() => rm(directory, { recursive: true }))
+afterAll(async () => {
+  await database.close()
+  await rm(directory, { recursive: true })
+})
 
 const local = { host: '127.0.0.1:4310' }
 const visit = (server: FastifyInstance, url: string, change: InjectOptions = {}) =>
@@ -111,7 +134,7 @@ test('always sends the whole file, so the browser never keeps an old one', async
   expect(await visit(build(), '/', { headers })).toMatchObject({ statusCode: 200, body: PAGE })
 })
 
-test.each(['/', LIST_PATH, DRAFTS_PATH])('answers a request for only the headers of %s', async (url) => {
+test.each(['/', LIST_PATH, DRAFTS_PATH, MARKS_PATH])('answers a request for only the headers of %s', async (url) => {
   const server = build()
   const { headers } = await visit(server, url)
   const answer = await visit(server, url, { method: 'HEAD' })
@@ -155,7 +178,7 @@ test('shows the page at once, and the list as soon as the mail is checked', asyn
   expect(readPageList((await waiting).body)).toEqual(list)
 })
 
-test.each(['/', LIST_PATH, DRAFTS_PATH, '/unknown', '/%zz'])(
+test.each(['/', LIST_PATH, DRAFTS_PATH, MARKS_PATH, buildMarkPath('some-question'), '/unknown', '/%zz'])(
   'gives nothing at %s to a web address that only pretends to be this computer',
   async (url) => {
     const answer = await visit(build(), url, { headers: { host: 'attacker.example' } })
@@ -167,7 +190,7 @@ test.each(['/', LIST_PATH, DRAFTS_PATH, '/unknown', '/%zz'])(
 test.each(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'PROPFIND'] as InjectOptions['method'][])(
   'refuses to change anything with %s',
   async (method) => {
-    for (const url of ['/', LIST_PATH, DRAFTS_PATH, '/unknown']) {
+    for (const url of ['/', LIST_PATH, DRAFTS_PATH, MARKS_PATH, '/unknown']) {
       const answer = await visit(build(), url, { method })
       expect(answer).toMatchObject({ statusCode: 405, body: 'This page is read-only' })
       expectSecurityHeaders(answer.headers)
@@ -182,6 +205,98 @@ test('refuses a change before it reads what was sent', async () => {
     payload: '{ broken',
   })
   expect(answer).toMatchObject({ statusCode: 405 })
+})
+
+describe('marks', () => {
+  const answered: MarkWish = { mark: { kind: 'answered' }, seenVersion: 0 }
+  const waiting: MarkWish = { mark: { kind: 'waiting', on: 'Tom Falk' }, seenVersion: 0 }
+  const fromThePage = { ...local, origin: 'http://127.0.0.1:4310', 'content-type': 'application/json' }
+
+  const send = (server: FastifyInstance, questionId: string, wish: MarkWish, headers: object = {}) => {
+    const { method, body } = writeMarkWish(wish)
+    return visit(server, buildMarkPath(questionId), {
+      method,
+      headers: { ...fromThePage, ...headers },
+      payload: body,
+    })
+  }
+  const readMarks = async (server: FastifyInstance) => {
+    const loaded = readLoadedMarks((await visit(server, MARKS_PATH)).body)
+    if (loaded.outcome === 'failed') throw new Error(loaded.reason)
+    return loaded.marks
+  }
+
+  test('a mark is saved for everybody, with the time of the server, and can be put back', async () => {
+    const questionId = 'a-1 costs 50% / für 20 €?'
+    const marked = await send(build(), questionId, waiting)
+    expectSecurityHeaders(marked.headers)
+    const saved = { mark: waiting.mark, version: 1, changedAt: NOW }
+    expect(readMarkAnswer(marked.body)).toEqual({ outcome: 'saved', saved })
+    expect(await readMarks(build())).toMatchObject({ [questionId]: saved })
+    const putBack = await send(build(), questionId, { mark: null, seenVersion: 1 })
+    expect(readMarkAnswer(putBack.body)).toMatchObject({ outcome: 'saved', saved: { mark: null, version: 2 } })
+  })
+
+  test('somebody with an old page gets the mark that was saved first, and changes nothing', async () => {
+    const server = build()
+    await send(server, 'late', answered)
+    const saved = { mark: answered.mark, version: 1, changedAt: NOW }
+    for (const wish of [waiting, { mark: null, seenVersion: 0 }])
+      expect(readMarkAnswer((await send(server, 'late', wish)).body)).toEqual({ outcome: 'conflict', saved })
+    expect(await readMarks(server)).toMatchObject({ late: saved })
+  })
+
+  test('a long question can be marked', async () => {
+    const questionId = `a-1 ${'wie hoch ist der zaun für die anlage? '.repeat(40)}`
+    const server = build()
+    expect(readMarkAnswer((await send(server, questionId, answered)).body)).toMatchObject({ outcome: 'saved' })
+    expect(await readMarks(server)).toHaveProperty([questionId])
+  })
+
+  test.each([
+    ['another origin', { origin: 'https://attacker.example' }, 403],
+    ['another content type', { 'content-type': 'text/plain' }, 415],
+  ])('a change with %s is refused', async (_name, headers, status) => {
+    const server = build()
+    const answer = await send(server, 'refused', answered, headers)
+    expect(answer.statusCode).toBe(status)
+    expectSecurityHeaders(answer.headers)
+    expect(await readMarks(server)).not.toHaveProperty('refused')
+  })
+
+  test('a change that is too large is refused', async () => {
+    const server = build()
+    const mark = { kind: 'waiting' as const, on: 'x'.repeat(LARGEST_CHANGE_IN_BYTES) }
+    const answer = await send(server, 'large', { mark, seenVersion: 0 })
+    expect(answer).toMatchObject({ statusCode: 413, body: 'This change is too large' })
+    expectSecurityHeaders(answer.headers)
+    expect(await readMarks(server)).not.toHaveProperty('large')
+  })
+
+  test.each(['', '{ broken', '{"mark":{"kind":"deleted"},"seenVersion":0}'])(
+    'a change that cannot be read is refused: %s',
+    async (payload) => {
+      const server = build()
+      const answer = await visit(server, buildMarkPath('broken'), { method: 'PUT', headers: fromThePage, payload })
+      expect(answer).toMatchObject({ statusCode: 400, body: 'This change of a mark is not complete or not known' })
+      expect(await readMarks(server)).not.toHaveProperty('broken')
+    },
+  )
+
+  test('the page learns why the database did not save or read a mark', async () => {
+    const failed = { outcome: 'failed' as const, reason: 'The database could not be opened (ECONNREFUSED)' }
+    const server = build({ marks: { readMarks: async () => failed, changeMark: async () => failed } })
+    expect(readMarkAnswer((await send(server, 'a', answered)).body)).toEqual(failed)
+    expect(readLoadedMarks((await visit(server, MARKS_PATH)).body)).toEqual(failed)
+  })
+
+  test('the terminal never shows the question when a change fails', async () => {
+    const reportFailure = vi.fn()
+    const changeMark = () => Promise.reject(Object.assign(new Error('When is the visit?'), { code: 'EACCES' }))
+    const server = build({ marks: { ...createStore(database, directory), changeMark }, reportFailure })
+    expect(await send(server, 'a-1 when is the visit?', answered)).toMatchObject({ statusCode: 500 })
+    expect(reportFailure.mock.calls).toEqual([[`${MARKS_PATH}/:questionId could not be answered (EACCES)`]])
+  })
 })
 
 test.each([
@@ -204,12 +319,15 @@ test.each([
   expectSecurityHeaders(answer.headers)
 })
 
-test.each(['/', '/assets/page.js', LIST_PATH, DRAFTS_PATH])('sends the security headers with %s', async (url) => {
-  const { headers } = await visit(build(), url)
-  expectSecurityHeaders(headers)
-  expect(headers).not.toHaveProperty('etag')
-  expect(headers).not.toHaveProperty('last-modified')
-})
+test.each(['/', '/assets/page.js', LIST_PATH, DRAFTS_PATH, MARKS_PATH])(
+  'sends the security headers with %s',
+  async (url) => {
+    const { headers } = await visit(build(), url)
+    expectSecurityHeaders(headers)
+    expect(headers).not.toHaveProperty('etag')
+    expect(headers).not.toHaveProperty('last-modified')
+  },
+)
 
 test('an error tells the browser nothing, and the terminal only its code', async () => {
   const reportFailure = vi.fn()

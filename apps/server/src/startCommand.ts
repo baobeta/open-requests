@@ -43,11 +43,14 @@ const opened = await openMailbox(choice.mailbox, store)
 if (opened.outcome === 'failed') stop(opened.reason)
 const { mailbox } = opened
 
+const readCurrentTime = (): Date => new Date()
 const checkedMail = Promise.withResolvers<PageList>()
 const server = createPageServer({
   pageDirectory: PAGE_DIRECTORY,
   list: checkedMail.promise,
   readDrafts: store.readDrafts,
+  marks: store,
+  readCurrentTime,
   projectFiles: mailbox.files,
   contacts: mailbox.contacts,
   roles: mailbox.roles,
@@ -58,8 +61,7 @@ if (start.outcome === 'failed') stop(describeStartFailure(start.reason, port))
 console.log(`Open http://${LOCAL_ADDRESS}:${port}\nPress Control and C to stop`)
 
 try {
-  const parts = { store, readCurrentTime: () => new Date(), log: console.log }
-  const checked = await checkMailbox(mailbox, choice.finder, parts)
+  const checked = await checkMailbox(mailbox, choice.finder, { store, readCurrentTime, log: console.log })
   if (checked.outcome === 'failed') throw new Error(checked.reason)
   checkedMail.resolve(checked.list)
 } catch (error) {

@@ -2,11 +2,17 @@ export const DEFAULT_PORT = 4310
 export const LOCAL_ADDRESS = '127.0.0.1'
 export const LIST_PATH = '/api/list'
 export const DRAFTS_PATH = '/api/drafts'
+export const MARKS_PATH = '/api/marks'
+export const LARGEST_CHANGE_IN_BYTES = 1024
+export const LONGEST_QUESTION_IN_ADDRESS = 8000
 
 export const PLAIN_TEXT = 'text/plain; charset=utf-8'
 export const PAGE_NOT_BUILT = 'The page is not built yet. Start it with vp run start, which also builds it'
 
 const READING_METHODS = ['GET', 'HEAD']
+const CHANGING_METHODS = ['PUT', 'DELETE']
+const JSON_CONTENT = /^application\/json\s*(?:;|$)/i
+const TOO_LARGE = 413
 const HIGHEST_PORT = 65535
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i
 
@@ -28,15 +34,32 @@ export const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
 }
 
-export type PageRequest = { method: string; host: string | undefined }
+export type PageRequest = {
+  method: string
+  path: string
+  host: string | undefined
+  origin: string | undefined
+  contentType: string | undefined
+}
 
-export type Refusal = { status: 403 | 404 | 405 | 417 | 500; text: string }
+export type Refusal = { status: 400 | 403 | 404 | 405 | 413 | 415 | 417 | 500; text: string }
 
 export const NOT_FOUND: Refusal = { status: 404, text: 'Not found' }
 
-export const chooseRefusal = ({ method, host }: PageRequest): Refusal | null => {
-  if (!LOCAL_HOST.test(host ?? '')) return { status: 403, text: 'This page only answers on this computer' }
-  return READING_METHODS.includes(method) ? null : { status: 405, text: 'This page is read-only' }
+export const UNREADABLE_CHANGE: Refusal = { status: 400, text: 'This change of a mark is not complete or not known' }
+
+const changesMark = ({ method, path }: PageRequest): boolean =>
+  CHANGING_METHODS.includes(method) && path.startsWith(`${MARKS_PATH}/`)
+
+const refuseChange = ({ host, origin, contentType }: PageRequest): Refusal | null => {
+  if (origin !== `http://${host}`) return { status: 403, text: 'Only the page itself can change a mark' }
+  return JSON_CONTENT.test(contentType ?? '') ? null : { status: 415, text: 'A change must be sent as JSON' }
+}
+
+export const chooseRefusal = (request: PageRequest): Refusal | null => {
+  if (!LOCAL_HOST.test(request.host ?? '')) return { status: 403, text: 'This page only answers on this computer' }
+  if (READING_METHODS.includes(request.method)) return null
+  return changesMark(request) ? refuseChange(request) : { status: 405, text: 'This page is read-only' }
 }
 
 export const refuseExpectation = (request: PageRequest): Refusal =>
@@ -45,10 +68,12 @@ export const refuseExpectation = (request: PageRequest): Refusal =>
 const isFaultOfTheRequest = (status: number | undefined): boolean =>
   status !== undefined && status >= 400 && status < 500
 
-export const refuseFailedAnswer = (status: number | undefined): Refusal =>
-  isFaultOfTheRequest(status)
+export const refuseFailedAnswer = (status: number | undefined): Refusal => {
+  if (status === TOO_LARGE) return { status: TOO_LARGE, text: 'This change is too large' }
+  return isFaultOfTheRequest(status)
     ? NOT_FOUND
     : { status: 500, text: 'The page could not answer. The terminal shows the reason' }
+}
 
 export const describeFailedAnswer = (path: string, errorCode: string): string =>
   `${path} could not be answered (${errorCode})`
