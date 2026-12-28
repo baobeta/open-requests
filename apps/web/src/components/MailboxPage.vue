@@ -49,7 +49,7 @@ watch(
       @delete-everything="emit('deleteEverything')"
     />
   </BeforeFirstFetch>
-  <OpenRequests v-else-if="data" :person-id="personId" :data="data">
+  <OpenRequests v-else-if="data" :person-id="personId" :data="data" @fetch-emails="emit('fetchEmails')">
     <template v-if="view.account" #account>
       <AccountMenu
         :account="view.account"

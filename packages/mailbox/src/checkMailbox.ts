@@ -8,7 +8,7 @@ import type { Mailbox } from './mailbox.ts'
 export type CheckParts = StorageParts & { makeFinder?: typeof createFinder }
 
 export const checkMailbox = async (
-  { name: mailboxName, isOwnMail, projects, readNow, readThreads }: Mailbox,
+  { name: mailboxName, ownMail, projects, readNow, readThreads }: Mailbox,
   finderName: string,
   { store, readCurrentTime, log, makeFinder = createFinder }: CheckParts,
 ): Promise<{ outcome: 'checked'; list: PageList } | Failure> => {
@@ -23,7 +23,7 @@ export const checkMailbox = async (
   log(`Checking ${threads.length} threads of ${mailboxName}`)
   const checked = await checkOnlyNewThreads(threads, finder, findQuestions, { store, readCurrentTime, log })
   if (checked.outcome === 'failed') return checked
-  const list = buildPageList(checked.results, { finder, mailboxName, isOwnMail, projects, now: readNow() })
+  const list = buildPageList(checked.results, { finder, mailboxName, ownMail, projects, now: readNow() })
   log(
     `Finder: ${list.finder.name}\nOpen questions: ${list.items.length}\nThreads not checked: ${list.notChecked.length}`,
   )

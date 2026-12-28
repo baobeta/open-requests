@@ -5,7 +5,7 @@ export type FetchWish = { query: string; label: string; limit: number }
 
 export type ThreadPage = { ids: string[]; nextPageToken: string | null }
 
-const LAST_30_DAYS = 'newer_than:30d'
+export const DAYS_OF_FETCHED_EMAILS = 30
 export const HIGHEST_THREAD_LIMIT = 200
 
 export const UNKNOWN_GMAIL_ANSWER: Failure = {
@@ -13,7 +13,7 @@ export const UNKNOWN_GMAIL_ANSWER: Failure = {
   reason: 'Gmail sent an answer in a form that this tool does not know. Nothing was saved',
 }
 
-export const buildLabelQuery = (label: string): string => `label:"${label}" ${LAST_30_DAYS}`
+export const buildLabelQuery = (label: string): string => `label:"${label}" newer_than:${DAYS_OF_FETCHED_EMAILS}d`
 
 export const findLabelProblem = (setting: string, label: string): string | null => {
   if (label === '') return `${setting} must not be empty`

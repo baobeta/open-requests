@@ -9,7 +9,12 @@ import QuestionRows from './QuestionRows.vue'
 import StepFilterGroup from './StepFilterGroup.vue'
 
 const { view } = defineProps<{ view: PageView; isWide: boolean }>()
-const emit = defineEmits<{ chooseStep: [step: StepFilter]; select: [rowId: string]; goTo: [place: Partial<Place>] }>()
+const emit = defineEmits<{
+  chooseStep: [step: StepFilter]
+  select: [rowId: string]
+  goTo: [place: Partial<Place>]
+  fetchEmails: []
+}>()
 
 const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?.view ?? 'open')
 </script>
@@ -31,7 +36,13 @@ const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?
       <slot />
       <NoteBox v-for="note in view.notes" :key="note.title" :note="note" class="max-w-xl" />
     </div>
-    <EmptyMessage v-if="view.empty" :empty="view.empty" :view-name="viewName" @go-to="(place) => emit('goTo', place)" />
+    <EmptyMessage
+      v-if="view.empty"
+      :empty="view.empty"
+      :view-name="viewName"
+      @go-to="(place) => emit('goTo', place)"
+      @fetch-emails="emit('fetchEmails')"
+    />
     <QuestionRows
       v-else
       :rows="view.rows"

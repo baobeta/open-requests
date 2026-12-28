@@ -5,10 +5,12 @@ import { buildList, type OpenList, type Project } from './list.ts'
 import type { Thread } from './mail.ts'
 import type { ThreadResult } from './questions.ts'
 
+export type OwnMail = { label: string; fetchedAt: string | null }
+
 export type PageList = OpenList & {
   finder: FinderDescription
   mailboxName: string
-  isOwnMail?: boolean | undefined
+  ownMail?: OwnMail | undefined
   checkedAt: string
   threadCount: number
   threads: Thread[]
@@ -36,7 +38,7 @@ export const threadSchema: z.ZodType<Thread> = z.object({ id: z.string(), emails
 const pageListSchema: z.ZodType<PageList> = z.object({
   finder: z.object({ name: z.string(), note: z.string() }),
   mailboxName: z.string(),
-  isOwnMail: z.boolean().optional(),
+  ownMail: z.object({ label: z.string(), fetchedAt: z.string().nullable() }).optional(),
   checkedAt: z.string(),
   threadCount: z.number(),
   items: z.array(
@@ -59,21 +61,21 @@ const pageListSchema: z.ZodType<PageList> = z.object({
 export type ListSettings = {
   finder: FinderChoice
   mailboxName: string
-  isOwnMail?: boolean | undefined
+  ownMail?: OwnMail | undefined
   projects: Project[]
   now: Date
 }
 
 export const buildPageList = (
   results: ThreadResult[],
-  { finder, mailboxName, isOwnMail, projects, now }: ListSettings,
+  { finder, mailboxName, ownMail, projects, now }: ListSettings,
 ): PageList => {
   const { items, notChecked } = buildList(results, projects, now)
   const shownThreadIds = new Set([...items, ...notChecked].map(({ threadId }) => threadId))
   return {
     finder: describeFinder(finder),
     mailboxName,
-    isOwnMail,
+    ownMail,
     checkedAt: now.toISOString(),
     threadCount: results.length,
     items,

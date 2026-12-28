@@ -41,7 +41,7 @@ const listOf = (...quotes: string[]): PageList =>
       mailboxName: 'Gmail of mia@firm.example, label Clients',
       projects: [],
       now: NOW,
-      isOwnMail: true,
+      ownMail: { label: 'Clients', fetchedAt: NOW.toISOString() },
     },
   )
 
@@ -214,6 +214,16 @@ describe('a person who signed in', () => {
     await waitForThePage()
     expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
     expect(document.querySelector('#question-title')?.textContent).toContain(VISIT)
+  })
+
+  test('learns that no email has the label yet, and can check again there', async () => {
+    answers[LIST_PATH] = listOf()
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'started' }
+    await openPage()
+    expect(text()).toContain('No emails have the label “Clients” yet')
+    expect(text()).not.toContain('nothing to do')
+    await choose('Check for new email')
+    expect(countAsked(`POST ${FETCH_PATH}`)).toBe(1)
   })
 
   test('sees why no new fetch was started', async () => {

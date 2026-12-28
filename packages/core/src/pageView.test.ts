@@ -551,8 +551,8 @@ test.each([
 describe('an empty view says what it means and what to do next', () => {
   const allDone = [a, b, c].reduce(answer, fresh)
   const follow = (material: PageMaterial, state: PageState): PageState => {
-    const place = viewPage(material, state).empty?.action?.place
-    return place ? goTo(material, state, place) : state
+    const action = viewPage(material, state).empty?.action
+    return action && 'place' in action ? goTo(material, state, action.place) : state
   }
 
   test('there is no such text while there are rows', () => {
@@ -745,5 +745,34 @@ test('an email of the mailbox owner is not shown as coming from outside', () => 
 
 test('does not suggest the paid agent for the own emails of a person, because it only reads the invented ones', () => {
   expect(viewPage(plain, fresh).notes).toMatchObject([{ text: expect.stringContaining('vp run agent') }])
-  expect(viewPage(materialOf({ ...list, isOwnMail: true }), fresh).notes).toEqual([])
+  expect(viewPage(materialOf({ ...list, ownMail: { label: 'Clients', fetchedAt: null } }), fresh).notes).toEqual([])
+})
+
+describe('the own emails of a person', () => {
+  const ownMail = { label: 'Clients', fetchedAt: '2026-11-09T08:00:00.000Z' }
+
+  test('that have none with the label do not look like finished work, and the page says what to do', () => {
+    const nothing = materialOf({ ...listOf([]), ownMail })
+    const { title, empty } = viewPage(nothing, open(nothing))
+    expect(title).toBe('No emails have the label “Clients” yet')
+    expect(empty).toEqual({
+      text: 'In Gmail, give this label to the client emails you want to check. Only emails of the last 30 days are read.',
+      action: { label: 'Check for new email', fetches: true },
+    })
+  })
+
+  test('were checked when there are some, also without an open question', () => {
+    const answered = answeredWith(ask('a', 'Solar A', '2026-11-02'), { outcome: 'checked', found: [] })
+    const checked = materialOf({ ...listOf([answered]), ownMail })
+    expect(viewPage(checked, open(checked))).toMatchObject({
+      title: 'No open questions were found',
+      empty: { text: expect.stringContaining('1 thread was checked') },
+    })
+  })
+
+  test('show the day when they were fetched, and the invented ones the day of the list', () => {
+    const shown = materialOf({ ...list, ownMail })
+    expect(viewPage(shown, fresh).origin[0]?.text).toMatch(/threads?, fetched on 9 November\.$/)
+    expect(viewPage(plain, fresh).origin[0]?.text).toMatch(/threads?, as of \d+ \w+\.$/)
+  })
 })

@@ -25,12 +25,14 @@ export const openPersonMailbox = (
     const read = await people.readConnection(personId)
     if (read.outcome === 'failed') return read
     if (read.outcome === 'missing' || read.connection.lastFetch === null)
-      return { outcome: 'read' as const, threads: [], label: settings.label }
+      return { outcome: 'read' as const, threads: [], ownMail: { label: settings.label, fetchedAt: null } }
     const { lastFetch } = read.connection
     const stored = await store.readThreads()
     if (stored.outcome === 'failed') return stored
     const chosen = chooseFetchedThreads(lastFetch, stored.threads)
-    return chosen.outcome === 'failed' ? chosen : { ...chosen, label: lastFetch.label }
+    return chosen.outcome === 'failed'
+      ? chosen
+      : { ...chosen, ownMail: { label: lastFetch.label, fetchedAt: lastFetch.fetchedAt } }
   }
 
   return {
@@ -39,8 +41,8 @@ export const openPersonMailbox = (
       if (read.outcome === 'failed') return read
       const mailbox = {
         ...material,
-        name: nameGmailMailbox({ ownAddress: address, label: read.label }),
-        isOwnMail: true,
+        name: nameGmailMailbox({ ownAddress: address, label: read.ownMail.label }),
+        ownMail: read.ownMail,
         readNow: readCurrentTime,
         readThreads: async () => markColleagues(read.threads, settings.firmDomain),
       }

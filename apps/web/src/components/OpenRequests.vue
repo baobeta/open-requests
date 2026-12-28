@@ -15,6 +15,7 @@ import QuestionList from './QuestionList.vue'
 import UndoToast from './UndoToast.vue'
 
 const props = defineProps<{ personId: ShownPerson; data: PageData }>()
+const emit = defineEmits<{ fetchEmails: [] }>()
 
 const {
   view,
@@ -76,7 +77,14 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
         class="flex min-w-0 flex-1 flex-col bg-ground md:min-h-0"
         :class="{ 'md:border-r md:border-line': view.question }"
       >
-        <QuestionList :view="view" :is-wide="isWide" @choose-step="chooseStep" @select="select" @go-to="goTo">
+        <QuestionList
+          :view="view"
+          :is-wide="isWide"
+          @choose-step="chooseStep"
+          @select="select"
+          @go-to="goTo"
+          @fetch-emails="emit('fetchEmails')"
+        >
           <slot name="account-notes" />
         </QuestionList>
         <div

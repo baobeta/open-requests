@@ -1,3 +1,4 @@
+import { CHECK_FOR_NEW_EMAIL } from './accountView.ts'
 import { NEXT_STEPS, type NextStep } from './draft.ts'
 import {
   describeNextStep,
@@ -7,6 +8,7 @@ import {
   type DraftView,
   type Note,
 } from './draftView.ts'
+import { DAYS_OF_FETCHED_EMAILS } from './gmailFetch.ts'
 import { splitAtQuote, type MarkedText } from './highlight.ts'
 import { UNSORTED, type ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
@@ -78,7 +80,9 @@ export type QuestionView = {
   naming: { label: string; name: string; problem: string | null } | null
 }
 
-export type EmptyView = { text: string; action: { label: string; place: Partial<Place> } | null }
+export type EmptyAction = { label: string; place: Partial<Place> } | { label: string; fetches: true }
+
+export type EmptyView = { text: string; action: EmptyAction | null }
 
 export type ConflictView = { title: string; mine: string; question: string }
 
@@ -279,7 +283,13 @@ const describeOpenDetail = (items: ListItem[], drafts: PageDrafts): string => {
   return missingDrafts === '' ? waits : `${endWithFullStop(waits)} ${missingDrafts}`
 }
 
-const describeNothingOpen = ({ items, notChecked, threadCount }: PageList, project: string | null): string => {
+const findEmptyLabel = ({ ownMail, threadCount }: PageList): string | null =>
+  threadCount === 0 && ownMail ? ownMail.label : null
+
+const describeNothingOpen = (list: PageList, project: string | null): string => {
+  const { items, notChecked, threadCount } = list
+  const emptyLabel = findEmptyLabel(list)
+  if (emptyLabel !== null) return `No emails have the label ${quoted(emptyLabel)} yet`
   if (items.length > 0) return addPlace('Nothing is left to answer', project)
   return threadCount > 0 && notChecked.length === threadCount
     ? 'The emails could not be checked'
@@ -322,7 +332,14 @@ const describeHeading = ({ list, drafts }: PageMaterial, items: ListItem[], { vi
 
 type CountEverywhere = (view: ViewName) => number
 
-const describeNothingLeft = ({ threadCount, notChecked }: PageList, countEverywhere: CountEverywhere): EmptyView => {
+const NO_EMAIL_WITH_LABEL: EmptyView = {
+  text: `In Gmail, give this label to the client emails you want to check. Only emails of the last ${DAYS_OF_FETCHED_EMAILS} days are read.`,
+  action: { label: CHECK_FOR_NEW_EMAIL, fetches: true },
+}
+
+const describeNothingLeft = (list: PageList, countEverywhere: CountEverywhere): EmptyView => {
+  const { threadCount, notChecked } = list
+  if (findEmptyLabel(list) !== null) return NO_EMAIL_WITH_LABEL
   const waiting = countEverywhere('waiting')
   const cleared = countEverywhere('cleared')
   if (notChecked.length > 0)
@@ -541,9 +558,12 @@ const viewNotice = ({ items }: PageList, { lastChange, marks }: PageState): Page
 
 const startWithCapital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 
-const describeOrigin = ({ mailboxName, threadCount, checkedAt, finder }: PageList): Note[] => [
-  { title: startWithCapital(mailboxName), text: `${countOf(threadCount, 'thread')}, as of ${formatDay(checkedAt)}.` },
-  { title: `Questions found by: ${finder.name}`, text: finder.note },
+const describeDay = ({ ownMail, checkedAt }: PageList): string =>
+  ownMail?.fetchedAt ? `fetched on ${formatDay(ownMail.fetchedAt)}` : `as of ${formatDay(checkedAt)}`
+
+const describeOrigin = (list: PageList): Note[] => [
+  { title: startWithCapital(list.mailboxName), text: `${countOf(list.threadCount, 'thread')}, ${describeDay(list)}.` },
+  { title: `Questions found by: ${list.finder.name}`, text: list.finder.note },
 ]
 
 const viewConflict = ({ items }: PageList, { conflicts: [conflict], savedMarks }: PageState): ConflictView | null => {
@@ -559,7 +579,7 @@ const viewConflict = ({ items }: PageList, { conflicts: [conflict], savedMarks }
 const viewNotes = ({ list, drafts }: PageMaterial, state: PageState, isProjectSaved: boolean): Note[] => {
   const { failedSave, marksProblem } = state
   const listedIds = list.items.map(({ id }) => id)
-  const draftsNote = list.items.length > 0 && !list.isOwnMail ? viewDraftsNote(drafts) : null
+  const draftsNote = list.items.length > 0 && !list.ownMail ? viewDraftsNote(drafts) : null
   return [
     ...(draftsNote ? [draftsNote] : []),
     ...(marksProblem === null ? [] : [describeMissingMarks(marksProblem)]),
