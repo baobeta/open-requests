@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { LoaderCircle } from '@lucide/vue'
+import { useFocus } from '@vueuse/core'
+import { useTemplateRef } from 'vue'
 import type { Note } from '../../../core/draftView.ts'
 import PageButton from './PageButton.vue'
 
 defineProps<{ message: Note; isLoading?: boolean }>()
 const emit = defineEmits<{ tryAgain: [] }>()
+
+const tryAgainButton = useTemplateRef('try-again-button')
+useFocus(tryAgainButton, { initialValue: true })
 </script>
 
 <template>
@@ -15,7 +20,9 @@ const emit = defineEmits<{ tryAgain: [] }>()
         {{ message.title }}
       </h1>
       <p class="mt-2 text-quiet-ink">{{ message.text }}</p>
-      <PageButton v-if="!isLoading" kind="main" class="mt-5" @click="emit('tryAgain')">Try again</PageButton>
+      <PageButton v-if="!isLoading" ref="try-again-button" kind="main" class="mt-5" @click="emit('tryAgain')">
+        Try again
+      </PageButton>
     </div>
   </main>
 </template>

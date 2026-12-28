@@ -11,6 +11,8 @@ const focusWithoutScrolling = (element: HTMLElement | null) => element?.focus({ 
 
 const focusTitle = (titleId: string) => focusWithoutScrolling(document.getElementById(titleId))
 
+export const focusListTitle = () => focusTitle(LIST_TITLE_ID)
+
 export const focusQuestionTitle = () => focusTitle(QUESTION_TITLE_ID)
 
 const isFormCancelled = (now: PageState, before: PageState) =>
@@ -27,7 +29,7 @@ export const useSteadyFocus = (state: Readonly<Ref<PageState>>, isWide: Readonly
       if (isFormCancelled(now, before)) return
       const { selectedId } = now
       if (selectedId === null) {
-        if (isWide.value && hasLostFocus()) focusTitle(LIST_TITLE_ID)
+        if (isWide.value && hasLostFocus()) focusListTitle()
         return
       }
       lastOpenRowId = selectedId
@@ -40,7 +42,7 @@ export const useSteadyFocus = (state: Readonly<Ref<PageState>>, isWide: Readonly
   const returnToList = () => {
     const row = findRow(lastOpenRowId)
     if (row) focusWithoutScrolling(row)
-    else focusTitle(LIST_TITLE_ID)
+    else focusListTitle()
   }
 
   return { returnToList }

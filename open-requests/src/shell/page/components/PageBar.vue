@@ -11,8 +11,14 @@ const emit = defineEmits<{ chooseView: [view: ViewName]; chooseProject: [project
 <template>
   <header class="on-pine flex flex-wrap items-center gap-x-5 gap-y-1.5 bg-pine px-4 pt-2.5 text-pine-ink md:px-5 md:py-2">
     <p class="text-lead font-bold text-surface">Open requests</p>
-    <OriginNotes v-if="!isWide" :notes="view.origin" is-short class="order-last w-full" />
-    <nav aria-label="Views" class="max-lg:order-last max-lg:w-full">
+    <ProjectSelect
+      v-if="view.projects.length > 0"
+      :projects="view.projects"
+      class="max-lg:ml-auto"
+      @choose="(project) => emit('chooseProject', project)"
+    />
+    <OriginNotes v-if="!isWide" :notes="view.origin" is-short class="w-full" />
+    <nav aria-label="Views" class="max-lg:w-full lg:ml-auto">
       <ul class="flex gap-1">
         <li v-for="choice in view.views" :key="choice.view" class="flex-1 md:flex-none">
           <button
@@ -32,11 +38,5 @@ const emit = defineEmits<{ chooseView: [view: ViewName]; chooseProject: [project
         </li>
       </ul>
     </nav>
-    <ProjectSelect
-      v-if="view.projects.length > 0"
-      :projects="view.projects"
-      class="ml-auto"
-      @choose="(project) => emit('chooseProject', project)"
-    />
   </header>
 </template>
