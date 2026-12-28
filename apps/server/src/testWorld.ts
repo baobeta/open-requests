@@ -40,6 +40,8 @@ export const testSettings: ServerSettings = {
   label: 'Clients',
   firmDomain: null,
   checkEveryMinutes: 15,
+  keepEmailsDays: 90,
+  trustedProxies: [],
   aiFinder: null,
 }
 

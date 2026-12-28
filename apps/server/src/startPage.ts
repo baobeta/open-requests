@@ -16,6 +16,7 @@ import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
 import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 import { openPeople, openStore } from '@open-requests/store/openStore'
 import { stopOnSignal } from '@open-requests/sync/stopOnSignal'
+import { readTokenKeyFile } from '@open-requests/sync/tokenKeyFile'
 import { createPageServer, isPageBuilt, startServer } from './pageServer.ts'
 import { openPageWithChecks } from './pageWithChecks.ts'
 
@@ -98,7 +99,13 @@ export const startPage = async (pageDirectory: string): Promise<void> => {
   const choice = chooseMailbox(wish, 'prepared')
   if (choice.outcome === 'failed') stop(choice.reason)
   const port = readPort(wish.port) ?? stop('--port must be a whole number from 1 to 65535')
-  const signIn = choice.mailbox === 'gmail' ? readServerSettings(process.env, port, wish.finder) : null
+  const signIn =
+    choice.mailbox === 'gmail'
+      ? readServerSettings(process.env, port, {
+          wishedFinder: wish.finder,
+          tokenKeyFile: await readTokenKeyFile(process.env),
+        })
+      : null
   if (signIn?.outcome === 'failed') stop(signIn.reason)
   if (!(await isPageBuilt(pageDirectory))) stop(PAGE_NOT_BUILT)
   if (signIn === null) await startWithoutSignIn(pageDirectory, port, choice.finder)

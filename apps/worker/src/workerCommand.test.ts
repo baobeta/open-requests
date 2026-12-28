@@ -15,10 +15,9 @@ const SETTINGS = {
   GMAIL_LABEL: 'Clients',
   FIRM_DOMAIN: '',
   CHECK_EVERY_MINUTES: '',
-  FINDER: '',
-  AI_LIMIT_PER_PERSON_AND_DAY: '',
-  AI_LIMIT_PER_DAY: '',
   ANTHROPIC_LOG: '',
+  KEEP_EMAILS_DAYS: '',
+  TOKEN_KEY_FILE: '',
   DATABASE_URL: 'postgres://some-user:some-password@127.0.0.1:1/nowhere',
 }
 const COMMAND = ['src/workerCommand.ts']
@@ -30,6 +29,8 @@ test.each([
   ['a database in a folder', { DATABASE_URL: 'file:///nowhere/database' }, 'needs a Postgres server'],
   ['no database', { DATABASE_URL: '' }, 'needs a Postgres server'],
   ['a missing setting', { GMAIL_LABEL: '' }, 'GMAIL_LABEL is missing'],
+  ['a wrong key', { TOKEN_KEY: 'some-secret-key' }, 'TOKEN_KEY must be 32 random bytes'],
+  ['a key file that is not there', { TOKEN_KEY: '', TOKEN_KEY_FILE: '/nowhere/some-secret' }, '(ENOENT)'],
 ])(
   'the worker does not start with %s, and says why in one line',
   { timeout: LONGEST_TEST_IN_MILLISECONDS },

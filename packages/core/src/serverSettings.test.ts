@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { readServerSettings } from './serverSettings.ts'
+import { readServerSettings, readWorkerSettings, type SettingFile } from './serverSettings.ts'
 
 const PORT = 4310
 const KEY = `${'A'.repeat(42)}E=`
@@ -23,6 +23,8 @@ const settings = {
   label: 'Clients',
   firmDomain: null,
   checkEveryMinutes: 15,
+  keepEmailsDays: 90,
+  trustedProxies: [],
   aiFinder: null,
 }
 
@@ -51,6 +53,8 @@ test('the settings that are not required are read too, without spaces around the
     GMAIL_LABEL: ' Clients ',
     FIRM_DOMAIN: ' Firm.example ',
     CHECK_EVERY_MINUTES: ' 60 ',
+    KEEP_EMAILS_DAYS: ' 120 ',
+    TRUSTED_PROXY: ' 10.0.0.7 , loopback ',
   }
   expect(readServerSettings(environment, PORT)).toEqual({
     outcome: 'read',
@@ -61,6 +65,8 @@ test('the settings that are not required are read too, without spaces around the
       signInAddresses: ['mia@firm.example', 'tom@firm.example'],
       firmDomain: 'firm.example',
       checkEveryMinutes: 60,
+      keepEmailsDays: 120,
+      trustedProxies: ['10.0.0.7', 'loopback'],
     },
   })
 })
@@ -178,10 +184,127 @@ test.each(['4', '1441', '0', '-15', '7.5', '1e2', '015', 'often'])(
   },
 )
 
+test.each(['31', '3650'])('emails can be kept for %s days', (days) => {
+  expect(readServerSettings({ ...complete, KEEP_EMAILS_DAYS: days }, PORT)).toMatchObject({
+    settings: { keepEmailsDays: Number(days) },
+  })
+})
+
+test.each(['30', '3651', '0', '-90', '90.5', 'forever'])(
+  'emails cannot be kept for "%s" days, because the last 30 days are fetched again and again',
+  (days) => {
+    expect(readReason({ KEEP_EMAILS_DAYS: days })).toMatch(/^KEEP_EMAILS_DAYS must be a whole number from 31 to 3650/)
+  },
+)
+
+describe('the proxy that may tell the address of a visitor', () => {
+  test.each(['127.0.0.1', '::1', '10.1.0.0/16', 'fd00::/8', 'loopback', 'uniquelocal', 'linklocal'])(
+    'can be %s',
+    (proxy) => {
+      expect(readServerSettings({ ...complete, TRUSTED_PROXY: proxy }, PORT)).toMatchObject({
+        settings: { trustedProxies: [proxy] },
+      })
+    },
+  )
+
+  test.each(['true', '1', '*', '0.0.0.0/0', '::/0', '10.0.0.0/7', 'proxy.example', '10.0.0.256', '10.0.0.1,all'])(
+    'cannot be "%s", because then anybody could choose their address',
+    (proxy) => {
+      expect(readReason({ TRUSTED_PROXY: proxy })).toMatch(/^TRUSTED_PROXY must be/)
+    },
+  )
+})
+
+describe('the key in a file', () => {
+  const withoutKey = { ...complete, TOKEN_KEY: undefined, TOKEN_KEY_FILE: '/run/secrets/token-key' }
+  const readWith = (tokenKeyFile: SettingFile | null, environment: Record<string, string | undefined> = withoutKey) =>
+    readServerSettings(environment, PORT, { tokenKeyFile })
+
+  test('is used like a key in the settings, without the line break at its end', () => {
+    expect(readWith({ outcome: 'read', text: `${KEY}\n` })).toEqual({ outcome: 'read', settings })
+  })
+
+  test('is refused when it is wrong or empty, and the refusal does not repeat it', () => {
+    for (const text of ['short-key', '']) {
+      const read = readWith({ outcome: 'read', text })
+      expect(read).toEqual(failed('^TOKEN_KEY_FILE must name a file with 32 random bytes as base64'))
+      expect(JSON.stringify(read)).not.toContain('short-key')
+    }
+  })
+
+  test('is refused when the file cannot be read, without its path', () => {
+    const read = readWith({ outcome: 'failed', reason: 'ENOENT' })
+    expect(read).toEqual({ outcome: 'failed', reason: 'The file in TOKEN_KEY_FILE cannot be read (ENOENT)' })
+    expect(readWith(null)).toEqual(failed('^The file in TOKEN_KEY_FILE cannot be read'))
+  })
+
+  test('is refused beside a key in the settings, because nobody could know which one is used', () => {
+    expect(readWith({ outcome: 'read', text: KEY }, { ...withoutKey, TOKEN_KEY: EARLIER_KEY })).toEqual(
+      failed('^Only one of TOKEN_KEY and TOKEN_KEY_FILE can be set'),
+    )
+  })
+})
+
+describe('the worker', () => {
+  const DATABASE_URL = 'postgres://some-user:some-password@127.0.0.1:5432/requests'
+  const { publicAddress: _address, firmDomain: _domain, aiFinder: _finder, trustedProxies: _proxies, ...own } = settings
+
+  test('reads only the settings that it uses', () => {
+    const environment = { ...complete, DATABASE_URL, PUBLIC_ADDRESS: 'wrong', FINDER: 'wrong', TRUSTED_PROXY: 'wrong' }
+    expect(readWorkerSettings(environment)).toEqual({ outcome: 'read', settings: own })
+  })
+
+  test('names every problem at once, also the missing Postgres server', () => {
+    const read = readWorkerSettings({ ...complete, GMAIL_LABEL: '', TOKEN_KEY: 'short-key', KEEP_EMAILS_DAYS: '1' })
+    expect(read).toEqual(
+      failed('^GMAIL_LABEL is missing', 'TOKEN_KEY must', 'KEEP_EMAILS_DAYS must', 'needs a Postgres server'),
+    )
+    expect(JSON.stringify(read)).not.toContain('short-key')
+  })
+
+  test('says what is wrong with the address of the database, without its password', () => {
+    const read = readWorkerSettings({ ...complete, DATABASE_URL: 'postgres://mia:some-password@db.example/requests' })
+    expect(read).toEqual(failed('^DATABASE_URL must contain sslmode=verify-full'))
+    expect(JSON.stringify(read)).not.toMatch(/some-password|db\.example/)
+  })
+
+  test('takes the key from a file too', () => {
+    const environment = { ...complete, DATABASE_URL, TOKEN_KEY: '', TOKEN_KEY_FILE: '/run/secrets/token-key' }
+    expect(readWorkerSettings(environment, { tokenKeyFile: { outcome: 'read', text: KEY } })).toEqual({
+      outcome: 'read',
+      settings: own,
+    })
+  })
+})
+
 test('all wrong settings are named at once, and no value of a secret is repeated', () => {
   const reason = readReason({ TOKEN_KEY: 'short-key', TOKEN_KEY_BEFORE: 'old-key', PUBLIC_ADDRESS: 'http://a.example' })
   expect(reason).toMatch(/PUBLIC_ADDRESS.*TOKEN_KEY.*TOKEN_KEY_BEFORE/)
   for (const value of ['short-key', 'old-key', SECRET]) expect(reason).not.toContain(value)
+})
+
+test('missing and wrong settings are named together, so one start is enough to see them all', () => {
+  const reason = readReason({
+    GMAIL_LABEL: '',
+    TOKEN_KEY: 'short-key',
+    CHECK_EVERY_MINUTES: '4',
+    KEEP_EMAILS_DAYS: '1',
+    TRUSTED_PROXY: 'everybody',
+    FINDER: 'ruels',
+    DATABASE_URL: 'mysql://mia:some-password@db.example',
+  })
+  for (const name of [
+    'GMAIL_LABEL is missing',
+    'TOKEN_KEY must be',
+    'CHECK_EVERY_MINUTES must be',
+    'KEEP_EMAILS_DAYS must be',
+    'TRUSTED_PROXY must be',
+    'FINDER must be',
+    'DATABASE_URL must start',
+  ])
+    expect(reason).toContain(name)
+  for (const value of ['short-key', 'everybody', 'ruels', 'some-password', 'mia', 'db.example'])
+    expect(reason).not.toContain(value)
 })
 
 test('a server with a sign-in does not start when the library of Google would print every token', () => {
@@ -260,8 +383,11 @@ describe('the finder for the emails of people', () => {
   test('is the free one when the command asks for the word rules, whatever the settings say', () => {
     const paid = { ...withKey, FINDER: 'claude-haiku-5-5', ...limits }
     const chosen = { outcome: 'read', settings: { aiFinder: { finder: 'claude-haiku-5-5' } } }
-    expect(readServerSettings(paid, PORT, 'rules')).toMatchObject({ outcome: 'read', settings: { aiFinder: null } })
-    expect(readServerSettings(paid, PORT, undefined)).toMatchObject(chosen)
+    expect(readServerSettings(paid, PORT, { wishedFinder: 'rules' })).toMatchObject({
+      outcome: 'read',
+      settings: { aiFinder: null },
+    })
+    expect(readServerSettings(paid, PORT, { wishedFinder: undefined })).toMatchObject(chosen)
   })
 
   test('is refused without a key for Claude, because then no conversation could be checked', () => {
@@ -270,7 +396,10 @@ describe('the finder for the emails of people', () => {
     expect(readServerSettings(paid, PORT)).toEqual(missing)
     expect(readServerSettings({ ...paid, ANTHROPIC_API_KEY: ' ', ANTHROPIC_AUTH_TOKEN: '' }, PORT)).toEqual(missing)
     expect(readServerSettings({ ...paid, ANTHROPIC_AUTH_TOKEN: CREDENTIAL }, PORT)).toMatchObject({ outcome: 'read' })
-    expect(readServerSettings(paid, PORT, 'rules')).toMatchObject({ outcome: 'read', settings: { aiFinder: null } })
+    expect(readServerSettings(paid, PORT, { wishedFinder: 'rules' })).toMatchObject({
+      outcome: 'read',
+      settings: { aiFinder: null },
+    })
   })
 
   test('is read without repeating the key anywhere', () => {
