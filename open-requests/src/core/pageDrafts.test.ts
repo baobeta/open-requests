@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { inventedPeople, makeCase } from './case.ts'
 import type { Draft } from './draft.ts'
 import type { ListItem } from './list.ts'
-import { buildPageDrafts, readPageDrafts } from './pageDrafts.ts'
+import { buildPageDrafts, findDraft, findHelper, findRoleOnPage, NO_DRAFTS, readPageDrafts } from './pageDrafts.ts'
 import type { RequestMaterial } from './requestTools.ts'
 
 const { mia, anna } = inventedPeople
@@ -125,4 +125,45 @@ test('the page reads the drafts exactly as they were sent', () => {
 
 test.each(['', '{}', '<html></html>'])('the page treats an answer that is not a set of drafts as broken: "%s"', (text) => {
   expect(readPageDrafts(text)).toEqual({ outcome: 'broken', reason: expect.stringContaining('npm start') })
+})
+
+const materialWithRoles: RequestMaterial = {
+  ...material,
+  roles: [
+    { address: 'Anna@Client-A.example', role: 'client' },
+    { address: 'joris@pipe-planning.example', role: 'outside partner' },
+    { address: 'clara@notary.example', role: 'notary' },
+  ],
+}
+
+test('the page knows the role of the person who asked and of each receiver, and of nobody else', () => {
+  const drafts = buildPageDrafts({ outcome: 'read', drafts: [draft] }, materialWithRoles)
+  expect(findRoleOnPage(drafts, 'anna@client-a.example')).toBe('client')
+  expect(findRoleOnPage(drafts, 'joris@pipe-planning.example')).toBe('outside partner')
+  expect(findRoleOnPage(drafts, 'mia@firm.example')).toBe('colleague')
+  expect(JSON.stringify(drafts)).not.toContain('clara@notary.example')
+  expect(readPageDrafts(JSON.stringify(drafts))).toEqual(drafts)
+})
+
+test('the page knows the role of the person who asked when there is no draft or the drafts are broken', () => {
+  const withoutDrafts = buildPageDrafts({ outcome: 'read', drafts: [] }, materialWithRoles)
+  const broken = buildPageDrafts({ outcome: 'broken', reason: 'Not a list' }, materialWithRoles)
+  expect(findRoleOnPage(withoutDrafts, 'anna@client-a.example')).toBe('client')
+  expect(findRoleOnPage(broken, 'anna@client-a.example')).toBe('client')
+})
+
+test('nothing is said about a role that is not known', () => {
+  expect(findRoleOnPage(NO_DRAFTS, 'anna@client-a.example')).toBeNull()
+})
+
+test('finds the draft of a question and the person who can help', () => {
+  const found = findDraft(build(), item.id)
+  expect(found?.reason).toBe(draft.reason)
+  expect(found && findHelper(found)?.name).toBe('Joris Maas')
+  expect(findDraft(build(), 'another question')).toBeUndefined()
+  expect(findDraft({ outcome: 'broken', reason: 'Not a list' }, item.id)).toBeUndefined()
+})
+
+test('nobody is named as the helper of a reply', () => {
+  expect(findHelper({ requestId: 'a', nextStep: 'reply', messages: [{ name: 'New', address: 'new@client-a.example', hasAsked: false, text: 'Hello' }], sources: [], reason: '' })).toBeUndefined()
 })

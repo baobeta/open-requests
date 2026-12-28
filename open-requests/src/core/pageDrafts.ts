@@ -6,6 +6,7 @@ import type { Person } from './mail.ts'
 import { findPassages } from './passage.ts'
 import { contactsOf, filesOf } from './projectFiles.ts'
 import { findDraftContext, type RequestMaterial } from './requestTools.ts'
+import { findRole, ROLE_NOT_KNOWN, ROLES, type PersonRole, type Role } from './roles.ts'
 import { describeBrokenDrafts, type SavedDrafts } from './savedDrafts.ts'
 
 export type PageDraftMessage = { name: string; address: string; hasAsked: boolean; text: string }
@@ -21,8 +22,8 @@ export type PageDraft = {
 }
 
 export type PageDrafts =
-  | { outcome: 'read'; drafts: PageDraft[]; unlistedCount: number }
-  | { outcome: 'broken'; reason: string }
+  | { outcome: 'read'; drafts: PageDraft[]; unlistedCount: number; roles?: PersonRole[] }
+  | { outcome: 'broken'; reason: string; roles?: PersonRole[] }
 
 export const NO_DRAFTS: PageDrafts = { outcome: 'read', drafts: [], unlistedCount: 0 }
 
@@ -36,9 +37,16 @@ const pageDraftSchema = z.object({
   reason: z.string(),
 })
 
+const rolesSchema = z.array(z.object({ address: z.string(), role: z.enum(ROLES) })).optional()
+
 const pageDraftsSchema: z.ZodType<PageDrafts> = z.discriminatedUnion('outcome', [
-  z.object({ outcome: z.literal('read'), drafts: z.array(pageDraftSchema), unlistedCount: z.number() }),
-  z.object({ outcome: z.literal('broken'), reason: z.string() }),
+  z.object({
+    outcome: z.literal('read'),
+    drafts: z.array(pageDraftSchema),
+    unlistedCount: z.number(),
+    roles: rolesSchema,
+  }),
+  z.object({ outcome: z.literal('broken'), reason: z.string(), roles: rolesSchema }),
 ])
 
 type KnownSource = { id: string; title: string; day: string; texts: string[] }
@@ -93,10 +101,30 @@ const buildPageDraft = (draft: Draft, material: RequestMaterial): PageDraft[] =>
   ]
 }
 
+const addRoles = (pageDrafts: PageDrafts, { threads, roles }: RequestMaterial): PageDrafts => {
+  const senders = threads.flatMap(({ emails }) => emails.map(({ from }) => from))
+  const receivers = pageDrafts.outcome === 'read' ? pageDrafts.drafts.flatMap(({ messages }) => messages) : []
+  const shownAddresses = new Set([...senders, ...receivers].map(({ address }) => address.toLowerCase()))
+  const shownRoles = roles.filter(({ address }) => shownAddresses.has(address.toLowerCase()))
+  return shownRoles.length > 0 ? { ...pageDrafts, roles: shownRoles } : pageDrafts
+}
+
 export const buildPageDrafts = (saved: SavedDrafts, material: RequestMaterial): PageDrafts => {
-  if (saved.outcome === 'broken') return { outcome: 'broken', reason: describeBrokenDrafts(saved.reason) }
+  if (saved.outcome === 'broken')
+    return addRoles({ outcome: 'broken', reason: describeBrokenDrafts(saved.reason) }, material)
   const drafts = saved.drafts.flatMap((draft) => buildPageDraft(draft, material))
-  return { outcome: 'read', drafts, unlistedCount: saved.drafts.length - drafts.length }
+  return addRoles({ outcome: 'read', drafts, unlistedCount: saved.drafts.length - drafts.length }, material)
+}
+
+export const findDraft = (pageDrafts: PageDrafts, requestId: string): PageDraft | undefined =>
+  pageDrafts.outcome === 'read' ? pageDrafts.drafts.find((draft) => draft.requestId === requestId) : undefined
+
+export const findHelper = ({ nextStep, messages }: PageDraft): PageDraftMessage | undefined =>
+  nextStep === 'ask' ? messages.find(({ hasAsked }) => !hasAsked) : undefined
+
+export const findRoleOnPage = ({ roles = [] }: PageDrafts, address: string): Role | null => {
+  const role = findRole(address, roles)
+  return role === ROLE_NOT_KNOWN ? null : role
 }
 
 export const readPageDrafts = (text: string): PageDrafts =>
