@@ -28,12 +28,16 @@ export const checkOnlyNewThreads = async (
   if (savedThreads.outcome === 'failed') return savedThreads
   const stored = await store.readChecks(storedFinder)
   if (stored.outcome === 'failed') return stored
-  const hashedThreads = threads.map((thread) => ({ thread, contentHash: hashThread(thread) }))
-  const { toCheck, known } = chooseThreadsToCheck(hashedThreads, stored.checks, storedFinder)
+  const addHash = (thread: Thread) => ({ thread, contentHash: hashThread(thread) })
+  const { toCheck, known } = chooseThreadsToCheck(threads.map(addHash), stored.checks, storedFinder)
   log(describeReusedChecks(known.length, toCheck.length))
 
   const reasonsNotSaved: string[] = []
-  const checkAndSave: QuestionFinder = async (thread) => {
+  const checkOnce: QuestionFinder = async (thread) => {
+    const latest = await store.readChecks(storedFinder)
+    if (latest.outcome === 'failed') return latest
+    const [checkedByOther] = chooseThreadsToCheck([addHash(thread)], latest.checks, storedFinder).known
+    if (checkedByOther) return checkedByOther.answer
     const result = await findQuestions(thread)
     if (result.outcome === 'failed') return result
     const saved = await store.saveCheck({
@@ -46,7 +50,7 @@ export const checkOnlyNewThreads = async (
     if (saved.outcome === 'failed') reasonsNotSaved.push(saved.reason)
     return result
   }
-  const newResults = await checkThreads(toCheck, checkAndSave)
+  const newResults = await checkThreads(toCheck, checkOnce)
   const [firstReason] = reasonsNotSaved
   if (firstReason !== undefined) log(describeUnsavedChecks(reasonsNotSaved.length, firstReason))
   return { outcome: 'checked', results: sortLikeThreads([...known, ...newResults], threads) }

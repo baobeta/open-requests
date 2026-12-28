@@ -137,6 +137,29 @@ test('a thread that could not be checked is tried again, and the others are not'
   expect((await check()).checkedIds).toEqual(['a'])
 })
 
+test('a thread that another program checked in the meantime is not paid again', async () => {
+  const store = createNewStore()
+  const manyThreads = ['1', '2', '3', '4', '5', '6', '7'].map((id) => makeThread(id))
+  const checkedByOther = manyThreads.slice(-2)
+  const answer: QuestionFinder = async (thread) => {
+    if (thread.id === '1') await prepareCheck(store).check(checkedByOther)
+    return findOneQuestion(thread)
+  }
+  const { checked, checkedIds } = await prepareCheck(store, answer).check(manyThreads)
+  expect(checkedIds).toEqual(['1', '2', '3', '4', '5'])
+  if (checked.outcome === 'failed') throw new Error(checked.reason)
+  expect(checked.list.items).toHaveLength(manyThreads.length)
+})
+
+test('stops paying when the stored results can no longer be read', async () => {
+  const store = createNewStore()
+  const failure = { outcome: 'failed', reason: 'The database could not be opened (EACCES)' } as const
+  const readChecks = vi.fn(store.readChecks).mockResolvedValue(failure).mockImplementationOnce(store.readChecks)
+  const { checked, checkedIds } = await prepareCheck({ ...store, readChecks }).check()
+  expect(checkedIds).toEqual([])
+  expect(checked).toMatchObject({ list: { notChecked: [failure, failure, failure].map(({ reason }) => ({ reason })) } })
+})
+
 test('stops before anything is paid when the stored results cannot be read', async () => {
   const failure = { outcome: 'failed', reason: 'The database could not be opened (EACCES)' } as const
   const { check } = prepareCheck({ ...createNewStore(), readChecks: async () => failure })
