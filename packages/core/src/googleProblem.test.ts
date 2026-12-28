@@ -70,6 +70,8 @@ describe('what a problem means for the sign-in of a person', () => {
     expect(isAlreadyWithdrawn({ status: 400, answer: { error: 'invalid_token' } })).toBe(true)
     expect(isAlreadyWithdrawn({ status: 400, answer: { error: 'invalid_request' } })).toBe(false)
     expect(isAlreadyWithdrawn({ code: 'ECONNREFUSED' })).toBe(false)
+    expect(isAlreadyWithdrawn({ status: 401, answer: { error: 'invalid_client' } })).toBe(false)
+    expect(isAlreadyWithdrawn({ status: 400, answer: { error: 'invalid_grant' } })).toBe(false)
   })
 })
 

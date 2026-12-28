@@ -50,6 +50,12 @@ describe('a sealed token does not open', () => {
     expect(openToken(sealToken(TOKEN, mia, tokenKey), tom, keys)).toEqual(notOpened)
   })
 
+  test.each([4, 8, 12, 13, 14, 15])('with a proof of only %i bytes, which is easier to guess', (length) => {
+    const [version, nonce, proof] = splitSealed(sealToken('', mia, tokenKey))
+    const shortProof = Buffer.from(proof, 'base64url').subarray(0, length).toString('base64url')
+    expect(openToken([version, nonce, shortProof].join('.'), mia, keys)).toEqual(notOpened)
+  })
+
   test('with another key', () => {
     const sealed = sealToken(TOKEN, mia, tokenKey)
     expect(openToken(sealed, mia, { tokenKey: makeKey(), tokenKeyBefore: null })).toEqual(notOpened)
