@@ -57,3 +57,13 @@ test('a connection that the server ends in the middle of a change does not stop 
   expect(await createStore(database, randomUUID()).readMarks()).toEqual({ outcome: 'read', marks: {} })
   await database.close()
 })
+
+test('a question that the server does not answer in time ends, and the next one is answered', async () => {
+  const choice = { outcome: 'chosen', kind: 'postgres', address: readServerAddress() } as const
+  const database = openDatabase(choice, { longestWaitForAnswer: 200 })
+  const opened = await database.open()
+  if (opened.outcome === 'failed') throw new Error(opened.reason)
+  await expect(useAndRelease(opened, (queries) => queries.execute(sql`select pg_sleep(5)`))).rejects.toThrow()
+  expect(await createStore(database, randomUUID()).readMarks()).toEqual({ outcome: 'read', marks: {} })
+  await database.close()
+})

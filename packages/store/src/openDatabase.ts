@@ -21,6 +21,7 @@ const ONLY_OWNER_MAY_OPEN = 0o700
 const FILE_OF_EVERY_DATABASE = 'PG_VERSION'
 const LONGEST_WAIT_FOR_OTHERS_IN_MILLISECONDS = 30_000
 const LONGEST_WAIT_FOR_SERVER_IN_MILLISECONDS = 10_000
+const LONGEST_WAIT_FOR_ANSWER_IN_MILLISECONDS = 30_000
 
 export type Queries = PgDatabase<PgQueryResultHKT>
 
@@ -82,10 +83,12 @@ const keepOpen = ({ borrow, migrate, close }: Connections): Database => {
   }
 }
 
-const openPostgres = (address: string): Database => {
+const openPostgres = (address: string, longestWaitForAnswer: number): Database => {
   const pool = new Pool({
     connectionString: address,
     connectionTimeoutMillis: LONGEST_WAIT_FOR_SERVER_IN_MILLISECONDS,
+    query_timeout: longestWaitForAnswer,
+    keepAlive: true,
     allowExitOnIdle: true,
   })
   const continueWithoutLostConnection = (): void => {}
@@ -191,11 +194,14 @@ const openFolder = (folder: string, longestWait: number): Database => {
 
 export const openDatabase = (
   choice: DatabaseChoice,
-  longestWaitForOthers = LONGEST_WAIT_FOR_OTHERS_IN_MILLISECONDS,
+  {
+    longestWaitForOthers = LONGEST_WAIT_FOR_OTHERS_IN_MILLISECONDS,
+    longestWaitForAnswer = LONGEST_WAIT_FOR_ANSWER_IN_MILLISECONDS,
+  } = {},
 ): Database => {
   switch (choice.kind) {
     case 'postgres':
-      return openPostgres(choice.address)
+      return openPostgres(choice.address, longestWaitForAnswer)
     case 'other-folder':
       return openFolder(resolve(fileURLToPath(choice.address)), longestWaitForOthers)
     case 'data-folder':

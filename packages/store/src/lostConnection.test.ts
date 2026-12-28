@@ -41,8 +41,13 @@ const readMessages = (received: Buffer): { messages: Message[]; rest: Buffer } =
   return { messages, rest }
 }
 
-const talkLikePostgres = (socket: Socket, losesConnectionAt: (text: string) => boolean): void => {
+type Behavior = { losesConnectionAt?: (text: string) => boolean; isSilentAt?: (text: string) => boolean }
+
+const never = () => false
+
+const talkLikePostgres = (socket: Socket, { losesConnectionAt = never, isSilentAt = never }: Behavior): void => {
   let isSignedIn = false
+  let isSilent = false
   let unread: Buffer = Buffer.alloc(0)
   socket.on('error', () => {})
   socket.on('data', (part: Buffer) => {
@@ -59,6 +64,8 @@ const talkLikePostgres = (socket: Socket, losesConnectionAt: (text: string) => b
         socket.destroy()
         return
       }
+      if (isQuery && isSilentAt(text)) isSilent = true
+      if (isSilent) return
       if (type === SIMPLE_QUERY) socket.write(DONE)
       if (type === END_OF_PREPARED_QUERY) socket.write(PREPARED_DONE)
     }
@@ -69,15 +76,12 @@ let server: Server
 let database: Database
 let store: Store
 
-const openServer = async (losesConnectionAt: (text: string) => boolean): Promise<void> => {
-  server = createServer((socket) => talkLikePostgres(socket, losesConnectionAt))
+const openServer = async (behavior: Behavior): Promise<void> => {
+  server = createServer((socket) => talkLikePostgres(socket, behavior))
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address() as AddressInfo
-  database = openDatabase({
-    outcome: 'chosen',
-    kind: 'postgres',
-    address: `postgres://mia@127.0.0.1:${port}/requests`,
-  })
+  const address = `postgres://mia@127.0.0.1:${port}/requests`
+  database = openDatabase({ outcome: 'chosen', kind: 'postgres', address }, { longestWaitForAnswer: 100 })
   store = createStore(database, 'some-mailbox')
 }
 
@@ -89,7 +93,7 @@ afterEach(async () => {
 const saveNothing = () => store.saveThreads([], '2026-11-12T09:00:00.000Z')
 
 test('a connection that is lost while the database is opened is a failure, and the program goes on', async () => {
-  await openServer((text) => BEGIN.test(text))
+  await openServer({ losesConnectionAt: (text) => BEGIN.test(text) })
   expect(await saveNothing()).toEqual({
     outcome: 'failed',
     reason: expect.stringContaining('The database could not be opened'),
@@ -98,14 +102,29 @@ test('a connection that is lost while the database is opened is a failure, and t
 
 test('a connection that is lost while something is saved is a failure, and the program goes on', async () => {
   let beginCount = 0
-  await openServer((text) => BEGIN.test(text) && (beginCount += 1) > 1)
+  await openServer({ losesConnectionAt: (text) => BEGIN.test(text) && (beginCount += 1) > 1 })
   expect(await saveNothing()).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table thread') })
 })
 
 test('the database works again after more lost connections than it may have open at once', async () => {
   let beginCount = 0
-  await openServer((text) => BEGIN.test(text) && (beginCount += 1) > 1 && beginCount <= MORE_THAN_ALL_CONNECTIONS)
+  await openServer({
+    losesConnectionAt: (text) => BEGIN.test(text) && (beginCount += 1) > 1 && beginCount <= MORE_THAN_ALL_CONNECTIONS,
+  })
   const outcomes = []
   for (let index = 0; index < MORE_THAN_ALL_CONNECTIONS; index += 1) outcomes.push((await saveNothing()).outcome)
   expect(outcomes).toEqual([...Array.from({ length: MORE_THAN_ALL_CONNECTIONS - 1 }, () => 'failed'), 'saved'])
+})
+
+test.each([
+  ['a change starts', BEGIN],
+  ['a change is half done', /from "thread"/],
+])('a database that does not answer any more when %s is a failure, and works again later', async (_name, moment) => {
+  let isFrozen = false
+  await openServer({ isSilentAt: (text) => isFrozen && moment.test(text) })
+  expect((await saveNothing()).outcome).toBe('saved')
+  isFrozen = true
+  expect(await saveNothing()).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table thread') })
+  isFrozen = false
+  expect((await saveNothing()).outcome).toBe('saved')
 })

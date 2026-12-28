@@ -159,7 +159,10 @@ test(
     const address = pathToFileURL(folder()).href
     const spellings = [address, `${address}/`, address.replace('/data/', '/data/../data/./')]
     const databases = spellings.map((spelling) =>
-      openDatabase({ outcome: 'chosen', kind: 'other-folder', address: spelling }, SHORT_WAIT_IN_MILLISECONDS),
+      openDatabase(
+        { outcome: 'chosen', kind: 'other-folder', address: spelling },
+        { longestWaitForOthers: SHORT_WAIT_IN_MILLISECONDS },
+      ),
     )
     const [first, ...others] = databases
     if (!first) throw new Error('No database')
@@ -222,7 +225,7 @@ test(
   'says so when another program keeps using the database, and leaves its lock alone',
   async () => {
     await leaveLock(`${process.ppid} some-lock`)
-    const database = openDatabase(chooseFolder(), SHORT_WAIT_IN_MILLISECONDS)
+    const database = openDatabase(chooseFolder(), { longestWaitForOthers: SHORT_WAIT_IN_MILLISECONDS })
     expect(await database.open()).toEqual({
       outcome: 'failed',
       reason: expect.stringContaining('Another program is using the database'),
