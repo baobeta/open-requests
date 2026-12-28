@@ -264,3 +264,7 @@ Done on 2026-12-28 on `master`, from `build: set the formatter to the style the 
 - **The test that keeps the checks on is wider than planned.** It also fails when the `staged` block is missing or when `vp check` leaves the `verify` command.
 - **Help texts named `npm` commands** that no longer exist. They were corrected in a commit before this phase.
 
+### Independent review
+
+A code reviewer who did not write the change reviewed all commits of the phase and approved it, with no critical or important finding. It confirmed that the formatting commit holds formatter output only, also in the Vue templates. Two small notes stay as they are: the test that looks for the quality blocks expects the indentation the formatter writes, and the hook file has no first line that names a shell, because the Vite+ dispatcher reads it.
+
