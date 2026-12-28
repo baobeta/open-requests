@@ -40,7 +40,7 @@ const emit = defineEmits<{ act: [action: QuestionAction]; copy: [card: MessageCa
       <p v-if="question.prepared.intro">{{ question.prepared.intro }}</p>
       <MessageCard
         v-for="card in question.prepared.cards"
-        :key="`${card.receiver} ${card.copyKey}`"
+        :key="`${card.kind} ${card.messageId}`"
         :card="card"
         @copy="emit('copy', card)"
       />

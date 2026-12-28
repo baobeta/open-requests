@@ -1,21 +1,21 @@
-import { isSameAddress } from './addresses.ts'
+import { isAnswerFor } from './answerReceiver.ts'
 import { findCalledClients, findCalledColleagues } from './calledRoles.ts'
 import { findNamedTimes } from './promisedTimes.ts'
 import { findRole, ROLE_NOT_KNOWN, type FoundRole, type PersonRole } from './roles.ts'
 
-export type AskedMessage = { to: string; text: string }
+export type AskedMessage = { to: string; copyTo: string | null; text: string }
 
 export type PeopleOfRequest = { askerAddress: string; names: string[]; roles: PersonRole[] }
 
 const listWords = (words: string[]): string => words.map((word) => `"${word}"`).join(', ')
 
 const checkTimes = (messages: AskedMessage[], { askerAddress, names }: PeopleOfRequest): string[] =>
-  messages.flatMap(({ to, text }, index) => {
-    const times = isSameAddress(to, askerAddress) ? findNamedTimes(text, names) : []
+  messages.flatMap((message, index) => {
+    const times = isAnswerFor(message, askerAddress) ? findNamedTimes(message.text, names) : []
     return times.length === 0
       ? []
       : [
-          `Message ${index + 1} names a time to the person who asked: ${listWords(times)}. Nobody knows when the answer comes, so leave this out and say only that you will write as soon as you have it`,
+          `Message ${index + 1} names a time to the person who waits for the answer: ${listWords(times)}. Nobody knows when the answer comes, so leave this out and say only that you will write as soon as you have it`,
         ]
   })
 
@@ -36,7 +36,7 @@ const checkClients = (messages: AskedMessage[], { askerAddress, roles }: PeopleO
 }
 
 const checkColleagues = (messages: AskedMessage[], { askerAddress, roles }: PeopleOfRequest): string[] => {
-  const helper = messages.find(({ to }) => !isSameAddress(to, askerAddress))
+  const helper = messages.find((message) => !isAnswerFor(message, askerAddress))
   if (helper === undefined) return []
   const role = findRole(helper.to, roles)
   if (role === 'colleague') return []

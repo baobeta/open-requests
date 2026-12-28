@@ -59,9 +59,10 @@ export const useQuestionList = (list: PageList, drafts: PageDrafts) => {
   useTitle(() => view.value.tabTitle)
   const { returnToList } = useSteadyFocus(state, isWide)
 
-  const copy = async (requestId: string, { copyKey, text }: MessageCard) => {
+  const copy = async (requestId: string, { messageId, text }: MessageCard) => {
+    if (messageId === null) return
     const outcome = await copyText(text)
-    change((_, current) => rememberCopy(current, { requestId, address: copyKey, outcome }))
+    change((_, current) => rememberCopy(current, { requestId, messageId, outcome }))
   }
 
   return {

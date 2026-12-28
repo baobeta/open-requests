@@ -3,8 +3,8 @@ import { viewDraftsNote, viewPrepared } from './draftView.ts'
 import type { PageDraft } from './pageDrafts.ts'
 
 const anna = { name: 'Anna Roth', address: 'anna@client-a.example' }
-const toAnna = { ...anna, hasAsked: true, text: 'Hello Anna,\n\nwe asked Joris.' }
-const toJoris = { name: 'Joris Maas', address: 'joris@pipe-planning.example', hasAsked: false, text: 'Hello Joris' }
+const toAnna = { ...anna, copyTo: null, wish: null, isAnswer: true, text: 'Hello Anna,\n\nwe asked Joris.' }
+const toJoris = { name: 'Joris Maas', address: 'joris@pipe-planning.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello Joris' }
 
 const depth = { before: '18 boreholes, each ', question: '140 metres', after: ' deep.' }
 
@@ -32,7 +32,8 @@ describe('a reply that is ready', () => {
           receiver: 'Anna Roth',
           address: 'anna@client-a.example',
           text: 'Hello Anna,\n\nwe asked Joris.',
-          copyKey: 'anna@client-a.example',
+          copyNote: '',
+          messageId: 'answer',
           copy: { text: 'Copy message', label: 'Copy message to Anna Roth', status: '', outcome: null },
         },
       ],
@@ -42,7 +43,7 @@ describe('a reply that is ready', () => {
   test('does not repeat the address when the name is not known, but can still be copied', () => {
     const { address } = anna
     const [card] = view({ ...reply, messages: [{ ...toAnna, name: address }] }).cards
-    expect(card).toMatchObject({ receiver: address, address: '', copyKey: address, copy: { outcome: null } })
+    expect(card).toMatchObject({ receiver: address, address: '', messageId: 'answer', copy: { outcome: null } })
   })
 })
 
@@ -69,7 +70,8 @@ describe('a question with nothing prepared', () => {
     step: null,
     receiver: 'Anna Roth',
     address: 'anna@client-a.example',
-    copyKey: '',
+    copyNote: '',
+    messageId: null,
     copy: null,
   }
 
@@ -127,7 +129,7 @@ describe('the sources', () => {
 })
 
 describe('copying', () => {
-  const copied = { requestId: 'a', address: toJoris.address, outcome: 'copied' as const }
+  const copied = { requestId: 'a', messageId: 'question' as const, outcome: 'copied' as const }
 
   test('says who the message is for before and after', () => {
     expect(viewPrepared(ask, anna, [copied]).cards.map(({ copy }) => copy)).toEqual([
@@ -141,20 +143,32 @@ describe('copying', () => {
     ])
   })
 
-  test('is found by the copy key of the card, also when no address is shown', () => {
+  test('is found by the kind of message, also when no address is shown', () => {
     const draft = { ...ask, messages: [toAnna, { ...toJoris, name: toJoris.address }] }
-    const [card] = view(draft).cards
-    const { cards } = viewPrepared(draft, anna, [{ ...copied, address: card?.copyKey ?? '' }])
+    const { cards } = viewPrepared(draft, anna, [copied])
     expect(cards.map(({ copy }) => copy?.outcome)).toEqual(['copied', null])
   })
 
+  test('says who gets a copy and which words asked for it', () => {
+    const copyTo = { name: 'Eva Lund', address: 'eva@client-a.example' }
+    const wish = { words: 'please copy Eva', laterWords: [] }
+    const [card] = view({ ...reply, messages: [{ ...toAnna, copyTo, wish }] }).cards
+    expect(card?.copyNote).toBe('Copy to: Eva Lund (eva@client-a.example), who wrote: “please copy Eva”')
+  })
+
+  test('asks to check the receiver when the words that name a copy were not found', () => {
+    const copyTo = { name: 'Eva Lund', address: 'eva@client-a.example' }
+    const [card] = view({ ...reply, messages: [{ ...toAnna, copyTo }] }).cards
+    expect(card?.copyNote).toContain('Check who should get this message.')
+  })
+
   test('shows both messages as copied when both were copied', () => {
-    const { cards } = viewPrepared(ask, anna, [copied, { ...copied, address: toAnna.address }])
+    const { cards } = viewPrepared(ask, anna, [copied, { ...copied, messageId: 'answer' }])
     expect(cards.map(({ copy }) => copy?.text)).toEqual(['Copied', 'Copied'])
   })
 
   test('says what to do when the browser blocks it', () => {
-    const { cards } = viewPrepared(reply, anna, [{ ...copied, address: toAnna.address, outcome: 'failed' }])
+    const { cards } = viewPrepared(reply, anna, [{ ...copied, messageId: 'answer', outcome: 'failed' }])
     expect(cards[0]?.copy).toEqual({
       text: 'Copy message',
       label: 'Copy message to Anna Roth',

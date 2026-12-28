@@ -14,7 +14,9 @@ export type Place = { view: ViewName; project: string | null; step: StepFilter }
 
 export type LastChange = { itemId: string; previousMark: Mark | null }
 
-export type CopyResult = { requestId: string; address: string; outcome: 'copied' | 'failed' }
+export type MessageId = 'answer' | 'question'
+
+export type CopyResult = { requestId: string; messageId: MessageId; outcome: 'copied' | 'failed' }
 
 export type PageState = Place & {
   marks: Marks
@@ -95,7 +97,7 @@ export const closeQuestion = ({ isWide }: PageContext, state: PageState): PageSt
 
 export const rememberCopy = (state: PageState, copyResult: CopyResult): PageState => {
   if (state.selectedId !== copyResult.requestId) return state
-  const otherResults = state.copyResults.filter(({ address }) => address !== copyResult.address)
+  const otherResults = state.copyResults.filter(({ messageId }) => messageId !== copyResult.messageId)
   return { ...state, copyResults: [...otherResults, copyResult] }
 }
 

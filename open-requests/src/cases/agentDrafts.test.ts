@@ -29,7 +29,7 @@ const quoteFile = (sourceId: string) => ({
 const writeReply = (requestId: string, fileId: string, text: string, ...otherFileIds: string[]): Draft => ({
   requestId,
   nextStep: 'reply',
-  messages: [{ to: askerOf(requestId), text }],
+  messages: [{ to: askerOf(requestId), copyTo: null, text }],
   sources: [fileId, ...otherFileIds].map(quoteFile),
   reason: 'The file has the answer',
 })
@@ -43,8 +43,8 @@ const writeQuestion = (
   requestId,
   nextStep: 'ask',
   messages: [
-    { to: contact, text: toContact },
-    { to: askerOf(requestId), text: toClient },
+    { to: contact, copyTo: null, text: toContact },
+    { to: askerOf(requestId), copyTo: null, text: toClient },
   ],
   sources: [],
   reason: 'A contact has the missing input',

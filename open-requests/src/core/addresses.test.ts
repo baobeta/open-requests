@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { findUnknownAddresses, withoutAddresses } from './addresses.ts'
+import { containsEmailAddress, findUnknownAddresses, withoutAddresses } from './addresses.ts'
 
 test.each([
   ['Write to Anna@Client-A.example.', 'anna@client-a.example'],
@@ -38,4 +38,23 @@ test('reads very long text without delay', () => {
   const start = performance.now()
   findUnknownAddresses(longText, [])
   expect(performance.now() - start).toBeLessThan(1000)
+})
+
+test.each([
+  "Send it to 'eva@other.example'.",
+  'Send it to _eva@other.example_.',
+  'Send it to *Eva@Other.example*.',
+  'Send it to "eva@other.example".',
+])('finds an address between marks: %s', (text) => {
+  expect(containsEmailAddress(text, 'eva@other.example')).toBe(true)
+})
+
+test.each([
+  'Send it to sue.eva@other.example.',
+  'Send it to sue-eva@other.example.',
+  'Send it to _eva@other.example.',
+  'Send it to eva@other.example.org.',
+  'Send it to eva@other.example-group.example.',
+])('does not take a part of a longer address for the address: %s', (text) => {
+  expect(containsEmailAddress(text, 'eva@other.example')).toBe(false)
 })

@@ -34,8 +34,8 @@ test('shows the next step, who gets a message and why', () => {
         requestId: request.id,
         nextStep: 'ask',
         messages: [
-          { to: 'connections@grid.example', text: 'What does it cost?' },
-          { to: 'anna@client-a.example', text: 'We are asking.' },
+          { to: 'connections@grid.example', copyTo: null, text: 'What does it cost?' },
+          { to: 'anna@client-a.example', copyTo: null, text: 'We are asking.' },
         ],
         sources: [],
         reason: 'The price is missing',
@@ -45,6 +45,14 @@ test('shows the next step, who gets a message and why', () => {
   expect(report).toContain('Solar A, 10 days, Anna Roth: "What does the fence cost?"')
   expect(report).toContain('ask, for connections@grid.example and anna@client-a.example')
   expect(report).toContain('The price is missing')
+})
+
+test('shows who is in copy', () => {
+  const messages = [{ to: 'eva@client-a.example', copyTo: 'anna@client-a.example', text: 'It costs nothing.' }]
+  const draft = { requestId: request.id, nextStep: 'reply' as const, messages, sources: [], reason: 'The price is known' }
+  expect(reportAgentRun({ request, result: { outcome: 'saved', draft } })).toContain(
+    'reply, for eva@client-a.example with a copy to anna@client-a.example',
+  )
 })
 
 test('shows why a request has no draft', () => {

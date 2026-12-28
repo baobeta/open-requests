@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { inventedPeople, makeCase } from './case.ts'
 import type { Draft } from './draft.ts'
 import type { ListItem } from './list.ts'
@@ -37,8 +37,8 @@ const draft: Draft = {
   requestId: item.id,
   nextStep: 'ask',
   messages: [
-    { to: 'Anna@client-a.example', text: 'We asked Joris Maas.' },
-    { to: 'joris@pipe-planning.example', text: 'Please send us the pipe layout.' },
+    { to: 'Anna@client-a.example', copyTo: null, text: 'We asked Joris Maas.' },
+    { to: 'joris@pipe-planning.example', copyTo: null, text: 'Please send us the pipe layout.' },
   ],
   sources: [
     { sourceId: 'note', quote: 'Joris Maas draws the pipe layout.' },
@@ -55,10 +55,10 @@ const buildOne = (change: Partial<Draft> = {}) => {
   return result.outcome === 'read' ? result.drafts[0] : undefined
 }
 
-test('names the receivers and says who asked', () => {
+test('names the receivers and says who gets the answer', () => {
   expect(buildOne()?.messages).toEqual([
-    { name: 'Anna Roth', address: 'anna@client-a.example', hasAsked: true, text: 'We asked Joris Maas.' },
-    { name: 'Joris Maas', address: 'joris@pipe-planning.example', hasAsked: false, text: 'Please send us the pipe layout.' },
+    { name: 'Anna Roth', address: 'anna@client-a.example', copyTo: null, wish: null, isAnswer: true, text: 'We asked Joris Maas.' },
+    { name: 'Joris Maas', address: 'joris@pipe-planning.example', copyTo: null, wish: null, isAnswer: false, text: 'Please send us the pipe layout.' },
   ])
 })
 
@@ -103,9 +103,58 @@ test.each(['gone', 'other'])('says when the source "%s" is not in this project',
 })
 
 test('shows the address when nobody knows the name', () => {
-  expect(buildOne({ messages: [{ to: 'new@client-a.example', text: 'Hello' }] })?.messages).toEqual([
-    { name: 'new@client-a.example', address: 'new@client-a.example', hasAsked: false, text: 'Hello' },
+  expect(buildOne({ messages: [{ to: 'new@client-a.example', copyTo: null, text: 'Hello' }] })?.messages).toEqual([
+    { name: 'new@client-a.example', address: 'new@client-a.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello' },
   ])
+})
+
+describe('an answer to somebody whom the person who asked names', () => {
+  const WISH = 'Please send it to Eva Lund, eva@client-a.example.'
+  const wishThread = makeCase('a', 'direct', 'Heat Pump H', [
+    { day: '2026-11-02', from: anna, to: [mia], body: `Please send us the pipe layout. ${WISH}` },
+  ]).thread
+  const buildAnswer = (sources: Draft['sources'], to = 'eva@client-a.example') => {
+    const messages = [{ to, copyTo: 'ANNA@client-a.example', text: 'Hello' }]
+    const saved = { outcome: 'read' as const, drafts: [{ ...draft, messages, sources }] }
+    const result = buildPageDrafts(saved, { ...material, threads: [wishThread] })
+    return result.outcome === 'read' ? result.drafts[0]?.messages : undefined
+  }
+
+  test('has the name of both people and the quoted wish', () => {
+    const wish = { sourceId: 'a-1', quote: WISH.toLowerCase() }
+    const copyTo = { name: 'Anna Roth', address: 'anna@client-a.example' }
+    expect(buildAnswer([{ sourceId: 'note', quote: 'He was asked.' }, wish])).toEqual([
+      { name: 'Eva Lund', address: 'eva@client-a.example', copyTo, wish: { words: WISH, laterWords: [] }, isAnswer: true, text: 'Hello' },
+    ])
+  })
+
+  const wishBehind = (quote: string, ...bodies: string[]) => {
+    const emails = bodies.map((body, index) => ({ day: `2026-11-0${index + 2}`, from: anna, to: [mia], body }))
+    const { thread: threadWithWish } = makeCase('a', 'direct', 'Heat Pump H', emails)
+    const messages = [{ to: 'eva@client-a.example', copyTo: anna.address, text: 'Hello' }]
+    const saved = { outcome: 'read' as const, drafts: [{ ...draft, messages, sources: [{ sourceId: 'a-1', quote }] }] }
+    const result = buildPageDrafts(saved, { ...material, threads: [threadWithWish] })
+    return result.outcome === 'read' ? result.drafts[0]?.messages[0]?.wish : undefined
+  }
+
+  test('shows the whole sentence when only a part was quoted', () => {
+    expect(wishBehind('eva@client-a.example', `Please send us the pipe layout. ${WISH} Thanks!`)).toEqual({ words: WISH, laterWords: [] })
+  })
+
+  test.each([
+    ['in the same email', [`${WISH} Sorry, no: send it to me. Thanks!`], ['Sorry, no: send it to me.']],
+    ['in a later email', [WISH, 'Hello Mia,\nBitte doch nur an mich senden. Danke!'], ['Hello Mia,\nBitte doch nur an mich senden.']],
+    ['about another receiver', [WISH, 'Please send it to Joris Maas.'], ['Please send it to Joris Maas.']],
+    ['about somebody unknown', [WISH, 'Nils Weber should get it instead.'], ['Nils Weber should get it instead.']],
+    ['about the same receiver', [WISH, 'Eva Lund is away on Friday.'], ['Eva Lund is away on Friday.']],
+    ['about something else', [WISH, 'When does the pump arrive?'], []],
+  ])('shows what the person who asked wrote later %s', (_name, bodies, laterWords) => {
+    expect(wishBehind(WISH, ...bodies)).toEqual({ words: WISH, laterWords })
+  })
+
+  test('still shows the copy when the wish is no longer in the email', () => {
+    expect(buildAnswer([])).toMatchObject([{ copyTo: { name: 'Anna Roth' }, wish: null }])
+  })
 })
 
 test('counts a draft for a request that is not on the list instead of showing it', () => {
@@ -165,5 +214,5 @@ test('finds the draft of a question and the person who can help', () => {
 })
 
 test('nobody is named as the helper of a reply', () => {
-  expect(findHelper({ requestId: 'a', nextStep: 'reply', messages: [{ name: 'New', address: 'new@client-a.example', hasAsked: false, text: 'Hello' }], sources: [], reason: '' })).toBeUndefined()
+  expect(findHelper({ requestId: 'a', nextStep: 'reply', messages: [{ name: 'New', address: 'new@client-a.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello' }], sources: [], reason: '' })).toBeUndefined()
 })

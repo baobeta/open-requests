@@ -55,7 +55,7 @@ const drafts: PageDrafts = {
     {
       requestId: idOf(PRICE),
       nextStep: 'reply',
-      messages: [{ name: anna.name, address: anna.address, hasAsked: true, text: `Hello Anna,\n${HARMFUL}` }],
+      messages: [{ name: anna.name, address: anna.address, copyTo: null, wish: null, isAnswer: true, text: `Hello Anna,\n${HARMFUL}` }],
       sources: [{ title: 'Price list', day: '2026-11-01', passages: [{ before: 'Total: ', question: '100 euros', after: '.' }] }],
       reason: 'The price list has it',
     },
@@ -63,8 +63,8 @@ const drafts: PageDrafts = {
       requestId: idOf(VISIT),
       nextStep: 'ask',
       messages: [
-        { name: 'Clara Voss', address: 'clara@crane.example', hasAsked: false, text: 'Hello Clara' },
-        { name: paul.name, address: paul.address, hasAsked: true, text: 'Hello Paul' },
+        { name: 'Clara Voss', address: 'clara@crane.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello Clara' },
+        { name: paul.name, address: paul.address, copyTo: null, wish: null, isAnswer: true, text: 'Hello Paul' },
       ],
       sources: [],
       reason: 'Clara plans the visit',

@@ -22,6 +22,7 @@ const LOOKS: Record<MessageCard['kind'], string> = {
       <strong class="text-lead font-bold">{{ card.receiver }}</strong>
       <span v-if="card.address" class="text-detail text-quiet-ink">{{ card.address }}</span>
     </p>
+    <p v-if="card.copyNote" class="border-b border-line px-5 py-2.5 text-detail text-quiet-ink">{{ card.copyNote }}</p>
     <div class="px-5 pt-4 pb-5">
       <p class="text-lead leading-relaxed whitespace-pre-wrap">{{ card.text }}</p>
       <template v-if="card.copy">

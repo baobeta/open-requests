@@ -183,6 +183,7 @@
       "quote": "Which parcels go into the deed, and how wide is the permanent protective strip?",
       "nextStep": "reply",
       "addressToAsk": null,
+      "answerTo": "n.weber@notariat-kranz.example",
       "mustMention": [
         [
           "118/4"
@@ -212,6 +213,7 @@
       "quote": "What waste heat output in MW was actually measured at Almhof Dairy in October?",
       "nextStep": "ask",
       "addressToAsk": "r.zander@almhof-dairy.example",
+      "answerTo": "v.holt@kestrel-bank.example",
       "mustMention": [],
       "mustNotMention": [
         [

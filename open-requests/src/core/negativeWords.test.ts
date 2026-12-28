@@ -1,0 +1,83 @@
+import { expect, test } from 'vitest'
+import { isNegativeAround } from './negativeWords.ts'
+import { splitAtQuote } from './highlight.ts'
+
+const isNegative = (sentence: string, name = 'Paul Lind'): boolean => isNegativeAround(splitAtQuote(sentence, name))
+
+test.each([
+  'Please do not send it to Paul Lind.',
+  "Please don't send it to Paul Lind.",
+  'Never write to Mr Paul Lind.',
+  'Send it to Eva Lund, not to Paul Lind.',
+  'Send it to Eva Lund instead of Paul Lind.',
+  'Paul Lind must not get this.',
+  'Paul Lind is no longer with us.',
+  'Do not send it to Eva Lund or Paul Lind.',
+  'Do not send it to Eva Lund and to Mr. Paul Lind.',
+  'Do not send it to:\n- Paul Lind',
+  'Do not send it to: Paul Lind',
+  'Bitte nicht an Paul Lind senden.',
+  'Bitte an Paul Lind nicht mehr senden.',
+  'Bitte an Eva Lund statt an Paul Lind senden.',
+  'Paul Lind ist nicht mehr zuständig.',
+  "Merci de ne pas l'envoyer à Paul Lind.",
+  "N'envoyez rien à Paul Lind.",
+  "Paul Lind n'est plus responsable.",
+  'Envoyez-le à Eva Lund, pas à Paul Lind.',
+  'Por favor, no lo envíe a Paul Lind.',
+  'Envíelo a Eva Lund en lugar de Paul Lind.',
+  'Stuur het niet naar Paul Lind.',
+  'Stuur het naar Eva Lund in plaats van Paul Lind.',
+  'Proszę nie wysyłać tego do Paul Lind.',
+  'Proszę wysłać to do Eva Lund zamiast Paul Lind.',
+  'Paul Lind should not see the price.',
+  'Paul Lind does not need it any more.',
+  'Paul Lind soll es nicht bekommen.',
+  'Paul Lind ya no trabaja aquí.',
+  'Paul Lind werkt hier niet meer.',
+  'Paul Lind już nie pracuje.',
+])('sees that the words are against this person: %s', (sentence) => {
+  expect(isNegative(sentence)).toBe(true)
+})
+
+test.each([
+  'Please send it to Paul Lind.',
+  'I am not in the office, so please send it to Paul Lind.',
+  'I am not here until Monday please send it to Paul Lind.',
+  'I cannot open it and would like you to send it to Paul Lind.',
+  'Please send it to Paul Lind, not to me.',
+  'Please send it to Paul Lind and not to me.',
+  'Please send it to Paul Lind instead of me.',
+  'Please send it to Paul Lind instead of Eva Lund.',
+  'Please send it to Paul Lind no later than Friday.',
+  'Please send it to Paul Lind if I am not in the office.',
+  'Please send it not only to me but also to Paul Lind.',
+  'Please do not hesitate to write to Paul Lind.',
+  'Bitte nicht an mich sondern an Paul Lind senden.',
+  'Bitte an Paul Lind senden, weil ich nicht da bin.',
+  'Bitte an Paul Lind und nicht an mich senden.',
+  "N'hésitez pas à écrire à Paul Lind.",
+  "Je ne suis pas là, merci de l'envoyer à Paul Lind.",
+  'No estoy en la oficina, por favor envíelo a Paul Lind.',
+  'Ik ben er niet, dus stuur het naar Paul Lind.',
+  'Nie ma mnie w biurze, proszę wysłać to do Paul Lind.',
+  'Paul Lind has not received the answer yet.',
+  'Paul Lind cannot open the file.',
+  'Paul Lind does not know the length.',
+  'You have not sent it to Paul Lind yet.',
+  "You didn't write to Paul Lind last week.",
+  'I never heard from Paul Lind.',
+  'Sie haben es noch nicht an Paul Lind geschickt.',
+  'Paul Lind hat es nicht bekommen.',
+  "Vous n'avez pas encore écrit à Paul Lind.",
+  'Todavía no han escrito a Paul Lind.',
+  'Jullie hebben het nog niet naar Paul Lind gestuurd.',
+  'Jeszcze nie wysłali Państwo tego do Paul Lind.',
+  'I am no longer responsible for this and Paul Lind takes over.',
+  'Ich bin nicht mehr zuständig und Paul Lind übernimmt.',
+  "Je ne suis plus responsable et Paul Lind s'en occupe.",
+  'Please do not forget to send it to Paul Lind.',
+  "N'oubliez pas de l'envoyer à Paul Lind.",
+])('sees that the words are not against this person: %s', (sentence) => {
+  expect(isNegative(sentence)).toBe(false)
+})

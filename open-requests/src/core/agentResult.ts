@@ -25,7 +25,9 @@ export const describeRunWithoutDraft = (stopReason: string | null): string => {
 const describeResult = (result: AgentResult): string[] => {
   if (result.outcome === 'failed') return [`no draft: ${result.reason}`]
   const { nextStep, messages, reason } = result.draft
-  const receivers = messages.map(({ to }) => to).join(' and ')
+  const receivers = messages
+    .map(({ to, copyTo }) => (copyTo === null ? to : `${to} with a copy to ${copyTo}`))
+    .join(' and ')
   return [receivers === '' ? nextStep : `${nextStep}, for ${receivers}`, reason]
 }
 

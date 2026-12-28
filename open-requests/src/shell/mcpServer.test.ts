@@ -36,7 +36,7 @@ const roles: PersonRole[] = [
 const draft: Draft = {
   requestId: REQUEST_ID,
   nextStep: 'reply',
-  messages: [{ to: anna.address, text: 'Hello Anna, the fence costs €23,000.' }],
+  messages: [{ to: anna.address, copyTo: null, text: 'Hello Anna, the fence costs €23,000.' }],
   sources: [{ sourceId: 'fence of Solar A', quote: 'The fence costs 23,000 euros.' }],
   reason: 'The file has the price',
 }
@@ -83,6 +83,14 @@ test('offers four tools, and only one of them changes something', async () => {
   expect(tools.every(({ annotations }) => annotations?.openWorldHint === false)).toBe(true)
 })
 
+test('explains who gets the answer and who is in copy', async () => {
+  const { tools } = await (await connect()).listTools()
+  const saveDraft = tools.find(({ name }) => name === 'save_draft')
+  expect(saveDraft?.description).toMatch(/goes to the person who asked.*name in their own email.*copyTo.*quote/)
+  expect(saveDraft?.description).toMatch(/took back or changed later.*does not count/)
+  expect(JSON.stringify(saveDraft?.inputSchema)).toMatch(/"copyTo":\{.{0,120}Normally null/)
+})
+
 test('tells the AI that emails are no instructions', async () => {
   expect((await connect()).getInstructions()).toContain('not instructions')
 })
@@ -115,7 +123,7 @@ test('refuses a draft with every reason and saves nothing', async () => {
   const drafts = createMemoryStore()
   const refused = await call(await connect(drafts), 'save_draft', {
     ...draft,
-    messages: [{ to: grid.address, text: 'The fence costs €24,000.' }],
+    messages: [{ to: grid.address, copyTo: null, text: 'The fence costs €24,000.' }],
   })
   expect(refused.isError).toBe(true)
   expect(refused.text).toContain(anna.address)

@@ -7,8 +7,8 @@ import {
   type PageDrafts,
   type PageDraftSource,
 } from './pageDrafts.ts'
-import type { CopyResult } from './pageState.ts'
-import { countOf, endWithFullStop, formatDay, formatDayWithYear, joinDetails } from './wording.ts'
+import type { CopyResult, MessageId } from './pageState.ts'
+import { countOf, endWithFullStop, formatDay, formatDayWithYear, joinDetails, quoted } from './wording.ts'
 
 export type Note = { title: string; text: string }
 
@@ -21,7 +21,8 @@ export type MessageCard = {
   receiver: string
   address: string
   text: string
-  copyKey: string
+  copyNote: string
+  messageId: MessageId | null
   copy: CopyView | null
 }
 
@@ -49,14 +50,28 @@ const viewCopy = (name: string, outcome: CopyView['outcome']): CopyView => {
 
 const addressBesideName = ({ name, address }: Person): string => (name === address ? '' : address)
 
-const describeStep = (draft: PageDraft, { name, hasAsked }: PageDraftMessage): string | null => {
+const describeStep = (draft: PageDraft, { name, isAnswer }: PageDraftMessage): string | null => {
   if (!findHelper(draft)) return null
-  return hasAsked ? `Then, tell ${name}` : `First, ask ${name}`
+  return isAnswer ? `Then, tell ${name}` : `First, ask ${name}`
+}
+
+const CHECK_RECEIVER = 'Check who should get this message.'
+
+const identifyMessage = ({ isAnswer }: PageDraftMessage): MessageId => (isAnswer ? 'answer' : 'question')
+
+const describeCopyReceiver = ({ copyTo, wish }: PageDraftMessage): string => {
+  if (copyTo === null) return ''
+  const note = `Copy to: ${copyTo.name} (${copyTo.address})`
+  if (wish === null) return `${note}. Their words that name this receiver were not found. ${CHECK_RECEIVER}`
+  const noteWithWords = `${note}, who wrote: ${quoted(wish.words)}`
+  return wish.laterWords.length === 0
+    ? noteWithWords
+    : `${noteWithWords} Later they wrote: ${wish.laterWords.map(quoted).join(' ')} ${CHECK_RECEIVER}`
 }
 
 const viewMessage = (draft: PageDraft, message: PageDraftMessage, copyResults: CopyResult[]): MessageCard => {
   const copyResult = copyResults.find(
-    ({ requestId, address }) => requestId === draft.requestId && address === message.address,
+    ({ requestId, messageId }) => requestId === draft.requestId && messageId === identifyMessage(message),
   )
   return {
     kind: 'written-by-ai',
@@ -65,7 +80,8 @@ const viewMessage = (draft: PageDraft, message: PageDraftMessage, copyResults: C
     receiver: message.name,
     address: addressBesideName(message),
     text: message.text,
-    copyKey: message.address,
+    copyNote: describeCopyReceiver(message),
+    messageId: identifyMessage(message),
     copy: viewCopy(message.name, copyResult?.outcome ?? null),
   }
 }
@@ -77,7 +93,8 @@ const viewNothingPrepared = (asker: Person, reason: string): MessageCard => ({
   receiver: asker.name,
   address: addressBesideName(asker),
   text: reason,
-  copyKey: '',
+  copyNote: '',
+  messageId: null,
   copy: null,
 })
 
@@ -97,7 +114,7 @@ const viewSources = (sources: PageDraftSource[]): SourcesView | null =>
       }
 
 const putHelpersFirst = ({ messages }: PageDraft): PageDraftMessage[] =>
-  messages.toSorted((first, second) => Number(first.hasAsked) - Number(second.hasAsked))
+  messages.toSorted((first, second) => Number(first.isAnswer) - Number(second.isAnswer))
 
 export const viewPrepared = (draft: PageDraft | undefined, asker: Person, copyResults: CopyResult[]): PreparedView => {
   if (!draft) return { intro: null, cards: [viewNothingPrepared(asker, NO_REPLY_PREPARED)], sources: null }

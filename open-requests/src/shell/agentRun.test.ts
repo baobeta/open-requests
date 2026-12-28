@@ -36,7 +36,7 @@ const fenceRequest = items.filter(({ threadId }) => threadId === 'a')
 const goodDraft: Draft = {
   requestId: 'a-1 what does the fence cost?',
   nextStep: 'reply',
-  messages: [{ to: anna.address, text: 'Hello Anna, the fence costs 23,000 euros.' }],
+  messages: [{ to: anna.address, copyTo: null, text: 'Hello Anna, the fence costs 23,000 euros.' }],
   sources: [{ sourceId: 'fence', quote: 'The fence costs 23,000 euros.' }],
   reason: 'The file has the price',
 }
@@ -139,7 +139,7 @@ test('tells Claude which request to work on, and sends only settings that the mo
 })
 
 test('gives the reasons back when a draft is refused, and saves the corrected one', async () => {
-  const wrongPrice = { ...goodDraft, messages: [{ to: anna.address, text: 'The fence costs 24,000 euros.' }] }
+  const wrongPrice = { ...goodDraft, messages: [{ to: anna.address, copyTo: null, text: 'The fence costs 24,000 euros.' }] }
   const claude = answerInOrder(callTool('save_draft', wrongPrice), callTool('save_draft', goodDraft))
   const { results, saved } = await run(claude)
   expect(lastToolResult(claude.sentRequests[1] as SentRequest)).toContain('24,000')
@@ -149,12 +149,12 @@ test('gives the reasons back when a draft is refused, and saves the corrected on
 })
 
 test.each([
-  ['reply', [{ to: STRANGER, text: 'The fence costs 23,000 euros.' }]],
+  ['reply', [{ to: STRANGER, copyTo: null, text: 'The fence costs 23,000 euros.' }]],
   [
     'ask',
     [
-      { to: anna.address, text: 'We are asking.' },
-      { to: STRANGER, text: 'The fence costs 23,000 euros.' },
+      { to: anna.address, copyTo: null, text: 'We are asking.' },
+      { to: STRANGER, copyTo: null, text: 'The fence costs 23,000 euros.' },
     ],
   ],
 ])('an email cannot make the agent write to a stranger with the step %s', async (nextStep, messages) => {

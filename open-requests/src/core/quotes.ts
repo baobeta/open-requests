@@ -6,6 +6,10 @@ export const withPlainQuotationMarks = (text: string): string =>
     .replace(/[‘’ʼ]/g, "'")
     .replace(/[“”„]/g, '"')
 
+const QUOTED_WORDS = /"[^"]*"|[«»][^«»]*[«»]/g
+
+export const withoutQuotedWords = (text: string): string => withPlainQuotationMarks(text).replace(QUOTED_WORDS, ' ')
+
 const comparable = (text: string): string => ignoringSpacesAndCapitals(withPlainQuotationMarks(text))
 
 const LONGEST_NUMBER_JOINT = '1,'.length

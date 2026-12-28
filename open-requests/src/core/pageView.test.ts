@@ -64,8 +64,8 @@ const askJoris: PageDraft = {
   requestId: a,
   nextStep: 'ask',
   messages: [
-    { name: 'Anna Roth', address: 'anna@client-a.example', hasAsked: true, text: 'Hello Anna' },
-    { name: 'Joris Maas', address: 'joris@pipe-planning.example', hasAsked: false, text: 'Hello Joris' },
+    { name: 'Anna Roth', address: 'anna@client-a.example', copyTo: null, wish: null, isAnswer: true, text: 'Hello Anna' },
+    { name: 'Joris Maas', address: 'joris@pipe-planning.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello Joris' },
   ],
   sources: [{ title: 'Visit plan', day: '2026-11-04', passages: [] }],
   reason: 'Joris Maas plans the visit',
@@ -410,7 +410,8 @@ describe('the open question', () => {
         receiver: 'Paul Lind',
         address: paul.address,
         text: 'No reply was prepared for this question. Read the email and answer it yourself.',
-        copyKey: '',
+        copyNote: '',
+        messageId: null,
         copy: null,
       },
     ])

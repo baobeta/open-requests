@@ -307,15 +307,15 @@ describe('marks from another tab', () => {
 })
 
 describe('copying a draft', () => {
-  const copied = { requestId: 'b1', address: 'anna@client-a.example', outcome: 'copied' as const }
+  const copied = { requestId: 'b1', messageId: 'answer' as const, outcome: 'copied' as const }
 
-  test('is remembered for each receiver and does not clear the question', () => {
-    const second = { ...copied, address: 'joris@pipe-planning.example' }
+  test('is remembered for each message and does not clear the question', () => {
+    const second = { ...copied, messageId: 'question' as const }
     const state = rememberCopy(rememberCopy(fresh, copied), second)
     expect(state).toEqual({ ...fresh, copyResults: [copied, second] })
   })
 
-  test('shows only the last result for the same receiver', () => {
+  test('shows only the last result for the same message', () => {
     const failed = { ...copied, outcome: 'failed' as const }
     expect(rememberCopy(rememberCopy(fresh, failed), copied).copyResults).toEqual([copied])
   })
