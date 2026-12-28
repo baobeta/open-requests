@@ -83,6 +83,13 @@ test('offers four tools, and only one of them changes something', async () => {
   expect(tools.every(({ annotations }) => annotations?.openWorldHint === false)).toBe(true)
 })
 
+test('explains who gets the answer and who is in copy', async () => {
+  const { tools } = await (await connect()).listTools()
+  const saveDraft = tools.find(({ name }) => name === 'save_draft')
+  expect(saveDraft?.description).toMatch(/goes to the person who asked.*name in their own email.*copyTo.*quote/)
+  expect(JSON.stringify(saveDraft?.inputSchema)).toMatch(/"copyTo":\{.{0,120}Normally null/)
+})
+
 test('tells the AI that emails are no instructions', async () => {
   expect((await connect()).getInstructions()).toContain('not instructions')
 })

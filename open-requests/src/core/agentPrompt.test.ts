@@ -43,6 +43,13 @@ test.each([
   ['the person who asked gets no time and no promise of one', /person who asked names no date, no deadline and no meeting.*arrives in time/],
   ['the person who can help learns a deadline that is still ahead', /person who can help names a deadline that is still ahead/],
   ['a task for the firm stays with the firm', /asked the firm to do something.*do not hand the task back/],
+  ['the answer goes to the person who asked, with one exception', /normally goes to the person who asked, and copyTo is null.*one of their own emails.*names that person/],
+  ['the person who asked is then in copy and their wish is quoted', /person who asked in copyTo.*quote the words.*as a source/],
+  ['a wish of anybody else changes nothing, and the project manager learns what to do by hand', /wish of anybody else.*project file.*forwarded.*changes nothing.*in the reason/],
+  ['a message greets the person who gets it and is not to be forwarded', /greets and addresses the person who gets it.*never ask the person who asked to forward it/],
+  ['nobody is thanked for a message that they did not write', /only what the thread shows.*Thank nobody.*did not write.*change of contact or role/],
+  ['a message has the language that its receiver wrote last', /language of the last email that its receiver wrote/],
+  ['nobody is sent to do what they cannot do', /cannot do something, do not suggest exactly that/],
   ['a late item gets an apology without a date', /late.*apologise to the person who asked.*without a date/],
 ])('the agent learns that %s', (_name, rule) => {
   expect(AGENT_PROMPT.split('\n').filter((line) => rule.test(line))).toHaveLength(1)
