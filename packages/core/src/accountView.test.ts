@@ -241,6 +241,12 @@ describe('what the page shows about the sign-in', () => {
       },
     })
     expect(JSON.stringify(seeMailbox({ problem: CHECK_NOT_STARTED }))).not.toContain('canTryAgain')
+    expect(seeMailbox({ problem: CHECK_NOT_STARTED })).toMatchObject({
+      account: {
+        background:
+          'Your emails are not checked in the background at the moment. Fetched emails stay stored here until you delete them.',
+      },
+    })
   })
 
   test('is a problem that a new sign-in solves, with no other way to try again', () => {

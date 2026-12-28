@@ -91,6 +91,7 @@ const describeAge = (time: string, now: Date): string => {
 }
 
 const NOT_CHECKED_IN_BACKGROUND = 'Your emails are not checked until you sign in again.'
+const NOBODY_CHECKS_IN_BACKGROUND = 'Your emails are not checked in the background at the moment.'
 const CHECKS_STOPPED = 'The checks in the background have stopped.'
 const AFTER_THE_PROBLEM = `After that, choose “${CHECK_FOR_NEW_EMAIL}”, and the checks go on.`
 const AFTER_A_SIGN_IN = 'Sign out and sign in again, and they go on.'
@@ -100,6 +101,7 @@ const SENT_TO_CLAUDE =
 
 const describeChecks = ({ needsSignIn, isPlanned, problem }: MailboxState, emailUse: EmailUse): string => {
   if (needsSignIn) return NOT_CHECKED_IN_BACKGROUND
+  if (problem === CHECK_NOT_STARTED) return NOBODY_CHECKS_IN_BACKGROUND
   if (isPlanned) return describeBackgroundChecks(emailUse)
   return problem === null
     ? `${CHECKS_STOPPED} ${AFTER_A_SIGN_IN}`
