@@ -15,7 +15,7 @@ const emit = defineEmits<{ copy: [] }>()
     >
       {{ message.stepNumber }}
     </span>
-    <div class="min-w-0 flex-1 wrap-anywhere">
+    <div class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 wrap-anywhere">
       <h4 class="font-semibold">{{ message.heading }}</h4>
       <p class="text-caption text-quiet-ink">{{ message.details }}</p>
     </div>
@@ -36,7 +36,7 @@ const emit = defineEmits<{ copy: [] }>()
     </p>
     <p
       v-if="message.copyNote"
-      class="mt-3 w-full text-detail text-quiet-ink wrap-anywhere"
+      class="mt-3 w-full text-detail wrap-anywhere"
       :class="{ 'md:pl-9': message.stepNumber }"
     >
       {{ message.copyNote }}

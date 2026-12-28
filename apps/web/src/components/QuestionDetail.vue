@@ -23,7 +23,7 @@ const emit = defineEmits<{
     <div class="flex-1 px-4 pt-4 pb-8 md:min-h-0 md:overflow-y-auto tall:min-h-0 tall:overflow-y-auto tall:overscroll-contain md:px-6 md:pt-6 wide:px-9">
       <div class="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
         <header class="wrap-anywhere">
-          <p v-if="question.asker" class="text-detail text-quiet-ink">
+          <p v-if="question.asker" class="text-detail text-quiet-ink text-pretty">
             <strong class="font-semibold text-ink">{{ question.asker.name }}</strong
             >, {{ question.asker.details }}
           </p>
@@ -31,7 +31,7 @@ const emit = defineEmits<{
             :is="titleTag"
             :id="QUESTION_TITLE_ID"
             tabindex="-1"
-            class="mt-1 text-heading font-bold tracking-tight text-balance first-letter:uppercase md:text-question"
+            class="mt-1 w-fit rounded-xs text-heading font-bold tracking-tight text-balance first-letter:uppercase md:text-question"
           >
             {{ question.title }}
           </component>

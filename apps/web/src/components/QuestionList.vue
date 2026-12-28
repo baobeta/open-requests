@@ -18,7 +18,7 @@ const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?
   <section :aria-labelledby="LIST_TITLE_ID" class="flex min-w-0 flex-1 flex-col md:min-h-0">
     <div class="grid gap-3.5 border-b border-line px-4 pt-5.5 pb-4 md:px-5">
       <div>
-        <h1 :id="LIST_TITLE_ID" tabindex="-1" class="text-heading font-bold tracking-tight text-balance tabular-nums wrap-anywhere">
+        <h1 :id="LIST_TITLE_ID" tabindex="-1" class="w-fit rounded-xs text-heading font-bold tracking-tight text-balance tabular-nums wrap-anywhere">
           {{ view.title }}
         </h1>
         <p v-if="view.detail" class="mt-1 text-detail text-quiet-ink">{{ view.detail }}</p>

@@ -20,7 +20,7 @@ const isOnOneLine = computed(() => actions.others.length <= FITS_ON_ONE_LINE)
   >
     <div
       v-if="actions.others.length > 0"
-      class="flex w-full gap-2 max-md:*:flex-1 md:*:flex-auto wide:justify-end wide:*:flex-none"
+      class="flex w-full gap-2 max-md:*:flex-1 md:*:flex-auto wide:justify-end wide:*:flex-initial"
       :class="{ 'wide:w-auto': isOnOneLine }"
     >
       <template v-for="{ label, action } in actions.others" :key="label">
