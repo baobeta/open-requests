@@ -1,8 +1,8 @@
 import { expect, test } from 'vite-plus/test'
 import {
+  completeChange,
   decideMarkChange,
   describeMarkConflict,
-  findMarkProblem,
   NEVER_MARKED,
   readMarkRows,
   writeMarkColumns,
@@ -68,9 +68,12 @@ test.each([null, { kind: 'answered' } as const, { kind: 'waiting', on: 'Tom Falk
 )
 
 test('a mark that could not be read again is refused before it is saved', () => {
-  expect(findMarkProblem({ kind: 'waiting', on: ' ' })).toMatchObject({ outcome: 'failed' })
-  expect(findMarkProblem({ kind: 'waiting', on: 'Tom Falk' })).toBeNull()
-  expect(findMarkProblem(null)).toBeNull()
+  expect(completeChange({ ...wanted, mark: { kind: 'waiting', on: ' ' } })).toMatchObject({ outcome: 'failed' })
+  expect(completeChange({ ...wanted, mark: null })).toEqual({ outcome: 'complete', change: { ...wanted, mark: null } })
+  expect(completeChange({ ...wanted, mark: { kind: 'waiting', on: ' Tom Falk ' } })).toEqual({
+    outcome: 'complete',
+    change: { ...wanted, mark: { kind: 'waiting', on: 'Tom Falk' } },
+  })
 })
 
 test('a broken row is a failure without the text of the question', () => {

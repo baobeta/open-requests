@@ -2,8 +2,8 @@ import type { Kysely, Transaction } from 'kysely'
 import type { Failure } from '@open-requests/core/commandResult'
 import type { Thread } from '@open-requests/core/mail'
 import {
+  completeChange,
   decideMarkChange,
-  findMarkProblem,
   NEVER_MARKED,
   readMarkRows,
   writeMarkColumns,
@@ -189,9 +189,14 @@ export const createStore = (database: Database, mailboxId: string): Store => {
           .where('version', '>', NEVER_MARKED.version)
           .execute(),
       ),
-    changeMark: async (change) =>
-      findMarkProblem(change.mark) ??
-      ask('mark', (queries) => queries.transaction().execute((transaction) => changeLockedMark(transaction, change))),
+    changeMark: async (wanted) => {
+      const completed = completeChange(wanted)
+      if (completed.outcome === 'failed') return completed
+      const { change } = completed
+      return ask('mark', (queries) =>
+        queries.transaction().execute((transaction) => changeLockedMark(transaction, change)),
+      )
+    },
     close: () => database.close(),
   }
 }

@@ -25,10 +25,12 @@ export const decideMarkChange = (saved: SavedMark, { mark, seenVersion, changedA
 export const describeMarkConflict = ({ mark }: SavedMark): string =>
   `Somebody else changed this question first. It is ${mark ? `now: ${describeMark(mark)}` : 'open again'}`
 
-export const findMarkProblem = (mark: Mark | null): Failure | null =>
-  mark === null || markSchema.safeParse(mark).success
-    ? null
+export const completeChange = (change: MarkChange): { outcome: 'complete'; change: MarkChange } | Failure => {
+  const mark = markSchema.nullable().safeParse(change.mark)
+  return mark.success
+    ? { outcome: 'complete', change: { ...change, mark: mark.data } }
     : { outcome: 'failed', reason: 'The mark was not saved, because it is not complete or not known' }
+}
 
 export const writeMarkColumns = (mark: Mark | null): MarkColumns => ({
   kind: mark?.kind ?? KIND_WITHOUT_MARK,

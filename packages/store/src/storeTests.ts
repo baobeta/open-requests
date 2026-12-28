@@ -163,6 +163,13 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
       expect(await store.readMarks()).toEqual({ outcome: 'read', marks: {} })
     })
 
+    test('the name of a person is saved without extra spaces, and the answer says the same', async () => {
+      const saved = { mark: { kind: 'waiting', on: 'Tom Falk' }, version: 1, changedAt: EARLIER }
+      const change = answer({ mark: { kind: 'waiting', on: '  Tom Falk ' } })
+      expect(await store.changeMark(change)).toEqual({ outcome: 'saved', saved })
+      expect(await store.readMarks()).toEqual({ outcome: 'read', marks: { [change.questionId]: saved } })
+    })
+
     test('waiting on nobody is refused', async () => {
       expect(await store.changeMark(answer({ mark: { kind: 'waiting', on: '' } }))).toMatchObject({ outcome: 'failed' })
       expect(await store.readMarks()).toEqual({ outcome: 'read', marks: {} })
