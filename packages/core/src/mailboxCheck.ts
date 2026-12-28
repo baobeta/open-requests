@@ -159,6 +159,13 @@ export const chooseKindOfFetch = (
     : FULL_FETCH
 }
 
+type EndOfChanges = { outcome: 'read' | 'too-old' | 'failed' | 'refused' | 'stopped' }
+
+type EndWithoutChanges<End> = Extract<End, { outcome: 'too-old' | 'failed' }>
+
+export const mustReadEverything = <End extends EndOfChanges>(end: End): end is EndWithoutChanges<End> =>
+  end.outcome === 'too-old' || end.outcome === 'failed'
+
 export const findLateSince = ({ checkEveryMinutes }: IntervalSetting, now: Date): string =>
   addMinutes(now, -checkEveryMinutes)
 

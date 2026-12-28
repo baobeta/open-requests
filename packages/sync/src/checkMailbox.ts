@@ -4,6 +4,7 @@ import {
   findNextCheck,
   LONGEST_CHECK_IN_MINUTES,
   mayCheckMailbox,
+  mustReadEverything,
   nameProblemOfCheck,
   planAfterNewSignIn,
   planAfterProblem,
@@ -84,7 +85,7 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
       fetching.kind === 'changes'
         ? await readChanges(gmail, { ...fetching.lastFetch, ...wish, historyId: fetching.historyId }, waiting)
         : TOO_OLD
-    const isFullFetch = changes.outcome === 'too-old' || changes.outcome === 'failed'
+    const isFullFetch = mustReadEverything(changes)
     const read = isFullFetch
       ? await readGmail(gmail, wish, waiting, { ...NOTHING_KNOWN, threadIds: storedIds })
       : changes

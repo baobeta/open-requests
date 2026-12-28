@@ -4,6 +4,7 @@ import { LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS, PAUSE_IN_MINUTES } from './googleP
 import {
   chooseCheckingProgram,
   findLateSince,
+  mustReadEverything,
   chooseKindOfFetch,
   describeBackgroundChecks,
   chooseWorkerPause,
@@ -249,4 +250,14 @@ test('a check is late when it waits for longer than the time between two checks'
   expect(findLateSince({ checkEveryMinutes: 15 }, new Date('2026-11-20T09:00:00.000Z'))).toBe(
     '2026-11-20T08:45:00.000Z',
   )
+})
+
+test.each([
+  ['read', false],
+  ['too-old', true],
+  ['failed', true],
+  ['refused', false],
+  ['stopped', false],
+] as const)('changes that ended with “%s” lead to a check that reads everything: %s', (outcome, expected) => {
+  expect(mustReadEverything({ outcome })).toBe(expected)
 })
