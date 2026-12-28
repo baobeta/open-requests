@@ -118,6 +118,37 @@ test('signing out and deleting end on the sign-in screen, but not when the serve
   expect(adoptDeletion(before, null)).toMatchObject({ answer: before.answer, message: { text: expect.any(String) } })
 })
 
+describe('an answer that comes after the session ended', () => {
+  const ended = endSession(answered(signedIn()))
+  const noSession = 'Sign in first'
+
+  test('does not claim that the person is still signed in, or that a fetch failed', () => {
+    expect(adoptSignOut(ended, noSession)).toEqual(ended)
+    expect(adoptFetchStart(ended, noSession)).toEqual(ended)
+    expect(adoptFetchStart(ended, JSON.stringify({ outcome: 'started' }))).toEqual(ended)
+  })
+
+  test('says that nothing was deleted, and why', () => {
+    const { answer, message } = adoptDeletion(ended, noSession)
+    expect(answer).toEqual({ outcome: 'sign-in-needed' })
+    expect(message).toMatchObject({ title: 'Nothing was deleted', text: expect.stringContaining('signed out') })
+    expect(message?.text).not.toContain('did not answer')
+  })
+
+  test('still says that the emails are deleted when they are', () => {
+    const { message } = adoptDeletion(ended, JSON.stringify({ outcome: 'deleted', notice: null }))
+    expect(message?.title).toBe('Your emails are deleted')
+  })
+})
+
+test('a session that ended while the page asked for the state is told too, but no sign-out of the person', () => {
+  const signInNeeded = { outcome: 'sign-in-needed' }
+  expect(answered(signInNeeded, answered(signedIn())).message).toMatchObject({ title: 'You are signed out' })
+  expect(answered(signInNeeded).message).toBeNull()
+  const signedOut = adoptSignOut(answered(signedIn()), JSON.stringify(signInNeeded))
+  expect(answered(signInNeeded, signedOut).message).toBeNull()
+})
+
 test('a session that ended is told, but a page without a sign-in never shows one', () => {
   expect(endSession(answered(signedIn())).message).not.toBeNull()
   const invented = answered({ outcome: 'no-sign-in-needed' })

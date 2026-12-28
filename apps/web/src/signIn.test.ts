@@ -393,12 +393,26 @@ describe('a session that ended', () => {
     expect(document.documentElement.outerHTML).not.toContain(VISIT)
   })
 
-  test('shows the sign-in screen when the person checks for new email', async () => {
+  test.each([
+    ['Check for new email', `POST ${FETCH_PATH}`, ['Check for new email'], 'You are signed out'],
+    ['Sign out', `POST ${SIGN_OUT_PATH}`, ['Sign out'], 'You are signed out'],
+    ['Delete', `DELETE ${ACCOUNT_PATH}`, ['Delete my emails', 'Delete and sign out'], 'Nothing was deleted'],
+  ])('after “%s” shows the sign-in screen, which says only what is true', async (_name, request, clicks, words) => {
     await openPage()
-    answers[`POST ${FETCH_PATH}`] = noSession()
+    answers[request] = noSession()
     await openMenu()
-    await choose('Check for new email')
+    for (const click of clicks) await choose(click)
     expect(findSignIn()).not.toBeNull()
+    expect(text()).toContain(words)
+    expect(text()).not.toMatch(/still signed in|were not deleted|No new email|did not answer/)
+  })
+
+  test('is told also when the page notices it by itself', async () => {
+    await openPage()
+    answers[SESSION_PATH] = SIGN_IN_NEEDED
+    await comeBackToTheWindow()
+    expect(findSignIn()).not.toBeNull()
+    expect(text()).toContain('You are signed out')
   })
 })
 
