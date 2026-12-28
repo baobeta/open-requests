@@ -260,6 +260,12 @@ describe('8. the person who asked gets no time and no promise of one', () => {
     ])
   })
 
+  test('refuses a promise although the answer itself has a negation', () => {
+    expect(reasonsFor(telling('We will confirm whether or not there are other costs before your next meeting.'))).toEqual([
+      expect.stringContaining('"before your next meeting"'),
+    ])
+  })
+
   test('the person who can help may learn the deadline', () => {
     expect(reasonsFor(telling('We asked Grid Desk for the price.', 'We need the price before the meeting on 14 January.'))).toEqual([])
   })

@@ -1,5 +1,4 @@
 import type { Language } from './languages.ts'
-import { wholeWords, wordList } from './phrases.ts'
 
 type EventWords = {
   before: string
@@ -12,7 +11,7 @@ type EventWords = {
 export const EVENTS: Record<Language, EventWords> = {
   english: {
     before: 'before|ahead\\s+of|prior\\s+to|(?:in\\s+time|on\\s+time|ready)\\s+for',
-    until: '(?:by|within|meet|keep|no\\s+later\\s+than)\\s+(?:the|your|this|that|their|his|her|its|any)|until|till',
+    until: '(?:by|within|meet|keep|(?:no|not)\\s+later\\s+than)\\s+(?:the|your|this|that|their|his|her|its|any)|until|till',
     meetings: 'meetings?|deadlines?|appointments?|(?:due\\s+)?dates?|hearings?|sessions?|conferences?',
     otherEvents:
       'committees?|boards?|council|decisions?|votes?|calls?|visits?|events?|tender|submission|presentations?|handover|signing|closing|review|start|opening',
@@ -68,24 +67,4 @@ export const EVENTS: Record<Language, EventWords> = {
     wholePhrases:
       'na\\s+czas|w\\s+terminie|terminowo|punktualnie|w\\s+porę|do\\s+tego\\s+czasu|dotrzym\\p{L}{1,5}\\s+(?:państwa\\s+)?terminu|zanim\\s+(?:\\p{L}+\\s+){0,3}(?:spotka|zdecyduj|podejm|złoż)\\p{L}{1,5}',
   },
-}
-
-export const NEGATION = wholeWords(
-  [
-    "(?:not|never|\\p{L}{2,8}n't)(?!\\s+(?:only|worry|forget|fail))|cannot|unable",
-    'no(?!\\s+(?:doubt|problem|worries|question))|nunca|tampoco',
-    'nicht(?!\\s+nur)|kein(?:e[mnrs]?)?(?!\\s+(?:zweifel|problem))',
-    'pas|jamais',
-    'niet(?!\\s+alleen)|geen|nooit',
-    'nie(?!\\s+tylko)|nigdy',
-  ].join('|'),
-)
-
-export const WORDS_THAT_START_A_NEW_PART: Record<Language, string> = {
-  english: wordList('and but so if because while although unless when or'),
-  german: wordList('und aber sondern oder damit'),
-  french: wordList('et mais donc si car ou afin'),
-  spanish: wordList('y e pero si porque o'),
-  dutch: wordList('en maar dus als omdat of'),
-  polish: wordList('i ale więc jeśli bo lub oraz aby'),
 }

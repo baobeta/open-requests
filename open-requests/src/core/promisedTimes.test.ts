@@ -138,6 +138,74 @@ describe('a message that promises something for an event', () => {
   })
 })
 
+describe('a promise for an event with a negation that belongs to something else', () => {
+  test.each([
+    ['The extract that we do not have yet will reach you before your meeting.', 'before your meeting'],
+    ['The extract we cannot send by email reaches you before your meeting.', 'before your meeting'],
+    ['We will send it not later than your meeting.', 'not later than your meeting'],
+    ['We will not fail to send it before your meeting.', 'before your meeting'],
+    ['We have never failed to send an extract before a meeting.', 'before a meeting'],
+    ['We do not see any problem in sending it before your meeting.', 'before your meeting'],
+    ['We will not have any problem sending it before your meeting.', 'before your meeting'],
+    ['You will not have to wait until your meeting.', 'until your meeting'],
+    ['We cannot wait to send it before your meeting.', 'before your meeting'],
+    ['We cannot confirm the answer that you will have before your meeting.', 'before your meeting'],
+    ['We will send it before your meeting as you cannot decide without it.', 'before your meeting'],
+    ['We will confirm whether or not the land is free of mortgages before your next meeting.', 'before your next meeting'],
+    ['We will confirm whether the land is free or not before your meeting.', 'before your meeting'],
+    ['We will confirm that there are no mortgages before your meeting.', 'before your meeting'],
+    ['We will confirm if there are no open mortgages by your deadline.', 'by your deadline'],
+    ['Since we have not received the extract yet we will confirm it before your meeting.', 'before your meeting'],
+    ['Your application will not be delayed as we will send the value in time.', 'in time'],
+    ['Wir schicken den Auszug nicht später als vor Ihrer Sitzung.', 'vor Ihrer Sitzung'],
+    ['Wir haben keinen Zweifel, dass Sie den Auszug vor Ihrer Sitzung bekommen.', 'vor Ihrer Sitzung'],
+    ['Nous ne manquerons pas de vous envoyer l’extrait avant votre réunion.', 'avant votre réunion'],
+    ['Nous ne doutons pas que vous aurez l’extrait avant votre réunion.', 'avant votre réunion'],
+    ['L’extrait que nous n’avons pas encore reçu vous parviendra avant votre réunion.', 'avant votre réunion'],
+    ['Nous vous confirmerons avant votre réunion qu’il n’y a pas d’hypothèque.', 'avant votre réunion'],
+    ['Nous vous confirmerons s’il n’y en a pas avant votre réunion.', 'avant votre réunion'],
+    ['No tenemos duda de que recibirá el extracto antes de su reunión.', 'antes de su reunión'],
+    ['El extracto que aún no tenemos le llegará antes de su reunión.', 'antes de su reunión'],
+    ['Le confirmaremos antes de su reunión que no hay hipotecas.', 'antes de su reunión'],
+    ['We zien geen probleem om het voor uw vergadering te sturen.', 'voor uw vergadering'],
+    ['Het uittreksel dat we nog niet hebben krijgt u voor uw vergadering.', 'voor uw vergadering'],
+    ['We bevestigen voor uw vergadering dat er geen hypotheken zijn.', 'voor uw vergadering'],
+    ['Wyciąg wyślemy nie później niż przed Państwa posiedzeniem.', 'przed Państwa posiedzeniem'],
+    ['Nie mamy wątpliwości, że otrzymają Państwo wyciąg przed posiedzeniem.', 'przed posiedzeniem'],
+  ])('refuses "%s"', (text, promise) => {
+    expect(timesIn(text)).toEqual([promise])
+  })
+})
+
+describe('a message that says that no promise is possible', () => {
+  test.each([
+    'We cannot say yet if the extract will arrive before your meeting.',
+    'We will not be able to confirm it before your meeting.',
+    'We will not have the answer before your meeting.',
+    'We do not know if you will have it before your meeting.',
+    'Before your meeting we cannot confirm anything.',
+    'I apologise that the study is not ready by the deadline.',
+    'We apologise that we were unable to send the study on time.',
+    'We regret that we failed to send it in time.',
+    'We are sorry that the study has not reached you before the deadline.',
+    'Wir können nicht versprechen, dass Sie den Auszug vor Ihrer Sitzung bekommen.',
+    'Vor Ihrer Sitzung können wir das leider nicht bestätigen.',
+    'Wir können Ihnen vor Ihrer Sitzung keine Antwort geben.',
+    'Es tut mir leid, dass das Gutachten nicht rechtzeitig angekommen ist.',
+    'Nous ne pouvons pas vous promettre que vous aurez l’extrait avant votre réunion.',
+    'Nous n’avons pas pu envoyer l’étude à temps.',
+    'Je suis désolée que l’étude ne soit pas arrivée à temps.',
+    'No podemos prometer que lo tenga antes de su reunión.',
+    'Siento que el estudio no haya llegado a tiempo.',
+    'We kunnen niet beloven dat u het voor uw vergadering krijgt.',
+    'Het spijt me dat het onderzoek niet op tijd is aangekomen.',
+    'Nie możemy obiecać, że otrzymają Państwo wyciąg przed posiedzeniem.',
+    'Przepraszam, że badanie nie dotarło na czas.',
+  ])('accepts "%s"', (text) => {
+    expect(timesIn(text)).toEqual([])
+  })
+})
+
 test('shows every time of a sentence from a real draft', () => {
   expect(
     timesIn(
