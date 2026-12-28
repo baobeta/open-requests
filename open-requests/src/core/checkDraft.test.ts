@@ -435,6 +435,14 @@ describe('10. a message has the language of the person who gets it', () => {
     expect(reasonsFor(asking(texts.dutch, texts.english), { thread })).toEqual([])
   })
 
+  test('a long quote in another language does not change the language of the message', () => {
+    const clause =
+      'Der Auftragnehmer haftet für alle Schäden, die durch eine verspätete Lieferung entstehen, wenn er sie zu vertreten hat. Er ist nicht verpflichtet, für Schäden durch höhere Gewalt einzustehen.'
+    const thread = threadOf([sanne, 'Hi Mia,\ncan you send me the exact wording of the clause? We need it for our lawyer and would like to have it as it is.'])
+    expect(reasonsFor(asking(`Hi Sanne,\n\nthe clause says:\n\n"${clause}"\n\nBest regards`, texts.english), { thread })).toEqual([])
+    expect(reasonsFor(asking(`Hi Sanne,\n\nthe clause says:\n\n${clause}\n\nBest regards`, texts.english), { thread })).toHaveLength(1)
+  })
+
   test('an address in capitals is still the address of the receiver', () => {
     const thread = threadOf([sanne, dutchQuestion], [{ ...grid, address: grid.address.toUpperCase() }, texts.german])
     expect(reasonsFor(asking(texts.dutch, texts.english), { thread })).toEqual([
@@ -457,7 +465,7 @@ describe('10. a message has the language of the person who gets it', () => {
   test('somebody who has not written gets a question in English or in the language of the person who asked', () => {
     expect(reasonsFor(asking(texts.dutch, texts.dutch), { thread: dutchThread })).toEqual([])
     expect(reasonsFor(asking(texts.dutch, texts.german), { thread: dutchThread })).toEqual([
-      `Message 1 is written in German, but ${grid.address} has not written in this thread, and the person who asked wrote last in Dutch. Write this message in English or Dutch`,
+      `Message 1 is written in German, but ${grid.address} has written no own words in this thread, and the person who asked wrote last in Dutch. Write this message in English or Dutch`,
     ])
   })
 
@@ -485,7 +493,7 @@ describe('10. a message has the language of the person who gets it', () => {
     const sources = [{ sourceId: 'a-1', quote: wish }]
     expect(reasonsFor({ ...asking(texts.dutch, texts.english, toEva), sources }, { thread })).toEqual([])
     expect(reasonsFor({ ...asking(texts.english, texts.english, toEva), sources }, { thread })).toEqual([
-      'Message 2 is written in English, but eva@other.example has not written in this thread, and the person who asked wrote last in Dutch. Write this message in Dutch',
+      'Message 2 is written in English, but eva@other.example has written no own words in this thread, and the person who asked wrote last in Dutch. Write this message in Dutch',
     ])
   })
 })

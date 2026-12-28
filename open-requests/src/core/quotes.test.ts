@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { isQuotedIn } from './quotes.ts'
+import { isQuotedIn, withoutQuotedWords } from './quotes.ts'
 
 const text = 'Cost of the grid  connection:\n163,000 euros. Losses are 6.8 % for Anna’s roof.'
 
@@ -36,4 +36,23 @@ test.each([
 
 test('works for a language without spaces', () => {
   expect(isQuotedIn('接続費用は1250円です', '費用は1250円')).toBe(true)
+})
+
+test.each([
+  ['"', 'Clause 7 says: "Der Auftragnehmer haftet." Best regards'],
+  ['“ ”', 'Clause 7 says: “Der Auftragnehmer haftet.” Best regards'],
+  ['„ “', 'Clause 7 says: „Der Auftragnehmer haftet.“ Best regards'],
+  ['« »', 'Clause 7 says: «Der Auftragnehmer haftet.» Best regards'],
+  ['» «', 'Clause 7 says: »Der Auftragnehmer haftet.« Best regards'],
+  ['several lines', 'Clause 7 says: "Der Auftragnehmer\nhaftet." Best regards'],
+])('words between quotation marks are left out: %s', (_name, text) => {
+  expect(withoutQuotedWords(text)).toMatch(/^Clause 7 says:\s+Best regards$/)
+})
+
+test.each(['The 24" pipe is ready', "It's the firm's plan, isn't it?", 'No marks at all'])('nothing is left out of: %s', (text) => {
+  expect(withoutQuotedWords(text)).toBe(text)
+})
+
+test('two quotes in one text do not take the words between them away', () => {
+  expect(withoutQuotedWords('First "eins" and then "zwei" too')).toMatch(/^First\s+and then\s+too$/)
 })

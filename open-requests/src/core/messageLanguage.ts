@@ -5,6 +5,7 @@ import { findNamedLanguages } from './languageNames.ts'
 import type { Language } from './languages.ts'
 import type { Email } from './mail.ts'
 import { ownWordsOf } from './ownWords.ts'
+import { withoutQuotedWords } from './quotes.ts'
 import { wordsIn } from './words.ts'
 
 type WrittenMessage = { to: string; copyTo: string | null; text: string }
@@ -38,14 +39,14 @@ const findWantedLanguages = (message: WrittenMessage, { askerAddress, emails }: 
     languages: [...new Set([...alwaysAllowed, ...written, ...named])],
     because: hasReceiverWritten
       ? `${message.to} wrote their last email in this thread in ${namesOf(written)}`
-      : `${message.to} has not written in this thread, and the person who asked wrote last in ${namesOf(written)}`,
+      : `${message.to} has written no own words in this thread, and the person who asked wrote last in ${namesOf(written)}`,
   }
 }
 
 export const checkMessageLanguages = (messages: WrittenMessage[], conversation: Conversation): string[] =>
   messages.flatMap((message, index) => {
     const wanted = findWantedLanguages(message, conversation)
-    const written = findClearLanguage(message.text)
+    const written = findClearLanguage(withoutQuotedWords(message.text))
     return wanted === null || written === null || wanted.languages.includes(written)
       ? []
       : [
