@@ -260,9 +260,25 @@ describe('opening the page', () => {
     async (screen) => {
       await openPage(screen)
       expect(document.body.textContent).toContain('Invented emails')
-      expect(document.body.textContent).toContain('Known answers for trying this page, not an AI result.')
+      expect(document.body.textContent).toContain('The questions are a fixed list, the replies were written by AI.')
     },
   )
+
+  test('says that it checks the emails only when that takes a moment', async () => {
+    let sendList = () => {}
+    const listIsReady = new Promise<void>((resolve) => {
+      sendList = resolve
+    })
+    vi.stubGlobal('fetch', async (path: string, request?: RequestInit) => {
+      if (path === LIST_PATH) await listIsReady
+      return answerRequest(path, request)
+    })
+    await openPage('computer')
+    expect(document.body.textContent).not.toContain('Checking the emails')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Checking the emails'))
+    sendList()
+    await vi.waitFor(() => expect(openQuestion()).toBe(PRICE))
+  })
 
   test('a list that does not load can be tried again', async () => {
     answers = {}
@@ -474,6 +490,13 @@ describe('clearing a question', () => {
     await saveName('Tom Falk')
     expect(document.body.textContent).toContain('Waiting on Tom Falk')
     expect(openQuestion()).toBe(VISIT)
+  })
+
+  test('the form offers the people of the conversation', async () => {
+    await openPage('computer')
+    await click('Waiting on someone')
+    const offered = [...(findField().list?.options ?? [])].map(({ value }) => value)
+    expect(offered).toEqual(['Anna Roth', 'Mia Berg'])
   })
 
   test('the form starts with the present name', async () => {

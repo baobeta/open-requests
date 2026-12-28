@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from 'reka-ui'
-import { ref, useTemplateRef, watch } from 'vue'
+import { ref, useId, useTemplateRef, watch } from 'vue'
 import { CHECK_FOR_NEW_EMAIL, DELETE_AND_SIGN_OUT, type AccountView } from '@open-requests/core/accountView'
 import DeleteQuestion from './DeleteQuestion.vue'
 
@@ -21,6 +21,7 @@ const SPACE_TO_SCREEN_EDGE = 16
 const ITEM_LOOK =
   'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-detail outline-none data-disabled:cursor-default data-disabled:text-quiet-ink data-highlighted:bg-reply md:min-h-9'
 
+const statusId = useId()
 const isAskingToDelete = ref(false)
 const menuButton = useTemplateRef('menu-button')
 
@@ -35,9 +36,11 @@ const focusMenuButton = () => unrefElement(menuButton)?.focus()
 </script>
 
 <template>
-  <DropdownMenuRoot>
+  <p :id="statusId" class="sr-only">{{ account.status }}</p>
+  <DropdownMenuRoot :modal="false">
     <DropdownMenuTrigger
       ref="menu-button"
+      :aria-describedby="statusId"
       class="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg border border-pine-quiet-ink bg-pine px-3 text-left text-detail font-semibold text-surface md:min-h-9"
     >
       <component

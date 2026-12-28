@@ -11,6 +11,7 @@ const emit = defineEmits<{ save: [name: string]; cancel: [] }>()
 
 const inputId = useId()
 const problemId = useId()
+const suggestionsId = useId()
 const name = ref(naming.name)
 const { focused: isInField } = useFocus(useTemplateRef('field'))
 
@@ -32,11 +33,15 @@ watch(
       v-model="name"
       required
       autocomplete="off"
+      :list="suggestionsId"
       :maxlength="LONGEST_PERSON_NAME"
       :aria-invalid="naming.problem !== null"
       :aria-describedby="naming.problem ? problemId : undefined"
       class="min-h-11 w-full min-w-0 rounded-lg border border-quiet-ink bg-surface px-3 text-field md:min-h-10"
     />
+    <datalist :id="suggestionsId">
+      <option v-for="person in naming.suggestions" :key="person" :value="person" />
+    </datalist>
     <p v-if="naming.problem" :id="problemId" role="alert" class="text-detail font-semibold text-long-wait">
       {{ naming.problem }}
     </p>

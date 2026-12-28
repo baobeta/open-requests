@@ -2,7 +2,7 @@
 import { createReusableTemplate } from '@vueuse/core'
 import { computed, nextTick, watch } from 'vue'
 import type { ScreenView } from '@open-requests/core/accountView'
-import { describeListProblem, LOADING } from '@open-requests/core/pageView'
+import { describeListProblem } from '@open-requests/core/pageView'
 import { usePageData } from '../composables/usePageData.ts'
 import { focusListTitle } from '../composables/useSteadyFocus.ts'
 import AccountMenu from './AccountMenu.vue'
@@ -14,11 +14,13 @@ import NoteBox from './NoteBox.vue'
 import OpenRequests from './OpenRequests.vue'
 import PageButton from './PageButton.vue'
 import PageFrame from './PageFrame.vue'
+import WaitingForList from './WaitingForList.vue'
 
 const { view, listToLoad, mustFocusList } = defineProps<{
   view: Extract<ScreenView, { screen: 'before-first-fetch' | 'list' }>
   listToLoad: string | null
   mustFocusList: boolean
+  isSlow: boolean
 }>()
 const emit = defineEmits<{ fetchEmails: []; signOut: []; deleteEverything: [] }>()
 
@@ -93,7 +95,7 @@ watch(
       :account="view.account"
       @fetch-emails="emit('fetchEmails')"
     />
-    <LoadingMessage v-else-if="isLoading || !problem" :message="LOADING" is-loading />
+    <WaitingForList v-else-if="isLoading || !problem" :is-slow="isSlow" />
     <LoadingMessage
       v-else
       :message="problem"

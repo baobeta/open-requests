@@ -18,6 +18,6 @@ test('names every finder, and only calls Claude an AI', () => {
   expect(describeFinder({ kind: 'claude', model: 'claude-some-model' }).name).toBe('Claude (claude-some-model)')
   expect(describeFinder({ kind: 'prepared' })).toEqual({
     name: 'Prepared answers',
-    note: expect.stringContaining('not an AI result'),
+    note: 'Invented example. The questions are a fixed list.',
   })
 })

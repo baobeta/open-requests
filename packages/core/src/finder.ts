@@ -14,13 +14,20 @@ export const readFinderChoice = (name: string): FinderChoice | UnknownFinder => 
 export const describeUnknownFinder = ({ name }: UnknownFinder): string =>
   `Unknown finder: ${name}. Use prepared, rules or the name of a Claude model`
 
+const PREPARED_ANSWERS: FinderDescription = {
+  name: 'Prepared answers',
+  note: 'Invented example. The questions are a fixed list.',
+}
+
+export const describeSource = ({ name, note }: FinderDescription, hasReplies: boolean): string =>
+  name === PREPARED_ANSWERS.name && hasReplies
+    ? 'Invented example. The questions are a fixed list, the replies were written by AI.'
+    : note
+
 export const describeFinder = (choice: FinderChoice): FinderDescription => {
   switch (choice.kind) {
     case 'prepared':
-      return {
-        name: 'Prepared answers',
-        note: 'Known answers for trying this page, not an AI result.',
-      }
+      return PREPARED_ANSWERS
     case 'rules':
       return {
         name: 'Word rules',

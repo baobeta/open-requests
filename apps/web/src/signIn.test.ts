@@ -245,6 +245,12 @@ describe('a person who signed in', () => {
     expect(document.querySelector('[role="alert"]')).toBeNull()
   })
 
+  test('hears the age of the emails with the button of the account menu', async () => {
+    await openPage()
+    const descriptionId = findByName('mia@firm.example').getAttribute('aria-describedby') ?? ''
+    expect(document.getElementById(descriptionId)?.textContent).toContain('Emails fetched 10 minutes ago')
+  })
+
   test('sees the age of the list beside its title, and can check for new email there', async () => {
     await openPage()
     const place = document.querySelector('section[aria-labelledby="list-title"]')

@@ -12,7 +12,7 @@ const emit = defineEmits<{ chooseView: [view: ViewName]; chooseProject: [project
 <template>
   <header class="on-pine flex min-h-0 flex-col bg-pine pt-5.5 pb-5 text-detail text-pine-ink">
     <p class="px-5.5 pb-3 text-lead font-bold text-surface">{{ PAGE_NAME }}</p>
-    <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
+    <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-2 scheme-dark">
       <nav v-if="view" aria-label="Views">
         <ul class="grid gap-0.5">
           <li v-for="choice in view.views" :key="choice.view">

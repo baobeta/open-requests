@@ -177,8 +177,11 @@ describe('the rail', () => {
   test('says that the emails are invented and the answers prepared', () => {
     expect(viewPage(plain, fresh).origin).toEqual([
       { title: 'Invented emails', text: '4 conversations, as of 20 November.' },
-      { title: 'Questions found by: Prepared answers', text: 'Known answers for trying this page, not an AI result.' },
+      { title: 'Questions found by: Prepared answers', text: 'Invented example. The questions are a fixed list.' },
     ])
+    expect(viewPage(prepared, open(prepared)).origin[1]?.text).toBe(
+      'Invented example. The questions are a fixed list, the replies were written by AI.',
+    )
   })
 })
 
@@ -585,6 +588,7 @@ describe('the actions', () => {
     expect(viewPage(prepared, startNaming(start)).question?.naming).toEqual({
       label: 'Who are you waiting for?',
       name: '',
+      suggestions: ['Anna Roth', 'Mia Berg', 'Tom Falk'],
       problem: null,
     })
     const waiting = startNaming(chooseView(prepared, waitOnTom(start, a), 'waiting'))
@@ -1086,4 +1090,17 @@ describe('when every conversation that could not be checked is read', () => {
     const read = changeQuestion(broken, open(broken), id, { kind: 'no-reply-needed' })
     expect(viewPage(broken, read).title).toBe('Nothing is left to answer')
   })
+})
+
+test('the form for the name offers the people of the conversation, but not the person who reads it', () => {
+  const owner = { ...mia, isOwn: true }
+  const { thread } = makeCase('own', 'direct', 'Visit', [
+    { day: '2026-11-02', from: anna, to: [owner], cc: [tom], body: VISIT },
+    { day: '2026-11-03', from: paul, to: [owner, anna], body: 'I would like to know it too.' },
+  ])
+  const material = materialOf(
+    listOf([{ thread, answer: { outcome: 'checked', found: [{ emailId: 'own-1', quote: VISIT, status: 'open' }] } }]),
+  )
+  const names = viewPage(material, startNaming(open(material))).question?.naming?.suggestions
+  expect(names).toEqual(['Anna Roth', 'Tom Falk', 'Paul Lind'])
 })

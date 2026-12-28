@@ -8,6 +8,7 @@ import {
   type DraftView,
   type Note,
 } from './draftView.ts'
+import { describeSource } from './finder.ts'
 import { DAYS_OF_FETCHED_EMAILS } from './gmailFetch.ts'
 import { splitAtQuote, type MarkedText } from './highlight.ts'
 import { entriesOf, isQuestion, UNSORTED, type ListEntry, type ListItem, type UncheckedThread } from './list.ts'
@@ -104,7 +105,7 @@ export type QuestionView = {
   }
   isMarkedInEmail: boolean
   actions: ActionsView | null
-  naming: { label: string; name: string; problem: string | null } | null
+  naming: { label: string; name: string; suggestions: string[]; problem: string | null } | null
 }
 
 export type EmptyAction = { label: string; place: Partial<Place>; isQuiet?: true } | { label: string; fetches: true }
@@ -637,6 +638,11 @@ const viewActions = (mark: Mark | undefined, draft: PageDraft | undefined, isNam
   }
 }
 
+const namePeopleIn = ({ emails }: Thread): string[] => {
+  const people = emails.flatMap(({ from, to, cc }) => [from, ...to, ...cc])
+  return [...new Set(people.filter(({ isOwn }) => !isOwn).map(({ name }) => name))]
+}
+
 const describeAsker = (item: ListItem, thread: Thread, { list, drafts }: PageMaterial): QuestionView['asker'] => {
   const asker = thread.emails.find(({ id }) => id === item.emailId)?.from
   const asked = item.daysWaiting < 1 ? 'asked today' : `asked ${countOf(item.daysWaiting, 'day')} ago`
@@ -673,6 +679,7 @@ const viewQuestion = (item: ListItem, thread: Thread, material: PageMaterial, st
       ? {
           label: 'Who are you waiting for?',
           name: mark?.kind === 'waiting' ? mark.on : '',
+          suggestions: namePeopleIn(thread),
           problem: isNameMissing ? 'Write the name of the person.' : null,
         }
       : null,
@@ -772,12 +779,12 @@ const describeWithoutText = ({ ownMail }: PageList): string => {
   return count === 0 ? '' : ` ${countOf(count, 'email')} without readable text ${count === 1 ? 'is' : 'are'} left out.`
 }
 
-const describeOrigin = (list: PageList): Note[] => [
+const describeOrigin = ({ list, drafts }: PageMaterial): Note[] => [
   {
     title: startWithCapital(list.mailboxName),
     text: `${countOf(list.threadCount, 'conversation')}, ${describeDay(list)}.${describeWithoutText(list)}`,
   },
-  { title: `Questions found by: ${list.finder.name}`, text: list.finder.note },
+  { title: `Questions found by: ${list.finder.name}`, text: describeSource(list.finder, hasAnyDraft(drafts)) },
 ]
 
 const describeConflict = (entry: ListEntry, theirs: SavedMark): string =>
@@ -823,7 +830,7 @@ export const viewPage = (material: PageMaterial, state: PageState, isProjectSave
     tabTitle: `${openEverywhere} open | ${PAGE_NAME}`,
     views: viewViews(material, state),
     projects: viewProjects(material, state),
-    origin: describeOrigin(list),
+    origin: describeOrigin(material),
     notes: viewNotes(material, isProjectSaved),
     problems: viewProblems(list, state),
     ...describeHeading(material, itemsHere, state),
