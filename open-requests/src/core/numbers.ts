@@ -29,7 +29,7 @@ import { withoutHiddenCharacters } from './words.ts'
 
 type TextFeatures = { language: Language; decimalMarks: Set<string> }
 
-type FoundFact = Fact & { position: number; length: number }
+export type FoundFact = Fact & { position: number; length: number }
 
 type ReadMatch = (match: RegExpExecArray, text: string, features: TextFeatures) => Fact[] | null
 
@@ -260,7 +260,7 @@ const joinWeekdayWithDate = (text: string, fact: FoundFact, next: FoundFact | un
   return { written, meaning: isNextToDate ? { ...meaning, date: next.meaning } : meaning }
 }
 
-const findFacts = (wholeText: string): FoundFact[] => {
+export const findFacts = (wholeText: string): FoundFact[] => {
   const features = { language: guessLanguage(wholeText), decimalMarks: findDecimalMarks(wholeText) }
   const { found } = FINDERS.reduce<ReadText>(
     ({ text, found: foundBefore }, find) => {

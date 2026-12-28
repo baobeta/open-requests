@@ -28,6 +28,10 @@ test.each(agentCases)('the prompt gives away nothing about $requestId', ({ reque
   expect([question, ...mustMention.flat(), ...mustNotMention.flat()].filter((words) => containsWords(AGENT_PROMPT, words))).toEqual([])
 })
 
+test('the prompt describes no request that a third person needs something from the firm', () => {
+  expect(AGENT_PROMPT).not.toMatch(/third person/)
+})
+
 test('the agent learns that counted, listed and calculated numbers are refused', () => {
   const sentence = AGENT_PROMPT.split('\n').find((line) => line.includes('count'))
   expect(sentence).toMatch(/number a list.*calculate.*every number.*material/)
@@ -37,6 +41,17 @@ test('the agent learns that the reason never claims that somebody was already as
   const sentence = AGENT_PROMPT.split('\n').find((line) => line.includes('Write the reason'))
   expect(sentence).toMatch(/nothing has been sent yet.*never.*asked or told/)
   expect(sentence).toMatch(/not about your own work/)
+})
+
+test.each([
+  ['the roles come from read_request and are never guessed', /role.*read_request.*not known.*only the name/],
+  ['nobody becomes a client, a colleague or the owner of a committee by mistake', /client or colleague.*whose client or committee/],
+  ['the person who asked gets no time and no promise of one', /person who asked names no date, no deadline and no meeting.*arrives in time/],
+  ['the person who can help learns a deadline that is still ahead', /person who can help names a deadline that is still ahead/],
+  ['a task for the firm stays with the firm', /asked the firm to do something.*do not hand the task back/],
+  ['a late item gets an apology without a date', /late.*apologise to the person who asked.*without a date/],
+])('the agent learns that %s', (_name, rule) => {
+  expect(AGENT_PROMPT.split('\n').filter((line) => rule.test(line))).toHaveLength(1)
 })
 
 test('the task names the request, the question and the day', () => {

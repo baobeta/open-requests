@@ -40,6 +40,7 @@ Run them inside `open-requests/`.
 | `npm run -s score -- --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
 | `npm run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
 | `npm run agent-score` | Tests the agent on 25 invented requests and saves the result in `results/`. `-- --runs 3` costs three times as much | **Paid** |
+| `npm run -s agent-score -- --set unseen` | Does the same with the 24 requests in `unseen/`, which nobody used while building the agent. After a change to the agent because of them, they are no longer unseen | **Paid** |
 | `npm run -s mcp` | Starts the MCP server. Claude Code or Claude Desktop normally does this for you | Free |
 | `npm run -s cases` | Prints the invented emails and their known answers | Free |
 | `npm run typecheck && npm test` | Checks the code. Run it before every commit | Free |
@@ -71,7 +72,7 @@ Your choices are saved only in this browser. They include the text of the questi
 | Folder | Job |
 | --- | --- |
 | `src/core/` | Decides: rules, scoring, what the page shows and what each click changes. No side effects |
-| `src/cases/` | The invented emails, project files and contacts, and their known answers |
+| `src/cases/` | The invented emails, project files, contacts and roles, and their known answers |
 | `src/shell/` | Does: commands, calls to Claude, the page server, the MCP server, the drafts file |
 | `src/shell/page/components/` | The parts of the page, in Vue. They only show values and report clicks |
 | `src/shell/page/composables/` | Connects the page with the browser: loading, saving, copying, screen size and focus |
@@ -135,7 +136,7 @@ Then ask, for example: "List the open requests of Solar A and prepare a draft fo
 | Save one draft for each question | Mark a question as answered |
 | | Know what you cleared in the browser. Name the project or the question that you want |
 
-Fixed rules check each draft before it is saved: the receiver is known, each quote is really in its source, and each number and address comes from the emails or a quoted source. The rules cannot prove that an answer is right. **Read every draft before you send it.**
+Fixed rules check each draft before it is saved: the receiver is known, each quote is really in its source, and each number and address comes from the emails or a quoted source. When somebody else must give the missing input, two more rules apply. The person who asked gets no date and no promise such as "before your meeting", because nobody knows when the answer comes. And nobody is called "our client" or "our colleague" who is not one. The rules cannot prove that an answer is right. **Read every draft before you send it.**
 
 The agent command gives Claude only these tools. Claude Code and Claude Desktop may have other tools, for example for email or the internet. This project does not limit those.
 
@@ -147,7 +148,9 @@ If the page says that some saved drafts are not shown, they belong to questions 
 
 First finish everything in the next section. Then:
 
-1. In `src/shell/mailbox.ts`, write a second `Mailbox` next to `inventedMailbox`. It needs a name, the list of projects, their files and contacts, the current time and `readThreads`, which returns threads in the format of `src/core/mail.ts`. Give it read-only access to the mailbox.
+1. In `src/shell/mailbox.ts`, write a second `Mailbox` next to `inventedMailbox`. It needs a name, the list of projects, their files and contacts, the role of each outside person, the current time and `readThreads`, which returns threads in the format of `src/core/mail.ts`. Give it read-only access to the mailbox.
+
+   A role is an address with one of the words in `src/core/roles.ts`, such as client, bank or outside partner. `src/cases/projectRoles.ts` is an example. Everybody with an address of the firm is a colleague without an entry. For an address without a role, Claude is told "not known" and may use only the name.
 2. Use it in `startCommand.ts`, `agentCommand.ts` and `mcpCommand.ts` in `src/shell/`.
 3. Set `FIRM_DOMAIN` in `src/core/mail.ts` to the firm's own domain. Everyone else counts as outside.
 4. Bodies must be plain text. Turn HTML emails into text before they reach the core.

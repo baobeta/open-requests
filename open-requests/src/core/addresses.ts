@@ -16,6 +16,8 @@ const comparable = (address: string): string =>
     ? address.toLowerCase()
     : address.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '')
 
+export const isSameAddress = (first: string, second: string): boolean => first.toLowerCase() === second.toLowerCase()
+
 export const findUnknownAddresses = (message: string, material: string[]): string[] => {
   const known = new Set(material.flatMap(addressesIn).map(comparable))
   return [...new Set(addressesIn(message))].filter((address) => !known.has(comparable(address)))
