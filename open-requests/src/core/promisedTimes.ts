@@ -17,11 +17,19 @@ const YEAR = /^(?:19|20)\d{2}$/
 const TIME_WORD_BEFORE_YEAR =
   /(?<!\p{L})(?:in|by|until|till|since|during|before|after|early|mid|late|year|bis|ab|seit|jahr|en|avant|après|depuis|fin|année|hasta|desde|año|tegen|voor|sinds|jaar|w|do|od|roku)[\s-]{1,3}$/iu
 const TIME_WORD_BEFORE_NAME =
-  /(?<!\p{L})(?:in|until|till|since|during|before|after|early|mid|late|next|last|on|im|bis|ab|vor|seit|am|nächsten|letzten)[\s-]{1,3}$/iu
+  /(?<!\p{L})(?:in|until|till|since|during|before|after|early|mid|late|next|last|this|(?:end|start|beginning|middle)\s+of|on|im|bis|ab|vor|seit|am|anfang|mitte|ende|diesen|nächsten|letzten|(?:fin|final|finales|début|principios|mediados)\s+de|(?<!(?:\p{L}ed|drawn|written|sent|made|done|given)\s+)by)[\s-]{1,3}$/iu
 const LONGEST_CONTEXT = 40
 
 const textBefore = (text: string, position: number): string => text.slice(Math.max(0, position - LONGEST_CONTEXT), position)
 const textAfter = (text: string, position: number): string => text.slice(position, position + LONGEST_CONTEXT)
+
+const nameWithoutEnding = (name: string): string => name.replace(/(?:'s|s|')$/iu, '')
+
+const waysToWriteName = (name: string): string[] => [
+  name,
+  name.toUpperCase(),
+  name.slice(0, 1).toUpperCase() + name.slice(1).toLowerCase(),
+]
 
 const placesOf = (text: string, pattern: RegExp): Place[] =>
   [...text.matchAll(pattern)].map(({ 0: found, index }) => ({ start: index, end: index + found.length }))
@@ -53,7 +61,7 @@ const placeOfTime = (text: string, fact: FoundFact, partsOfNames: Set<string>): 
     case 'month':
     case 'weekday':
     case 'period': {
-      const isName = partsOfNames.has(fact.written) && !TIME_WORD_BEFORE_NAME.test(textBefore(text, position))
+      const isName = partsOfNames.has(nameWithoutEnding(fact.written)) && !TIME_WORD_BEFORE_NAME.test(textBefore(text, position))
       return isName ? null : place
     }
   }
@@ -70,7 +78,7 @@ const isInside = (inner: Place, outer: Place): boolean =>
 export const findNamedTimes = (message: string, names: string[]): string[] => {
   const plainNames = names.map(withPlainQuotationMarks)
   const text = withoutFullNames(withoutAddresses(withPlainQuotationMarks(message)), plainNames)
-  const partsOfNames = new Set(plainNames.flatMap((name) => name.split(/\s+/)))
+  const partsOfNames = new Set(plainNames.flatMap((name) => name.split(/\s+/)).map(nameWithoutEnding).flatMap(waysToWriteName))
   const places = [
     ...findFacts(text).flatMap((fact) => placeOfTime(text, fact, partsOfNames) ?? []),
     ...OTHER_TIMES.flatMap((pattern) => placesOf(text, pattern)),

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { findNamedTimes } from './promisedTimes.ts'
 
-const names = ['Solar A', 'Julio March', 'April Jones', 'Guy Montag']
+const names = ['Solar A', 'Julio March', 'April Jones', 'Guy Montag', 'AUGUST MEIER']
 const timesIn = (text: string): string[] => findNamedTimes(text, names)
 
 describe('a message that promises no time', () => {
@@ -325,6 +325,10 @@ describe('a name that looks like a time', () => {
     'The plan is drawn by Julio. We have asked Ms March and April for it.',
     'Wir haben Herrn Montag gefragt.',
     'Hola, hemos preguntado a Julio.',
+    'Wir warten auf Montags Antwort.',
+    'APRIL will answer.',
+    'August will answer.',
+    'The plan was sent by April.',
   ])('accepts "%s"', (text) => {
     expect(timesIn(text)).toEqual([])
   })
@@ -333,6 +337,11 @@ describe('a name that looks like a time', () => {
     ['Julio March sends it in March.', 'March'],
     ['Guy Montag schickt es am Montag.', 'Montag'],
     ['Julio lo envía en julio.', 'julio'],
+    ['You will have it by April.', 'April'],
+    ['You will have it at the end of April.', 'April'],
+    ['You will have it this April.', 'April'],
+    ['Lo tendrá a finales de julio.', 'julio'],
+    ['Sie bekommen es diesen Montag.', 'Montag'],
   ])('still refuses the time in "%s"', (text, time) => {
     expect(timesIn(text)).toEqual([time])
   })
