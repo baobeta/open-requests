@@ -223,6 +223,25 @@ describe('a page that needs a sign-in', () => {
   ])('shows %s to somebody who is not signed in', (path) => {
     expect(chooseRefusal({ ...ask, path }, signedOut)).toBeNull()
   })
+
+  describe.each(['cross-site', 'same-site'])('for a page of somebody else that is %s', (fetchSite) => {
+    test.each([SIGN_IN_PATH, `${SIGN_IN_PATH}?a=b`, '/api/sign%2Din', SESSION_PATH, LIST_PATH, MARKS_PATH])(
+      'does not start or answer %s',
+      (path) => {
+        expect(chooseRefusal({ ...ask, path, fetchSite }, signedIn)).toMatchObject({ status: 403 })
+        expect(chooseRefusal({ ...ask, path, fetchSite, method: 'HEAD' }, signedIn)).toMatchObject({ status: 403 })
+      },
+    )
+
+    test('still accepts the answer of Google, and shows the page after a link', () => {
+      for (const path of ['/', '/?sign-in=too-late', '/assets/index-a1_B2.js', `${SIGN_IN_ANSWER_PATH}?state=a&code=b`])
+        expect(chooseRefusal({ ...ask, path, fetchSite }, signedOut)).toBeNull()
+    })
+  })
+
+  test.each(['same-origin', 'none', undefined])('starts a sign-in when the browser says %s', (fetchSite) => {
+    expect(chooseRefusal({ ...ask, path: SIGN_IN_PATH, fetchSite }, signedOut)).toBeNull()
+  })
 })
 
 test('without a sign-in the page does not look at the header that says where a request comes from', () => {

@@ -5,6 +5,7 @@ import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Draft } from '@open-requests/core/draft'
 import type { MarkChange } from '@open-requests/core/markChange'
 import type { FetchOfPerson, SignInAttempt } from '@open-requests/core/people'
+import { MOST_STARTED_SIGN_INS } from '@open-requests/core/session'
 import { hashThread } from './hashes.ts'
 import type { Database, Queries } from './openDatabase.ts'
 import type { People } from './people.ts'
@@ -27,6 +28,7 @@ const ROUNDS_OF_A_RACE = 20
 const EARLIER = '2026-11-12T09:00:00.000Z'
 const LATER = '2026-11-12T09:05:00.000Z'
 const MUCH_LATER = '2026-11-12T09:05:00.001Z'
+const MUCH_LATER_THAN_ALL = '2026-11-12T09:06:00.000Z'
 const ONE_HOUR_LATER = '2026-11-12T10:00:00.000Z'
 const EIGHT_HOURS_LATER = '2026-11-12T17:00:00.000Z'
 const SHORTLY_BEFORE_THAT = '2026-11-12T16:59:00.000Z'
@@ -323,6 +325,24 @@ export const testPeople = (
       const hashes = await readHashes()
       expect(hashes).toEqual(expect.arrayContaining([recent.stateHash, newest.stateHash]))
       expect(hashes).not.toContain(old.stateHash)
+    })
+
+    test('many started sign-ins do not fill the database: the oldest make room for the new one', async () => {
+      const startedLongAgo = Array.from({ length: MOST_STARTED_SIGN_INS }, (_, index) => ({
+        ...makeAttempt(),
+        createdAt: new Date(Date.parse(LATER) + index),
+      }))
+      await askDatabase(async (queries) => {
+        await queries.delete(attemptTable)
+        await queries.insert(attemptTable).values(startedLongAgo)
+      })
+      const newest = makeAttempt({ createdAt: MUCH_LATER_THAN_ALL })
+      expect(await people.saveAttempt(newest)).toEqual({ outcome: 'saved' })
+      const left = await askDatabase(async (queries) => queries.select().from(attemptTable))
+      const hashes = new Set(left.map(({ stateHash }) => stateHash))
+      expect(hashes.size).toBe(MOST_STARTED_SIGN_INS)
+      expect(hashes.has(newest.stateHash)).toBe(true)
+      expect(startedLongAgo.filter(({ stateHash }) => !hashes.has(stateHash))).toEqual([startedLongAgo[0]])
     })
 
     test('a session is read back with its person, and not after it ended', async () => {

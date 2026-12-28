@@ -30,6 +30,7 @@ const CHANGES_WITH_SIGN_IN = [
 const TOO_LARGE = 413
 const HIGHEST_PORT = 65535
 const SAME_ORIGIN = 'same-origin'
+const PAGES_OF_SOMEBODY_ELSE = ['cross-site', 'same-site']
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i
 
 export const SECURITY_HEADERS = {
@@ -92,16 +93,30 @@ const refuseChangeWithSignIn = (request: PageRequest, publicAddress: string): Re
     : { status: 403, text: 'Only the page itself can change something' }
 }
 
+const readPath = (address: string): string => address.split('?')[0] ?? ''
+
 export const needsSession = (address: string): boolean => {
-  const [path = ''] = address.split('?')
+  const path = readPath(address)
   return !PATHS_WITHOUT_SESSION.includes(path) && !FILE_OF_THE_PAGE.test(path)
 }
+
+const isOpenToOtherPages = (address: string): boolean => {
+  const path = readPath(address)
+  return path === SIGN_IN_ANSWER_PATH || FILE_OF_THE_PAGE.test(path)
+}
+
+const refuseReading = ({ path, fetchSite = SAME_ORIGIN }: PageRequest): Refusal | null =>
+  PAGES_OF_SOMEBODY_ELSE.includes(fetchSite) && !isOpenToOtherPages(path)
+    ? { status: 403, text: 'Only the page itself can ask for this' }
+    : null
 
 const chooseRefusalWithSignIn = (request: PageRequest, { publicAddress, hasSession }: SignInState): Refusal | null => {
   const [, publicHost] = publicAddress.split('://')
   if (request.host?.toLowerCase() !== publicHost)
     return { status: 403, text: 'This page only answers at its own address' }
-  const refusal = READING_METHODS.includes(request.method) ? null : refuseChangeWithSignIn(request, publicAddress)
+  const refusal = READING_METHODS.includes(request.method)
+    ? refuseReading(request)
+    : refuseChangeWithSignIn(request, publicAddress)
   if (refusal) return refusal
   return hasSession || !needsSession(request.path) ? null : NO_SESSION
 }

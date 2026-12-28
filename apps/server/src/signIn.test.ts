@@ -80,6 +80,21 @@ describe('a sign-in', () => {
     expect(readAccountAnswer((await browser.open(SESSION_PATH)).body)).toEqual({ outcome: 'sign-in-needed' })
   })
 
+  test('cannot be started by a page of somebody else', async () => {
+    const saveAttempt = vi.spyOn(people, 'saveAttempt')
+    const askAs = (fetchSite: string) =>
+      world.server.inject({
+        url: SIGN_IN_PATH,
+        headers: { host: '127.0.0.1:4310', 'sec-fetch-site': fetchSite },
+      })
+    for (const fetchSite of ['cross-site', 'same-site']) {
+      const answer = await askAs(fetchSite)
+      expect(answer).toMatchObject({ statusCode: 403, cookies: [] })
+    }
+    expect(saveAttempt).not.toHaveBeenCalled()
+    expect(await askAs('same-origin')).toMatchObject({ statusCode: 302 })
+  })
+
   test('keeps the token of Google and of the session only sealed or as a hash', async () => {
     const { browser } = await world.signInAs(mia)
     const token = browser.cookies.get(SESSION) ?? ''

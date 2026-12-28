@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, lt, lte, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, lt, lte, or, sql } from 'drizzle-orm'
 import { nameMailboxOf, NO_CONNECTION, readFetchOfPerson } from '@open-requests/core/people'
-import { findLimitsOfEnded } from '@open-requests/core/session'
+import { findLimitsOfEnded, MOST_STARTED_SIGN_INS } from '@open-requests/core/session'
 import { createTableQueries } from './askTable.ts'
 import type { Database, Queries } from './openDatabase.ts'
 import type { People } from './people.ts'
@@ -45,6 +45,15 @@ const removeEnded = async (queries: Queries, now: Date): Promise<void> => {
     .where(or(lte(session.createdAt, new Date(startOfSession)), lte(session.lastUsedAt, new Date(lastUseOfSession))))
 }
 
+const makeRoomForAttempt = async (queries: Queries): Promise<void> => {
+  const tooMany = queries
+    .select({ stateHash: signInAttempt.stateHash })
+    .from(signInAttempt)
+    .orderBy(desc(signInAttempt.createdAt))
+    .offset(MOST_STARTED_SIGN_INS - 1)
+  await queries.delete(signInAttempt).where(inArray(signInAttempt.stateHash, tooMany))
+}
+
 export const createPeople = (database: Database): People => {
   const { ask, readTable } = createTableQueries(database)
 
@@ -53,6 +62,7 @@ export const createPeople = (database: Database): People => {
       ask('sign_in_attempt', async (queries) => {
         const startedAt = new Date(createdAt)
         await removeEnded(queries, startedAt)
+        await makeRoomForAttempt(queries)
         await queries.insert(signInAttempt).values({ ...attempt, createdAt: startedAt })
         return SAVED
       }),
