@@ -4,6 +4,7 @@ import { writeMarkWish } from '@open-requests/core/markMessages'
 import type { TestBrowser } from './testBrowser.ts'
 import { mia, openTestWorld, readAccount, readList, SESSION, tom, waitForFetch, type TestWorld } from './testWorld.ts'
 
+const MANY_THREADS = 200
 const EVERYTHING_GONE = { outcome: 'deleted', notice: null }
 const PERMISSION_STILL_THERE = {
   outcome: 'deleted',
@@ -98,6 +99,21 @@ test('a fetch that is still running when its person is deleted writes nothing an
   expect(await world.people.storeOf(personId).readThreads()).toEqual({ outcome: 'read', threads: [] })
   expect(await world.people.readConnection(personId)).toEqual({ outcome: 'missing' })
   expect(world.reported).toEqual([])
+})
+
+test('a running fetch stops reading Gmail after its person is deleted, also when Google keeps the permission', async () => {
+  const [thread] = mia.threads
+  if (thread === undefined) throw new Error('No thread')
+  const threads = Array.from({ length: MANY_THREADS }, (_, index) => ({ ...thread, id: `thread-${index}` }))
+  const readThreadRequests = () => world.google.requests.filter(({ path }) => path.includes('/threads/'))
+  world.google.behavior.delayInMilliseconds = 30
+  world.google.behavior.answers['/revoke'] = { status: 503, body: {} }
+  const { browser } = await world.signInAs({ ...mia, threads })
+  await vi.waitFor(() => expect(readThreadRequests()).not.toEqual([]))
+  expect((await deleteAccount(browser)).json()).toEqual(PERMISSION_STILL_THERE)
+  await world.server.close()
+  expect(readThreadRequests().length).toBeLessThan(MANY_THREADS)
+  expect(world.reported).toEqual(['The permission of a deleted person is still at Google (503)'])
 })
 
 test('when the database refuses to delete, the person stays signed in and the permission stays', async () => {

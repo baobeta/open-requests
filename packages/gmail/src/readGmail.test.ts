@@ -29,7 +29,10 @@ const gmailThread = (id: string, body = 'When is the visit?') => ({
   ],
 })
 
-const readWith = (change: Partial<GmailReader>, { limit = wish.limit, pause = vi.fn(async () => {}) } = {}) =>
+const readWith = (
+  change: Partial<GmailReader>,
+  { limit = wish.limit, pause = vi.fn(async () => {}), signal = new AbortController().signal } = {},
+) =>
   readGmail(
     {
       readProfile: async () => ({ emailAddress: 'mia@mail.example' }),
@@ -38,7 +41,7 @@ const readWith = (change: Partial<GmailReader>, { limit = wish.limit, pause = vi
       ...change,
     },
     { ...wish, limit },
-    { pause },
+    { pause, signal },
   )
 
 test('reads the threads, knows whose mailbox it is, and leaves out threads without a readable text', async () => {
@@ -78,6 +81,25 @@ test('gives up when Google still limits the speed after three pauses', async () 
   const readThread = async () => Promise.reject(googleError(429, {}))
   expect(await readWith({ readThread }, { pause })).toMatchObject({ outcome: 'refused', problem: { status: 429 } })
   expect(pause).toHaveBeenCalledTimes(3)
+})
+
+test('reads no further group of threads after somebody stopped it', async () => {
+  const stopping = new AbortController()
+  const listThreads = async () => ({ threads: Array.from({ length: 12 }, (_, index) => ({ id: `t${index}` })) })
+  const readThread = vi.fn<GmailReader['readThread']>(async (id) => {
+    stopping.abort()
+    return gmailThread(id)
+  })
+  expect(await readWith({ listThreads, readThread }, { signal: stopping.signal })).toEqual({ outcome: 'stopped' })
+  expect(readThread).toHaveBeenCalledTimes(5)
+})
+
+test('does not ask again after a pause when somebody stopped it in the meantime', async () => {
+  const stopping = new AbortController()
+  const readProfile = vi.fn(async () => Promise.reject(googleError(429, {})))
+  const pause = vi.fn(async () => stopping.abort())
+  expect(await readWith({ readProfile }, { pause, signal: stopping.signal })).toEqual({ outcome: 'stopped' })
+  expect(readProfile).toHaveBeenCalledTimes(1)
 })
 
 test('an ended sign-in is refused without the token in it, and without a pause', async () => {

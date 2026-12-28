@@ -17,7 +17,7 @@ import {
 } from '@open-requests/core/personFetch'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import type { GmailReader } from '@open-requests/gmail/googleClient'
-import { readGmail } from '@open-requests/gmail/readGmail'
+import { readGmail, type Stopped } from '@open-requests/gmail/readGmail'
 import type { People } from '@open-requests/store/people'
 import { openToken, sealToken } from '@open-requests/store/sealedToken'
 import { nameError } from './errorNames.ts'
@@ -39,7 +39,8 @@ export type PersonFetches = {
 }
 
 type FetchProblem = { outcome: 'problem'; problem: string; cause: string }
-type FetchEnd = { outcome: 'fetched' } | { outcome: 'other-token-is-there' } | FetchProblem
+type FetchEnd = { outcome: 'fetched' } | { outcome: 'other-token-is-there' } | Stopped | FetchProblem
+type Run = { state: FetchState; stopping: AbortController }
 
 const FETCHED = { outcome: 'fetched' } as const
 
@@ -53,7 +54,7 @@ export const createPersonFetches = ({
   readCurrentTime,
   reportFailure,
 }: PersonFetchesParts): PersonFetches => {
-  const states = new Map<string, FetchState>()
+  const runs = new Map<string, Run>()
   const running = new Set<Promise<void>>()
 
   const findConnection = async (personId: string) => {
@@ -68,10 +69,16 @@ export const createPersonFetches = ({
     return changed.outcome === 'saved' ? { outcome: 'problem', problem: SIGN_IN_AGAIN, cause } : changed
   }
 
-  const saveMail = async (personId: string, refreshToken: string, seenToken: string): Promise<FetchEnd> => {
+  const saveMail = async (
+    personId: string,
+    refreshToken: string,
+    seenToken: string,
+    signal: AbortSignal,
+  ): Promise<FetchEnd> => {
     const wish = buildFetchWish(settings)
     const store = people.storeOf(personId)
-    const read = await readGmail(createReader(refreshToken), wish, { pause })
+    const read = await readGmail(createReader(refreshToken), wish, { pause, signal })
+    if (read.outcome === 'stopped') return read
     if (read.outcome === 'failed') return { outcome: 'problem', problem: read.reason, cause: read.reason }
     if (read.outcome === 'refused') {
       const cause = nameCauseAtGoogle(read.problem)
@@ -89,29 +96,40 @@ export const createPersonFetches = ({
     return saved.outcome === 'failed' ? notSaved(saved.reason) : FETCHED
   }
 
-  const fetchWith = async (personId: string, { sealedToken }: GmailConnection): Promise<FetchEnd> => {
+  const fetchWith = async (
+    personId: string,
+    { sealedToken }: GmailConnection,
+    signal: AbortSignal,
+  ): Promise<FetchEnd> => {
     const opened = openToken(sealedToken, personId, settings)
     if (opened.outcome === 'failed') return askForSignIn(personId, sealedToken, opened.reason)
-    if (!opened.mustBeSealedAgain) return saveMail(personId, opened.token, sealedToken)
+    if (!opened.mustBeSealedAgain) return saveMail(personId, opened.token, sealedToken, signal)
     const newSealedToken = sealToken(opened.token, personId, settings.tokenKey)
     const changed = await people.changeToken(personId, sealedToken, { sealedToken: newSealedToken })
     if (changed.outcome === 'failed') return notSaved(changed.reason)
-    return changed.outcome === 'saved' ? saveMail(personId, opened.token, newSealedToken) : changed
+    return changed.outcome === 'saved' ? saveMail(personId, opened.token, newSealedToken, signal) : changed
   }
 
-  const fetchWithNewestToken = async (personId: string, connection: GmailConnection): Promise<FetchEnd> => {
-    const end = await fetchWith(personId, connection)
+  const fetchWithNewestToken = async (
+    personId: string,
+    connection: GmailConnection,
+    signal: AbortSignal,
+  ): Promise<FetchEnd> => {
+    const end = await fetchWith(personId, connection, signal)
     if (end.outcome !== 'other-token-is-there') return end
     const found = await findConnection(personId)
     if (found.outcome === 'failed') return notSaved(found.reason)
-    return found.connection === null ? end : fetchWithNewestToken(personId, found.connection)
+    return found.connection === null ? end : fetchWithNewestToken(personId, found.connection, signal)
   }
 
-  const run = async (personId: string, connection: GmailConnection, ownState: FetchState): Promise<void> => {
-    const end = await fetchWithNewestToken(personId, connection).catch((error: unknown) => notSaved(nameError(error)))
-    if (states.get(personId) !== ownState) return
+  const run = async (personId: string, connection: GmailConnection, ownRun: Run): Promise<void> => {
+    const { state, stopping } = ownRun
+    const end = await fetchWithNewestToken(personId, connection, stopping.signal).catch((error: unknown) =>
+      notSaved(nameError(error)),
+    )
+    if (runs.get(personId) !== ownRun) return
     const problem = end.outcome === 'problem' ? end.problem : null
-    states.set(personId, { ...ownState, isFetching: false, problem })
+    runs.set(personId, { stopping, state: { ...state, isFetching: false, problem } })
     if (end.outcome === 'problem') reportFailure(reportProblemOfFetch(end.cause))
   }
 
@@ -122,22 +140,26 @@ export const createPersonFetches = ({
       const { connection } = found
       if (connection === null) return NOT_CONNECTED
       const now = readCurrentTime()
-      const decision = mayFetchNow(connection, states.get(personId) ?? NOT_FETCHING, now)
+      const decision = mayFetchNow(connection, runs.get(personId)?.state ?? NOT_FETCHING, now)
       if (decision.outcome === 'not-started') return decision
-      const ownState: FetchState = { isFetching: true, problem: null, startedAt: now.toISOString() }
-      states.set(personId, ownState)
-      const fetching = run(personId, connection, ownState).finally(() => running.delete(fetching))
+      const ownRun: Run = {
+        state: { isFetching: true, problem: null, startedAt: now.toISOString() },
+        stopping: new AbortController(),
+      }
+      runs.set(personId, ownRun)
+      const fetching = run(personId, connection, ownRun).finally(() => running.delete(fetching))
       running.add(fetching)
       return { outcome: 'started' }
     },
     describe: async (personId) => {
-      const state = states.get(personId) ?? NOT_FETCHING
+      const state = runs.get(personId)?.state ?? NOT_FETCHING
       const found = await findConnection(personId)
       if (found.outcome === 'failed') return found
       return { outcome: 'read', mailbox: describeMailbox(found.connection, state) }
     },
     forget: (personId) => {
-      states.delete(personId)
+      runs.get(personId)?.stopping.abort()
+      runs.delete(personId)
     },
     waitForAll: async () => {
       await Promise.all(running)
