@@ -235,6 +235,13 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
       expect(await store.addMissingDrafts([], LATER)).toEqual({ outcome: 'saved', addedCount: 0 })
     })
 
+    test('of several drafts none is added when one of them cannot be saved', async () => {
+      const refused = await store.addMissingDrafts([makeDraft('a'), makeDraft('fence\u0000')], EARLIER)
+      expect(refused).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table draft') })
+      expect(JSON.stringify(refused)).not.toMatch(/fence|decision/i)
+      expect(await store.readDrafts()).toEqual({ outcome: 'read', drafts: [] })
+    })
+
     test('a draft with messages and sources comes back unchanged', async () => {
       const draft: Draft = {
         requestId: 'a',
@@ -355,7 +362,7 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
     })
 
     test('of several threads none is saved when one of them cannot be saved', async () => {
-      const unstorable = { ...fence, id: 'Fence\u0000' }
+      const unstorable = { ...fence, id: 'fence\u0000' }
       const refused = await store.saveThreads([visit, unstorable], EARLIER)
       expect(refused).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table thread') })
       expect(JSON.stringify(refused)).not.toMatch(/Fence|visit|anna/i)
