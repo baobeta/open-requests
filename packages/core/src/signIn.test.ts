@@ -63,6 +63,12 @@ describe('the answer that comes back from Google', () => {
     expect(readSignInAnswer(answer, attempt, TOO_LATE)).toEqual(refused('too-late'))
   })
 
+  test('is too late also when the person refused', () => {
+    const refusedByPerson = { ...answer, code: null, error: 'access_denied' }
+    expect(readSignInAnswer(refusedByPerson, attempt, TOO_LATE)).toEqual(refused('too-late'))
+    expect(readSignInAnswer(refusedByPerson, attempt, IN_TIME)).toEqual(refused('refused-by-person'))
+  })
+
   test.each<[string, Partial<SignInAnswer>]>([
     ['a wrong state', { state: 'other-state' }],
     ['no state', { state: null }],
@@ -168,6 +174,14 @@ describe('who may sign in', () => {
     },
   )
 })
+
+test.each(['mi\u212ae@firm.example', 'mike@f\u0131rm.example', 'm\u0456ke@firm.example'])(
+  'the address %s only looks like the one on the list, and is refused',
+  (address) => {
+    const settings = { signInAddresses: ['mike@firm.example', address] }
+    expect(decideSignIn({ address }, settings)).toEqual(refused('not-on-the-list'))
+  },
+)
 
 describe('the permission that Google gives', () => {
   test('is read with and without a lasting token', () => {

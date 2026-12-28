@@ -19,7 +19,7 @@ const CHANGING_METHODS = ['PUT', 'DELETE']
 const JSON_CONTENT = /^application\/json\s*(?:;|$)/i
 const PATHS_WITHOUT_SESSION = [SESSION_PATH, SIGN_IN_PATH, SIGN_IN_ANSWER_PATH]
 const FILE_NAME = String.raw`[\w-][\w.-]*`
-const FILE_OF_THE_PAGE = new RegExp(`^/(?!api(?:/|$))(?:${FILE_NAME}(?:/${FILE_NAME})*)?$`)
+const FILE_OF_THE_PAGE = new RegExp(`^/(?!api(?:/|$))(?:${FILE_NAME}(?:/${FILE_NAME})*)?$`, 'i')
 const CHANGES_WITH_SIGN_IN = [
   `PUT ${MARKS_PATH}`,
   `DELETE ${MARKS_PATH}`,

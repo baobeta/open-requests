@@ -26,6 +26,7 @@ export type Grant = { refreshToken: string | null }
 
 const SCOPES = ['openid', 'email', GMAIL_READ_ONLY_SCOPE]
 const REFUSED_BY_PERSON = 'access_denied'
+const ONLY_ASCII = /^[!-~]+$/
 const LONGEST_SIGN_IN_IN_MILLISECONDS = LONGEST_SIGN_IN_IN_MINUTES * 60_000
 
 const refuse = (refusal: SignInRefusal): Refused => ({ outcome: 'refused', refusal })
@@ -115,7 +116,7 @@ export const decideSignIn = (
   { address }: Pick<GoogleIdentity, 'address'>,
   { signInAddresses }: Pick<ServerSettings, 'signInAddresses'>,
 ): { outcome: 'allowed' } | Refused =>
-  signInAddresses.some((allowed) => isSameAddress(allowed, address))
+  ONLY_ASCII.test(address) && signInAddresses.some((allowed) => isSameAddress(allowed, address))
     ? { outcome: 'allowed' }
     : refuse('not-on-the-list')
 

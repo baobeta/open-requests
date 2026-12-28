@@ -57,7 +57,7 @@ describe('the cookies', () => {
     expect(SESSION_COOKIE).toEqual({ name: '__Host-session', attributes: { ...attributes, maxAge: 28_800 } })
   })
 
-  test('of a started sign-in have the same protection and end after 5 minutes', () => {
-    expect(ATTEMPT_COOKIE).toEqual({ name: '__Host-sign-in', attributes: { ...attributes, maxAge: 300 } })
+  test('of a started sign-in live longer than its 5 minutes, so a late answer can be told that it is late', () => {
+    expect(ATTEMPT_COOKIE).toEqual({ name: '__Host-sign-in', attributes: { ...attributes, maxAge: 3600 } })
   })
 })

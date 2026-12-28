@@ -15,6 +15,7 @@ export type Cookie = {
 export const LONGEST_TIME_WITHOUT_USE_IN_MINUTES = 60
 export const LONGEST_SESSION_IN_MINUTES = 8 * 60
 
+const LIFE_OF_ATTEMPT_COOKIE_IN_MINUTES = 60
 const SHORTEST_TIME_BETWEEN_WRITES_IN_MINUTES = 1
 const MILLISECONDS_PER_MINUTE = 60_000
 const SECONDS_PER_MINUTE = 60
@@ -60,4 +61,4 @@ const describeCookie = (name: string, lifetimeInMinutes: number): Cookie => ({
 })
 
 export const SESSION_COOKIE = describeCookie('session', LONGEST_SESSION_IN_MINUTES)
-export const ATTEMPT_COOKIE = describeCookie('sign-in', LONGEST_SIGN_IN_IN_MINUTES)
+export const ATTEMPT_COOKIE = describeCookie('sign-in', LIFE_OF_ATTEMPT_COOKIE_IN_MINUTES)
