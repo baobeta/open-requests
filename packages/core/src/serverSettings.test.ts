@@ -22,6 +22,7 @@ const settings = {
   signInAddresses: ['mia@firm.example'],
   label: 'Clients',
   firmDomain: null,
+  checkEveryMinutes: 15,
 }
 
 const failed = (...words: string[]) => ({
@@ -48,6 +49,7 @@ test('the settings that are not required are read too, without spaces around the
     SIGN_IN_ADDRESSES: ' Mia@Firm.example , tom@firm.example, ',
     GMAIL_LABEL: ' Clients ',
     FIRM_DOMAIN: ' Firm.example ',
+    CHECK_EVERY_MINUTES: ' 60 ',
   }
   expect(readServerSettings(environment, PORT)).toEqual({
     outcome: 'read',
@@ -57,6 +59,7 @@ test('the settings that are not required are read too, without spaces around the
       tokenKeyBefore: EARLIER_KEY,
       signInAddresses: ['mia@firm.example', 'tom@firm.example'],
       firmDomain: 'firm.example',
+      checkEveryMinutes: 60,
     },
   })
 })
@@ -156,6 +159,21 @@ test.each(['@firm.example', 'mia@firm.example', 'firm', 'https://firm.example', 
   'the domain of the firm cannot be "%s"',
   (domain) => {
     expect(readReason({ FIRM_DOMAIN: domain })).toMatch(/^FIRM_DOMAIN/)
+  },
+)
+
+test.each(['5', '1440'])('the emails can be checked every %s minutes', (minutes) => {
+  expect(readServerSettings({ ...complete, CHECK_EVERY_MINUTES: minutes }, PORT)).toMatchObject({
+    settings: { checkEveryMinutes: Number(minutes) },
+  })
+})
+
+test.each(['4', '1441', '0', '-15', '7.5', '1e2', '015', 'often'])(
+  'the emails cannot be checked every "%s" minutes',
+  (minutes) => {
+    expect(readReason({ CHECK_EVERY_MINUTES: minutes })).toMatch(
+      /^CHECK_EVERY_MINUTES must be a whole number from 5 to 1440/,
+    )
   },
 )
 

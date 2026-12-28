@@ -32,6 +32,7 @@ export const testSettings: ServerSettings = {
   signInAddresses: ['mia@mail.example', 'tom@mail.example'],
   label: 'Clients',
   firmDomain: null,
+  checkEveryMinutes: 15,
 }
 
 const makeAccount = (name: string): FakeAccount => {

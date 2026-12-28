@@ -11,6 +11,7 @@ export type ServerSettings = {
   signInAddresses: string[]
   label: string
   firmDomain: string | null
+  checkEveryMinutes: number
 }
 
 type Environment = Record<string, string | undefined>
@@ -44,6 +45,20 @@ const PROBLEM_OF_LOGGING = `${LOGGING_OF_GOOGLE} must not be set, because the li
 const PROBLEM_OF_SIGN_IN_ADDRESSES = 'SIGN_IN_ADDRESSES must be email addresses and nothing else, separated by commas'
 
 const PROBLEM_OF_FIRM_DOMAIN = 'FIRM_DOMAIN must be only the part after the @ of an email address'
+
+const DEFAULT_CHECK_EVERY_MINUTES = 15
+const SHORTEST_TIME_BETWEEN_CHECKS_IN_MINUTES = 5
+const LONGEST_TIME_BETWEEN_CHECKS_IN_MINUTES = 1440
+const WHOLE_NUMBER = /^[1-9]\d*$/
+
+const PROBLEM_OF_CHECK_EVERY_MINUTES = `CHECK_EVERY_MINUTES must be a whole number from ${SHORTEST_TIME_BETWEEN_CHECKS_IN_MINUTES} to ${LONGEST_TIME_BETWEEN_CHECKS_IN_MINUTES}`
+
+const readMinutesBetweenChecks = (text: string): number | null => {
+  const minutes = WHOLE_NUMBER.test(text) ? Number(text) : Number.NaN
+  return minutes >= SHORTEST_TIME_BETWEEN_CHECKS_IN_MINUTES && minutes <= LONGEST_TIME_BETWEEN_CHECKS_IN_MINUTES
+    ? minutes
+    : null
+}
 
 const readList = (text: string): string[] =>
   text
@@ -82,6 +97,7 @@ export const readServerSettings = (
   const tokenKeyBefore = read('TOKEN_KEY_BEFORE') || null
   const label = read('GMAIL_LABEL')
   const firmDomain = read('FIRM_DOMAIN').toLowerCase() || null
+  const checkEveryMinutes = readMinutesBetweenChecks(read('CHECK_EVERY_MINUTES') || String(DEFAULT_CHECK_EVERY_MINUTES))
   const problems = [
     read(LOGGING_OF_GOOGLE) === '' ? null : PROBLEM_OF_LOGGING,
     publicAddress === null ? PROBLEM_OF_PUBLIC_ADDRESS : null,
@@ -90,8 +106,10 @@ export const readServerSettings = (
     signInAddresses.every((address) => EMAIL_ADDRESS.test(address)) ? null : PROBLEM_OF_SIGN_IN_ADDRESSES,
     findLabelProblem('GMAIL_LABEL', label),
     firmDomain === null || WHOLE_DOMAIN.test(firmDomain) ? null : PROBLEM_OF_FIRM_DOMAIN,
+    checkEveryMinutes === null ? PROBLEM_OF_CHECK_EVERY_MINUTES : null,
   ].filter((problem) => problem !== null)
-  if (publicAddress === null || problems.length > 0) return { outcome: 'failed', reason: problems.join('. ') }
+  if (publicAddress === null || checkEveryMinutes === null || problems.length > 0)
+    return { outcome: 'failed', reason: problems.join('. ') }
 
   return {
     outcome: 'read',
@@ -103,6 +121,7 @@ export const readServerSettings = (
       signInAddresses,
       label,
       firmDomain,
+      checkEveryMinutes,
     },
   }
 }

@@ -1,0 +1,154 @@
+import { describe, expect, test } from 'vite-plus/test'
+import {
+  chooseKindOfFetch,
+  chooseWorkerPause,
+  mayCheckMailbox,
+  planAfterProblem,
+  planFirstCheck,
+  planNextCheck,
+  planNextTry,
+  type ProblemOfCheck,
+} from './mailboxCheck.ts'
+
+const at = (time: string, day = '12') => new Date(`2026-11-${day}T${time}.000Z`)
+const NOW = at('10:00:00')
+const settings = { checkEveryMinutes: 15, label: 'Clients', signInAddresses: ['mia@firm.example'] }
+const LASTING: ProblemOfCheck[] = ['sign-in', 'firm', 'client', 'disabled']
+const PASSING: ProblemOfCheck[] = ['too-fast', 'unreachable', 'unknown-answer', 'too-slow', 'not-saved', 'unexpected']
+
+describe('a check that failed', () => {
+  test.each([
+    [0, '10:01:00'],
+    [1, '10:02:00'],
+    [2, '10:04:00'],
+    [3, '10:08:00'],
+    [4, '10:16:00'],
+  ])('is tried again after a growing pause: %i earlier tries', (earlierTries, time) => {
+    expect(planNextTry(earlierTries, 'unreachable', NOW)).toEqual({
+      outcome: 'planned',
+      dueAt: at(time).toISOString(),
+    })
+  })
+
+  test('is not tried again forever', () => {
+    expect(planNextTry(5, 'unreachable', NOW)).toEqual({ outcome: 'not-planned' })
+    expect(planNextTry(50, 'unreachable', NOW)).toEqual({ outcome: 'not-planned' })
+  })
+
+  test.each(LASTING)('is not tried again when trying cannot help: %s', (problem) => {
+    expect(planNextTry(0, problem, NOW)).toEqual({ outcome: 'not-planned' })
+  })
+
+  test.each(PASSING)('is tried again when the problem can pass: %s', (problem) => {
+    expect(planNextTry(0, problem, NOW)).toMatchObject({ outcome: 'planned' })
+  })
+})
+
+describe('what is planned after a problem', () => {
+  const visitedToday = at('08:00:00').toISOString()
+
+  test('is the next try, and it is counted', () => {
+    expect(planAfterProblem({ tries: 1, problem: 'too-fast' }, settings, visitedToday, NOW)).toEqual({
+      tries: 2,
+      dueAt: at('10:02:00').toISOString(),
+    })
+  })
+
+  test('is the usual check when all tries are used, so a long problem at Google does not end the checks', () => {
+    const plan = planAfterProblem({ tries: 5, problem: 'unreachable' }, settings, visitedToday, NOW)
+    expect(plan).toEqual({ tries: 6, dueAt: at('10:15:00').toISOString() })
+  })
+
+  test('is nothing when all tries are used and the person does not come any more', () => {
+    const longAgo = '2026-10-20T08:00:00.000Z'
+    expect(planAfterProblem({ tries: 5, problem: 'unreachable' }, settings, longAgo, NOW).dueAt).toBeNull()
+  })
+
+  test.each(LASTING)('is nothing when only a person can solve it: %s', (problem) => {
+    expect(planAfterProblem({ tries: 0, problem }, settings, visitedToday, NOW).dueAt).toBeNull()
+  })
+})
+
+describe('the next check of a mailbox', () => {
+  test('comes after the time in the settings', () => {
+    const visitedToday = at('08:00:00').toISOString()
+    expect(planNextCheck(settings, visitedToday, NOW)).toEqual({
+      outcome: 'planned',
+      dueAt: at('10:15:00').toISOString(),
+    })
+    expect(planNextCheck({ checkEveryMinutes: 60 }, visitedToday, NOW)).toEqual({
+      outcome: 'planned',
+      dueAt: at('11:00:00').toISOString(),
+    })
+  })
+
+  test('comes only for people who opened the page in the last 14 days', () => {
+    expect(planNextCheck(settings, '2026-10-29T10:00:00.001Z', NOW)).toMatchObject({ outcome: 'planned' })
+    expect(planNextCheck(settings, '2026-10-29T10:00:00.000Z', NOW)).toEqual({ outcome: 'not-planned' })
+  })
+
+  test.each([
+    [0, '10:00:00'],
+    [0.5, '10:07:30'],
+    [0.999, '10:14:59'],
+  ])('is somewhere inside the first interval when a worker starts: %d', (offset, time) => {
+    expect(planFirstCheck(settings, offset, NOW).slice(0, 19)).toBe(at(time).toISOString().slice(0, 19))
+  })
+})
+
+describe('a mailbox may be checked', () => {
+  const person = { address: 'mia@firm.example', lastOpenedAt: at('08:00:00').toISOString(), needsSignIn: false }
+
+  test('when the person may sign in, gave the permission and comes to the page', () => {
+    expect(mayCheckMailbox(person, settings, NOW)).toBe(true)
+  })
+
+  test.each([
+    ['Google ended the permission', { needsSignIn: true }],
+    ['nobody opened the page for 14 days', { lastOpenedAt: '2026-10-29T10:00:00.000Z' }],
+    ['the address was taken off the list', { address: 'tom@firm.example' }],
+  ])('but not when %s', (_name, change) => {
+    expect(mayCheckMailbox({ ...person, ...change }, settings, NOW)).toBe(false)
+  })
+})
+
+describe('what is read from Gmail', () => {
+  const lastFetch = { query: 'label:"Clients" newer_than:30d', threadIds: ['a', 'b'] }
+  const connection = {
+    lastFetch,
+    historyId: '1000',
+    fullFetchAt: at('10:00:01', '05').toISOString(),
+    storedIds: ['b', 'a', 'older'],
+  }
+  const oneMoment = 1
+
+  test('is only what changed since the last check', () => {
+    expect(chooseKindOfFetch(connection, settings, NOW)).toBe('changes')
+  })
+
+  test.each([
+    ['nothing was fetched before', { lastFetch: null }],
+    ['the last fetch did not note where Gmail was', { historyId: null }],
+    ['nobody knows when everything was read', { fullFetchAt: null }],
+    ['the settings name another label', { lastFetch: { ...lastFetch, query: 'label:"Projects" newer_than:30d' } }],
+    ['a saved thread cannot be read any more', { storedIds: ['a'] }],
+    ['everything was read 7 days ago', { fullFetchAt: at('10:00:00', '05').toISOString() }],
+    ['the clock was changed', { fullFetchAt: new Date(NOW.getTime() + oneMoment).toISOString() }],
+  ])('is everything when %s', (_name, change) => {
+    expect(chooseKindOfFetch({ ...connection, ...change }, settings, NOW)).toBe('full')
+  })
+})
+
+describe('a worker without work', () => {
+  const longest = 5_000
+
+  test('waits until the next check is due, but not longer than it was told', () => {
+    expect(chooseWorkerPause(at('10:00:02').toISOString(), longest, NOW)).toBe(2_000)
+    expect(chooseWorkerPause(at('10:15:00').toISOString(), longest, NOW)).toBe(longest)
+    expect(chooseWorkerPause(null, longest, NOW)).toBe(longest)
+  })
+
+  test('always waits a moment, so it never asks the database again and again', () => {
+    expect(chooseWorkerPause(at('09:00:00').toISOString(), longest, NOW)).toBe(1_000)
+  })
+})
