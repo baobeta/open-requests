@@ -30,7 +30,7 @@ export const SECURITY_HEADERS = {
 
 export type PageRequest = { method: string; host: string | undefined }
 
-export type Refusal = { status: 403 | 404 | 405 | 500; text: string }
+export type Refusal = { status: 403 | 404 | 405 | 417 | 500; text: string }
 
 export const NOT_FOUND: Refusal = { status: 404, text: 'Not found' }
 
@@ -38,6 +38,9 @@ export const chooseRefusal = ({ method, host }: PageRequest): Refusal | null => 
   if (!LOCAL_HOST.test(host ?? '')) return { status: 403, text: 'This page only answers on this computer' }
   return READING_METHODS.includes(method) ? null : { status: 405, text: 'This page is read-only' }
 }
+
+export const refuseExpectation = (request: PageRequest): Refusal =>
+  chooseRefusal(request) ?? { status: 417, text: 'This page cannot do what the request expects' }
 
 const isFaultOfTheRequest = (status: number | undefined): boolean =>
   status !== undefined && status >= 400 && status < 500

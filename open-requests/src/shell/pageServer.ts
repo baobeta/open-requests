@@ -10,6 +10,7 @@ import {
   LOCAL_ADDRESS,
   NOT_FOUND,
   PLAIN_TEXT,
+  refuseExpectation,
   refuseFailedAnswer,
   SECURITY_HEADERS,
   writeBrokenRequestAnswer,
@@ -65,6 +66,10 @@ export const createPageServer = ({
     },
   })
 
+  server.server.on('checkExpectation', ({ method = '', headers }, response) => {
+    const { status, text } = refuseExpectation({ method, host: headers.host })
+    response.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': PLAIN_TEXT }).end(text)
+  })
   server.addHook('onRequest', async ({ method, headers }, reply) => {
     reply.headers(SECURITY_HEADERS)
     const refusal = chooseRefusal({ method, host: headers.host })

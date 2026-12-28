@@ -242,6 +242,18 @@ test('only listens on this computer, and refuses broken requests safely', async 
   expect(withoutHost).toContain(policy)
 })
 
+test.each([
+  ['127.0.0.1:4310', 417],
+  ['attacker.example', 403],
+])('refuses what no browser expects from %s with the same security headers', async (host, status) => {
+  const server = build()
+  await startServer(server, 0)
+  const request = `GET ${LIST_PATH} HTTP/1.1\r\nHost: ${host}\r\nExpect: something\r\nConnection: close\r\n\r\n`
+  const answer = await sendRaw(portOf(server), request)
+  expect(answer).toMatch(new RegExp(`^HTTP/1\\.1 ${status} `))
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) expect(answer).toContain(`${name}: ${value}`)
+})
+
 test('reports a busy port instead of crashing', async () => {
   const server = build()
   await startServer(server, 0)
