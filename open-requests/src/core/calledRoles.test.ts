@@ -19,6 +19,9 @@ describe('words that call somebody our client', () => {
     ['Nasz klient potrzebuje tego dokumentu.', 'Nasz klient'],
     ['To jest dla naszej klientki.', 'naszej klientki'],
     ['Dzień dobry, klient czeka na ten dokument.', 'klient'],
+    ['Unser Bankkunde wartet auf den Auszug.', 'Unser Bankkunde'],
+    ['Der Auszug ist für unseren Großkunden.', 'unseren Großkunden'],
+    ['Onze bankklant wacht.', 'Onze bankklant'],
   ])('finds them in "%s"', (text, words) => {
     expect(findCalledClients(text)).toEqual([words])
   })
@@ -28,6 +31,7 @@ describe('words that call somebody our client', () => {
     'We sent our letter to your client.',
     'We answer every client.',
     'Die Urkunde liegt bei Ihrem Kunden, und wir haben eine Sekunde Zeit.',
+    'Unsere Urkunde liegt vor, und unsere Planer erkunden die Lage.',
     'Votre client peut nous appeler.',
     'Su cliente puede llamarnos.',
     'Uw klant kan ons bellen.',
@@ -42,6 +46,9 @@ describe('words that call somebody our colleague', () => {
   test.each([
     ['We are waiting for the pipe layout for Heat Pump H from our pipe planning colleague.', 'our pipe planning colleague'],
     ['My colleague draws it.', 'My colleague'],
+    ['Our Heat Pump H pipe planning colleague draws it.', 'Our Heat Pump H pipe planning colleague'],
+    ['Our land register and notary colleague Clara prepares it.', 'Our land register and notary colleague'],
+    ['Unsere Rohr- und Tiefbau Kollegin zeichnet den Plan.', 'Unsere Rohr- und Tiefbau Kollegin'],
     ['We have asked one of our colleagues.', 'our colleagues'],
     ['A colleague of ours draws it.', 'colleague of ours'],
     ['Unsere Kollegin zeichnet den Plan.', 'Unsere Kollegin'],
@@ -67,6 +74,10 @@ describe('words that call somebody our colleague', () => {
     'We sent our plan to your colleague.',
     'Unsere Frage liegt bei Ihrer Kollegin.',
     'Please forward our question to a colleague.',
+    'Our question went to Eva Keller and another colleague.',
+    'Thank you for our call and your colleague’s answer.',
+    'Our regards go out and Anna’s colleague has the plan.',
+    'Our project manager asked another colleague.',
   ])('finds none in "%s"', (text) => {
     expect(findCalledColleagues(text)).toEqual([])
   })

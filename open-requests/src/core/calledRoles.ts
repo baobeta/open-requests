@@ -5,7 +5,9 @@ import { withPlainQuotationMarks } from './quotes.ts'
 
 type RoleWords = { our: string; ofOurs: string; the: string; clients: string; colleagues: string }
 
-const MOST_WORDS_BETWEEN = 3
+const MOST_WORDS_BETWEEN = 6
+const MOST_WORDS_AFTER_AND = 3
+const AND = 'and|und|et|y|e|en|i|oraz'
 
 const ROLE_WORDS: Record<Language, RoleWords> = {
   english: {
@@ -19,7 +21,7 @@ const ROLE_WORDS: Record<Language, RoleWords> = {
     our: '(?:unser|mein)(?:e[mnrs]?)?',
     ofOurs: 'von\\s+(?:uns|mir)',
     the: 'der|die|das|den|dem|des|vom|zum|beim|zur',
-    clients: 'kunden?|kundin(?:nen)?|(?:klient|mandant)(?:en|in|innen)?|auftraggeber(?:s|n|in|innen)?',
+    clients: '(?!(?:er|be)kunden)\\p{L}{0,30}(?<!se|ur)(?:kunden?|kundin(?:nen)?)|(?:klient|mandant)(?:en|in|innen)?|auftraggeber(?:s|n|in|innen)?',
     colleagues: '\\p{L}{0,30}kolleg(?:en?|in|innen|[:*_]innen)',
   },
   french: {
@@ -40,7 +42,7 @@ const ROLE_WORDS: Record<Language, RoleWords> = {
     our: 'onze|ons|mijn',
     ofOurs: 'van\\s+(?:ons|mij)',
     the: 'de',
-    clients: 'klant(?:en)?|cliënte?n?|opdrachtgevers?',
+    clients: '\\p{L}{0,30}(?:klant(?:en)?|cliënte?n?)|opdrachtgevers?',
     colleagues: "\\p{L}{0,30}collega(?:'?s)?",
   },
   polish: {
@@ -55,7 +57,7 @@ const ROLE_WORDS: Record<Language, RoleWords> = {
 
 const WORDS_BEFORE_SOMEBODY_ELSE = wordList(`
   ${WORDS_THAT_END_A_PHRASE.replaceAll('|', ' ')}
-  the a an your their his her its this that of to by
+  the a an your their his her its this that of to by another other others every some any asked
   der die das den dem des ein eine einen einem einer eines ihr ihre ihren ihrem ihrer ihres von zu zur zum
   le la les un une des du votre vos leur leurs son sa ses au aux
   el los las una su sus tu tus del al
@@ -63,8 +65,11 @@ const WORDS_BEFORE_SOMEBODY_ELSE = wordList(`
   pana pani państwa do od dla
 `)
 
+const describingWords = wordsBetween(MOST_WORDS_BETWEEN, WORDS_BEFORE_SOMEBODY_ELSE)
+const lastDescribingWords = wordsBetween(MOST_WORDS_AFTER_AND, `${WORDS_BEFORE_SOMEBODY_ELSE}|s`)
+
 const phraseOf = (owners: string, words: string): string =>
-  `(?:${owners})\\s+${wordsBetween(MOST_WORDS_BETWEEN, WORDS_BEFORE_SOMEBODY_ELSE)}(?:${words})`
+  `(?:${owners})\\s+${describingWords}(?:(?:${AND})\\s+(?!(?:${words})(?!\\p{L}))${lastDescribingWords})?(?:${words})`
 
 const everyLanguage = (patternOf: (words: RoleWords) => string): RegExp =>
   wholeWords(LANGUAGES.map((language) => patternOf(ROLE_WORDS[language])).join('|'))
