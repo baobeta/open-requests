@@ -464,11 +464,26 @@ describe('new emails that a check in the background found', () => {
     expect(text()).not.toContain(NEW_QUESTION)
   })
 
+  test('never move the list or the focus of a person who is reading', async () => {
+    await openPage()
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    findOnServer()
+    await passTime(PAUSE_BETWEEN_LOOKS)
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
+    expect(scroll).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(document.body)
+  })
+
   test('are not said any more after the person hides the note', async () => {
     await openPage()
     findOnServer()
     await passTime(PAUSE_BETWEEN_LOOKS)
-    await choose('Hide this note')
+    const hide = findByName('Hide this note')
+    hide.focus()
+    hide.click()
+    await flushPromises()
+    expect(document.activeElement).toBe(findOpenQuestion())
     expect(text()).not.toContain(NEW_QUESTION)
     expect(findOpenQuestion()?.textContent).toContain(VISIT)
   })
