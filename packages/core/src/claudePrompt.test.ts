@@ -180,12 +180,13 @@ test.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])('fails with th
   expect(readClaudeReply(thread, { ...replyWith(openQuestion), stopReason })).toEqual({
     outcome: 'failed',
     reason: `Claude did not finish reading this conversation: ${stopReason}`,
+    isPaid: true,
   })
 })
 
 test.each([undefined, '', '{"questions": [', '{"questions": [{"quote": 1}]}'])(
   'fails on the unusable text %j',
   (text) => {
-    expect(readClaudeReply(thread, { stopReason: 'end_turn', text }).outcome).toBe('failed')
+    expect(readClaudeReply(thread, { stopReason: 'end_turn', text })).toMatchObject({ outcome: 'failed', isPaid: true })
   },
 )

@@ -19,6 +19,8 @@ import {
 const { mia, anna } = inventedPeople
 const FINDER = 'claude-invented@3'
 const CHECKED_AT = '2026-11-12T09:00:00.000Z'
+const NOW = new Date('2026-11-12T23:59:00.000Z')
+const NEXT_DAY = new Date('2026-11-13T00:00:00.000Z')
 
 const question = { day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit?' }
 const reply = { day: '2026-11-03', from: mia, to: [anna], body: 'On Monday.' }
@@ -40,21 +42,39 @@ const check: StoredCheck = {
 }
 
 test('a new thread is checked, and an unchanged one uses its stored result', () => {
-  expect(chooseThreadsToCheck([hashed(thread), hashed(otherThread)], [check], FINDER)).toEqual({
+  expect(chooseThreadsToCheck([hashed(thread), hashed(otherThread)], [check], FINDER, NOW)).toEqual({
     toCheck: [otherThread],
     known: [{ thread, answer: result }],
   })
 })
 
 test('a thread with a new email is checked again', () => {
-  expect(chooseThreadsToCheck([hashed(threadWithReply)], [check], FINDER)).toEqual({
+  expect(chooseThreadsToCheck([hashed(threadWithReply)], [check], FINDER, NOW)).toEqual({
     toCheck: [threadWithReply],
     known: [],
   })
 })
 
 test.each(['claude-invented@4', 'claude-other@3'])('a result of another finder is not used for %s', (finder) => {
-  expect(chooseThreadsToCheck([hashed(thread)], [check], finder)).toEqual({ toCheck: [thread], known: [] })
+  expect(chooseThreadsToCheck([hashed(thread)], [check], finder, NOW)).toEqual({ toCheck: [thread], known: [] })
+})
+
+const paidFailure = {
+  outcome: 'failed' as const,
+  reason: 'Claude sent an answer in the wrong format',
+  isPaid: true as const,
+}
+
+test('a failed answer that was paid is shown and not paid again on the same day', () => {
+  const failedCheck = { ...check, result: paidFailure }
+  const choose = (wanted: Thread, now: Date) => chooseThreadsToCheck([hashed(wanted)], [failedCheck], FINDER, now)
+  expect(choose(thread, NOW)).toEqual({ toCheck: [], known: [{ thread, answer: paidFailure }] })
+  expect(choose(thread, NEXT_DAY)).toEqual({ toCheck: [thread], known: [] })
+  expect(choose(threadWithReply, NOW)).toEqual({ toCheck: [threadWithReply], known: [] })
+})
+
+test('a good answer is never paid again, also not on a later day', () => {
+  expect(chooseThreadsToCheck([hashed(thread)], [check], FINDER, NEXT_DAY).toCheck).toEqual([])
 })
 
 const [email] = thread.emails
@@ -117,6 +137,8 @@ test('reads threads and results from the rows of the database', () => {
     { thread, contentHash: 'x', fetchedAt: CHECKED_AT },
   ])
   expect(readCheckRows([{ ...check, checkedAt: time }])).toEqual([check])
+  const failedCheck = { ...check, result: paidFailure }
+  expect(readCheckRows([{ ...failedCheck, checkedAt: time }])).toEqual([failedCheck])
 })
 
 test('a broken row counts as missing and does not hide the others', () => {

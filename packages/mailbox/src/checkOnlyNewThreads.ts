@@ -6,6 +6,7 @@ import {
   chooseThreadsToCheck,
   describeReusedChecks,
   describeUnsavedChecks,
+  isPaidAnswer,
   nameStoredFinder,
   sortLikeThreads,
 } from '@open-requests/core/threadChecks'
@@ -36,17 +37,23 @@ export const checkOnlyNewThreads = async (
   const stored = await store.readChecks(storedFinder)
   if (stored.outcome === 'failed') return stored
   const addHash = (thread: Thread) => ({ thread, contentHash: hashThread(thread) })
-  const { toCheck, known } = chooseThreadsToCheck(threads.map(addHash), stored.checks, storedFinder)
+  const { toCheck, known } = chooseThreadsToCheck(threads.map(addHash), stored.checks, storedFinder, readCurrentTime())
   log(describeReusedChecks(known.length, toCheck.length))
 
   const reasonsNotSaved: string[] = []
   const checkOnce: QuestionFinder = async (thread) => {
     const latest = await store.readChecks(storedFinder)
     if (latest.outcome === 'failed') return latest
-    const [checkedByOther] = chooseThreadsToCheck([addHash(thread)], latest.checks, storedFinder).known
+    const { known: checkedByOthers } = chooseThreadsToCheck(
+      [addHash(thread)],
+      latest.checks,
+      storedFinder,
+      readCurrentTime(),
+    )
+    const [checkedByOther] = checkedByOthers
     if (checkedByOther) return checkedByOther.answer
     const result = await findQuestions(thread)
-    if (result.outcome === 'failed') return result
+    if (!isPaidAnswer(result)) return result
     const saved = await store.saveCheck({
       threadId: thread.id,
       finder: storedFinder,

@@ -154,6 +154,27 @@ test('a thread that could not be checked is tried again, and the others are not'
   expect((await check()).checkedIds).toEqual(['a'])
 })
 
+test('a paid answer that cannot be used is stored, so the next read of the same day does not pay it again', async () => {
+  const store = createNewStore()
+  const paidFailure = { outcome: 'failed', reason: 'Claude sent an answer in the wrong format', isPaid: true } as const
+  const answer: QuestionFinder = async (thread) => (thread.id === 'a' ? paidFailure : findOneQuestion(thread))
+  const first = await prepareCheck(store, answer).check()
+  expect(first.checkedIds).toEqual(['c', 'a', 'b'])
+  const second = await prepareCheck(store).check()
+  expect(second.checkedIds).toEqual([])
+  expect(second.checked).toEqual(first.checked)
+  expect(second.checked).toMatchObject({ list: { notChecked: [{ threadId: 'a', reason: paidFailure.reason }] } })
+  const tomorrow = { readCurrentTime: () => new Date('2026-12-29T10:00:00Z') }
+  expect((await prepareCheck(store, findOneQuestion, tomorrow).check()).checkedIds).toEqual(['a'])
+})
+
+test('a failure that cost nothing is not stored', async () => {
+  const store = createNewStore()
+  const answer: QuestionFinder = async () => ({ outcome: 'failed', reason: 'The limit is reached' })
+  expect((await prepareCheck(store, answer).check()).checkedIds).toHaveLength(3)
+  expect((await prepareCheck(store).check()).checkedIds).toHaveLength(3)
+})
+
 test('a thread that another program checked in the meantime is not paid again', async () => {
   const store = createNewStore()
   const manyThreads = ['1', '2', '3', '4', '5', '6', '7'].map((id) => makeThread(id))

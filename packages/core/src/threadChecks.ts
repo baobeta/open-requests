@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { nameDayOfSpending } from './aiSpending.ts'
 import { CLAUDE_INSTRUCTIONS_VERSION } from './claudePrompt.ts'
 import type { FinderChoice } from './finder.ts'
 import type { Person, Thread } from './mail.ts'
@@ -11,13 +12,15 @@ export type HashedThread = { thread: Thread; contentHash: string }
 
 export type StoredThread = HashedThread & { fetchedAt: string }
 
-export type CheckedAnswer = Extract<FinderAnswer, { outcome: 'checked' }>
+export type PaidAnswer =
+  | Extract<FinderAnswer, { outcome: 'checked' }>
+  | (Extract<FinderAnswer, { outcome: 'failed' }> & { isPaid: true })
 
 export type StoredCheck = {
   threadId: string
   finder: string
   contentHash: string
-  result: CheckedAnswer
+  result: PaidAnswer
   checkedAt: string
 }
 
@@ -44,11 +47,26 @@ export const listHashedText = ({ emails }: Thread): string =>
 export const nameStoredFinder = (choice: FinderChoice): string | null =>
   choice.kind === 'claude' ? `${choice.model}@${CLAUDE_INSTRUCTIONS_VERSION}` : null
 
-export const chooseThreadsToCheck = (threads: HashedThread[], checks: StoredCheck[], finder: string): ChosenThreads => {
+export const isPaidAnswer = (answer: FinderAnswer): answer is PaidAnswer =>
+  answer.outcome === 'checked' || answer.isPaid === true
+
+const isStillUsed = ({ result, checkedAt }: StoredCheck, now: Date): boolean =>
+  result.outcome === 'checked' || nameDayOfSpending(new Date(checkedAt)) === nameDayOfSpending(now)
+
+export const chooseThreadsToCheck = (
+  threads: HashedThread[],
+  checks: StoredCheck[],
+  finder: string,
+  now: Date,
+): ChosenThreads => {
   const withKnownAnswer = threads.map(({ thread, contentHash }) => ({
     thread,
     answer: checks.find(
-      (check) => check.threadId === thread.id && check.finder === finder && check.contentHash === contentHash,
+      (check) =>
+        check.threadId === thread.id &&
+        check.finder === finder &&
+        check.contentHash === contentHash &&
+        isStillUsed(check, now),
     )?.result,
   }))
   return {
@@ -71,16 +89,21 @@ export const describeUnsavedChecks = (count: number, reason: string): string =>
 
 const storedThreadSchema = z.object({ thread: threadSchema, contentHash: z.string(), fetchedAt: storedTimeSchema })
 
-const checkedAnswerSchema: z.ZodType<CheckedAnswer> = z.object({
-  outcome: z.literal('checked'),
-  found: z.array(z.object({ emailId: z.string(), quote: z.string(), status: z.enum(['open', 'answered', 'unclear']) })),
-})
+const paidAnswerSchema: z.ZodType<PaidAnswer> = z.discriminatedUnion('outcome', [
+  z.object({
+    outcome: z.literal('checked'),
+    found: z.array(
+      z.object({ emailId: z.string(), quote: z.string(), status: z.enum(['open', 'answered', 'unclear']) }),
+    ),
+  }),
+  z.object({ outcome: z.literal('failed'), reason: z.string(), isPaid: z.literal(true) }),
+])
 
 const storedCheckSchema = z.object({
   threadId: z.string(),
   finder: z.string(),
   contentHash: z.string(),
-  result: checkedAnswerSchema,
+  result: paidAnswerSchema,
   checkedAt: storedTimeSchema,
 })
 
