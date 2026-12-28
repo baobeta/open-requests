@@ -333,6 +333,27 @@ describe('a session', () => {
     expect(readSession).not.toHaveBeenCalled()
   })
 
+  test('stays, with its cookie, when the server could not end it', async () => {
+    const { browser } = await world.signInAs(mia)
+    vi.spyOn(people, 'endSession').mockResolvedValueOnce({ outcome: 'failed', reason: 'The disk is full' })
+    const answer = await browser.send(SIGN_OUT_PATH, { method: 'POST' })
+    expect(answer).toMatchObject({ statusCode: 500, cookies: [] })
+    expect(await browser.open(LIST_PATH)).toMatchObject({ statusCode: 200 })
+    expect(reported).toEqual([`${SIGN_OUT_PATH} could not be answered (The disk is full)`])
+  })
+
+  test.each([
+    ['endSession', 61],
+    ['touchSession', 30],
+  ] as const)('whose change is not saved at %s is a failure and not a sign-out', async (step, minutes) => {
+    const { browser } = await world.signInAs(mia)
+    await waitForFetch(browser)
+    world.passMinutes(minutes)
+    vi.spyOn(people, step).mockResolvedValue({ outcome: 'failed', reason: 'The disk is full' })
+    expect(await browser.open(LIST_PATH)).toMatchObject({ statusCode: 500 })
+    expect(reported).toEqual([`${LIST_PATH} could not be answered (The disk is full)`])
+  })
+
   test('that cannot be read is a failure and not a sign-out', async () => {
     const { browser } = await world.signInAs(mia)
     const reason = 'The database could not be opened (ECONNREFUSED)'

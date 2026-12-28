@@ -106,6 +106,37 @@ test('a fetch that is still running when its person is deleted writes nothing an
   expect(world.reported).toEqual([])
 })
 
+test('a fetch that has read the emails when its person is deleted still saves and reports nothing', async () => {
+  const { storeOf } = world.people
+  const deletions: unknown[] = []
+  let browser: TestBrowser | null = null
+  vi.spyOn(world.people, 'storeOf').mockImplementation((personId) => {
+    const store = storeOf(personId)
+    return {
+      ...store,
+      saveThreads: async (...threads) => {
+        await vi.waitFor(() => expect(browser).not.toBeNull())
+        if (browser) deletions.push((await deleteAccount(browser)).json())
+        return store.saveThreads(...threads)
+      },
+    }
+  })
+  ;({ browser } = await world.signInAs(mia))
+  await vi.waitFor(() => expect(deletions).toEqual([EVERYTHING_GONE]))
+  await world.server.close()
+  expect(world.reported).toEqual([])
+})
+
+test('a person without a connection to Gmail can be deleted, and nothing is asked at Google', async () => {
+  const browser = await signInAndFetch()
+  const personId = await world.personIdOf(browser)
+  vi.spyOn(world.people, 'readConnection').mockResolvedValueOnce({ outcome: 'missing' })
+  expect((await deleteAccount(browser)).json()).toEqual(EVERYTHING_GONE)
+  expect(browser.cookies.has(SESSION)).toBe(false)
+  expect(listRevokedTokens()).toEqual([])
+  expect(await world.people.storeOf(personId).readThreads()).toEqual({ outcome: 'read', threads: [] })
+})
+
 test('a running fetch stops reading Gmail after its person is deleted, also when Google keeps the permission', async () => {
   const [thread] = mia.threads
   if (thread === undefined) throw new Error('No thread')

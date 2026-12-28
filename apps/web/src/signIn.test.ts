@@ -276,6 +276,30 @@ describe('a person who signed in', () => {
     expect(findByName('Check for new email').getAttribute('aria-disabled')).toBe('true')
   })
 
+  test('sees the choices that others made in the meantime together with the new list', async () => {
+    await openPage()
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'started' }
+    await openMenu()
+    await choose('Check for new email')
+    answers[SESSION_PATH] = signedIn({ fetchedAt: '2026-11-20T09:10:02.000Z' })
+    answers[LIST_PATH] = listOf(VISIT, FENCE)
+    const [visit] = listOf(VISIT).items
+    const answered = { mark: { kind: 'answered' }, version: 1, changedAt: '2026-11-20T09:10:01.000Z' }
+    answers[MARKS_PATH] = { outcome: 'read', marks: { [visit?.id ?? '']: answered } }
+    await waitForThePage()
+    const rows = [...document.querySelectorAll('[role="option"]')].map((row) => row.textContent)
+    expect(rows).toEqual([expect.stringContaining(FENCE)])
+  })
+
+  test('learns before the first fetch, too, that a sign-out did not work', async () => {
+    answers[SESSION_PATH] = signedIn({ fetchedAt: null, isFetching: true })
+    await openPage()
+    await openMenu()
+    await choose('Sign out')
+    expect(text()).toContain('You are still signed in')
+    expect(text()).toContain('Your emails are being fetched')
+  })
+
   test('can try again when the first fetch failed', async () => {
     answers[SESSION_PATH] = signedIn({ fetchedAt: null, problem: 'Google could not be reached' })
     await openPage()
@@ -303,6 +327,67 @@ describe('a person who signed in', () => {
     await choose('Sign out')
     expect(text()).toContain('You are still signed in')
     expect(text()).toContain(VISIT)
+  })
+})
+
+describe('an answer that comes late', () => {
+  const answerSlowly = (request: string) => {
+    let answer: (content: unknown) => void = () => {}
+    slowAnswers[request] = new Promise((resolve) => {
+      answer = (content) => resolve(new Response(JSON.stringify(content)))
+    })
+    return async (content: unknown) => {
+      answer(content)
+      await flushPromises()
+    }
+  }
+
+  test('about the state does not bring back a person who signed out in the meantime', async () => {
+    await openPage()
+    const answerState = answerSlowly(SESSION_PATH)
+    await comeBackToTheWindow()
+    answers[`POST ${SIGN_OUT_PATH}`] = SIGN_IN_NEEDED
+    await openMenu()
+    await choose('Sign out')
+    await answerState(signedIn())
+    expect(findSignIn()).not.toBeNull()
+    expect(text()).not.toContain('mia@firm.example')
+  })
+
+  test('with an old list does not replace the new one', async () => {
+    const answerFirstList = answerSlowly(LIST_PATH)
+    await openPage()
+    delete slowAnswers[LIST_PATH]
+    answers[SESSION_PATH] = signedIn({ fetchedAt: '2026-11-20T09:10:02.000Z' })
+    answers[LIST_PATH] = listOf(VISIT, FENCE)
+    await comeBackToTheWindow()
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
+    await answerFirstList(listOf(VISIT))
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
+  })
+})
+
+describe('a page that is not needed any more', () => {
+  test('stops asking for a running fetch after the person signed out', async () => {
+    answers[SESSION_PATH] = signedIn({ isFetching: true })
+    await openPage()
+    answers[`POST ${SIGN_OUT_PATH}`] = SIGN_IN_NEEDED
+    await openMenu()
+    await choose('Sign out')
+    const questions = countAsked(SESSION_PATH)
+    await waitForThePage()
+    expect(countAsked(SESSION_PATH)).toBe(questions)
+  })
+
+  test('does not listen after it was closed', async () => {
+    await openPage()
+    page.unmount()
+    await openPage()
+    answers[`POST ${FETCH_PATH}`] = new Response(OTHER_PERSON.text, { status: OTHER_PERSON.status })
+    await openMenu()
+    const questions = countAsked(SESSION_PATH)
+    await choose('Check for new email')
+    expect(countAsked(SESSION_PATH)).toBe(questions + 1)
   })
 })
 
@@ -410,7 +495,10 @@ describe('deleting the emails', () => {
     await askToDelete()
     let answerDeletion: (answer: Response) => void = () => {}
     slowAnswers[`DELETE ${ACCOUNT_PATH}`] = new Promise((resolve) => (answerDeletion = resolve))
-    await choose('Delete and sign out')
+    const button = findByName('Delete and sign out')
+    button.click()
+    button.click()
+    await flushPromises()
     const question = document.querySelector('[role="alertdialog"]')
     expect(question?.querySelector('[role="status"]')?.textContent).toContain('Your emails are being deleted')
     expect([...(question?.querySelectorAll('button') ?? [])].filter((button) => !button.disabled)).toEqual([])

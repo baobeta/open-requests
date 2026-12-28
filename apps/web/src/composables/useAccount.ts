@@ -1,5 +1,5 @@
 import { useIntervalFn, useNow, useTimeoutFn, useUrlSearchParams, useWindowFocus } from '@vueuse/core'
-import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import {
   adoptAccount,
   adoptDeletion,
@@ -78,8 +78,8 @@ export const useAccount = () => {
     await send(ACCOUNT_PATH, 'DELETE', adoptDeletion)
   }
 
-  onScopeDispose(onSessionEnd(() => change(endSession)).off)
-  onScopeDispose(onOtherPerson(() => load(true)).off)
+  onSessionEnd(() => change(endSession))
+  onOtherPerson(() => load(true))
   watch(useWindowFocus(), (isUsed) => {
     if (isUsed) void load()
   })

@@ -163,6 +163,11 @@ describe('deleting', () => {
   })
 })
 
+test('a problem of the last fetch is gone as soon as a new one starts', () => {
+  const failed = answered(signedIn({ problem: 'Google could not be reached' }))
+  expect(adoptFetchStart(failed, STARTED).answer).toMatchObject({ mailbox: { isFetching: true, problem: null } })
+})
+
 test('signing out and deleting end on the sign-in screen, but not when the server did not do it', () => {
   const before = answered(signedIn())
   const signInNeeded = JSON.stringify({ outcome: 'sign-in-needed' })

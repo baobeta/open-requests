@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { makeCase, inventedPeople } from '@open-requests/core/case'
-import { FETCH_PATH, LIST_PATH } from '@open-requests/core/localServer'
+import { FETCH_PATH, LIST_PATH, SESSION_PATH } from '@open-requests/core/localServer'
 import { openToken, sealToken } from '@open-requests/store/sealedToken'
 import { createTestBrowser, type TestBrowser } from './testBrowser.ts'
 import {
@@ -104,6 +104,29 @@ describe('the emails of a person', () => {
     expect(await readList(browser)).toMatchObject({ threadCount: 1, ownMail: { withoutTextCount: 1 } })
   })
 
+  test('are only those of the last fetch, also when the database still has older ones', async () => {
+    mia.threads.push(newThread)
+    const browser = await signInAndFetch()
+    mia.threads.pop()
+    expect(await readList(browser)).toMatchObject({ threadCount: 2 })
+    world.passMinutes(5)
+    await startFetch(browser)
+    await waitForFetch(browser)
+    expect(await readList(browser)).toMatchObject({ threadCount: 1, items: [{ quote: 'When is the visit of mia?' }] })
+  })
+
+  test('never look as if nothing was fetched when a fetch ends while the page asks for the state', async () => {
+    world.google.behavior.delayInMilliseconds = 20
+    const { browser } = await world.signInAs(mia)
+    const { readConnection } = world.people
+    vi.spyOn(world.people, 'readConnection').mockImplementationOnce(async (personId) => {
+      const readBeforeTheEnd = await readConnection(personId)
+      await waitForFetch(browser)
+      return readBeforeTheEnd
+    })
+    expect((await readAccount(browser)).mailbox).toMatchObject({ fetchedAt: null, isFetching: true })
+  })
+
   test('are not fetched twice at once, or again within 5 minutes', async () => {
     world.google.behavior.delayInMilliseconds = 20
     const { browser } = await world.signInAs(mia)
@@ -200,6 +223,46 @@ describe('a fetch that fails', () => {
     world.passMinutes(1)
     expect(await startFetch(browser)).toEqual({ outcome: 'started' })
     await waitForFetch(browser)
+  })
+
+  test.each(['the emails', 'the time of the fetch'])(
+    'because the database did not save %s, does not count as fetched',
+    async (whatFails) => {
+      const failed = { outcome: 'failed' as const, reason: 'The disk is full' }
+      const { storeOf } = world.people
+      if (whatFails === 'the emails')
+        vi.spyOn(world.people, 'storeOf').mockImplementation((id) => ({
+          ...storeOf(id),
+          saveThreads: async () => failed,
+        }))
+      else vi.spyOn(world.people, 'saveLastFetch').mockResolvedValue(failed)
+      const { browser } = await world.signInAs(mia)
+      expect((await waitForFetch(browser)).mailbox).toMatchObject({
+        fetchedAt: null,
+        problem: expect.stringContaining('could not be fetched and saved'),
+      })
+      expect(world.reported).toEqual(['A fetch failed (The disk is full)'])
+    },
+  )
+
+  test('to start, or whose state is not known, is a failure of the server and never a sign-out', async () => {
+    const browser = await signInAndFetch()
+    const failed = { outcome: 'failed' as const, reason: 'The disk is full' }
+    vi.spyOn(world.people, 'readConnection').mockResolvedValueOnce(failed).mockResolvedValueOnce(failed)
+    expect(await browser.send(FETCH_PATH, { method: 'POST' })).toMatchObject({ statusCode: 500 })
+    expect(await browser.open(SESSION_PATH)).toMatchObject({ statusCode: 500 })
+    expect(world.reported).toEqual([
+      `${FETCH_PATH} could not be answered (The disk is full)`,
+      `${SESSION_PATH} could not be answered (The disk is full)`,
+    ])
+  })
+
+  test('to start after the sign-in is reported, and the person is signed in all the same', async () => {
+    vi.spyOn(world.people, 'readConnection').mockResolvedValueOnce({ outcome: 'failed', reason: 'The disk is full' })
+    const { browser, answer } = await world.signInAs(mia)
+    expect(answer.headers.location).toBe('/')
+    expect(world.reported).toEqual(['A fetch failed (The disk is full)'])
+    expect((await readAccount(browser)).mailbox).toMatchObject({ isFetching: false, fetchedAt: null })
   })
 
   test('with an old token while the person signs in again, runs once more with the new one', async () => {
@@ -304,6 +367,19 @@ describe('the key of the sealed token', () => {
       outcome: 'opened',
       mustBeSealedAgain: false,
     })
+  })
+
+  test('can be changed, and a sign-in that Google refuses then is asked for after one try', async () => {
+    const old = await signInAndFetch()
+    await useServerWith({ tokenKey: NEW_KEY, tokenKeyBefore: testSettings.tokenKey })
+    const browser = await comeBack(old)
+    world.passMinutes(6)
+    const countTokenRequests = () => world.google.requests.filter(({ path }) => path === '/token').length
+    const askedBefore = countTokenRequests()
+    world.google.behavior.answers['/token'] = EXPIRED
+    await startFetch(browser)
+    expect((await waitForFetch(browser)).mailbox).toMatchObject({ needsSignIn: true })
+    expect(countTokenRequests() - askedBefore).toBe(1)
   })
 
   test('that is lost needs one new sign-in and not two, because Google is asked for the permission again', async () => {
