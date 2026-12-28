@@ -4,12 +4,12 @@
 
 Every file belongs to one side.
 
-| | Core: `src/core/`, `src/cases/` | Shell: `src/shell/` |
+| | Core: `packages/core/`, `packages/cases/` | Shell: `apps/` and every other package |
 | --- | --- | --- |
 | Job | Decide | Do |
 | Contains | Rules, scoring, sorting, texts to show, page state changes | Reading mail, calling Claude, files, server, browser, printing |
 | Functions | Pure: same input, same output | May have side effects |
-| May import | Other core files and `zod` | Core and any library |
+| May import | Other core files, `@open-requests/core` and `zod` | Core and any library |
 
 **Core**
 
@@ -54,6 +54,6 @@ Every file belongs to one side.
 
 ## 5. Before every commit
 
-Run `npm run typecheck && npm test` in the package you changed.
+Run `vp run verify` in the root of the repository.
 
-In `open-requests/`, `src/codeRules.test.ts` fails when a comment or `v-html` appears, also in `.vue` files, or when the core stops being pure. `tsconfig.core.json` also compiles the core without Node and browser types. Fix the code, never the check.
+`tooling/code-rules` fails when a comment or `v-html` appears, also in `.vue` files, or when the core stops being pure. The `tsconfig.json` of `packages/core` and `packages/cases` also compiles the core without Node and browser types. Fix the code, never the check.
