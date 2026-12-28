@@ -147,9 +147,12 @@ All runs use Claude Haiku 5.5 and invented data. The instructions were written b
 | --- | --- | --- | --- | --- |
 | First, 27 December 2026 | 25, 25 and 24 | All met | 69 of 75, none harmful | **No**, because 6 needed a correction |
 | Second, 27 December 2026, after better instructions | 25, 25 and 25 | All met | 71 of 75, one harmful | **No** |
+| Third, 28 December 2026, with roles as data and rules 8 and 9 | 25, 25 and 25 | All met | 72 of 75, none harmful | **No**, because 3 needed a correction |
 
 - **What the readers corrected in the first test:** in every run, the drafts for one request did not notice that its deadline had passed. Once each, a draft told an outside person about our own mistake, guessed a company name from an email address, and called a bank our client.
 - **What changed after it:** the instructions now ask the agent to compare deadlines with today, to keep internal matters in the reason, and to describe people only as the material does.
 - **What the readers found in the second test:** two of three drafts to a notary called the bank "our client", one draft called an outside planner "our colleague", and one gave a task back to the client. The harmful one promised the bank an answer before its meeting, although it depends on the notary.
-- **What this means:** the next step and the facts are reliable on this data. Who is who, and what may be promised, are not. A person must read every draft, and the agent is not merged.
-- **Likely next fix:** tell the agent the role of each person (client, bank, authority, outside partner, colleague) as data instead of letting it guess, and check promised dates with a fixed rule. After that the whole test must be repeated.
+- **What changed after it:** the agent gets the role of every person as data, and rules 8 and 9 refuse promised times and wrong roles.
+- **What the readers found in the third test:** no wrong role and no promised time. All three corrections are in messages to the person who can help, where the agent added background that nobody gave it: it called our internal note "your meeting note", spoke of "our tender response", and called a pipe layout "overdue" that never had a date.
+- **What this means:** on this data the next step, the facts, the roles and the promises are reliable. Small invented background is not, and no fixed rule can find it. A person must read every draft, and the agent is not merged.
+- **A test with 24 unseen requests is ready.** Two agents wrote it without seeing the instructions, the rules or these 25 requests, and two others chose the same next steps without seeing the answers. It has not been used yet.
