@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'vitest'
 import type { Spellings } from '../core/agentScore.ts'
+import { inventedPeople } from '../core/case.ts'
 import { buildList } from '../core/list.ts'
+import { isOutside } from '../core/mail.ts'
 import { isMentionedIn } from '../core/mention.ts'
+import { findRole, ROLE_NOT_KNOWN } from '../core/roles.ts'
 import { agentCases } from './agentCases.ts'
 import { demoProjects, demoToday } from './demo.ts'
 import { practiceCases } from './practice.ts'
 import { projectContacts, projectFiles } from './projectFiles.ts'
+import { projectRoles } from './projectRoles.ts'
 
 const FEWEST_FILES_OF_A_PROJECT = 2
 const MOST_FILES_OF_A_PROJECT = 4
@@ -58,6 +62,27 @@ const readableTexts = (requestId: string): string[] => [
   ...filesOf(requestOf(requestId)?.project ?? '').map(({ text }) => text),
   ...emailsOf(requestId).map(({ body }) => body),
 ]
+
+const { newsletter, ...peopleWithRole } = inventedPeople
+const knownPeople = [...projectContacts, ...Object.values(peopleWithRole).filter(isOutside)]
+
+describe('roles of the invented people', () => {
+  test.each(knownPeople)('$name has a known role', ({ address }) => {
+    expect(findRole(address, projectRoles)).not.toBe(ROLE_NOT_KNOWN)
+  })
+
+  test.each(agentCases)('$requestId: the person who asked has a known role', ({ requestId }) => {
+    const { emailId } = requestOf(requestId) ?? {}
+    const asker = emailsOf(requestId).find(({ id }) => id === emailId)?.from
+    expect(findRole(asker?.address ?? '', projectRoles)).not.toBe(ROLE_NOT_KNOWN)
+  })
+
+  test('every address has only one role, and the newsletter has none', () => {
+    const addresses = projectRoles.map(({ address }) => address)
+    expect(new Set(addresses).size).toBe(addresses.length)
+    expect(addresses).not.toContain(newsletter.address)
+  })
+})
 
 const missingFrom = (texts: string[], facts: Spellings[]): Spellings[] =>
   facts.filter((fact) => !texts.some((text) => isMentionedIn(text, fact)))
