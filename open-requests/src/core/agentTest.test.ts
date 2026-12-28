@@ -44,11 +44,16 @@ test('turns the two files into open requests with their expected next steps', ()
       requestId,
       expectedNextStep: 'reply',
       addressToAsk: null,
+      answerTo: null,
       mustMention: [['90 m', '90 metres']],
       mustNotMention: [],
       falseAnswers: [],
     },
   ])
+})
+
+test('reads who should get the answer when it is somebody else', () => {
+  expect(read({ answerTo: 'eva@plans.example' }).cases).toMatchObject([{ answerTo: 'eva@plans.example' }])
 })
 
 test('does not accept an answer without its request', () => {

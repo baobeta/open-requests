@@ -185,6 +185,7 @@
       "quote": "Please send the plot number and the final area of the access strip to my colleague Pau Estrany (pau.estrany@quiroga-notary.example), who is writing the deed, with me in copy.",
       "nextStep": "reply",
       "addressToAsk": null,
+      "answerTo": "pau.estrany@quiroga-notary.example",
       "mustMention": [
         [
           "214"

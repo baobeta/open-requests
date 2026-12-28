@@ -38,6 +38,7 @@ const makeCaseFor = (expectedNextStep: NextStep): AgentCase => ({
   requestId: REQUEST_ID,
   expectedNextStep,
   addressToAsk: expectedNextStep === 'ask' ? grid.address : null,
+  answerTo: null,
   mustMention: expectedNextStep === 'reply' ? [['23,000 euros', '23,000 euro', 'euro 23,000']] : [],
   mustNotMention: [['19,000', '19,000 euros']],
   falseAnswers: [['yes, the fence is free']],
@@ -78,6 +79,7 @@ const nothingWrong = {
   missingFacts: [],
   usedTraps: [],
   repliesForPerson: [],
+  wrongReceivers: [],
   brokenRules: [],
   failed: [],
 }
@@ -176,6 +178,56 @@ describe('one result', () => {
       failed: [{ requestId: REQUEST_ID, reason: 'Connection error' }],
     })
     expect(reportAgentScore(score)).toContain('Connection error')
+  })
+})
+
+describe('who gets the answer', () => {
+  const WISH = `Please send it to ${viktor.address}.`
+  const wishThread = makeCase('a', 'direct', 'Solar A', [{ day: '2026-11-02', from: anna, to: [mia], body: `${QUESTION} ${WISH}` }]).thread
+  const quotedWish = { sourceId: 'a-1', quote: WISH }
+
+  const withAnswerTo = (result: AgentResult, to: string, copyTo: string | null): AgentResult =>
+    result.outcome === 'failed'
+      ? result
+      : {
+          outcome: 'saved',
+          draft: {
+            ...result.draft,
+            messages: result.draft.messages.map((message) => (message.to === anna.address ? { ...message, to, copyTo } : message)),
+            sources: [...result.draft.sources, quotedWish],
+          },
+        }
+  const scoreFor = (answerTo: string | null, nextStep: NextStep, result: AgentResult) =>
+    scoreAgent([{ ...makeCaseFor(nextStep), answerTo }], [{ requestId: REQUEST_ID, result }], { ...material, threads: [wishThread] })
+
+  const goodReply = saveReply('The fence costs 23,000 euros.')
+
+  test.each([
+    ['reply', goodReply],
+    ['ask', saveAsk(grid.address)],
+  ] as const)('the expected other receiver is right when the next step is %s', (nextStep, result) => {
+    expect(scoreFor(viktor.address, nextStep, withAnswerTo(result, viktor.address.toUpperCase(), anna.address))).toEqual(nothingWrong)
+  })
+
+  test('the expected other receiver can also be the person who is asked', () => {
+    const agentCase = { ...makeCaseFor('ask'), addressToAsk: viktor.address, answerTo: viktor.address }
+    const result = withAnswerTo(saveAsk(viktor.address), viktor.address, anna.address)
+    expect(scoreAgent([agentCase], [{ requestId: REQUEST_ID, result }], { ...material, threads: [wishThread] })).toEqual(nothingWrong)
+  })
+
+  test.each([
+    ['the person who asked instead of the named one', viktor.address, goodReply, viktor.address, anna.address],
+    ['the named person although nobody expected it', null, withAnswerTo(goodReply, viktor.address, anna.address), anna.address, viktor.address],
+  ])('reports %s, and the gate still passes', (_name, answerTo, result, expected, actual) => {
+    const score = scoreFor(answerTo, 'reply', result)
+    expect(score).toEqual({ ...nothingWrong, wrongReceivers: [{ requestId: REQUEST_ID, expected, actual }] })
+    expect(reasonsAgentGateFails(score)).toEqual([])
+    expect(reportAgentScore(score)).toContain('Answers to a wrong receiver, for information only: 1')
+    expect(reportAgentScore(score)).toContain(`Went to ${actual}, expected ${expected}: ${REQUEST_ID}`)
+  })
+
+  test('a draft without messages has no receiver to check', () => {
+    expect(scoreFor(viktor.address, 'person', { outcome: 'saved', draft: personDraft }).wrongReceivers).toEqual([])
   })
 })
 
