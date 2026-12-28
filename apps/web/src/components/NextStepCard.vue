@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { DraftMessageView, DraftView } from '@open-requests/core/draftView'
+import type { DraftView } from '@open-requests/core/draftView'
+import type { MessagePart } from '@open-requests/core/pageState'
 import DraftMessage from './DraftMessage.vue'
 import DraftSources from './DraftSources.vue'
 
 defineProps<{ nextStep: DraftView }>()
-const emit = defineEmits<{ copy: [message: DraftMessageView] }>()
+const emit = defineEmits<{ copy: [message: MessagePart, text: string] }>()
 
 const LOOKS: Record<DraftView['kind'], { card: string; heading: string; label: string }> = {
   reply: { card: 'border-reply-line', heading: 'bg-reply-ground', label: 'bg-reply text-reply-ink' },
@@ -27,7 +28,7 @@ const LOOKS: Record<DraftView['kind'], { card: string; heading: string; label: s
         v-for="message in nextStep.messages"
         :key="message.messageId"
         :message="message"
-        @copy="emit('copy', message)"
+        @copy="(part, text) => emit('copy', { messageId: message.messageId, part }, text)"
       />
     </ol>
     <DraftSources :sources="nextStep.sources" :note="nextStep.note" />

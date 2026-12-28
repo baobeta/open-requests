@@ -155,7 +155,7 @@ test('says nothing about sending when there is no message', () => {
 })
 
 describe('copying', () => {
-  const copied = { requestId: 'a', messageId: 'question' as const, outcome: 'copied' as const }
+  const copied = { requestId: 'a', messageId: 'question' as const, part: 'text' as const, outcome: 'copied' as const }
 
   test('says who the message is for before and after', () => {
     expect(viewDraft(ask, drafts, [copied]).messages).toMatchObject([
@@ -187,6 +187,24 @@ describe('copying', () => {
   test('shows both steps as copied when both were copied', () => {
     const { messages } = viewDraft(ask, drafts, [copied, { ...copied, messageId: 'answer' }])
     expect(messages.map(({ copyText }) => copyText)).toEqual(['Copied', 'Copied'])
+  })
+
+  test('says for the address on its own that it was copied', () => {
+    const [message] = viewDraft(ask, drafts, [{ ...copied, part: 'address' }]).messages
+    expect(message).toMatchObject({
+      copyText: 'Copy',
+      addressCopy: {
+        address: 'joris@pipe-planning.example',
+        label: 'Copied: the address of Joris Maas',
+        status: 'Copied: the address of Joris Maas',
+        outcome: 'copied',
+      },
+    })
+    expect(viewDraft(ask, drafts, [copied]).messages[0]?.addressCopy).toMatchObject({
+      label: 'Copy the address of Joris Maas',
+      status: '',
+      outcome: null,
+    })
   })
 
   test('says what to do when the browser blocks it', () => {

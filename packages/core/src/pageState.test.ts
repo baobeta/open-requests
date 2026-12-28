@@ -436,7 +436,7 @@ describe('marks of other people', () => {
 })
 
 describe('copying a draft', () => {
-  const copied = { requestId: 'b1', messageId: 'answer' as const, outcome: 'copied' as const }
+  const copied = { requestId: 'b1', messageId: 'answer' as const, part: 'text' as const, outcome: 'copied' as const }
 
   test('is remembered for each message and does not clear the question', () => {
     const second = { ...copied, messageId: 'question' as const }
@@ -447,6 +447,11 @@ describe('copying a draft', () => {
   test('shows only the last result for the same message', () => {
     const failed = { ...copied, outcome: 'failed' as const }
     expect(rememberCopy(rememberCopy(fresh, failed), copied).copyResults).toEqual([copied])
+  })
+
+  test('is remembered beside the copied address of the same message', () => {
+    const address = { ...copied, part: 'address' as const }
+    expect(rememberCopy(rememberCopy(fresh, address), copied).copyResults).toEqual([address, copied])
   })
 
   test('is ignored when another question was opened in the meantime', () => {

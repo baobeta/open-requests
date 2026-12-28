@@ -69,7 +69,7 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
       @act="act"
       @stop-naming="stopNaming"
       @save-person="savePerson"
-      @copy="(message) => view.question && copy(view.question.id, message)"
+      @copy="(message, text) => view.question && copy(view.question.id, message, text)"
       @show-question="showQuestion"
     />
   </DefineDetail>

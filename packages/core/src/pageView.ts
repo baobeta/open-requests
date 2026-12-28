@@ -102,6 +102,7 @@ export type QuestionView = {
     otherQuestions: OtherQuestionsView | null
     emails: EmailView[]
   }
+  isMarkedInEmail: boolean
   actions: ActionsView | null
   naming: { label: string; name: string; problem: string | null } | null
 }
@@ -646,11 +647,15 @@ const describeAsker = (item: ListItem, thread: Thread, { list, drafts }: PageMat
   }
 }
 
+const isMarked = ({ subject, emails }: QuestionView['conversation']): boolean =>
+  [subject, ...emails.map(({ body }) => body)].some(({ question }) => question !== '')
+
 const viewQuestion = (item: ListItem, thread: Thread, material: PageMaterial, state: PageState): QuestionView => {
   const { drafts } = material
   const { marks, isChangedByOthers, isNaming, isNameMissing, copyResults } = state
   const mark = marks[item.id]
   const draft = findDraft(drafts, item.id)
+  const conversation = viewConversation(thread, item, material, state)
   const viewDraftNow = mark ? viewEarlierDraft : viewDraft
   return {
     id: item.id,
@@ -661,7 +666,8 @@ const viewQuestion = (item: ListItem, thread: Thread, material: PageMaterial, st
     warning: describeWarning(item),
     nextStep: draft ? viewDraftNow(draft, drafts, copyResults) : null,
     missingDraft: !draft && !mark && hasAnyDraft(drafts) ? NO_REPLY_PREPARED : null,
-    conversation: viewConversation(thread, item, material, state),
+    conversation,
+    isMarkedInEmail: isMarked(conversation),
     actions: viewActions(mark, draft, isNaming),
     naming: isNaming
       ? {
@@ -708,6 +714,7 @@ const viewUncheckedThread = (
     nextStep: null,
     missingDraft: null,
     conversation: viewConversation(thread, undefined, material, state),
+    isMarkedInEmail: false,
     actions: viewActionsOfUnchecked(isRead),
     naming: null,
   }

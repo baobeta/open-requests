@@ -451,6 +451,15 @@ describe('the open question', () => {
     expect(conversation?.emails[0]?.body.question).toBe(VISIT)
   })
 
+  test('offers to show the question in the email only when it is marked there', () => {
+    const elsewhere = materialOf(
+      listOf([checked(ask('a', 'Solar A', '2026-11-02'), { quote: 'Something nobody wrote' })]),
+    )
+    expect(viewPage(prepared, open(prepared)).question?.isMarkedInEmail).toBe(true)
+    expect(viewPage(elsewhere, open(elsewhere)).question?.isMarkedInEmail).toBe(false)
+    expect(viewPage(plain, chooseView(plain, fresh, 'not-checked')).question?.isMarkedInEmail).toBe(false)
+  })
+
   test.each([
     ['unclear', { status: 'unclear' as const }, VISIT, 'It is not clear if this was answered.'],
     ['not in the email', { quote: 'Invented words' }, 'Invented words', 'The email does not contain “Invented words”'],

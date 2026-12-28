@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { Check, Copy } from '@lucide/vue'
+import { computed } from 'vue'
 import type { DraftMessageView } from '@open-requests/core/draftView'
+import type { MessagePart } from '@open-requests/core/pageState'
 import PageButton from './PageButton.vue'
 
-defineProps<{ message: DraftMessageView }>()
-const emit = defineEmits<{ copy: [] }>()
+const { message } = defineProps<{ message: DraftMessageView }>()
+const emit = defineEmits<{ copy: [part: MessagePart['part'], text: string] }>()
+
+const copyStatuses = computed(() => [
+  { part: 'text', outcome: message.copyOutcome, status: message.copyStatus },
+  { part: 'address', outcome: message.addressCopy.outcome, status: message.addressCopy.status },
+])
 </script>
 
 <template>
@@ -17,9 +24,20 @@ const emit = defineEmits<{ copy: [] }>()
     </span>
     <div class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 wrap-anywhere">
       <h4 class="font-semibold">{{ message.heading }}</h4>
-      <p class="text-caption text-quiet-ink">{{ message.details }}</p>
+      <p class="text-caption text-quiet-ink">
+        {{ message.details }}
+        <button
+          type="button"
+          class="-my-3 inline-grid size-11 place-items-center rounded-lg align-middle text-action hover:bg-ground md:-my-2 md:size-8"
+          :aria-label="message.addressCopy.label"
+          :title="message.addressCopy.label"
+          @click="emit('copy', 'address', message.addressCopy.address)"
+        >
+          <component :is="message.addressCopy.outcome === 'copied' ? Check : Copy" :size="14" aria-hidden="true" />
+        </button>
+      </p>
     </div>
-    <PageButton kind="quiet" :aria-label="message.copyLabel" @click="emit('copy')">
+    <PageButton kind="quiet" :aria-label="message.copyLabel" @click="emit('copy', 'text', message.text)">
       <component
         :is="message.copyOutcome === 'copied' ? Check : Copy"
         class="text-action"
@@ -29,10 +47,12 @@ const emit = defineEmits<{ copy: [] }>()
       {{ message.copyText }}
     </PageButton>
     <p
+      v-for="{ part, outcome, status } in copyStatuses"
+      :key="part"
       role="status"
-      :class="message.copyOutcome === 'failed' ? 'mt-2 w-full text-detail font-semibold text-long-wait' : 'sr-only'"
+      :class="outcome === 'failed' ? 'mt-2 w-full text-detail font-semibold text-long-wait' : 'sr-only'"
     >
-      {{ message.copyStatus }}
+      {{ status }}
     </p>
     <p v-if="message.copyNote" class="mt-3 w-full text-detail wrap-anywhere" :class="{ 'md:pl-9': message.stepNumber }">
       {{ message.copyNote }}

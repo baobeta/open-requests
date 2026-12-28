@@ -303,6 +303,26 @@ describe('emails and drafts', () => {
     expect(textOf('article article mark')).toBe(PRICE)
   })
 
+  test('a button brings the marked question into view and gives it the focus', async () => {
+    await openPage('computer')
+    const mark = document.querySelector<HTMLElement>('article article mark')
+    if (!mark) throw new Error('No marked question')
+    const scrollIntoView = vi.spyOn(mark, 'scrollIntoView')
+    await click('Show the question in the email')
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' })
+    expect(document.activeElement).toBe(mark)
+  })
+
+  test('the marked question comes into view without movement for people who asked for less of it', async () => {
+    browser.settings.device.prefersReducedMotion = 'reduce'
+    await openPage('computer')
+    const mark = document.querySelector<HTMLElement>('article article mark')
+    if (!mark) throw new Error('No marked question')
+    const scrollIntoView = vi.spyOn(mark, 'scrollIntoView')
+    await click('Show the question in the email')
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' })
+  })
+
   test('a draft says why, for whom it is and that AI wrote it', async () => {
     await openPage('computer')
     expect(document.body.textContent).toContain('The price list has it.')
@@ -378,6 +398,18 @@ describe('copying a message', () => {
     await click('Copy: message to Anna Roth')
     expect(copied).toEqual([`Hello Anna,\n${HARMFUL}`])
     expect(findButton('Copied: message to Anna Roth').textContent).toContain('Copied')
+  })
+
+  test('copies the address of the receiver with its own button', async () => {
+    const copied: string[] = []
+    copyWith(async ([item]) => {
+      copied.push((await (await item?.getType('text/plain'))?.text()) ?? '')
+    })
+    await openPage('computer')
+    await click('Copy the address of Anna Roth')
+    expect(copied).toEqual([anna.address])
+    expect(findButton('Copied: the address of Anna Roth')).toBeDefined()
+    expect(findButton('Copy: message to Anna Roth')).toBeDefined()
   })
 
   test('never claims success when the browser refuses', async () => {

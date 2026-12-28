@@ -1,6 +1,5 @@
 import { useIntervalFn, useNow, useThrottleFn, useTitle } from '@vueuse/core'
 import { computed, shallowRef, watch, type Ref } from 'vue'
-import type { DraftMessageView } from '@open-requests/core/draftView'
 import { keepTheirs } from '@open-requests/core/pageMarks'
 import {
   adoptList,
@@ -23,6 +22,7 @@ import {
   stopNaming,
   takeAction,
   undoLastChange,
+  type MessagePart,
   type PageState,
   type Place,
   type QuestionAction,
@@ -90,9 +90,9 @@ export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageDa
   useTitle(() => view.value.tabTitle)
   const { returnToList } = useSteadyFocus(state, isWide)
 
-  const copy = async (requestId: string, { messageId, text }: DraftMessageView) => {
+  const copy = async (requestId: string, message: MessagePart, text: string) => {
     const outcome = await copyText(text)
-    change((_, current) => rememberCopy(current, { requestId, messageId, outcome }))
+    change((_, current) => rememberCopy(current, { requestId, ...message, outcome }))
   }
 
   return {

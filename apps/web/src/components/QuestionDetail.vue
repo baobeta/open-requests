@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
-import type { DraftMessageView } from '@open-requests/core/draftView'
-import type { QuestionAction } from '@open-requests/core/pageState'
+import { ArrowDown } from '@lucide/vue'
+import { usePreferredReducedMotion } from '@vueuse/core'
+import { useTemplateRef, type Component } from 'vue'
+import type { MessagePart, QuestionAction } from '@open-requests/core/pageState'
 import type { QuestionView } from '@open-requests/core/pageView'
 import { QUESTION_TITLE_ID } from '../composables/useSteadyFocus.ts'
 import EmailConversation from './EmailConversation.vue'
@@ -15,9 +16,18 @@ const emit = defineEmits<{
   act: [action: QuestionAction]
   stopNaming: []
   savePerson: [name: string]
-  copy: [message: DraftMessageView]
+  copy: [message: MessagePart, text: string]
   showQuestion: [questionId: string]
 }>()
+
+const preferredMotion = usePreferredReducedMotion()
+const conversation = useTemplateRef('conversation')
+
+const showMarkedQuestion = () => {
+  const mark = conversation.value?.querySelector('mark')
+  mark?.focus({ preventScroll: true })
+  mark?.scrollIntoView({ block: 'center', behavior: preferredMotion.value === 'reduce' ? 'auto' : 'smooth' })
+}
 </script>
 
 <template>
@@ -44,12 +54,21 @@ const emit = defineEmits<{
           <p role="status" class="text-detail font-semibold" :class="{ 'mt-2': question.changeOfOthers }">
             {{ question.changeOfOthers }}
           </p>
+          <button
+            v-if="question.isMarkedInEmail"
+            type="button"
+            class="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-md text-detail font-semibold text-action hover:underline md:min-h-8"
+            @click="showMarkedQuestion"
+          >
+            Show the question in the email
+            <ArrowDown :size="15" aria-hidden="true" />
+          </button>
         </header>
         <NoteBox v-if="question.warning" :note="question.warning" is-warning />
         <NextStepCard
           v-if="question.nextStep"
           :next-step="question.nextStep"
-          @copy="(message) => emit('copy', message)"
+          @copy="(message, text) => emit('copy', message, text)"
         />
         <NoteBox v-if="question.missingDraft" :note="question.missingDraft" />
         <OtherQuestions
@@ -57,7 +76,7 @@ const emit = defineEmits<{
           :others="question.conversation.otherQuestions"
           @show="(questionId) => emit('showQuestion', questionId)"
         />
-        <EmailConversation :conversation="question.conversation" />
+        <div ref="conversation"><EmailConversation :conversation="question.conversation" /></div>
       </div>
     </div>
     <QuestionActions

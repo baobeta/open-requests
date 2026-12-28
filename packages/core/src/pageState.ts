@@ -28,7 +28,9 @@ export type Change = { itemId: string; previousMark: Mark | null }
 
 export type MessageId = 'answer' | 'question'
 
-export type CopyResult = { requestId: string; messageId: MessageId; outcome: 'copied' | 'failed' }
+export type MessagePart = { messageId: MessageId; part: 'text' | 'address' }
+
+export type CopyResult = MessagePart & { requestId: string; outcome: 'copied' | 'failed' }
 
 export type PageState = Place &
   MarksOnPage & {
@@ -145,7 +147,9 @@ export const dismissNotice = (state: PageState): PageState => ({ ...state, chang
 
 export const rememberCopy = (state: PageState, copyResult: CopyResult): PageState => {
   if (state.selectedId !== copyResult.requestId) return state
-  const otherResults = state.copyResults.filter(({ messageId }) => messageId !== copyResult.messageId)
+  const otherResults = state.copyResults.filter(
+    ({ messageId, part }) => messageId !== copyResult.messageId || part !== copyResult.part,
+  )
   return { ...state, copyResults: [...otherResults, copyResult] }
 }
 

@@ -8,14 +8,22 @@ import {
   type PageDrafts,
   type PageDraftSource,
 } from './pageDrafts.ts'
-import type { CopyResult, MessageId } from './pageState.ts'
+import type { CopyResult, MessageId, MessagePart } from './pageState.ts'
 import { countOf, endWithFullStop, formatDayWithYear, joinDetails, quoted, writeDatesInWords } from './wording.ts'
+
+export type AddressCopyView = {
+  address: string
+  label: string
+  status: string
+  outcome: CopyResult['outcome'] | null
+}
 
 export type DraftMessageView = {
   messageId: MessageId
   stepNumber: number | null
   heading: string
   details: string
+  addressCopy: AddressCopyView
   copyNote: string
   text: string
   copyText: string
@@ -94,13 +102,21 @@ const describeCopyReceiver = ({ copyTo, wish }: PageDraftMessage): string => {
     : `${noteWithWords} Later they wrote: ${wish.laterWords.map(quoted).join(' ')} ${CHECK_RECEIVER}`
 }
 
-type MessageSettings = { stepNumber: number | null; role: string | null; copyOutcome: DraftMessageView['copyOutcome'] }
+type CopyOutcomes = Record<MessagePart['part'], CopyResult['outcome'] | null>
+
+type MessageSettings = { stepNumber: number | null; role: string | null; copyOutcomes: CopyOutcomes }
+
+const viewAddressCopy = ({ name, address }: PageDraftMessage, outcome: AddressCopyView['outcome']): AddressCopyView => {
+  const label = outcome === 'copied' ? `${COPIED}: the address of ${name}` : `${COPY} the address of ${name}`
+  return { address, label, status: describeCopy(outcome, label), outcome }
+}
 
 const viewMessage = (
   message: PageDraftMessage,
-  { stepNumber, role, copyOutcome }: MessageSettings,
+  { stepNumber, role, copyOutcomes }: MessageSettings,
 ): DraftMessageView => {
   const { name, address, text } = message
+  const copyOutcome = copyOutcomes.text
   const copyText = copyOutcome === 'copied' ? COPIED : COPY
   const copyLabel = `${copyText}: ${stepNumber === null ? 'message' : `message ${stepNumber}`} to ${name}`
   return {
@@ -108,6 +124,7 @@ const viewMessage = (
     stepNumber,
     heading: `To ${name}`,
     details: joinDetails(role, name === address ? null : address),
+    addressCopy: viewAddressCopy(message, copyOutcomes.address),
     copyNote: describeCopyReceiver(message),
     text,
     copyText,
@@ -136,9 +153,10 @@ const putHelpersFirst = ({ messages }: PageDraft): PageDraftMessage[] =>
   messages.toSorted((first, second) => Number(first.isAnswer) - Number(second.isAnswer))
 
 export const viewDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: CopyResult[]): DraftView => {
-  const findCopyOutcome = (message: PageDraftMessage) =>
+  const findCopyOutcome = (message: PageDraftMessage, searchedPart: MessagePart['part']) =>
     copyResults.find(
-      ({ requestId, messageId }) => requestId === draft.requestId && messageId === identifyMessage(message),
+      ({ requestId, messageId, part }) =>
+        requestId === draft.requestId && messageId === identifyMessage(message) && part === searchedPart,
     )?.outcome ?? null
   return {
     kind: draft.nextStep,
@@ -149,7 +167,7 @@ export const viewDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: Cop
       viewMessage(message, {
         stepNumber: draft.nextStep === 'ask' ? index + 1 : null,
         role: findRoleOnPage(drafts, message),
-        copyOutcome: findCopyOutcome(message),
+        copyOutcomes: { text: findCopyOutcome(message, 'text'), address: findCopyOutcome(message, 'address') },
       }),
     ),
     sources: viewSources(draft.sources),
