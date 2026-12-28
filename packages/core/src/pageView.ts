@@ -10,7 +10,7 @@ import {
 import { splitAtQuote, type MarkedText } from './highlight.ts'
 import { UNSORTED, type ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
-import { describeMarkConflict, NEVER_MARKED } from './markChange.ts'
+import { describeChangeOfOthers, describeMarkConflict, NEVER_MARKED } from './markChange.ts'
 import { describeMark, readPersonName, type Mark } from './marks.ts'
 import { findDraft, findHelper, findRoleOnPage, type PageDraft, type PageDrafts } from './pageDrafts.ts'
 import type { PageList } from './pageList.ts'
@@ -69,6 +69,7 @@ export type QuestionView = {
   asker: { name: string; details: string } | null
   title: string
   status: string | null
+  changeOfOthers: string | null
   warning: Note | null
   nextStep: DraftView | null
   missingDraft: Note | null
@@ -434,15 +435,17 @@ const PUT_BACK: ActionView = { label: 'Put back', action: { kind: 'put-back' } }
 
 const namePerson = (label: string): ActionView => ({ label, action: { kind: 'name-person' } })
 
-const viewActions = (mark: Mark | undefined, draft: PageDraft | undefined): ActionsView => {
+const WAITING_ON_SOMEONE = namePerson('Waiting on someone')
+
+const viewActions = (mark: Mark | undefined, draft: PageDraft | undefined, isNaming: boolean): ActionsView => {
   const hint = 'Finished with this question?'
   if (mark?.kind === 'waiting')
     return { hint, main: MARK_AS_ANSWERED, others: [NOT_A_QUESTION, namePerson('Change the name'), PUT_BACK] }
-  if (mark) return { hint: 'Is this question still open?', main: PUT_BACK, others: [] }
+  if (mark)
+    return { hint: 'Is this question still open?', main: PUT_BACK, others: isNaming ? [WAITING_ON_SOMEONE] : [] }
   const helper = draft ? findHelper(draft) : undefined
   const helperName = readPersonName(helper?.name ?? '')
-  if (helperName === null)
-    return { hint, main: MARK_AS_ANSWERED, others: [NOT_A_QUESTION, namePerson('Waiting on someone')] }
+  if (helperName === null) return { hint, main: MARK_AS_ANSWERED, others: [NOT_A_QUESTION, WAITING_ON_SOMEONE] }
   const waitForHelper: Mark = { kind: 'waiting', on: helperName }
   return {
     hint: 'Did you send the messages?',
@@ -464,7 +467,7 @@ const viewQuestion = (
   item: ListItem,
   thread: Thread,
   drafts: PageDrafts,
-  { marks, isNaming, isNameMissing, copyResults }: PageState,
+  { marks, isChangedByOthers, isNaming, isNameMissing, copyResults }: PageState,
 ): QuestionView => {
   const mark = marks[item.id]
   const draft = findDraft(drafts, item.id)
@@ -474,11 +477,12 @@ const viewQuestion = (
     asker: describeAsker(item, thread, drafts),
     title: onOneLine(item.quote),
     status: mark ? describeMark(mark) : null,
+    changeOfOthers: isChangedByOthers ? describeChangeOfOthers(mark ?? null) : null,
     warning: describeWarning(item),
     nextStep: draft ? viewDraftNow(draft, drafts, copyResults) : null,
     missingDraft: !draft && !mark && hasAnyDraft(drafts) ? NO_REPLY_PREPARED : null,
     conversation: viewConversation(thread, item, drafts),
-    actions: viewActions(mark, draft),
+    actions: viewActions(mark, draft, isNaming),
     naming: isNaming
       ? {
           label: 'Who are you waiting for?',
@@ -494,6 +498,7 @@ const viewUncheckedThread = (thread: Thread, reason: string, drafts: PageDrafts)
   asker: null,
   title: thread.emails[0]?.subject ?? thread.id,
   status: null,
+  changeOfOthers: null,
   warning: {
     title: COULD_NOT_BE_CHECKED,
     text: `Any question in this thread is missing from the list, so please read it yourself. It stays on the page until a new check works. Reason: ${endWithFullStop(reason)}`,

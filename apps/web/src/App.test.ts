@@ -485,8 +485,33 @@ describe('marks that everybody sees', () => {
     markOnServer(PRICE, { kind: 'answered' })
     await comeBackToTheWindow()
     expect(rows()).toHaveLength(2)
+    expect(openQuestion()).toBe(PRICE)
+    expect(textOf('article header [role="status"]')).toBe('Somebody else marked this as answered')
+    await openRow(0)
     expect(openQuestion()).toBe(VISIT)
+    expect(textOf('article header [role="status"]')).toBe('')
   })
+
+  test.each(['computer', 'phone'] as const)(
+    'on a %s a half-written name stays when somebody else marks the question',
+    async (screen) => {
+      await openPage(screen)
+      if (screen === 'phone') await openRow(0)
+      await click('Waiting on someone')
+      const field = findField()
+      field.value = 'Tom F'
+      field.dispatchEvent(new Event('input'))
+      for (const mark of [{ kind: 'answered' }, { kind: 'waiting', on: 'Eva Lund' }] as const) {
+        markOnServer(PRICE, mark)
+        await comeBackToTheWindow()
+        expect(openQuestion()).toBe(PRICE)
+        expect(findField().value).toBe('Tom F')
+      }
+      expect(shownText()).toContain('Somebody else marked this as waiting on Eva Lund')
+      await saveName('Tom Falk')
+      expect(readServer(PRICE)).toEqual({ kind: 'waiting', on: 'Tom Falk' })
+    },
+  )
 
   test('undo is saved for everybody too', async () => {
     await openPage('computer')

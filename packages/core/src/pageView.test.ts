@@ -2,7 +2,9 @@ import { describe, expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase, type Case } from './case.ts'
 import type { PageDraft, PageDrafts } from './pageDrafts.ts'
 import { buildPageList, type PageList } from './pageList.ts'
+import { adoptLoadedMarks } from './pageMarks.ts'
 import {
+  adoptMarks,
   changeQuestion,
   chooseProject,
   chooseStep,
@@ -513,6 +515,23 @@ test('repeats what was changed and for which question', () => {
     'Marked as not a question',
   )
   expect(viewPage(plain, changeQuestion(plain, answer(fresh, a), a, null)).notice?.change).toBe('Back on the open list')
+})
+
+test('says in one line what somebody else did with the open question, and keeps the form for a name', () => {
+  expect(viewPage(plain, fresh).question?.changeOfOthers).toBeNull()
+  const marks = { [a]: { mark: { kind: 'answered' as const }, version: 1, changedAt: '2026-11-12T09:00:00.000Z' } }
+  const adopt = (state: PageState) => adoptMarks(plain, state, adoptLoadedMarks(state, { outcome: 'read', marks }))
+  expect(viewPage(plain, adopt(selectRow(fresh, a))).question).toMatchObject({
+    changeOfOthers: 'Somebody else marked this as answered',
+    status: 'Answered',
+    actions: { main: { label: 'Put back' }, others: [] },
+    naming: null,
+  })
+  expect(viewPage(plain, adopt(startNaming(selectRow(fresh, a)))).question).toMatchObject({
+    changeOfOthers: 'Somebody else marked this as answered',
+    actions: { main: { label: 'Put back' }, others: [{ action: { kind: 'name-person' } }] },
+    naming: { label: 'Who are you waiting for?' },
+  })
 })
 
 test.each([

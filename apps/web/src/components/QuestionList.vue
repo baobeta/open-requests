@@ -34,6 +34,7 @@ const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?
     <QuestionRows
       v-else
       :rows="view.rows"
+      :open-id="view.question?.id ?? null"
       :is-wide="isWide"
       class="flex-1 md:min-h-0 md:overflow-y-auto"
       @select="(rowId) => emit('select', rowId)"

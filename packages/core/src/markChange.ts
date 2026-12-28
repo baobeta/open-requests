@@ -37,8 +37,9 @@ const describeWhatOthersDid = (mark: Mark | null): string => {
   }
 }
 
-export const describeMarkConflict = ({ mark }: SavedMark): string =>
-  `Somebody else ${describeWhatOthersDid(mark)} before you`
+export const describeChangeOfOthers = (mark: Mark | null): string => `Somebody else ${describeWhatOthersDid(mark)}`
+
+export const describeMarkConflict = ({ mark }: SavedMark): string => `${describeChangeOfOthers(mark)} before you`
 
 export const completeChange = (change: MarkChange): { outcome: 'complete'; change: MarkChange } | Failure => {
   const mark = markSchema.nullable().safeParse(change.mark)

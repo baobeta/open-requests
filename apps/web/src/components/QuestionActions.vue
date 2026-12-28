@@ -23,7 +23,7 @@ const isOnOneLine = computed(() => actions.others.length <= FITS_ON_ONE_LINE)
       class="flex w-full gap-2 max-md:*:flex-1 md:*:flex-auto wide:justify-end wide:*:flex-initial"
       :class="{ 'wide:w-auto': isOnOneLine }"
     >
-      <template v-for="{ label, action } in actions.others" :key="label">
+      <template v-for="{ label, action } in actions.others" :key="action.kind === 'name-person' ? action.kind : label">
         <WaitingPopover
           v-if="action.kind === 'name-person'"
           :label="label"

@@ -341,8 +341,32 @@ describe('marks of other people', () => {
 
   test('are shown here, and the question that is open stays open', () => {
     const state = loadInto(fresh, { a1: save(answered) })
-    expect(state).toMatchObject({ marks: { a1: answered }, selectedId: 'b1' })
-    expect(loadInto(state, { b1: save(answered) }).selectedId).toBe('a2')
+    expect(state).toMatchObject({ marks: { a1: answered }, selectedId: 'b1', isChangedByOthers: false })
+  })
+
+  test('keep the person at the open question also when it leaves the list, until the person goes on', () => {
+    const state = loadInto(fresh, { b1: save(answered) })
+    expect(state).toMatchObject({ marks: { b1: answered }, selectedId: 'b1', isChangedByOthers: true })
+    expect(visibleRowIds(wide, state)).not.toContain('b1')
+    const loadedAgain = loadInto(state, { b1: save(answered), a2: save(answered) })
+    expect(loadedAgain).toMatchObject({ selectedId: 'b1', isChangedByOthers: true })
+    expect(fitToScreen(phone, state).selectedId).toBe('b1')
+    for (const next of [selectRow(state, 'a1'), chooseView(wide, state, 'waiting'), mark(state, 'b1', waiting)])
+      expect(next.isChangedByOthers).toBe(false)
+    expect(chooseProject(wide, state, 'Solar A').selectedId).toBe('a1')
+  })
+
+  test('do not close the form in which the person writes a name', () => {
+    expect(loadInto(startNaming(fresh), { b1: save(answered) })).toMatchObject({ selectedId: 'b1', isNaming: true })
+  })
+
+  test('are not told twice when the person must choose between both marks', () => {
+    const naming = changeQuestion(wide, chooseView(wide, loadInto(fresh, { b1: save(waiting) }), 'waiting'), 'b1', {
+      kind: 'waiting',
+      on: 'Eva Lund',
+    })
+    const late = answerWith(naming, 'conflict', save({ kind: 'waiting', on: 'Paul Lind' }, 2))
+    expect(late).toMatchObject({ selectedId: 'b1', conflicts: [{ itemId: 'b1' }], isChangedByOthers: false })
   })
 
   test('do not take away undo, except for the question they changed', () => {

@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { ListboxContent, ListboxItem, ListboxRoot } from 'reka-ui'
-import { computed, useTemplateRef } from 'vue'
+import { useTemplateRef } from 'vue'
 import type { RowView } from '@open-requests/core/pageView'
 import { LIST_TITLE_ID } from '../composables/useSteadyFocus.ts'
 import QuestionRow from './QuestionRow.vue'
 
-const { rows, isWide } = defineProps<{ rows: RowView[]; isWide: boolean }>()
+const { rows, openId, isWide } = defineProps<{ rows: RowView[]; openId: string | null; isWide: boolean }>()
 const emit = defineEmits<{ select: [rowId: string] }>()
 
 const listbox = useTemplateRef('listbox')
-const selectedId = computed(() => rows.find(({ isSelected }) => isSelected)?.id ?? null)
 
 const select = (rowId: unknown) => {
   if (typeof rowId === 'string') emit('select', rowId)
@@ -20,13 +19,15 @@ const openWhileMoving = (highlighted: { value: unknown } | undefined) => {
 }
 
 const keepRowForKeys = (rowId: string) => listbox.value?.highlightItem(rowId, { focus: false })
-const returnToSelectedRow = () => listbox.value?.highlightSelected(undefined, false)
+const returnToSelectedRow = () => {
+  if (rows.some(({ isSelected }) => isSelected)) void listbox.value?.highlightSelected(undefined, false)
+}
 </script>
 
 <template>
   <ListboxRoot
     ref="listbox"
-    :model-value="selectedId"
+    :model-value="openId"
     selection-behavior="replace"
     keep-focus-on-value-change
     @update:model-value="select"

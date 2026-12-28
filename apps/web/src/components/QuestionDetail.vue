@@ -39,6 +39,9 @@ const emit = defineEmits<{
           <p v-if="question.status" class="mt-2 inline-block rounded-md bg-line px-2 py-0.5 text-caption font-semibold">
             {{ question.status }}
           </p>
+          <p role="status" class="text-detail font-semibold" :class="{ 'mt-2': question.changeOfOthers }">
+            {{ question.changeOfOthers }}
+          </p>
         </header>
         <NoteBox v-if="question.warning" :note="question.warning" is-warning />
         <NextStepCard

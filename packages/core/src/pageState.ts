@@ -27,6 +27,7 @@ export type CopyResult = { requestId: string; messageId: MessageId; outcome: 'co
 export type PageState = Place &
   MarksOnPage & {
     selectedId: string | null
+    isChangedByOthers: boolean
     isNaming: boolean
     isNameMissing: boolean
     lastChange: LastChange | null
@@ -64,11 +65,13 @@ export const visibleRowIds = (context: PageContext, state: PageState): string[] 
     : questionsAt(context, state.marks, state).map(({ id }) => id)
 
 export const selectRow = (state: PageState, rowId: string | null): PageState =>
-  rowId === state.selectedId ? state : { ...state, selectedId: rowId, isNaming: false, copyResults: [] }
+  rowId === state.selectedId
+    ? state
+    : { ...state, selectedId: rowId, isChangedByOthers: false, isNaming: false, copyResults: [] }
 
 export const fitToScreen = (context: PageContext, state: PageState): PageState => {
   const rowIds = visibleRowIds(context, state)
-  if (state.selectedId !== null && rowIds.includes(state.selectedId)) return state
+  if (state.selectedId !== null && (state.isChangedByOthers || rowIds.includes(state.selectedId))) return state
   return selectRow(state, context.isWide ? (rowIds[0] ?? null) : null)
 }
 
@@ -81,6 +84,7 @@ export const openPage = (context: PageContext, saved: SavedChoices): PageState =
     step: 'all',
     ...addBrowserMarks(showSavedMarks(saved.marks), readMarks(saved.marksInBrowser), listIds(context)),
     selectedId: null,
+    isChangedByOthers: false,
     isNaming: false,
     isNameMissing: false,
     lastChange: null,
@@ -88,7 +92,7 @@ export const openPage = (context: PageContext, saved: SavedChoices): PageState =
   })
 
 export const goTo = (context: PageContext, state: PageState, place: Partial<Place>): PageState =>
-  fitToScreen(context, { ...state, ...place })
+  fitToScreen(context, { ...state, ...place, isChangedByOthers: false })
 
 export const chooseView = (context: PageContext, state: PageState, view: ViewName): PageState =>
   goTo(context, state, { view })
@@ -128,6 +132,7 @@ export const changeQuestion = (
   const changed: PageState = {
     ...state,
     ...changeMarkOnPage(state, itemId, mark),
+    isChangedByOthers: false,
     isNaming: false,
     lastChange: { itemId, previousMark: state.marks[itemId] ?? null },
   }
@@ -176,6 +181,7 @@ export const undoLastChange = (context: PageContext, state: PageState): PageStat
   const undone: PageState = {
     ...state,
     ...changeMarkOnPage(state, item.id, lastChange.previousMark),
+    isChangedByOthers: false,
     isNaming: false,
     lastChange: null,
   }
@@ -184,10 +190,16 @@ export const undoLastChange = (context: PageContext, state: PageState): PageStat
 
 export const adoptMarks = (context: PageContext, state: PageState, adopted: MarksOnPage): PageState => {
   if (adopted.marks === state.marks) return adopted === state ? state : { ...state, ...adopted }
-  const { lastChange } = state
-  const canStillUndo =
-    lastChange !== null && isSameMark(state.marks[lastChange.itemId] ?? null, adopted.marks[lastChange.itemId] ?? null)
-  return fitToScreen(context, { ...state, ...adopted, lastChange: canStillUndo ? lastChange : null })
+  const { lastChange, selectedId } = state
+  const isChanged = (itemId: string): boolean => !isSameMark(state.marks[itemId] ?? null, adopted.marks[itemId] ?? null)
+  const mustChoose = adopted.conflicts.some(({ itemId }) => itemId === selectedId)
+  const isOpenQuestionChanged = selectedId !== null && isChanged(selectedId) && !mustChoose
+  return fitToScreen(context, {
+    ...state,
+    ...adopted,
+    isChangedByOthers: state.isChangedByOthers || isOpenQuestionChanged,
+    lastChange: lastChange && isChanged(lastChange.itemId) ? null : lastChange,
+  })
 }
 
 export const chooseMine = (context: PageContext, state: PageState): PageState => {
