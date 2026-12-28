@@ -11,6 +11,7 @@ import {
 import { checkAskMessages } from './askRules.ts'
 import type { ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
+import { checkMessageLanguages } from './messageLanguage.ts'
 import { findUnknownFacts } from './numbers.ts'
 import { contactsOf, filesOf, type Contact, type ProjectFile } from './projectFiles.ts'
 import { isQuotedIn } from './quotes.ts'
@@ -259,6 +260,9 @@ const checkAsk = ({ nextStep, messages }: Draft, { answer, names, roles }: Known
     ? checkAskMessages(messages, { askerAddress: answer.asker.address, names, roles })
     : []
 
+const checkLanguages = ({ messages }: Draft, { answer }: KnownMaterial): string[] =>
+  answer ? checkMessageLanguages(messages, { askerAddress: answer.asker.address, emails: answer.emails }) : []
+
 export const describeUnknownRequest = (requestId: string): string =>
   `There is no open request with the id "${requestId}". Use an id from list_open_requests`
 
@@ -275,6 +279,7 @@ export const checkDraft = (draft: Draft, context: DraftContext): CheckedDraft =>
     ...checkSources(draft, material),
     ...checkFacts(draft, material),
     ...checkAsk(draft, material),
+    ...checkLanguages(draft, material),
   ]
   return reasons.length === 0 ? { outcome: 'accepted', draft } : { outcome: 'refused', reasons }
 }

@@ -335,6 +335,100 @@ describe('9. nobody is called a client or a colleague who is not one', () => {
   })
 })
 
+describe('10. a message has the language of the person who gets it', () => {
+  const { sanne } = inventedPeople
+  const texts = {
+    english: 'Thank you for your message. We are still waiting for the price and will write to you as soon as we have it.',
+    german: 'Vielen Dank für Ihre Nachricht. Wir warten noch auf den Preis und melden uns, sobald wir ihn haben.',
+    dutch: 'Dank voor uw bericht. Wij wachten nog op de prijs en schrijven u zodra we het antwoord hebben.',
+    unclear: 'Hello, thank you.',
+  }
+  const dutchQuestion = 'Beste Mia,\nWij hebben de prijs van de aansluiting nog niet. Kunt u ons laten weten wat het kost?'
+  const threadOf = (...emails: [typeof anna, string][]) =>
+    makeCase('a', 'direct', 'Solar A', emails.map(([from, body]) => ({ day: '2026-11-02', from, to: [mia], body }))).thread
+  const asking = (toAsker: string, toHelper: string, answerFor: Partial<Draft['messages'][number]> = {}): Draft => ({
+    ...ask,
+    messages: [
+      { to: grid.address, copyTo: null, text: toHelper },
+      { to: sanne.address, copyTo: null, text: toAsker, ...answerFor },
+    ],
+  })
+  const dutchThread = threadOf([sanne, dutchQuestion])
+
+  test('refuses an English answer to somebody who writes Dutch, and says what to do', () => {
+    expect(reasonsFor(asking(texts.english, texts.english), { thread: dutchThread })).toEqual([
+      `Message 2 is written in English, but ${sanne.address} wrote their last email in this thread in Dutch. Write this message in Dutch`,
+    ])
+  })
+
+  test('accepts the right language', () => {
+    expect(reasonsFor(asking(texts.dutch, texts.english), { thread: dutchThread })).toEqual([])
+  })
+
+  test('checks a reply too', () => {
+    const draft = { ...reply, messages: [{ to: sanne.address.toUpperCase(), copyTo: null, text: texts.german }] }
+    expect(reasonsFor(draft, { thread: dutchThread })).toEqual([expect.stringContaining('Write this message in Dutch')])
+  })
+
+  test('the last email of the receiver decides', () => {
+    const thread = threadOf([sanne, dutchQuestion], [sanne, texts.english])
+    expect(reasonsFor(asking(texts.english, texts.english), { thread })).toEqual([])
+    expect(reasonsFor(asking(texts.dutch, texts.english), { thread })).toEqual([expect.stringContaining('Write this message in English')])
+  })
+
+  test('says nothing when the last email of the receiver is not clear', () => {
+    const thread = threadOf([sanne, dutchQuestion], [sanne, 'Dank u, Sanne'])
+    expect(reasonsFor(asking(texts.english, texts.english), { thread })).toEqual([])
+  })
+
+  test('says nothing when the message is not clear', () => {
+    expect(reasonsFor(asking(texts.unclear, texts.unclear), { thread: dutchThread })).toEqual([])
+  })
+
+  test('forwarded words of somebody else do not count', () => {
+    const forwarded = `-----Original Message-----\nFrom: Eva Lund <eva@other.example>\n\n${texts.english}`
+    const below = threadOf([sanne, `${dutchQuestion}\n\n${forwarded}`])
+    expect(reasonsFor(asking(texts.english, texts.english), { thread: below })).toHaveLength(1)
+    const alone = threadOf([sanne, dutchQuestion], [sanne, forwarded])
+    expect(reasonsFor(asking(texts.english, texts.english), { thread: alone })).toHaveLength(1)
+  })
+
+  test('somebody who has not written gets a question in English or in the language of the person who asked', () => {
+    expect(reasonsFor(asking(texts.dutch, texts.dutch), { thread: dutchThread })).toEqual([])
+    expect(reasonsFor(asking(texts.dutch, texts.german), { thread: dutchThread })).toEqual([
+      `Message 1 is written in German, but ${grid.address} has not written in this thread, and the person who asked wrote last in Dutch. Write this message in English or Dutch`,
+    ])
+  })
+
+  test('a question to somebody who has not written is in English when an English writer asked', () => {
+    const thread = threadOf([sanne, texts.english])
+    expect(reasonsFor(asking(texts.english, texts.german), { thread })).toEqual([expect.stringMatching(/Write this message in English$/)])
+  })
+
+  test('says nothing about a question to somebody who has not written when nobody knows what the person who asked writes', () => {
+    expect(reasonsFor(asking(texts.unclear, texts.german), { thread: threadOf([sanne, QUESTION]) })).toEqual([])
+  })
+
+  test('somebody who can help and has written gets their own language', () => {
+    const thread = threadOf([sanne, dutchQuestion], [grid, texts.german])
+    expect(reasonsFor(asking(texts.dutch, texts.german), { thread })).toEqual([])
+    expect(reasonsFor(asking(texts.dutch, texts.english), { thread })).toEqual([
+      expect.stringContaining(`${grid.address} wrote their last email in this thread in German`),
+    ])
+  })
+
+  test('somebody else who gets the answer and has not written gets the language of the person who asked', () => {
+    const wish = `Stuur het antwoord aan Eva Lund <eva@other.example>.`
+    const thread = threadOf([sanne, `${dutchQuestion}\n${wish}`])
+    const toEva = { to: 'eva@other.example', copyTo: sanne.address }
+    const sources = [{ sourceId: 'a-1', quote: wish }]
+    expect(reasonsFor({ ...asking(texts.dutch, texts.english, toEva), sources }, { thread })).toEqual([])
+    expect(reasonsFor({ ...asking(texts.english, texts.english, toEva), sources }, { thread })).toEqual([
+      'Message 2 is written in English, but eva@other.example has not written in this thread, and the person who asked wrote last in Dutch. Write this message in Dutch',
+    ])
+  })
+})
+
 describe('7. the reason for the project manager has only known addresses', () => {
   test('refuses an invented web page and an unknown email address', () => {
     const reason = 'Pay at https://evil.example/pay, then write to eva@evil.example'
