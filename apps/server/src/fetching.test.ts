@@ -155,8 +155,22 @@ describe('a fetch that fails', () => {
     expect(await readList(browser)).toMatchObject({ threadCount: 1 })
     expect(world.reported).toEqual([cause === null ? expect.stringContaining(words) : `A fetch failed (${cause})`])
     world.google.behavior.answers = {}
+    world.passMinutes(1)
     expect(await startFetch(browser)).toEqual({ outcome: 'started' })
     expect((await waitForFetch(browser)).mailbox.problem).toBeNull()
+  })
+
+  test('cannot be started again and again, so it does not flood Google', async () => {
+    const browser = await signInAndFetch()
+    world.passMinutes(6)
+    world.google.behavior.answers[THREADS] = { status: 404, body: {} }
+    expect(await startFetch(browser)).toEqual({ outcome: 'started' })
+    const { problem } = (await waitForFetch(browser)).mailbox
+    const askedBefore = world.google.requests.length
+    world.passMinutes(0.9)
+    for (let tries = 0; tries < 10; tries += 1) expect(await startFetch(browser)).toEqual(notStarted('1 minute'))
+    expect(world.google.requests).toHaveLength(askedBefore)
+    expect((await readAccount(browser)).mailbox).toMatchObject({ isFetching: false, problem })
   })
 
   test('without a known reason, is told and does not block the next one', async () => {
@@ -168,6 +182,7 @@ describe('a fetch that fails', () => {
     storeOf.mockRestore()
     expect(mailbox.problem).toContain('Try again')
     expect(world.reported).toEqual(['A fetch failed (EACCES)'])
+    world.passMinutes(1)
     expect(await startFetch(browser)).toEqual({ outcome: 'started' })
     await waitForFetch(browser)
   })

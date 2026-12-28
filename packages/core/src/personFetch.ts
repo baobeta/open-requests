@@ -3,8 +3,9 @@ import { buildLabelQuery, HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
 import { findKindOfProblem, type GoogleProblem, type KindOfProblem } from './googleProblem.ts'
 import type { GmailConnection } from './people.ts'
 import type { ServerSettings } from './serverSettings.ts'
+import { countOf } from './wording.ts'
 
-export type FetchState = Pick<MailboxState, 'isFetching' | 'problem'>
+export type FetchState = Pick<MailboxState, 'isFetching' | 'problem'> & { startedAt: string | null }
 
 export type FetchNotStarted = { outcome: 'not-started'; reason: string }
 
@@ -13,8 +14,8 @@ export type FetchDecision = { outcome: 'allowed' } | FetchNotStarted
 type KnownConnection = Pick<GmailConnection, 'needsSignIn' | 'lastFetch'>
 
 export const SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES = 5
-export const NOT_FETCHING: FetchState = { isFetching: false, problem: null }
-export const FETCHING: FetchState = { isFetching: true, problem: null }
+export const SHORTEST_TIME_BETWEEN_STARTS_IN_MINUTES = 1
+export const NOT_FETCHING: FetchState = { isFetching: false, problem: null, startedAt: null }
 
 export const SIGN_IN_AGAIN = 'Google no longer accepts the saved sign-in. Sign in again'
 export const MAIL_NOT_SAVED = 'The emails could not be fetched and saved. Try again later'
@@ -34,18 +35,30 @@ const notStarted = (reason: string): FetchNotStarted => ({ outcome: 'not-started
 
 export const NOT_CONNECTED = notStarted(SIGN_IN_AGAIN)
 
-const isTooSoon = ({ lastFetch }: KnownConnection, now: Date): boolean => {
-  if (lastFetch === null) return false
-  const minutes = (now.getTime() - Date.parse(lastFetch.fetchedAt)) / MILLISECONDS_PER_MINUTE
-  return minutes >= 0 && minutes < SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES
+const isLessThanMinutesAgo = (time: string | null, shortestMinutes: number, now: Date): boolean => {
+  if (time === null) return false
+  const minutes = (now.getTime() - Date.parse(time)) / MILLISECONDS_PER_MINUTE
+  return minutes >= 0 && minutes < shortestMinutes
 }
 
-export const mayFetchNow = (connection: KnownConnection, isFetching: boolean, now: Date): FetchDecision => {
+const hasSignedInSince = (startedAt: string | null, grantedAt: string): boolean =>
+  startedAt !== null && Date.parse(grantedAt) > Date.parse(startedAt)
+
+export const mayFetchNow = (
+  { needsSignIn, lastFetch, grantedAt }: KnownConnection & Pick<GmailConnection, 'grantedAt'>,
+  { isFetching, startedAt }: FetchState,
+  now: Date,
+): FetchDecision => {
   if (isFetching) return notStarted('Your emails are already being fetched')
-  if (connection.needsSignIn) return NOT_CONNECTED
-  return isTooSoon(connection, now)
+  if (needsSignIn) return NOT_CONNECTED
+  if (isLessThanMinutesAgo(lastFetch?.fetchedAt ?? null, SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES, now))
+    return notStarted(
+      `Your emails were fetched less than ${SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES} minutes ago. Try again a little later`,
+    )
+  return isLessThanMinutesAgo(startedAt, SHORTEST_TIME_BETWEEN_STARTS_IN_MINUTES, now) &&
+    !hasSignedInSince(startedAt, grantedAt)
     ? notStarted(
-        `Your emails were fetched less than ${SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES} minutes ago. Try again a little later`,
+        `The last try was less than ${countOf(SHORTEST_TIME_BETWEEN_STARTS_IN_MINUTES, 'minute')} ago. Try again a little later`,
       )
     : { outcome: 'allowed' }
 }
@@ -59,7 +72,8 @@ export const buildFetchWish = ({
 })
 
 export const describeMailbox = (connection: KnownConnection | null, state: FetchState): MailboxState => ({
-  ...state,
+  isFetching: state.isFetching,
+  problem: state.problem,
   fetchedAt: connection?.lastFetch?.fetchedAt ?? null,
   hasMore: connection?.lastFetch?.hasMore ?? false,
   needsSignIn: connection?.needsSignIn ?? true,

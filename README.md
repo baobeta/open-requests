@@ -157,7 +157,7 @@ The menu with your address has three entries:
 
 | Entry | What it does |
 | --- | --- |
-| Check for new email | Fetches again, at most every 5 minutes. Nothing is fetched while you are away |
+| Check for new email | Fetches again, at most every 5 minutes. After a fetch that failed, you can try again after one minute. Nothing is fetched while you are away |
 | Sign out | Ends the session in this browser. Your emails and the permission stay, so the next sign-in is quick |
 | Delete my emails and sign out | Deletes your fetched emails, results, choices and the saved permission from the database, ends all your sessions, and withdraws the permission at Google. Your emails in Gmail stay as they are. What can stay for some time is explained below |
 

@@ -6,7 +6,6 @@ import {
   buildFetchWish,
   describeMailbox,
   describeProblemOfFetch,
-  FETCHING,
   MAIL_NOT_SAVED,
   mayFetchNow,
   NOT_CONNECTED,
@@ -111,7 +110,8 @@ export const createPersonFetches = ({
   const run = async (personId: string, connection: GmailConnection, ownState: FetchState): Promise<void> => {
     const end = await fetchWithNewestToken(personId, connection).catch((error: unknown) => notSaved(nameError(error)))
     if (states.get(personId) !== ownState) return
-    states.set(personId, end.outcome === 'problem' ? { isFetching: false, problem: end.problem } : NOT_FETCHING)
+    const problem = end.outcome === 'problem' ? end.problem : null
+    states.set(personId, { ...ownState, isFetching: false, problem })
     if (end.outcome === 'problem') reportFailure(reportProblemOfFetch(end.cause))
   }
 
@@ -121,10 +121,10 @@ export const createPersonFetches = ({
       if (found.outcome === 'failed') return found
       const { connection } = found
       if (connection === null) return NOT_CONNECTED
-      const isFetching = states.get(personId)?.isFetching ?? false
-      const decision = mayFetchNow(connection, isFetching, readCurrentTime())
+      const now = readCurrentTime()
+      const decision = mayFetchNow(connection, states.get(personId) ?? NOT_FETCHING, now)
       if (decision.outcome === 'not-started') return decision
-      const ownState = { ...FETCHING }
+      const ownState: FetchState = { isFetching: true, problem: null, startedAt: now.toISOString() }
       states.set(personId, ownState)
       const fetching = run(personId, connection, ownState).finally(() => running.delete(fetching))
       running.add(fetching)

@@ -9,28 +9,44 @@ const lastFetch = {
   threadIds: ['a'],
   hasMore: false,
 }
-const connection = { needsSignIn: false, lastFetch }
+const connection = { needsSignIn: false, grantedAt: '2026-11-12T08:00:00.000Z', lastFetch }
+const failedAt = (time: string) => ({
+  isFetching: false,
+  problem: 'Try again later',
+  startedAt: at(time).toISOString(),
+})
 const at = (time: string) => new Date(`2026-11-12T${time}.000Z`)
 
 describe('a new fetch', () => {
   test('may start without an earlier one, and 5 minutes after the last one', () => {
-    expect(mayFetchNow({ ...connection, lastFetch: null }, false, at('09:00:00'))).toEqual({ outcome: 'allowed' })
-    expect(mayFetchNow(connection, false, at('09:05:00'))).toEqual({ outcome: 'allowed' })
+    expect(mayFetchNow({ ...connection, lastFetch: null }, NOT_FETCHING, at('09:00:00'))).toEqual({
+      outcome: 'allowed',
+    })
+    expect(mayFetchNow(connection, NOT_FETCHING, at('09:05:00'))).toEqual({ outcome: 'allowed' })
   })
 
   test.each([
-    ['another one is running', connection, true, '10:00:00', 'already'],
-    ['the last one is less than 5 minutes old', connection, false, '09:04:59', '5 minutes'],
-    ['Google refused the sign-in', { ...connection, needsSignIn: true }, false, '10:00:00', 'Sign in again'],
-  ])('does not start when %s, and says why', (_name, known, isFetching, time, words) => {
-    expect(mayFetchNow(known, isFetching, at(time))).toEqual({
+    ['another one is running', connection, { ...NOT_FETCHING, isFetching: true }, '10:00:00', 'already'],
+    ['the last one is less than 5 minutes old', connection, NOT_FETCHING, '09:04:59', '5 minutes'],
+    ['Google refused the sign-in', { ...connection, needsSignIn: true }, NOT_FETCHING, '10:00:00', 'Sign in again'],
+    ['one failed that started less than a minute ago', connection, failedAt('10:00:00'), '10:00:59', '1 minute'],
+    ['the first one just failed', { ...connection, lastFetch: null }, failedAt('10:00:00'), '10:00:00', '1 minute'],
+  ])('does not start when %s, and says why', (_name, known, state, time, words) => {
+    expect(mayFetchNow(known, state, at(time))).toEqual({
       outcome: 'not-started',
       reason: expect.stringContaining(words),
     })
   })
 
+  test('may start one minute after one that failed, or at once after a new sign-in', () => {
+    expect(mayFetchNow(connection, failedAt('10:00:00'), at('10:01:00'))).toEqual({ outcome: 'allowed' })
+    const signedInAgain = { ...connection, grantedAt: at('10:00:20').toISOString() }
+    expect(mayFetchNow(signedInAgain, failedAt('10:00:00'), at('10:00:20'))).toEqual({ outcome: 'allowed' })
+  })
+
   test('starts when the last one seems to be in the future, because a clock was changed', () => {
-    expect(mayFetchNow(connection, false, at('08:00:00'))).toEqual({ outcome: 'allowed' })
+    expect(mayFetchNow(connection, NOT_FETCHING, at('08:00:00'))).toEqual({ outcome: 'allowed' })
+    expect(mayFetchNow(connection, failedAt('10:00:00'), at('09:30:00'))).toEqual({ outcome: 'allowed' })
   })
 
   test('asks only for the label of the server, and for as many threads as the tool can show', () => {
@@ -51,7 +67,7 @@ describe('what the page learns about the mailbox', () => {
       needsSignIn: false,
       problem: null,
     })
-    expect(describeMailbox({ ...connection, lastFetch: null }, { isFetching: true, problem: null })).toMatchObject({
+    expect(describeMailbox({ ...connection, lastFetch: null }, { ...NOT_FETCHING, isFetching: true })).toMatchObject({
       fetchedAt: null,
       isFetching: true,
     })
@@ -65,7 +81,7 @@ describe('what the page learns about the mailbox', () => {
     const answer = {
       outcome: 'signed-in',
       address: 'mia@firm.example',
-      mailbox: describeMailbox(connection, { isFetching: false, problem: 'Try again later' }),
+      mailbox: describeMailbox(connection, failedAt('10:00:00')),
     }
     expect(readAccountAnswer(JSON.stringify(answer))).toEqual(answer)
   })
