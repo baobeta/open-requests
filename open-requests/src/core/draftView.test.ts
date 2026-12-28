@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { describeNextStep, viewDraft, viewDraftsNote } from './draftView.ts'
-import type { PageDraft } from './pageDrafts.ts'
+import type { PageDraft, PageDraftMessage } from './pageDrafts.ts'
 
 const toAnna = { name: 'Anna Roth', address: 'anna@client-a.example', copyTo: null, wish: null, isAnswer: true, text: 'Hello Anna,\n\nwe asked Joris.' }
 const toJoris = { name: 'Joris Maas', address: 'joris@pipe-planning.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello Joris' }
@@ -43,17 +43,25 @@ test('shows the message to the person who can help before the one to the client'
 
 describe('a message with somebody in copy', () => {
   const copyTo = { name: 'Anna Roth', address: 'anna@client-a.example' }
-  const copyNoteOf = (wish: string | null) =>
+  const copyNoteOf = (wish: PageDraftMessage['wish']) =>
     viewDraft({ ...reply, messages: [{ ...toJoris, copyTo, wish, isAnswer: true }] }, null).messages[0]?.copyNote
 
-  test('says who is in copy and quotes the wish', () => {
-    expect(copyNoteOf('Please answer Joris directly.')).toBe(
-      'Copy to: Anna Roth (anna@client-a.example), who asked for this: “Please answer Joris directly.”',
+  test('says who is in copy and quotes their words without calling them a wish', () => {
+    expect(copyNoteOf({ words: 'Please answer Joris directly.', laterWords: [] })).toBe(
+      'Copy to: Anna Roth (anna@client-a.example), who wrote: “Please answer Joris directly.”',
     )
   })
 
-  test('says who is in copy when the wish can no longer be found', () => {
-    expect(copyNoteOf(null)).toBe('Copy to: Anna Roth (anna@client-a.example), who asked for this')
+  test('also shows what the person wrote later about who gets the answer', () => {
+    expect(copyNoteOf({ words: 'Please answer Joris directly.', laterWords: ['Sorry, send it to me.', 'Thanks to Joris.'] })).toBe(
+      'Copy to: Anna Roth (anna@client-a.example), who wrote: “Please answer Joris directly.” Later they wrote: “Sorry, send it to me.” “Thanks to Joris.” Check who should get this message.',
+    )
+  })
+
+  test('says that the words were not found', () => {
+    expect(copyNoteOf(null)).toBe(
+      'Copy to: Anna Roth (anna@client-a.example). Their words that name this receiver were not found. Check who should get this message.',
+    )
   })
 
   test('says nothing about a copy when there is none', () => {

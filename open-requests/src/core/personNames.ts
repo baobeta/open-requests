@@ -10,7 +10,7 @@ import {
   SPACES,
   withSimpleLetters,
 } from './nameWords.ts'
-import { placesOf, wordList, type Place } from './phrases.ts'
+import { overlaps, placesOf, wordList, type Place } from './phrases.ts'
 import { ANY_MONTH } from './timeWords.ts'
 
 export const TITLES = wordList(`
@@ -131,6 +131,7 @@ const hasOtherPerson = (words: string, { firstNames, lastNames }: NameParts): { 
   }
 }
 
+const BETWEEN_TEXTS = '\n\n'
 const NO_NAME_GOES_ON = `(?!${NAME_GOES_ON})`
 
 const findPlacesWithPatterns = (words: string, patterns: string[]): Place[] =>
@@ -141,12 +142,8 @@ const patternsOfWholeName = ({ wholeNames, shortNames }: NameParts): string[] =>
   ...shortNames.map((name) => `${NOT_INSIDE_WORD_BEFORE}${name}${NOT_INSIDE_WORD_AFTER}${NO_NAME_GOES_ON}`),
 ]
 
-const findPlacesOfName = (written: string, { name }: Person): Place[] => {
-  const words = withSimpleLetters(written)
-  const parts = partsOfName(name)
-  const other = hasOtherPerson(words, parts)
-  const firstNames = other.first ? [] : parts.firstNames
-  const lastNames = other.last ? [] : parts.lastNames
+const findPlacesOfName = (words: string, parts: NameParts): Place[] => {
+  const { firstNames, lastNames } = parts
   const namesAfterTitle = [...firstNames, ...lastNames]
   return findPlacesWithPatterns(words, [
     ...patternsOfWholeName(parts),
@@ -157,13 +154,35 @@ const findPlacesOfName = (written: string, { name }: Person): Place[] => {
   ])
 }
 
-const overlaps = (first: Place, second: Place): boolean => first.start < second.end && second.start < first.end
+const withoutNamesOfOthers = (parts: NameParts, everythingWritten: string): NameParts => {
+  const other = hasOtherPerson(everythingWritten, parts)
+  return { ...parts, firstNames: other.first ? [] : parts.firstNames, lastNames: other.last ? [] : parts.lastNames }
+}
 
-export const findPlacesOfPerson = (words: string, person: Person, knownPeople: Person[]): Place[] => {
+export const findPlacesOfPerson = (
+  written: string,
+  person: Person,
+  knownPeople: Person[],
+  otherTexts: string[] = [],
+): Place[] => {
+  const words = withSimpleLetters(written)
+  const everythingWritten = [words, ...otherTexts.map(withSimpleLetters)].join(BETWEEN_TEXTS)
   const placesOfOthers = knownPeople
     .filter(({ address }) => !isSameAddress(address, person.address))
-    .flatMap((other) => findPlacesOfName(words, other))
-  return findPlacesOfName(words, person).filter((place) => !placesOfOthers.some((other) => overlaps(place, other)))
+    .flatMap(({ name }) => findPlacesOfName(words, partsOfName(name)))
+  return findPlacesOfName(words, withoutNamesOfOthers(partsOfName(person.name), everythingWritten)).filter(
+    (place) => !placesOfOthers.some((other) => overlaps(place, other)),
+  )
+}
+
+export const findMentionsOf = (words: string, { name }: Person): Place[] => {
+  const parts = partsOfName(name)
+  const { firstNames, lastNames } = parts
+  return findPlacesWithPatterns(withSimpleLetters(words), [
+    ...patternsOfWholeName(parts),
+    ...(firstNames.length > 0 ? [`${NOT_INSIDE_WORD_BEFORE}${patternOfNames(firstNames)}${NO_NAME_GOES_ON}`] : []),
+    ...(lastNames.length > 0 ? [`${AFTER_TITLE}${patternOfNames(lastNames)}${NO_NAME_GOES_ON}`] : []),
+  ])
 }
 
 export const isNamedIn = (words: string, person: Person, knownPeople: Person[]): boolean =>

@@ -124,8 +124,32 @@ describe('an answer to somebody whom the person who asked names', () => {
     const wish = { sourceId: 'a-1', quote: WISH.toLowerCase() }
     const copyTo = { name: 'Anna Roth', address: 'anna@client-a.example' }
     expect(buildAnswer([{ sourceId: 'note', quote: 'He was asked.' }, wish])).toEqual([
-      { name: 'Eva Lund', address: 'eva@client-a.example', copyTo, wish: WISH, isAnswer: true, text: 'Hello' },
+      { name: 'Eva Lund', address: 'eva@client-a.example', copyTo, wish: { words: WISH, laterWords: [] }, isAnswer: true, text: 'Hello' },
     ])
+  })
+
+  const wishBehind = (quote: string, ...bodies: string[]) => {
+    const emails = bodies.map((body, index) => ({ day: `2026-11-0${index + 2}`, from: anna, to: [mia], body }))
+    const { thread: threadWithWish } = makeCase('a', 'direct', 'Heat Pump H', emails)
+    const messages = [{ to: 'eva@client-a.example', copyTo: anna.address, text: 'Hello' }]
+    const saved = { outcome: 'read' as const, drafts: [{ ...draft, messages, sources: [{ sourceId: 'a-1', quote }] }] }
+    const result = buildPageDrafts(saved, { ...material, threads: [threadWithWish] })
+    return result.outcome === 'read' ? result.drafts[0]?.messages[0]?.wish : undefined
+  }
+
+  test('shows the whole sentence when only a part was quoted', () => {
+    expect(wishBehind('eva@client-a.example', `Please send us the pipe layout. ${WISH} Thanks!`)).toEqual({ words: WISH, laterWords: [] })
+  })
+
+  test.each([
+    ['in the same email', [`${WISH} Sorry, no: send it to me. Thanks!`], ['Sorry, no: send it to me.']],
+    ['in a later email', [WISH, 'Hello Mia,\nBitte doch nur an mich senden. Danke!'], ['Hello Mia,\nBitte doch nur an mich senden.']],
+    ['about another receiver', [WISH, 'Please send it to Joris Maas.'], ['Please send it to Joris Maas.']],
+    ['about somebody unknown', [WISH, 'Nils Weber should get it instead.'], ['Nils Weber should get it instead.']],
+    ['about the same receiver', [WISH, 'Eva Lund is away on Friday.'], ['Eva Lund is away on Friday.']],
+    ['about something else', [WISH, 'When does the pump arrive?'], []],
+  ])('shows what the person who asked wrote later %s', (_name, bodies, laterWords) => {
+    expect(wishBehind(WISH, ...bodies)).toEqual({ words: WISH, laterWords })
   })
 
   test('still shows the copy when the wish is no longer in the email', () => {

@@ -9,6 +9,8 @@ export const wholeWords = (pattern: string): RegExp => new RegExp(`(?<!\\p{L})(?
 export const placesOf = (text: string, pattern: RegExp): Place[] =>
   [...text.matchAll(pattern)].map(({ 0: found, index }) => ({ start: index, end: index + found.length }))
 
+export const overlaps = (first: Place, second: Place): boolean => first.start < second.end && second.start < first.end
+
 export const wordsBetween = (most: number, stopWords: string): string =>
   `(?:(?!(?:${stopWords})(?!\\p{L}))[\\p{L}\\p{N}-]{1,${LONGEST_WORD_BETWEEN}}(?:\\s+|')){0,${most}}`
 

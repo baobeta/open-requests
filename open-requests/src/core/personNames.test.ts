@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { findPeopleWithAddress, isNamedIn } from './personNames.ts'
+import { findMentionsOf, findPeopleWithAddress, isNamedIn } from './personNames.ts'
 
 const vera = { name: 'Vera Holt', address: 'vera@bank.example' }
 const jan = { name: 'Jan Holt', address: 'jan@bank.example' }
@@ -145,3 +145,14 @@ test.each(['By Monday', 'Am Montag', 'Until Friday', 'Vor Dezember', 'El Lunes',
     expect(findPeopleWithAddress(`${words}: nils@notary.example`)).toEqual([])
   },
 )
+
+test.each([
+  ['the first name anywhere', 'Send it to Tom instead of Vera.', vera, true],
+  ['the whole name', 'Vera Holt is away.', vera, true],
+  ['the last name after a title', 'Ms Holt is away.', vera, true],
+  ['the title and last name of the address book', 'Ms Holt is away.', { ...vera, name: 'Ms Holt' }, true],
+  ['nobody for another last name', 'Vera Weber is away.', vera, false],
+  ['nobody for an address as a name', 'Vera Holt is away.', { ...vera, name: 'vera@bank.example' }, false],
+])('a mention is found by %s', (_name, words, person, isFound) => {
+  expect(findMentionsOf(words, person).length > 0).toBe(isFound)
+})

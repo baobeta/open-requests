@@ -6,6 +6,7 @@ import {
   findQuotedWish,
   isAnswerFor,
   type AnswerMaterial,
+  type Wish,
 } from './answerReceiver.ts'
 import { checkAskMessages } from './askRules.ts'
 import type { ListItem } from './list.ts'
@@ -126,7 +127,7 @@ const collectAnswerMaterial = (
     : null
 }
 
-export const findWishBehind = (message: DraftMessage, sources: Source[], context: DraftContext): string | null => {
+export const findWishBehind = (message: DraftMessage, sources: Source[], context: DraftContext): Wish | null => {
   const material = context.request ? collectAnswerMaterial(context.request, context, sources) : null
   return material ? findQuotedWish(message, material) : null
 }

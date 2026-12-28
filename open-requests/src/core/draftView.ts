@@ -36,6 +36,7 @@ const NOTES: Record<NextStep, string> = {
   person: NOTE_WITHOUT_MESSAGES,
 }
 
+const CHECK_RECEIVER = 'Check who should get this message.'
 const COPIED = 'Copied'
 const COPY_FAILED = 'This browser did not allow copying. Select the text and copy it yourself.'
 
@@ -54,8 +55,12 @@ const identifyMessage = ({ isAnswer }: PageDraftMessage): MessageId => (isAnswer
 
 const describeCopy = ({ copyTo, wish }: PageDraftMessage): string => {
   if (copyTo === null) return ''
-  const note = `Copy to: ${copyTo.name} (${copyTo.address}), who asked for this`
-  return wish === null ? note : `${note}: ${quoted(wish)}`
+  const note = `Copy to: ${copyTo.name} (${copyTo.address})`
+  if (wish === null) return `${note}. Their words that name this receiver were not found. ${CHECK_RECEIVER}`
+  const noteWithWords = `${note}, who wrote: ${quoted(wish.words)}`
+  return wish.laterWords.length === 0
+    ? noteWithWords
+    : `${noteWithWords} Later they wrote: ${wish.laterWords.map(quoted).join(' ')} ${CHECK_RECEIVER}`
 }
 
 const viewMessage = (message: PageDraftMessage, copyOutcome: CopyResult['outcome'] | null): DraftMessageView => ({

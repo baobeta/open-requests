@@ -1,9 +1,8 @@
 import type { MarkedText } from './highlight.ts'
+import type { Place } from './phrases.ts'
 import { ignoringSpacesAndCapitals } from './questions.ts'
 import { withPlainQuotationMarks } from './quotes.ts'
 import { ANY_MONTH } from './timeWords.ts'
-
-type Place = { start: number; end: number }
 
 type Paragraph = Place & { introduction: Place | null }
 
@@ -47,7 +46,7 @@ const findMatches = (text: string, words: string): Place[] => {
   return matches.map(({ index }) => ({ start: index, end: index + words.length }))
 }
 
-const findQuotes = (written: string, quote: string): Place[] => {
+export const findQuotePlaces = (written: string, quote: string): Place[] => {
   const words = ignoringSpacesAndCapitals(withPlainQuotationMarks(quote))
   if (words === '') return []
   const { text, places } = makeComparable(written)
@@ -100,23 +99,34 @@ const writeBefore = (written: string, introduction: Place | null, from: number, 
     : written.slice(introduction.start, introduction.end) + LEFT_OUT + written.slice(from, start)
 }
 
+type Passage = Place & { from: number; to: number; introduction: Place | null }
+
+const findPassageOf = (place: Place, paragraphs: Paragraph[]): Passage => {
+  const touched = paragraphs.filter(({ start, end }) => start < place.end && end > place.start)
+  const [first] = touched
+  return {
+    ...place,
+    from: first?.start ?? place.start,
+    to: touched.at(-1)?.end ?? place.end,
+    introduction: first?.introduction ?? null,
+  }
+}
+
+const writePassage = (written: string, { start, end, from, to, introduction }: Passage): MarkedText => ({
+  before: writeBefore(written, introduction, from, start),
+  question: written.slice(start, end),
+  after: written.slice(end, to),
+})
+
+export const passageFinderFor = (written: string): ((place: Place) => MarkedText) => {
+  const paragraphs = addIntroductions(written, findParagraphs(written))
+  return (place) => writePassage(written, findPassageOf(place, paragraphs))
+}
+
 export const findPassages = (written: string, quote: string): MarkedText[] => {
   const paragraphs = addIntroductions(written, findParagraphs(written))
-  const passages = findQuotes(written, quote).map((place) => {
-    const touched = paragraphs.filter(({ start, end }) => start < place.end && end > place.start)
-    const [first] = touched
-    return {
-      ...place,
-      from: first?.start ?? place.start,
-      to: touched.at(-1)?.end ?? place.end,
-      introduction: first?.introduction ?? null,
-    }
-  })
+  const passages = findQuotePlaces(written, quote).map((place) => findPassageOf(place, paragraphs))
   return passages
     .filter(({ from }, index) => from !== passages[index - 1]?.from)
-    .map(({ start, end, from, to, introduction }) => ({
-      before: writeBefore(written, introduction, from, start),
-      question: written.slice(start, end),
-      after: written.slice(end, to),
-    }))
+    .map((passage) => writePassage(written, passage))
 }

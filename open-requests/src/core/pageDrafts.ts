@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { isSameAddress } from './addresses.ts'
-import { findPeopleNamedBy, isAnswerFor } from './answerReceiver.ts'
+import { findPeopleNamedBy, isAnswerFor, type Wish } from './answerReceiver.ts'
 import {
   findPersonWhoAsked,
   findWishBehind,
@@ -20,7 +20,7 @@ import { describeBrokenDrafts, type SavedDrafts } from './savedDrafts.ts'
 
 export type PageDraftMessage = Person & {
   copyTo: Person | null
-  wish: string | null
+  wish: Wish | null
   isAnswer: boolean
   text: string
 }
@@ -47,7 +47,7 @@ const personSchema = z.object({ name: z.string(), address: z.string() })
 
 const messageSchema = personSchema.extend({
   copyTo: personSchema.nullable(),
-  wish: z.string().nullable(),
+  wish: z.object({ words: z.string(), laterWords: z.array(z.string()) }).nullable(),
   isAnswer: z.boolean(),
   text: z.string(),
 })
@@ -76,7 +76,7 @@ const nameReceiver = (
   message: DraftMessage,
   people: Person[],
   asker: Person | undefined,
-  wish: string | null,
+  wish: Wish | null,
 ): PageDraftMessage => ({
   ...findPerson(message.to, people),
   copyTo: message.copyTo === null ? null : findPerson(message.copyTo, people),
