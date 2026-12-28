@@ -1,93 +1,141 @@
 import type { NextStep } from './draft.ts'
 import type { MarkedText } from './highlight.ts'
-import type { PageDraft, PageDraftMessage, PageDrafts, PageDraftSource } from './pageDrafts.ts'
+import {
+  findHelper,
+  findRoleOnPage,
+  type PageDraft,
+  type PageDraftMessage,
+  type PageDrafts,
+  type PageDraftSource,
+} from './pageDrafts.ts'
 import type { CopyResult } from './pageState.ts'
-import { endWithFullStop, formatDayWithYear } from './wording.ts'
+import { countOf, endWithFullStop, formatDayWithYear, joinDetails } from './wording.ts'
 
 export type DraftMessageView = {
-  receiver: string
+  stepNumber: number | null
+  heading: string
+  details: string
   address: string
   text: string
+  copyText: string
   copyLabel: string
   copyStatus: string
-  hasCopyFailed: boolean
+  copyOutcome: CopyResult['outcome'] | null
 }
+
+export type SourceView = { title: string; day: string; passages: MarkedText[] }
+
+export type SourcesView = { showLabel: string; hideLabel: string; list: SourceView[] }
 
 export type DraftView = {
-  nextStep: string
-  jumpLabel: string
+  kind: NextStep
+  title: string
   reason: string
-  note: string
   messages: DraftMessageView[]
-  sources: { title: string; day: string; passages: MarkedText[] }[]
+  sources: SourcesView | null
+  note: string
 }
 
-export type DraftsNote = { title: string; text: string }
+export type Note = { title: string; text: string }
 
-const NOTE_ON_MESSAGES =
-  'AI wrote this and it was not sent. Read it and correct it before you send it yourself. Copying sends nothing, and the question stays on the list until you clear it.'
-const NOTE_WITHOUT_MESSAGES = 'AI wrote this and nothing was sent. Read the emails before you decide.'
+const NOTE_ON_MESSAGES = 'Written by AI. Nothing is sent. Check it before you send it.'
+const NOTE_WITHOUT_MESSAGES = 'Written by AI. Nothing is sent. Read the emails before you decide.'
 
-const NOTES: Record<NextStep, string> = {
-  reply: NOTE_ON_MESSAGES,
-  ask: NOTE_ON_MESSAGES,
-  person: NOTE_WITHOUT_MESSAGES,
-}
-
+const COPY = 'Copy'
 const COPIED = 'Copied'
 const COPY_FAILED = 'This browser did not allow copying. Select the text and copy it yourself.'
 
-export const describeNextStep = ({ nextStep, messages }: PageDraft): string => {
-  switch (nextStep) {
+export const describeNextStep = (draft: PageDraft): string => {
+  switch (draft.nextStep) {
     case 'reply':
       return 'Reply is ready'
     case 'ask':
-      return `Ask ${messages.find(({ hasAsked }) => !hasAsked)?.name ?? 'someone else'} first`
+      return `Ask ${findHelper(draft)?.name ?? 'someone else'} first`
     case 'person':
       return 'You decide'
   }
 }
 
-const viewMessage = ({ name, address, text }: PageDraftMessage, copyOutcome: CopyResult['outcome'] | null) => ({
-  receiver: name,
-  address,
-  text,
-  copyLabel: copyOutcome === 'copied' ? COPIED : 'Copy',
-  copyStatus: copyOutcome === null ? '' : copyOutcome === 'copied' ? COPIED : COPY_FAILED,
-  hasCopyFailed: copyOutcome === 'failed',
-})
+const describeTitle = (draft: PageDraft): string => {
+  const asker = draft.messages.find(({ hasAsked }) => hasAsked)
+  if (!asker || draft.nextStep === 'person') return describeNextStep(draft)
+  return draft.nextStep === 'reply'
+    ? `The reply to ${asker.name} is ready`
+    : `${describeNextStep(draft)}, then tell ${asker.name}`
+}
 
-const viewSource = ({ title, day, passages }: PageDraftSource) => ({
+const describeCopy = (outcome: DraftMessageView['copyOutcome'], copyLabel: string): string => {
+  if (outcome === null) return ''
+  return outcome === 'copied' ? copyLabel : COPY_FAILED
+}
+
+type MessageSettings = { stepNumber: number | null; role: string | null; copyOutcome: DraftMessageView['copyOutcome'] }
+
+const viewMessage = (
+  { name, address, text }: PageDraftMessage,
+  { stepNumber, role, copyOutcome }: MessageSettings,
+): DraftMessageView => {
+  const copyText = copyOutcome === 'copied' ? COPIED : COPY
+  const copyLabel = `${copyText}: message to ${name}`
+  return {
+    stepNumber,
+    heading: `To ${name}`,
+    details: joinDetails(role, name === address ? null : address),
+    address,
+    text,
+    copyText,
+    copyLabel,
+    copyStatus: describeCopy(copyOutcome, copyLabel),
+    copyOutcome,
+  }
+}
+
+const viewSource = ({ title, day, passages }: PageDraftSource): SourceView => ({
   title,
   day: day === null || Number.isNaN(Date.parse(day)) ? '' : formatDayWithYear(day),
   passages,
 })
 
-export const viewDraft = (draft: PageDraft, copyResult: CopyResult | null): DraftView => {
-  const copyOutcomeOf = ({ address }: PageDraftMessage) =>
-    copyResult?.requestId === draft.requestId && copyResult.address === address ? copyResult.outcome : null
+const viewSources = (sources: PageDraftSource[]): SourcesView | null =>
+  sources.length === 0
+    ? null
+    : {
+        showLabel: `Show the sources (${sources.length})`,
+        hideLabel: `Hide the sources (${sources.length})`,
+        list: sources.map(viewSource),
+      }
+
+export const viewDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: CopyResult[]): DraftView => {
+  const helpersFirst = draft.messages.toSorted((first, second) => Number(first.hasAsked) - Number(second.hasAsked))
+  const findCopyOutcome = (message: PageDraftMessage) =>
+    copyResults.find(({ requestId, address }) => requestId === draft.requestId && address === message.address)
+      ?.outcome ?? null
   return {
-    nextStep: describeNextStep(draft),
-    jumpLabel: `${describeNextStep(draft)}. ${draft.messages.length > 0 ? 'Show the draft' : 'Show why'}`,
+    kind: draft.nextStep,
+    title: describeTitle(draft),
     reason: endWithFullStop(draft.reason),
-    note: NOTES[draft.nextStep],
-    messages: draft.messages
-      .toSorted((first, second) => Number(first.hasAsked) - Number(second.hasAsked))
-      .map((message) => viewMessage(message, copyOutcomeOf(message))),
-    sources: draft.sources.map(viewSource),
+    messages: helpersFirst.map((message, index) =>
+      viewMessage(message, {
+        stepNumber: draft.nextStep === 'ask' ? index + 1 : null,
+        role: findRoleOnPage(drafts, message.address),
+        copyOutcome: findCopyOutcome(message),
+      }),
+    ),
+    sources: viewSources(draft.sources),
+    note: draft.messages.length > 0 ? NOTE_ON_MESSAGES : NOTE_WITHOUT_MESSAGES,
   }
 }
 
-const describeUnlistedDrafts = (count: number): DraftsNote => ({
-  title: count === 1 ? '1 saved draft is not shown' : `${count} saved drafts are not shown`,
-  text: `${count === 1 ? 'It belongs to a question' : 'They belong to questions'} that this finder does not list. The agent may have used another finder. If so, restart the page with the same one.`,
+const describeUnlistedDrafts = (count: number): Note => ({
+  title: `${countOf(count, 'saved draft is', 'saved drafts are')} not shown`,
+  text: `${count === 1 ? 'It belongs to a question that is' : 'They belong to questions that are'} not on this list. Claude may have prepared them for a list from another finder. If so, start the page again with the same finder.`,
 })
 
-export const viewDraftsNote = (drafts: PageDrafts): DraftsNote | null => {
+export const viewDraftsNote = (drafts: PageDrafts): Note | null => {
   if (drafts.outcome === 'broken')
     return {
       title: 'The drafts could not be read',
-      text: `${endWithFullStop(drafts.reason)} The list below does not need the drafts.`,
+      text: `${endWithFullStop(drafts.reason)} The list of questions is still complete.`,
     }
   if (drafts.unlistedCount > 0) return describeUnlistedDrafts(drafts.unlistedCount)
   if (drafts.drafts.length > 0) return null
