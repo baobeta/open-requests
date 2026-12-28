@@ -1,6 +1,7 @@
 import { isSameAddress } from './addresses.ts'
 import { isAnswerFor } from './answerReceiver.ts'
 import { findClearLanguage, findPossibleLanguages } from './clearLanguage.ts'
+import { findNamedLanguages } from './languageNames.ts'
 import type { Language } from './languages.ts'
 import type { Email } from './mail.ts'
 import { ownWordsOf } from './ownWords.ts'
@@ -18,21 +19,26 @@ const nameOf = (language: Language): string => language.charAt(0).toUpperCase() 
 
 const namesOf = (languages: Language[]): string => languages.map(nameOf).join(' or ')
 
-const findLastOwnWords = (address: string, emails: Email[]): string | undefined =>
+const readOwnWords = (address: string, emails: Email[]): string[] =>
   emails
     .filter(({ from }) => isSameAddress(from.address, address))
     .map(({ body }) => ownWordsOf(body))
-    .findLast((words) => wordsIn(words).length > 0)
+    .filter((words) => wordsIn(words).length > 0)
 
 const findWantedLanguages = (message: WrittenMessage, { askerAddress, emails }: Conversation): WantedLanguages | null => {
-  const wordsOfReceiver = findLastOwnWords(message.to, emails)
-  const languages = findPossibleLanguages(wordsOfReceiver ?? findLastOwnWords(askerAddress, emails) ?? '')
-  if (languages.length === 0) return null
-  if (wordsOfReceiver !== undefined)
-    return { languages, because: `${message.to} wrote their last email in this thread in ${namesOf(languages)}` }
+  const wordsOfReceiver = readOwnWords(message.to, emails)
+  const wordsOfAsker = readOwnWords(askerAddress, emails)
+  const lastWords = wordsOfReceiver.at(-1) ?? wordsOfAsker.at(-1) ?? ''
+  const written = findPossibleLanguages(lastWords)
+  if (written.length === 0) return null
+  const named = [...wordsOfReceiver, ...wordsOfAsker].flatMap(findNamedLanguages)
+  const hasReceiverWritten = wordsOfReceiver.length > 0
+  const alwaysAllowed = hasReceiverWritten || isAnswerFor(message, askerAddress) ? [] : [LANGUAGE_FOR_NEW_PEOPLE]
   return {
-    languages: isAnswerFor(message, askerAddress) ? languages : [...new Set([LANGUAGE_FOR_NEW_PEOPLE, ...languages])],
-    because: `${message.to} has not written in this thread, and the person who asked wrote last in ${namesOf(languages)}`,
+    languages: [...new Set([...alwaysAllowed, ...written, ...named])],
+    because: hasReceiverWritten
+      ? `${message.to} wrote their last email in this thread in ${namesOf(written)}`
+      : `${message.to} has not written in this thread, and the person who asked wrote last in ${namesOf(written)}`,
   }
 }
 

@@ -405,6 +405,36 @@ describe('10. a message has the language of the person who gets it', () => {
     ])
   })
 
+  test.each([
+    ['English', 'Beste Mia,\nWelke kabeldoorsnede is er gepland voor het project? Kunt u in het Engels antwoorden? Mijn collega leest geen Nederlands.', texts.english],
+    ['English', 'Hallo Mia,\nwelcher Querschnitt ist geplant? Bitte antworten Sie auf Englisch, weil ich die Antwort an unseren Investor weitergebe und er kein Deutsch kann.', texts.english],
+    ['German', 'Hi Mia,\nwhat cross section are you planning? Please answer in German, because I will forward it to our board and they do not read English.', texts.german],
+  ])('the person who asked can wish for an answer in %s: %s', (_language, question, answer) => {
+    expect(reasonsFor(asking(answer, texts.english), { thread: threadOf([sanne, question]) })).toEqual([])
+  })
+
+  test('a wish for another language in an earlier email counts too', () => {
+    const thread = threadOf([sanne, `${dutchQuestion} Graag in het Engels.`], [sanne, dutchQuestion])
+    expect(reasonsFor(asking(texts.english, texts.english), { thread })).toEqual([])
+  })
+
+  test('a language that the person who asked neither writes nor names is refused, and the named one is offered', () => {
+    const thread = threadOf([sanne, `${dutchQuestion} Graag in het Engels.`])
+    expect(reasonsFor(asking(texts.german, texts.english), { thread })).toEqual([
+      expect.stringMatching(/in this thread in Dutch\. Write this message in Dutch or English$/),
+    ])
+  })
+
+  test('only a wish of the person who asked or of the receiver counts, not one of somebody else', () => {
+    const thread = threadOf([sanne, dutchQuestion], [paul, 'Please answer everybody in English.'])
+    expect(reasonsFor(asking(texts.english, texts.english), { thread })).toHaveLength(1)
+  })
+
+  test('somebody who can help and names a language can get it', () => {
+    const thread = threadOf([sanne, dutchQuestion], [grid, `${texts.german} Sie können auch auf Englisch schreiben.`])
+    expect(reasonsFor(asking(texts.dutch, texts.english), { thread })).toEqual([])
+  })
+
   test('an address in capitals is still the address of the receiver', () => {
     const thread = threadOf([sanne, dutchQuestion], [{ ...grid, address: grid.address.toUpperCase() }, texts.german])
     expect(reasonsFor(asking(texts.dutch, texts.english), { thread })).toEqual([
@@ -456,6 +486,29 @@ describe('10. a message has the language of the person who gets it', () => {
     expect(reasonsFor({ ...asking(texts.dutch, texts.english, toEva), sources }, { thread })).toEqual([])
     expect(reasonsFor({ ...asking(texts.english, texts.english, toEva), sources }, { thread })).toEqual([
       'Message 2 is written in English, but eva@other.example has not written in this thread, and the person who asked wrote last in Dutch. Write this message in Dutch',
+    ])
+  })
+})
+
+describe('10. somebody else gets the answer in the language that the person who asked names', () => {
+  const { sanne } = inventedPeople
+  const wish = 'Stuur het antwoord aan Eva Holt <eva@bank.example>, zij spreekt alleen Engels.'
+  const answerIn = (text: string, wishInThread: string): string[] => {
+    const { thread } = makeCase('a', 'direct', 'Solar A', [
+      { day: '2026-11-02', from: sanne, to: [mia], body: `Beste Mia,\nWelke doorsnede is er gepland? Wij hebben het nodig voor onze bank.\n${wishInThread}` },
+    ])
+    const message = { to: 'eva@bank.example', copyTo: sanne.address, text }
+    return reasonsFor({ ...reply, messages: [message], sources: [costSource, { sourceId: 'a-1', quote: wishInThread }] }, { thread })
+  }
+  const english = 'Dear Ms Holt, Sanne asked us to send you the answer. Please tell us if you need anything else.'
+
+  test('accepts English for somebody who speaks only English', () => {
+    expect(answerIn(english, wish)).toEqual([])
+  })
+
+  test('refuses English when nobody names it', () => {
+    expect(answerIn(english, 'Stuur het antwoord aan Eva Holt <eva@bank.example>.')).toEqual([
+      expect.stringContaining('Write this message in Dutch'),
     ])
   })
 })
