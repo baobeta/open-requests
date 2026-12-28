@@ -100,12 +100,16 @@ const describeRequest = ({
 const refuse = (reply: FastifyReply, { status, text }: Refusal): FastifyReply =>
   reply.code(status).headers(SECURITY_HEADERS).type(PLAIN_TEXT).send(text)
 
-const refuseAfterFailure = (
+type FailureParts = Pick<CommonParts, 'reportFailure'> & Pick<Access, 'findVisitor'>
+
+const refuseAfterFailure = async (
   request: FastifyRequest,
   reply: FastifyReply,
   { reason }: Failure,
-  reportFailure: CommonParts['reportFailure'],
-): FastifyReply => {
+  { reportFailure, findVisitor }: FailureParts,
+): Promise<FastifyReply> => {
+  const visitor = await findVisitor(request)
+  if (visitor.outcome === 'no-session') return refuse(reply, NO_SESSION)
   reportFailure(describeFailedAnswer(request.routeOptions.url ?? UNKNOWN_ADDRESS, reason))
   return refuse(reply, refuseFailedAnswer(undefined))
 }
@@ -114,6 +118,7 @@ const createServer = (
   { pageDirectory, readCurrentTime, reportFailure }: CommonParts,
   { publicAddress, findVisitor, openMailbox }: Access,
 ): FastifyInstance => {
+  const failureParts = { reportFailure, findVisitor }
   const describeSignIn = (hasSession: boolean): SignInState | null =>
     publicAddress === null ? null : { publicAddress, hasSession }
 
@@ -148,7 +153,7 @@ const createServer = (
     if (refusal) return refuse(reply, refusal)
     if (!needsSession(asked.path)) return
     const visitor = await findVisitor(request)
-    if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, reportFailure)
+    if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, failureParts)
     if (visitor.outcome === 'no-session') return refuse(reply, NO_SESSION)
   })
   server.setNotFoundHandler((_request, reply) => refuse(reply, NOT_FOUND))
@@ -163,12 +168,12 @@ const createServer = (
   })
   server.get(LIST_PATH, async (request, reply) => {
     const read = await openMailbox(request).readList()
-    return read.outcome === 'failed' ? refuseAfterFailure(request, reply, read, reportFailure) : read.list
+    return read.outcome === 'failed' ? refuseAfterFailure(request, reply, read, failureParts) : read.list
   })
   server.get(DRAFTS_PATH, async (request, reply) => {
     const { readList, readDrafts, projectFiles, contacts, roles } = openMailbox(request)
     const read = await readList()
-    if (read.outcome === 'failed') return refuseAfterFailure(request, reply, read, reportFailure)
+    if (read.outcome === 'failed') return refuseAfterFailure(request, reply, read, failureParts)
     const { items, threads } = read.list
     return buildPageDrafts(await readDrafts(), { items, threads, files: projectFiles, contacts, roles })
   })
@@ -187,9 +192,11 @@ const createServer = (
       if (wish === null) return refuse(reply, UNREADABLE_CHANGE)
       const { readList, marks } = openMailbox(request)
       const read = await readList()
-      if (read.outcome === 'failed') return refuseAfterFailure(request, reply, read, reportFailure)
+      if (read.outcome === 'failed') return refuseAfterFailure(request, reply, read, failureParts)
       if (!hasQuestion(read.list, wish.questionId)) return refuse(reply, UNKNOWN_QUESTION)
-      return marks.changeMark({ ...wish, changedAt: readCurrentTime().toISOString() })
+      const changed = await marks.changeMark({ ...wish, changedAt: readCurrentTime().toISOString() })
+      const isOvertaken = changed.outcome === 'failed' && (await findVisitor(request)).outcome === 'no-session'
+      return isOvertaken ? refuse(reply, NO_SESSION) : changed
     },
   })
   return server
@@ -209,6 +216,8 @@ export const createPageServer = ({ list, ...parts }: PageServerParts): FastifyIn
 export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): FastifyInstance => {
   const { settings, reportFailure } = parts
   const sessions = createSessions(parts)
+  const { findVisitor } = sessions
+  const failureParts = { reportFailure, findVisitor }
   const fetches = createPersonFetches(parts)
   const people = new WeakMap<FastifyRequest, SignedInPerson>()
 
@@ -231,26 +240,26 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
   addSignInRoutes(server, { ...parts, sessions, fetches })
   server.get(SESSION_PATH, async (request, reply) => {
     const visitor = await sessions.findVisitor(request)
-    if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, reportFailure)
+    if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, failureParts)
     if (visitor.outcome === 'no-session') return SIGN_IN_NEEDED
     const { personId, address } = visitor.person
     const described = await fetches.describe(personId)
-    if (described.outcome === 'failed') return refuseAfterFailure(request, reply, described, reportFailure)
+    if (described.outcome === 'failed') return refuseAfterFailure(request, reply, described, failureParts)
     return { outcome: 'signed-in', address, mailbox: described.mailbox }
   })
   server.post(FETCH_PATH, async (request, reply) => {
     const started = await fetches.start(readPerson(request).personId)
-    return started.outcome === 'failed' ? refuseAfterFailure(request, reply, started, reportFailure) : started
+    return started.outcome === 'failed' ? refuseAfterFailure(request, reply, started, failureParts) : started
   })
   server.delete(ACCOUNT_PATH, async (request, reply) => {
     const deleted = await deletePerson(readPerson(request).personId, { ...parts, fetches })
-    if (deleted.outcome === 'failed') return refuseAfterFailure(request, reply, deleted, reportFailure)
+    if (deleted.outcome === 'failed') return refuseAfterFailure(request, reply, deleted, failureParts)
     reply.clearCookie(SESSION_COOKIE.name, SESSION_COOKIE.attributes)
     return deleted
   })
   server.post(SIGN_OUT_PATH, async (request, reply) => {
     const ended = await sessions.end(request, reply)
-    return ended.outcome === 'failed' ? refuseAfterFailure(request, reply, ended, reportFailure) : SIGN_IN_NEEDED
+    return ended.outcome === 'failed' ? refuseAfterFailure(request, reply, ended, failureParts) : SIGN_IN_NEEDED
   })
   return server
 }
