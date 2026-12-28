@@ -4,7 +4,6 @@ import { SIGN_IN_PATH } from '@open-requests/core/localServer'
 export const PUBLIC_ADDRESS = 'http://127.0.0.1:4310'
 
 const FROM_THE_PAGE = {
-  origin: PUBLIC_ADDRESS,
   'sec-fetch-site': 'same-origin',
   'content-type': 'application/json',
 }
@@ -19,9 +18,9 @@ export type TestBrowser = {
   signIn: () => Promise<LightMyRequestResponse>
 }
 
-export const createTestBrowser = (server: FastifyInstance): TestBrowser => {
+export const createTestBrowser = (server: FastifyInstance, publicAddress = PUBLIC_ADDRESS): TestBrowser => {
   const cookies = new Map<string, string>()
-  const { host } = new URL(PUBLIC_ADDRESS)
+  const { host } = new URL(publicAddress)
 
   const keepCookies = (answer: LightMyRequestResponse): LightMyRequestResponse => {
     for (const { name, value, maxAge } of answer.cookies) {
@@ -37,7 +36,7 @@ export const createTestBrowser = (server: FastifyInstance): TestBrowser => {
   })
 
   const open: TestBrowser['open'] = async (address) =>
-    keepCookies(await server.inject({ url: address.replace(PUBLIC_ADDRESS, ''), headers: listHeaders() }))
+    keepCookies(await server.inject({ url: address.replace(publicAddress, ''), headers: listHeaders() }))
 
   const allowAtGoogle: TestBrowser['allowAtGoogle'] = async (addressAtGoogle) => {
     const { headers } = await fetch(addressAtGoogle, { redirect: 'manual' })
@@ -52,7 +51,7 @@ export const createTestBrowser = (server: FastifyInstance): TestBrowser => {
         await server.inject({
           url: path,
           method,
-          headers: listHeaders({ ...FROM_THE_PAGE, ...headers }),
+          headers: listHeaders({ origin: publicAddress, ...FROM_THE_PAGE, ...headers }),
           payload: body,
         }),
       ),

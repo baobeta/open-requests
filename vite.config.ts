@@ -31,6 +31,11 @@ export default defineConfig({
         dependsOn: ['@open-requests/web#build'],
         cache: false,
       },
+      'sign-in-trial': {
+        command: 'node apps/server/src/signInTrialCommand.ts',
+        dependsOn: ['@open-requests/web#build'],
+        cache: false,
+      },
     },
   },
 })

@@ -293,6 +293,24 @@ describe('the permission of a person', () => {
   })
 })
 
+test('the fake Google can let a person in a browser choose what happens', async () => {
+  google.behavior.choices = [
+    { label: 'Allow', change: {} },
+    { label: 'Refuse', change: { errorAtPermission: 'access_denied' } },
+  ]
+  const started = await signIn.start(false)
+  const page = await (await fetch(started.address)).text()
+  const addresses = [...page.matchAll(/href="([^"]+)">([^<]+)</g)].map(([, address = '', label]) => ({
+    address: new URL(address.replaceAll('&amp;', '&'), started.address).href,
+    label,
+  }))
+  expect(addresses.map(({ label }) => label)).toEqual(['Allow', 'Refuse'])
+  const [allow, refuse] = addresses
+  const returned = await visitGoogle(allow?.address ?? '')
+  expect(await signIn.finish(returned.searchParams.get('code') ?? '', started)).toMatchObject({ outcome: 'finished' })
+  expect((await visitGoogle(refuse?.address ?? '')).searchParams.get('error')).toBe('access_denied')
+})
+
 test('the invented mailbox at the fake Google has the threads that it was given', async () => {
   const reader = createGmailReader(client, await readRefreshToken(), google.addresses)
   expect(await reader.readProfile()).toEqual({ emailAddress: 'mia@mail.example' })

@@ -22,6 +22,7 @@ export type FakeBehavior = {
   changeIdentityToken: (token: string) => string
   answers: Record<string, FakeAnswer>
   silentPaths: string[]
+  choices: { label: string; change: Partial<FakeBehavior> }[]
   delayInMilliseconds: number
 }
 
@@ -32,13 +33,14 @@ export type FakeGoogle = {
   close: () => Promise<void>
 }
 
-type Permission = { account: FakeAccount; query: Record<string, string> }
+type Permission = { given: FakeBehavior; query: Record<string, string> }
 
 const LOCAL_ADDRESS = '127.0.0.1'
 const ISSUER = 'https://accounts.google.com'
 const LIFETIME_OF_TOKENS_IN_SECONDS = 3600
 const KEY_LENGTH_IN_BITS = 2048
 const GMAIL_PATH = '/gmail/v1/users/me'
+const TITLE_OF_CHOICES = 'This is not Google. Nothing here is real'
 const EVERY_SCOPE = ['openid', 'https://www.googleapis.com/auth/userinfo.email', GMAIL_READ_ONLY_SCOPE]
 
 const answer = (body: unknown, status = 200): FakeAnswer => ({ status, body })
@@ -93,6 +95,7 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
     changeIdentityToken: (token) => token,
     answers: {},
     silentPaths: [],
+    choices: [],
     delayInMilliseconds: 0,
   }
   const permissions = new Map<string, Permission>()
@@ -108,15 +111,24 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
     return { access_token: accessToken, expires_in: LIFETIME_OF_TOKENS_IN_SECONDS, token_type: 'Bearer' }
   }
 
+  const listChoices = (query: Record<string, string>): string => {
+    const links = behavior.choices.map(({ label }, index) => {
+      const choice = new URLSearchParams({ ...query, choice: String(index) }).toString()
+      return `<li><a href="/permission?${choice.replaceAll('&', '&amp;')}">${label}</a></li>`
+    })
+    return `<!doctype html><title>${TITLE_OF_CHOICES}</title><h1>${TITLE_OF_CHOICES}</h1><ul>${links.join('')}</ul>`
+  }
+
   const givePermission = (query: Record<string, string>): string => {
+    const given = { ...behavior, ...behavior.choices[Number(query.choice)]?.change }
     const returnAddress = new URL(query.redirect_uri ?? '')
     returnAddress.searchParams.set('state', query.state ?? '')
-    if (behavior.errorAtPermission === null) {
+    if (given.errorAtPermission === null) {
       const code = randomUUID()
-      permissions.set(code, { account: behavior.account, query })
+      permissions.set(code, { given, query })
       returnAddress.searchParams.set('code', code)
     } else {
-      returnAddress.searchParams.set('error', behavior.errorAtPermission)
+      returnAddress.searchParams.set('error', given.errorAtPermission)
     }
     return returnAddress.href
   }
@@ -128,7 +140,8 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
     if (permission?.query.code_challenge !== proof || permission.query.redirect_uri !== redirect_uri) {
       return refuse('invalid_grant')
     }
-    const { account: owner, query } = permission
+    const { given, query } = permission
+    const { account: owner } = given
     const isLasting = query.access_type === 'offline' && (query.prompt === 'consent' || !hasLastingPermission(owner))
     const refreshToken = isLasting ? randomUUID() : undefined
     if (refreshToken !== undefined) refreshTokens.set(refreshToken, owner)
@@ -142,12 +155,12 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
       nonce: query.nonce,
       iat: issuedAt,
       exp: issuedAt + LIFETIME_OF_TOKENS_IN_SECONDS,
-      ...behavior.changedClaims,
+      ...given.changedClaims,
     })
     return answer({
       ...startAccess(owner),
-      scope: behavior.givenScopes.join(' '),
-      id_token: behavior.changeIdentityToken(identityToken),
+      scope: given.givenScopes.join(' '),
+      id_token: given.changeIdentityToken(identityToken),
       refresh_token: refreshToken,
     })
   }
@@ -217,6 +230,10 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
     if (behavior.silentPaths.includes(path)) return
     await wait(behavior.delayInMilliseconds)
     if (asked.method === 'GET' && path === '/permission') {
+      if (behavior.choices.length > 0 && asked.query.choice === undefined) {
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(listChoices(asked.query))
+        return
+      }
       response.writeHead(302, { Location: givePermission(asked.query) }).end()
       return
     }
