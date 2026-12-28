@@ -1,12 +1,15 @@
-import { request, type IncomingHttpHeaders, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { afterEach, expect, test } from 'vitest'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { connect, type AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { FastifyInstance, InjectOptions } from 'fastify'
+import { afterAll, afterEach, expect, test, vi } from 'vitest'
 import { inventedPeople, makeCase } from '../core/case.ts'
-import { DRAFTS_PATH, LIST_PATH } from '../core/localServer.ts'
+import { DRAFTS_PATH, LIST_PATH, LOCAL_ADDRESS, SECURITY_HEADERS } from '../core/localServer.ts'
 import { readPageDrafts } from '../core/pageDrafts.ts'
-import { buildPageList, readPageList } from '../core/pageList.ts'
+import { buildPageList, readPageList, type PageList } from '../core/pageList.ts'
 import type { SavedDrafts } from '../core/savedDrafts.ts'
-import { createPageServer, startServer } from './pageServer.ts'
+import { createPageServer, isPageBuilt, startServer, type PageServerParts } from './pageServer.ts'
 
 const { mia, anna } = inventedPeople
 const { thread } = makeCase('x', 'direct', 'Visit', [
@@ -25,56 +28,94 @@ const listWithQuestion = buildPageList(
 const [requestId = ''] = listWithQuestion.items.map(({ id }) => id)
 const noDrafts: SavedDrafts = { outcome: 'read', drafts: [] }
 
-const pageFiles = new Map([['/index.html', { type: 'text/html; charset=utf-8', content: Buffer.from('<h1>Page</h1>') }]])
+const PAGE = '<h1>Page</h1>'
+const directory = await mkdtemp(join(tmpdir(), 'open-requests-page-'))
+const pageDirectory = join(directory, 'dist')
+await mkdir(join(pageDirectory, 'assets'), { recursive: true })
+await Promise.all(
+  [
+    ['index.html', PAGE],
+    ['assets/page.js', 'start()'],
+    ['assets/page.css', 'main{}'],
+    ['assets/letters.woff2', 'letters'],
+    ['assets/icon.svg', '<svg/>'],
+    ['.hidden', 'secret'],
+    ['../.env', 'secret'],
+  ].map(([path = '', text = '']) => writeFile(join(pageDirectory, path), text)),
+)
 
-const servers: Server[] = []
-const start = async (port = 0, readDrafts = async (): Promise<SavedDrafts> => noDrafts, shownList = list) => {
+const servers: FastifyInstance[] = []
+const build = (change: Partial<PageServerParts> = {}): FastifyInstance => {
   const server = createPageServer({
-    pageFiles,
-    list: Promise.resolve(shownList),
-    readDrafts,
+    pageDirectory,
+    list: Promise.resolve(list),
+    readDrafts: async () => noDrafts,
     projectFiles: [],
     contacts: [],
     roles: [],
+    reportFailure: () => {},
+    ...change,
   })
   servers.push(server)
-  return { outcome: await startServer(server, port), port: (server.address() as AddressInfo | null)?.port ?? 0 }
+  return server
 }
 
-afterEach(() => {
-  for (const server of servers.splice(0)) server.close()
+afterEach(async () => {
+  await Promise.all(servers.splice(0).map((server) => server.close()))
 })
 
-type Answer = { status: number | undefined; headers: IncomingHttpHeaders; text: string }
+afterAll(() => rm(directory, { recursive: true }))
 
-const visit = (port: number, path: string, host = `127.0.0.1:${port}`): Promise<Answer> =>
-  new Promise((resolve, reject) => {
-    request({ port, path, host: '127.0.0.1', headers: { host }, agent: false }, (response) => {
-      let text = ''
-      response.on('data', (part: Buffer) => (text += part.toString()))
-      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, text }))
-    })
-      .on('error', reject)
-      .end()
-  })
+const local = { host: '127.0.0.1:4310' }
+const visit = (server: FastifyInstance, url: string, change: InjectOptions = {}) =>
+  server.inject({ url, headers: local, ...change })
 
-test('serves the page and the list, and allows only its own scripts', async () => {
-  const { port } = await start()
-  const page = await visit(port, '/')
-  expect(page).toMatchObject({ status: 200, text: '<h1>Page</h1>' })
-  expect(page.headers['content-security-policy']).toContain("script-src 'self'")
-  const answer = await visit(port, LIST_PATH)
+const expectSecurityHeaders = (headers: object) =>
+  expect(headers).toMatchObject(
+    Object.fromEntries(Object.entries(SECURITY_HEADERS).map(([name, value]) => [name.toLowerCase(), value])),
+  )
+
+test('serves the page and the list', async () => {
+  const server = build()
+  expect(await visit(server, '/')).toMatchObject({ statusCode: 200, body: PAGE })
+  const answer = await visit(server, LIST_PATH)
   expect(answer.headers['content-type']).toBe('application/json; charset=utf-8')
-  expect(readPageList(answer.text)).toEqual(list)
+  expect(readPageList(answer.body)).toEqual(list)
+})
+
+test.each([
+  ['/', 'text/html; charset=utf-8'],
+  ['/index.html', 'text/html; charset=utf-8'],
+  ['/assets/page.js?version=1', 'application/javascript; charset=utf-8'],
+  ['/assets/page.css', 'text/css; charset=utf-8'],
+  ['/assets/letters.woff2', 'font/woff2'],
+  ['/assets/icon.svg', 'image/svg+xml'],
+])('sends %s as %s', async (url, type) => {
+  const answer = await visit(build(), url)
+  expect(answer).toMatchObject({ statusCode: 200 })
+  expect(answer.headers['content-type']).toBe(type)
+})
+
+test('always sends the whole file, so the browser never keeps an old one', async () => {
+  const headers = { ...local, range: 'bytes=0-1', 'if-none-match': '"old"', 'if-modified-since': new Date().toUTCString() }
+  expect(await visit(build(), '/', { headers })).toMatchObject({ statusCode: 200, body: PAGE })
+})
+
+test.each(['/', LIST_PATH, DRAFTS_PATH])('answers a request for only the headers of %s', async (url) => {
+  const server = build()
+  const { headers } = await visit(server, url)
+  const answer = await visit(server, url, { method: 'HEAD' })
+  expect(answer).toMatchObject({ statusCode: 200, body: '' })
+  expect(answer.headers['content-length']).toBe(headers['content-length'])
 })
 
 test('shows a new draft without a restart', async () => {
   let saved = noDrafts
-  const { port } = await start(0, async () => saved, listWithQuestion)
-  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual({ outcome: 'read', drafts: [], unlistedCount: 0 })
+  const server = build({ readDrafts: async () => saved, list: Promise.resolve(listWithQuestion) })
+  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body)).toEqual({ outcome: 'read', drafts: [], unlistedCount: 0 })
   const draft = { requestId, nextStep: 'person' as const, messages: [], sources: [], reason: 'It needs a promise' }
   saved = { outcome: 'read', drafts: [draft] }
-  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual({
+  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body)).toEqual({
     outcome: 'read',
     drafts: [draft],
     unlistedCount: 0,
@@ -82,23 +123,132 @@ test('shows a new draft without a restart', async () => {
 })
 
 test('still serves the list when the drafts cannot be read', async () => {
-  const broken: SavedDrafts = { outcome: 'broken', reason: 'Not a list' }
-  const { port } = await start(0, async () => broken)
-  expect(readPageDrafts((await visit(port, DRAFTS_PATH)).text)).toEqual({
+  const server = build({ readDrafts: async () => ({ outcome: 'broken', reason: 'Not a list' }) })
+  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body)).toEqual({
     outcome: 'broken',
     reason: expect.stringContaining('Not a list'),
   })
-  expect(readPageList((await visit(port, LIST_PATH)).text)).toEqual(list)
+  expect(readPageList((await visit(server, LIST_PATH)).body)).toEqual(list)
 })
 
-test.each([LIST_PATH, DRAFTS_PATH])('gives nothing at %s to a web address that only pretends to be this computer', async (path) => {
-  const { port } = await start()
-  const answer = await visit(port, path, 'attacker.example')
-  expect(answer.status).toBe(403)
-  expect(answer.text).not.toContain('Visit')
+test('shows the page at once, and the list as soon as the mail is checked', async () => {
+  const checkedMail = Promise.withResolvers<PageList>()
+  const server = build({ list: checkedMail.promise })
+  const waiting = visit(server, LIST_PATH)
+  expect(await visit(server, '/')).toMatchObject({ statusCode: 200 })
+  expect(await Promise.race([waiting, 'still waiting'])).toBe('still waiting')
+  checkedMail.resolve(list)
+  expect(readPageList((await waiting).body)).toEqual(list)
+})
+
+test.each(['/', LIST_PATH, DRAFTS_PATH, '/unknown', '/%zz'])(
+  'gives nothing at %s to a web address that only pretends to be this computer',
+  async (url) => {
+    const answer = await visit(build(), url, { headers: { host: 'attacker.example' } })
+    expect(answer).toMatchObject({ statusCode: 403, body: 'This page only answers on this computer' })
+    expectSecurityHeaders(answer.headers)
+  },
+)
+
+test.each(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'PROPFIND'] as InjectOptions['method'][])(
+  'refuses to change anything with %s',
+  async (method) => {
+    for (const url of ['/', LIST_PATH, DRAFTS_PATH, '/unknown']) {
+      const answer = await visit(build(), url, { method })
+      expect(answer).toMatchObject({ statusCode: 405, body: 'This page is read-only' })
+      expectSecurityHeaders(answer.headers)
+    }
+  },
+)
+
+test('refuses a change before it reads what was sent', async () => {
+  const answer = await visit(build(), LIST_PATH, {
+    method: 'POST',
+    headers: { ...local, 'content-type': 'application/json' },
+    payload: '{ broken',
+  })
+  expect(answer).toMatchObject({ statusCode: 405 })
+})
+
+test.each([
+  '/../.env',
+  '/%2e%2e/.env',
+  '/..%2f.env',
+  '/.hidden',
+  '/assets',
+  '/assets/',
+  '/ASSETS/page.js',
+  '//index.html',
+  '/other',
+  '/api',
+  `${LIST_PATH}/`,
+  '/%zz',
+  `/${'long'.repeat(100)}`,
+])('finds nothing at %s', async (url) => {
+  const answer = await visit(build(), url)
+  expect(answer).toMatchObject({ statusCode: 404, body: 'Not found' })
+  expectSecurityHeaders(answer.headers)
+})
+
+test.each(['/', '/assets/page.js', LIST_PATH, DRAFTS_PATH])('sends the security headers with %s', async (url) => {
+  const { headers } = await visit(build(), url)
+  expectSecurityHeaders(headers)
+  expect(headers).not.toHaveProperty('etag')
+  expect(headers).not.toHaveProperty('last-modified')
+})
+
+test('an error tells the browser nothing, and the terminal only its code', async () => {
+  const reportFailure = vi.fn()
+  const written = vi.spyOn(process.stdout, 'write')
+  const error = Object.assign(new Error('When is the visit? in /Users/mia/drafts.json'), { code: 'EACCES' })
+  const answer = await visit(build({ readDrafts: () => Promise.reject(error), reportFailure }), DRAFTS_PATH)
+  expect(answer).toMatchObject({ statusCode: 500, body: 'The page could not answer. The terminal shows the reason' })
+  expectSecurityHeaders(answer.headers)
+  expect(reportFailure.mock.calls).toEqual([[`${DRAFTS_PATH} could not be answered (EACCES)`]])
+  expect(written).not.toHaveBeenCalled()
+  written.mockRestore()
+})
+
+test('an unknown address is not reported as a failure', async () => {
+  const reportFailure = vi.fn()
+  const server = build({ reportFailure })
+  await visit(server, '/other')
+  await visit(server, '/%zz')
+  expect(reportFailure).not.toHaveBeenCalled()
+})
+
+const sendRaw = (port: number, text: string): Promise<string> =>
+  new Promise((resolve, reject) => {
+    let answer = ''
+    connect(port, LOCAL_ADDRESS)
+      .on('data', (part) => (answer += part.toString()))
+      .on('error', reject)
+      .on('end', () => resolve(answer))
+      .end(text)
+  })
+
+const portOf = (server: FastifyInstance): number => (server.server.address() as AddressInfo).port
+
+test('only listens on this computer, and refuses broken requests safely', async () => {
+  const server = build()
+  expect(await startServer(server, 0)).toBe('started')
+  expect(server.addresses()).toMatchObject([{ address: LOCAL_ADDRESS }])
+  const policy = SECURITY_HEADERS['Content-Security-Policy']
+  const broken = await sendRaw(portOf(server), 'nonsense\r\n\r\n')
+  expect(broken).toMatch(/^HTTP\/1\.1 400 /)
+  expect(broken).toContain(policy)
+  const withoutHost = await sendRaw(portOf(server), `GET ${LIST_PATH} HTTP/1.1\r\nConnection: close\r\n\r\n`)
+  expect(withoutHost).toMatch(/^HTTP\/1\.1 403 /)
+  expect(withoutHost).toContain(policy)
 })
 
 test('reports a busy port instead of crashing', async () => {
-  const { port } = await start()
-  expect(await start(port)).toMatchObject({ outcome: 'EADDRINUSE' })
+  const server = build()
+  await startServer(server, 0)
+  expect(await startServer(build(), portOf(server))).toBe('EADDRINUSE')
+})
+
+test('knows whether the page was built', async () => {
+  expect(await isPageBuilt(pageDirectory)).toBe(true)
+  expect(await isPageBuilt(join(directory, 'missing'))).toBe(false)
 })

@@ -1,49 +1,109 @@
-import { createServer, type Server } from 'node:http'
-import { chooseReply, LOCAL_ADDRESS, SECURITY_HEADERS } from '../core/localServer.ts'
+import { access } from 'node:fs/promises'
+import { join } from 'node:path'
+import fastifyStatic from '@fastify/static'
+import fastify, { type FastifyInstance, type FastifyReply } from 'fastify'
+import {
+  chooseRefusal,
+  describeFailedAnswer,
+  DRAFTS_PATH,
+  LIST_PATH,
+  LOCAL_ADDRESS,
+  NOT_FOUND,
+  PLAIN_TEXT,
+  refuseFailedAnswer,
+  SECURITY_HEADERS,
+  writeBrokenRequestAnswer,
+  type Refusal,
+} from '../core/localServer.ts'
 import { buildPageDrafts, type PageDrafts } from '../core/pageDrafts.ts'
 import type { PageList } from '../core/pageList.ts'
 import type { Contact, ProjectFile } from '../core/projectFiles.ts'
 import type { PersonRole } from '../core/roles.ts'
 import type { SavedDrafts } from '../core/savedDrafts.ts'
 
-export type PageFile = { type: string; content: Buffer }
-
 export type PageServerParts = {
-  pageFiles: Map<string, PageFile>
+  pageDirectory: string
   list: Promise<PageList>
   readDrafts: () => Promise<SavedDrafts>
   projectFiles: ProjectFile[]
   contacts: Contact[]
   roles: PersonRole[]
+  reportFailure: (description: string) => void
 }
 
+type ServerError = { code?: string; statusCode?: number }
+
+const nameError = (error: unknown): string =>
+  error instanceof Error ? ((error as ServerError).code ?? error.name) : 'unknown error'
+
+const refuse = (reply: FastifyReply, { status, text }: Refusal): FastifyReply =>
+  reply.code(status).headers(SECURITY_HEADERS).type(PLAIN_TEXT).send(text)
+
 export const createPageServer = ({
-  pageFiles,
+  pageDirectory,
   list,
   readDrafts,
   projectFiles,
   contacts,
   roles,
-}: PageServerParts): Server =>
-  createServer(async ({ method, headers, url }, response) => {
-    const send = (status: number, type: string, content: string | Buffer) =>
-      response.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': type }).end(content)
-    const sendJson = (value: PageList | PageDrafts) =>
-      send(200, 'application/json; charset=utf-8', JSON.stringify(value))
+  reportFailure,
+}: PageServerParts): FastifyInstance => {
+  const answerError = (error: unknown, path: string, method: string, host: string | undefined): Refusal => {
+    const refusal = chooseRefusal({ method, host }) ?? refuseFailedAnswer((error as ServerError).statusCode)
+    if (refusal.status === 500) reportFailure(describeFailedAnswer(path, nameError(error)))
+    return refusal
+  }
 
-    const reply = chooseReply({ method, host: headers.host, url }, [...pageFiles.keys()])
-    if (reply.kind === 'refused') return send(reply.status, 'text/plain; charset=utf-8', reply.text)
-    if (reply.kind === 'list') return sendJson(await list)
-    if (reply.kind === 'drafts') {
-      const { items, threads } = await list
-      return sendJson(buildPageDrafts(await readDrafts(), { items, threads, files: projectFiles, contacts, roles }))
-    }
-    const file = pageFiles.get(reply.path)
-    if (file) send(200, file.type, file.content)
+  const server = fastify({
+    logger: false,
+    return503OnClosing: false,
+    http: { requireHostHeader: false },
+    frameworkErrors: (error, { url, method, headers }, reply) =>
+      refuse(reply, answerError(error, url, method, headers.host)),
+    clientErrorHandler: (_error, socket) => {
+      if (socket.writable) socket.end(writeBrokenRequestAnswer())
+    },
   })
 
-export const startServer = (server: Server, port: number): Promise<'started' | string> =>
-  new Promise((resolve) => {
-    server.once('error', (error: NodeJS.ErrnoException) => resolve(error.code ?? error.message))
-    server.listen(port, LOCAL_ADDRESS, () => resolve('started'))
+  server.addHook('onRequest', async ({ method, headers }, reply) => {
+    reply.headers(SECURITY_HEADERS)
+    const refusal = chooseRefusal({ method, host: headers.host })
+    if (refusal) return refuse(reply, refusal)
   })
+  server.setNotFoundHandler((_request, reply) => refuse(reply, NOT_FOUND))
+  server.setErrorHandler((error, { url, method, headers }, reply) =>
+    refuse(reply, answerError(error, url, method, headers.host)),
+  )
+
+  server.register(fastifyStatic, {
+    root: pageDirectory,
+    acceptRanges: false,
+    cacheControl: false,
+    etag: false,
+    lastModified: false,
+  })
+  server.get(LIST_PATH, async (): Promise<PageList> => list)
+  server.get(DRAFTS_PATH, async (): Promise<PageDrafts> => {
+    const { items, threads } = await list
+    return buildPageDrafts(await readDrafts(), { items, threads, files: projectFiles, contacts, roles })
+  })
+  return server
+}
+
+export const startServer = async (server: FastifyInstance, port: number): Promise<'started' | string> => {
+  try {
+    await server.listen({ port, host: LOCAL_ADDRESS })
+    return 'started'
+  } catch (error) {
+    return nameError(error)
+  }
+}
+
+export const isPageBuilt = async (pageDirectory: string): Promise<boolean> => {
+  try {
+    await access(join(pageDirectory, 'index.html'))
+    return true
+  } catch {
+    return false
+  }
+}

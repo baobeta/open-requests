@@ -3,6 +3,10 @@ export const LOCAL_ADDRESS = '127.0.0.1'
 export const LIST_PATH = '/api/list'
 export const DRAFTS_PATH = '/api/drafts'
 
+export const PLAIN_TEXT = 'text/plain; charset=utf-8'
+export const PAGE_NOT_BUILT = 'The page is not built yet. Start it with npm start, which also builds it'
+
+const READING_METHODS = ['GET', 'HEAD']
 const HIGHEST_PORT = 65535
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i
 
@@ -24,36 +28,33 @@ export const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
 }
 
-const CONTENT_TYPES: Record<string, string> = {
-  html: 'text/html; charset=utf-8',
-  js: 'text/javascript; charset=utf-8',
-  css: 'text/css; charset=utf-8',
-  woff2: 'font/woff2',
-  svg: 'image/svg+xml',
+export type PageRequest = { method: string; host: string | undefined }
+
+export type Refusal = { status: 403 | 404 | 405 | 500; text: string }
+
+export const NOT_FOUND: Refusal = { status: 404, text: 'Not found' }
+
+export const chooseRefusal = ({ method, host }: PageRequest): Refusal | null => {
+  if (!LOCAL_HOST.test(host ?? '')) return { status: 403, text: 'This page only answers on this computer' }
+  return READING_METHODS.includes(method) ? null : { status: 405, text: 'This page is read-only' }
 }
 
-export const contentTypeOf = (path: string): string =>
-  CONTENT_TYPES[path.split('.').at(-1) ?? ''] ?? 'application/octet-stream'
+const isFaultOfTheRequest = (status: number | undefined): boolean =>
+  status !== undefined && status >= 400 && status < 500
 
-export type PageRequest = { method: string | undefined; host: string | undefined; url: string | undefined }
+export const refuseFailedAnswer = (status: number | undefined): Refusal =>
+  isFaultOfTheRequest(status)
+    ? NOT_FOUND
+    : { status: 500, text: 'The page could not answer. The terminal shows the reason' }
 
-export type Reply =
-  | { kind: 'file'; path: string }
-  | { kind: 'list' }
-  | { kind: 'drafts' }
-  | { kind: 'refused'; status: 403 | 404 | 405; text: string }
+export const describeFailedAnswer = (path: string, errorCode: string): string =>
+  `${path} could not be answered (${errorCode})`
 
-export const chooseReply = ({ method, host, url }: PageRequest, filePaths: string[]): Reply => {
-  if (!LOCAL_HOST.test(host ?? ''))
-    return { kind: 'refused', status: 403, text: 'This page only answers on this computer' }
-  if (method !== 'GET' && method !== 'HEAD') return { kind: 'refused', status: 405, text: 'This page is read-only' }
-  const [path = ''] = (url ?? '').split('?')
-  if (path === LIST_PATH) return { kind: 'list' }
-  if (path === DRAFTS_PATH) return { kind: 'drafts' }
-  const filePath = path === '/' ? '/index.html' : path
-  return filePaths.includes(filePath)
-    ? { kind: 'file', path: filePath }
-    : { kind: 'refused', status: 404, text: 'Not found' }
+export const writeBrokenRequestAnswer = (): string => {
+  const text = 'This request is broken'
+  const headers = { ...SECURITY_HEADERS, 'Content-Type': PLAIN_TEXT, 'Content-Length': text.length, Connection: 'close' }
+  const headerLines = Object.entries(headers).map(([name, value]) => `${name}: ${value}`)
+  return ['HTTP/1.1 400 Bad Request', ...headerLines, '', text].join('\r\n')
 }
 
 export const readPort = (text: string): number | null => {
