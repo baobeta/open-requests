@@ -98,6 +98,13 @@ That is why I would put our own work into 1 + 2, and buy a tool for 3 + 4.
 - **I made that check stricter once more after the final tests.** One more run on the same emails again found all 123, with 3 false alarms.
 - **This does not show how it does on real email.** AI also wrote and labelled the test emails. That is why days 3–8 use the firm's own past requests.
 
+**A second part prepares the next step for each open question.** An AI agent reads the thread and the project files, then proposes one of three steps: a reply, a question to the person who knows, or a decision for the project manager. Fixed rules check every draft: each fact needs a source, the receiver must fit, and no date may be promised. The same tools work in Claude Desktop through an MCP server. Nothing is sent, and a person reads every draft.
+
+- **The next step is reliable on invented email.** In two tests with requests the agent had never seen, it chose the right step in all 144 cases.
+- **The wording is not yet reliable.** In the first test, only 59 of 72 drafts could be sent as written, mostly because one rule was too strict. After a fix, 70 of 72 could, and none was harmful.
+- **By its own pass mark, the second test still failed,** because of one number written in another spelling. I report it as not passed.
+- **AI agents judged the drafts, not people.**
+
 ## Limits
 
 - No study I found measures how often energy consultants answer late, or what it costs them.
