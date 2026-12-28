@@ -164,20 +164,20 @@ export const viewEarlierDraft = (draft: PageDraft, drafts: PageDrafts, copyResul
 })
 
 const describeUnlistedDrafts = (count: number): Note => ({
-  title: `${countOf(count, 'saved draft is', 'saved drafts are')} not shown`,
+  title: `${countOf(count, 'prepared reply is', 'prepared replies are')} not shown`,
   text: `${count === 1 ? 'It belongs to a question that is' : 'They belong to questions that are'} not on this list. Claude may have prepared them for a list from another finder. If so, start the page again with the same finder.`,
 })
 
 export const viewDraftsNote = (drafts: PageDrafts): Note | null => {
   if (drafts.outcome === 'broken')
     return {
-      title: 'The drafts could not be read',
+      title: 'The prepared replies could not be read',
       text: `${endWithFullStop(drafts.reason)} The list of questions is still complete.`,
     }
   if (drafts.unlistedCount > 0) return describeUnlistedDrafts(drafts.unlistedCount)
   if (drafts.drafts.length > 0) return null
   return {
-    title: 'No drafts yet',
+    title: 'No prepared replies yet',
     text: 'To let Claude prepare replies, run “vp run agent” in a second terminal, then reload this page. It costs money.',
   }
 }

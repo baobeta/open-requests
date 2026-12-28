@@ -164,7 +164,7 @@ describe('the rail', () => {
 
   test('says that the emails are invented and the answers prepared', () => {
     expect(viewPage(plain, fresh).origin).toEqual([
-      { title: 'Invented emails', text: '4 threads, as of 20 November.' },
+      { title: 'Invented emails', text: '4 conversations, as of 20 November.' },
       { title: 'Questions found by: Prepared answers', text: 'Known answers for trying this page, not an AI result.' },
     ])
   })
@@ -181,9 +181,9 @@ describe('the top of the list', () => {
 
   test('says how many questions have no draft, so the counts of the filters add up', () => {
     const start = open(prepared)
-    expect(viewPage(prepared, start).detail).toBe('3 questions, longest wait 18 days. 1 has no draft.')
+    expect(viewPage(prepared, start).detail).toBe('3 questions, longest wait 18 days. 1 has no prepared reply.')
     const replies = materialOf(list, { outcome: 'read', drafts: [replyToAnna], unlistedCount: 0 })
-    expect(viewPage(replies, start).detail).toBe('3 questions, longest wait 18 days. 2 have no draft.')
+    expect(viewPage(replies, start).detail).toBe('3 questions, longest wait 18 days. 2 have no prepared reply.')
     expect(viewPage(prepared, chooseProject(prepared, start, 'Solar A')).detail).toBe(
       '2 questions, longest wait 18 days',
     )
@@ -239,7 +239,7 @@ describe('the top of the list', () => {
       detail: 'You can put a question back on the open list.',
     })
     expect(viewPage(plain, chooseView(plain, state, 'not-checked'))).toMatchObject({
-      title: '1 thread could not be checked',
+      title: '1 conversation could not be checked',
       detail: 'There may be open questions in here. Please read the emails yourself.',
     })
   })
@@ -634,7 +634,7 @@ describe('an empty view says what it means and what to do next', () => {
     expect(viewPage(plain, allDone)).toMatchObject({
       title: 'Nothing is left to answer',
       empty: {
-        text: '1 thread could not be checked. There may be open questions in it.',
+        text: '1 conversation could not be checked. There may be open questions in it.',
         action: { label: 'Read what could not be checked' },
       },
     })
@@ -668,7 +668,7 @@ describe('an empty view says what it means and what to do next', () => {
     const allChecked = materialOf(listOf([answeredWith(ask('a', 'Solar A', '2026-11-02'), nothing)]))
     expect(viewPage(allChecked, open(allChecked))).toMatchObject({
       title: 'No open questions were found',
-      empty: { text: '1 thread was checked. You have nothing to do here.', action: null },
+      empty: { text: '1 conversation was checked. You have nothing to do here.', action: null },
     })
     const partly = materialOf(
       listOf([
@@ -677,7 +677,7 @@ describe('an empty view says what it means and what to do next', () => {
       ]),
     )
     expect(viewPage(partly, open(partly)).empty?.text).toBe(
-      '1 thread could not be checked. There may be open questions in it.',
+      '1 conversation could not be checked. There may be open questions in it.',
     )
   })
 
@@ -725,13 +725,13 @@ describe('an empty view says what it means and what to do next', () => {
 
 describe('the notes', () => {
   test('explain that there are no drafts yet', () => {
-    expect(viewPage(plain, fresh).notes).toMatchObject([{ title: 'No drafts yet' }])
+    expect(viewPage(plain, fresh).notes).toMatchObject([{ title: 'No prepared replies yet' }])
     expect(viewPage(prepared, open(prepared)).notes).toEqual([])
   })
 
   test('say that the drafts are broken, and the list is still complete', () => {
     const view = viewPage({ ...plain, drafts: { outcome: 'broken', reason: 'Not a list' } }, fresh)
-    expect(view.notes).toMatchObject([{ title: 'The drafts could not be read' }])
+    expect(view.notes).toMatchObject([{ title: 'The prepared replies could not be read' }])
     expect({ ...view, notes: [] }).toEqual({ ...viewPage(plain, fresh), notes: [] })
   })
 
@@ -836,7 +836,7 @@ describe('the own emails of a person', () => {
     const checked = materialOf({ ...listOf([answered]), ownMail })
     expect(viewPage(checked, open(checked))).toMatchObject({
       title: 'No open questions were found',
-      empty: { text: expect.stringContaining('1 thread was checked') },
+      empty: { text: expect.stringContaining('1 conversation was checked') },
     })
   })
 
@@ -854,14 +854,14 @@ describe('the own emails of a person', () => {
   test('come with a note when the prepared replies could not be read, but not when there are none', () => {
     const broken: PageDrafts = { outcome: 'broken', reason: 'The disk is full' }
     const shown = { ...materialOf({ ...list, ownMail }), drafts: broken }
-    expect(viewPage(shown, fresh).notes).toMatchObject([{ title: 'The drafts could not be read' }])
+    expect(viewPage(shown, fresh).notes).toMatchObject([{ title: 'The prepared replies could not be read' }])
     expect(viewPage(materialOf({ ...list, ownMail }), fresh).notes).toEqual([])
   })
 
   test('show the day when they were fetched, and the invented ones the day of the list', () => {
     const shown = materialOf({ ...list, ownMail })
-    expect(viewPage(shown, fresh).origin[0]?.text).toMatch(/threads?, fetched on 9 November\.$/)
-    expect(viewPage(plain, fresh).origin[0]?.text).toMatch(/threads?, as of \d+ \w+\.$/)
+    expect(viewPage(shown, fresh).origin[0]?.text).toMatch(/conversations?, fetched on 9 November\.$/)
+    expect(viewPage(plain, fresh).origin[0]?.text).toMatch(/conversations?, as of \d+ \w+\.$/)
   })
 })
 

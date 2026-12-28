@@ -175,5 +175,5 @@ export const findRoleOnPage = ({ roles = [] }: PageDrafts, person: PersonWithSig
 export const readPageDrafts = (text: string, isSignedIn: boolean): PageDrafts =>
   pageDraftsSchema.safeParse(parseJson(text)).data ?? {
     outcome: 'broken',
-    reason: `The server did not send a list of drafts. ${isSignedIn ? TRY_AGAIN_OR_TELL : CHECK_THE_SERVER}`,
+    reason: `The server did not send the prepared replies. ${isSignedIn ? TRY_AGAIN_OR_TELL : CHECK_THE_SERVER}`,
   }

@@ -208,19 +208,19 @@ describe('the note about drafts', () => {
     expect(note?.text).toMatch(/vp run agent.*costs money/)
   })
 
-  test('disappears as soon as every saved draft is shown', () => {
+  test('disappears as soon as every prepared reply is shown', () => {
     expect(viewDraftsNote({ outcome: 'read', drafts: [reply], unlistedCount: 0 })).toBeNull()
   })
 
   test('says that some saved drafts are missing, also when others are shown', () => {
     expect(viewDraftsNote({ outcome: 'read', drafts: [reply], unlistedCount: 16 })?.title).toBe(
-      '16 saved drafts are not shown',
+      '16 prepared replies are not shown',
     )
   })
 
   test.each([
-    [1, '1 saved draft is not shown', /^It belongs to a question that is not on this list\./],
-    [3, '3 saved drafts are not shown', /^They belong to questions that are not on this list\./],
+    [1, '1 prepared reply is not shown', /^It belongs to a question that is not on this list\./],
+    [3, '3 prepared replies are not shown', /^They belong to questions that are not on this list\./],
   ])('says that %i saved drafts belong to questions that are not listed', (unlistedCount, title, text) => {
     expect(viewDraftsNote({ outcome: 'read', drafts: [], unlistedCount })).toEqual({
       title,
@@ -230,7 +230,7 @@ describe('the note about drafts', () => {
 
   test('says that the drafts could not be read, and why', () => {
     expect(viewDraftsNote({ outcome: 'broken', reason: 'Not a list' })).toEqual({
-      title: 'The drafts could not be read',
+      title: 'The prepared replies could not be read',
       text: 'Not a list. The list of questions is still complete.',
     })
   })

@@ -9,7 +9,7 @@ const makeThread = (id: string) =>
   ]).thread
 const lastFetch = { threadIds: ['second', 'first'] }
 
-test('shows only the threads of the last fetch, in the order of Gmail', () => {
+test('shows only the conversations of the last fetch, in the order of Gmail', () => {
   const stored = ['first', 'gone', 'second'].map((id) => ({
     thread: makeThread(id),
     contentHash: id,

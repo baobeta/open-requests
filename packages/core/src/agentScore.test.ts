@@ -173,7 +173,7 @@ describe('one result', () => {
     expect(score.brokenRules).toHaveLength(1)
   })
 
-  test('a request without a saved draft is a wrong next step', () => {
+  test('a request without a prepared reply is a wrong next step', () => {
     const score = scoreOne('person', { outcome: 'failed', reason: 'Connection error' })
     expect(score).toEqual({
       ...nothingWrong,

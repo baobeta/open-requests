@@ -179,7 +179,7 @@ test('accepts an answer that is quoted from later mail', () => {
 test.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])('fails with the reason on %s', (stopReason) => {
   expect(readClaudeReply(thread, { ...replyWith(openQuestion), stopReason })).toEqual({
     outcome: 'failed',
-    reason: `Claude did not finish reading this thread: ${stopReason}`,
+    reason: `Claude did not finish reading this conversation: ${stopReason}`,
   })
 })
 

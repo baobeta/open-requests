@@ -114,11 +114,11 @@ const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore, leftOu
   const missing = [
     ...(hasMore
       ? [
-          `Your label has more than ${HIGHEST_THREAD_LIMIT} threads of the last ${DAYS_OF_FETCHED_EMAILS} days. Only ${HIGHEST_THREAD_LIMIT} were fetched.`,
+          `Your label has more than ${HIGHEST_THREAD_LIMIT} conversations of the last ${DAYS_OF_FETCHED_EMAILS} days. Only ${HIGHEST_THREAD_LIMIT} were fetched.`,
         ]
       : []),
     ...(leftOutCount > 0
-      ? [`${countOf(leftOutCount, 'thread')} could not be read. “${CHECK_FOR_NEW_EMAIL}” tries again.`]
+      ? [`${countOf(leftOutCount, 'conversation')} could not be read. “${CHECK_FOR_NEW_EMAIL}” tries again.`]
       : []),
   ]
   return [

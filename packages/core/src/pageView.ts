@@ -336,7 +336,7 @@ const describeWaits = (items: ListItem[]): string => {
 const describeMissingDrafts = (items: ListItem[], drafts: PageDrafts): string => {
   const missing = items.filter(({ id }) => !findDraft(drafts, id)).length
   if (missing === 0 || items.length === 1 || !hasAnyDraft(drafts)) return ''
-  return `${missing} ${missing === 1 ? 'has' : 'have'} no draft.`
+  return `${missing} ${missing === 1 ? 'has' : 'have'} no prepared reply.`
 }
 
 const describeOpenDetail = (items: ListItem[], drafts: PageDrafts): string => {
@@ -388,7 +388,7 @@ const describeHeading = ({ list, drafts }: PageMaterial, items: ListItem[], stat
           }
     case 'not-checked':
       return {
-        title: `${countOf(list.notChecked.length, 'thread')} could not be checked`,
+        title: `${countOf(list.notChecked.length, 'conversation')} could not be checked`,
         detail: 'There may be open questions in here. Please read the emails yourself.',
       }
   }
@@ -408,7 +408,7 @@ const describeNothingLeft = (list: PageList, countEverywhere: CountEverywhere): 
   const cleared = countEverywhere('cleared')
   if (notChecked.length > 0)
     return {
-      text: `${countOf(notChecked.length, 'thread')} could not be checked. There may be open questions in ${notChecked.length === 1 ? 'it' : 'them'}.`,
+      text: `${countOf(notChecked.length, 'conversation')} could not be checked. There may be open questions in ${notChecked.length === 1 ? 'it' : 'them'}.`,
       action: { label: 'Read what could not be checked', place: { view: 'not-checked' } },
     }
   if (waiting > 0)
@@ -422,7 +422,7 @@ const describeNothingLeft = (list: PageList, countEverywhere: CountEverywhere): 
       action: { label: 'Show cleared questions', place: { view: 'cleared', project: null }, isQuiet: true },
     }
   return {
-    text: `${countOf(threadCount, 'thread was', 'threads were')} checked. You have nothing to do here.`,
+    text: `${countOf(threadCount, 'conversation was', 'conversations were')} checked. You have nothing to do here.`,
     action: null,
   }
 }
@@ -450,7 +450,7 @@ const HOW_QUESTIONS_MOVE_HERE: Record<Exclude<ViewName, 'open'>, string> = {
   waiting:
     'Do you need an answer from someone else first? Open the question and choose “Waiting on someone”. It then moves here.',
   cleared: 'Questions that you mark as “answered” or “not a question” move here. You can put them back.',
-  'not-checked': 'Every thread was checked.',
+  'not-checked': 'Every conversation was checked.',
 }
 
 const viewEmpty = (material: PageMaterial, state: PageState, itemsHere: ListItem[]): EmptyView => {
@@ -643,7 +643,7 @@ const viewUncheckedThread = (
   changeOfOthers: null,
   warning: {
     title: COULD_NOT_BE_CHECKED,
-    text: `Any question in this thread is missing from the list, so please read it yourself. It stays on the page until a new check works. Reason: ${endWithFullStop(reason)}`,
+    text: `Any question in this conversation is missing from the list, so please read it yourself. It stays on the page until a new check works. Reason: ${endWithFullStop(reason)}`,
   },
   nextStep: null,
   missingDraft: null,
@@ -700,7 +700,7 @@ const describeWithoutText = ({ ownMail }: PageList): string => {
 const describeOrigin = (list: PageList): Note[] => [
   {
     title: startWithCapital(list.mailboxName),
-    text: `${countOf(list.threadCount, 'thread')}, ${describeDay(list)}.${describeWithoutText(list)}`,
+    text: `${countOf(list.threadCount, 'conversation')}, ${describeDay(list)}.${describeWithoutText(list)}`,
   },
   { title: `Questions found by: ${list.finder.name}`, text: list.finder.note },
 ]

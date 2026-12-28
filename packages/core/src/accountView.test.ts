@@ -168,9 +168,9 @@ describe('what the page shows about the sign-in', () => {
   })
 
   test.each([
-    [{ leftOutCount: 1 }, ['1 thread could not be read']],
-    [{ leftOutCount: 3 }, ['3 threads could not be read']],
-    [{ leftOutCount: 3, hasMore: true }, ['more than 200 threads', '3 threads could not be read']],
+    [{ leftOutCount: 1 }, ['1 conversation could not be read']],
+    [{ leftOutCount: 3 }, ['3 conversations could not be read']],
+    [{ leftOutCount: 3, hasMore: true }, ['more than 200 conversations', '3 conversations could not be read']],
   ])('is one note about the emails that are missing: %o', (missing, words) => {
     const seen = seeMailbox(missing)
     const notes = seen.screen === 'list' ? (seen.account?.notes ?? []) : []
