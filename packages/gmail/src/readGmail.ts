@@ -35,7 +35,10 @@ import {
   type RefusedByGoogle,
 } from './googleClient.ts'
 
-export type Waiting = { pause: (milliseconds: number) => Promise<unknown>; signal: AbortSignal }
+export type Waiting = {
+  pause: (milliseconds: number, signal: AbortSignal) => Promise<unknown>
+  signal: AbortSignal
+}
 
 export type Stopped = { outcome: 'stopped' }
 
@@ -60,15 +63,36 @@ const TOO_OLD: TooOld = { outcome: 'too-old' }
 const MILLISECONDS_PER_MINUTE = 60_000
 const THREADS_AT_ONCE = 5
 
+const askUntilStopped = async <Answer>(
+  ask: () => Promise<Answer>,
+  signal: AbortSignal,
+): Promise<Answered<Answer> | NoAnswer> => {
+  const stopped = Promise.withResolvers<Stopped>()
+  const stop = (): void => stopped.resolve(STOPPED)
+  signal.addEventListener('abort', stop)
+  try {
+    return signal.aborted ? STOPPED : await Promise.race([askGoogle(ask), stopped.promise])
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+}
+
+const pauseUntilStopped = async (milliseconds: number, { pause, signal }: Waiting): Promise<void> => {
+  try {
+    await pause(milliseconds, signal)
+  } catch (error) {
+    if (!signal.aborted) throw error
+  }
+}
+
 const askPatiently = async <Answer>(
   ask: () => Promise<Answer>,
   waiting: Waiting,
   pausesLeft = MOST_PAUSES_IN_A_ROW,
 ): Promise<Answered<Answer> | NoAnswer> => {
-  if (waiting.signal.aborted) return STOPPED
-  const asked = await askGoogle(ask)
-  if (asked.outcome === 'answered' || pausesLeft === 0 || !mustWaitForGoogle(asked.problem)) return asked
-  await waiting.pause(PAUSE_IN_MINUTES * MILLISECONDS_PER_MINUTE)
+  const asked = await askUntilStopped(ask, waiting.signal)
+  if (asked.outcome !== 'refused' || pausesLeft === 0 || !mustWaitForGoogle(asked.problem)) return asked
+  await pauseUntilStopped(PAUSE_IN_MINUTES * MILLISECONDS_PER_MINUTE, waiting)
   return askPatiently(ask, waiting, pausesLeft - 1)
 }
 

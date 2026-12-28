@@ -262,7 +262,7 @@ export const testJobs = (
     test('a wish for new emails during a check is answered by the emails of this check', async () => {
       const personId = await planFor()
       const running = await take()
-      await jobs.planJob(personId, { dueAt: at('09:00:30'), isAskedByPerson: true })
+      await jobs.planJob(personId, { dueAt: at('09:01:00'), isAskedByPerson: true })
       const mail = makeMail(['a'])
       mail.lastFetch.fetchedAt = at('09:01:00')
       expect(await jobs.finishJob(running, { nextDueAt: NEXT_CHECK, mail })).toEqual(SAVED)

@@ -101,6 +101,7 @@ export const openTestMailboxes = async (): Promise<TestMailboxes> => {
       createReader: (refreshToken) => createGmailReader(testSettings.client, refreshToken, google.addresses),
       pause: async () => {},
       readCurrentTime: () => now,
+      signal: new AbortController().signal,
     },
     readNow,
     passMinutes: (minutes) => {

@@ -188,9 +188,12 @@ describe('what a worker tells in the terminal', () => {
     expect(reportEndOfCheck('some-job', { outcome: 'job-lost' })).toMatch(/^The check some-job .*saved nothing/)
   })
 
-  test.each(['checked', 'not-allowed', 'token-replaced'] as const)('is nothing when all is well: %s', (outcome) => {
-    expect(reportEndOfCheck('some-job', { outcome })).toBeNull()
-  })
+  test.each(['checked', 'not-allowed', 'token-replaced', 'interrupted'] as const)(
+    'is nothing when all is well: %s',
+    (outcome) => {
+      expect(reportEndOfCheck('some-job', { outcome })).toBeNull()
+    },
+  )
 })
 
 describe('a worker without work', () => {

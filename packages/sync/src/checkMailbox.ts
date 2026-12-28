@@ -21,11 +21,12 @@ import { openToken, sealToken } from '@open-requests/store/sealedToken'
 
 export type CheckParts = {
   people: Pick<People, 'readPerson' | 'readConnection' | 'changeToken' | 'storeOf'>
-  jobs: Pick<Jobs, 'finishJob' | 'failJob'>
+  jobs: Pick<Jobs, 'finishJob' | 'releaseJob' | 'failJob'>
   settings: Pick<ServerSettings, 'label' | 'signInAddresses' | 'checkEveryMinutes' | 'tokenKey' | 'tokenKeyBefore'>
   createReader: (refreshToken: string) => GmailReader
   pause: Waiting['pause']
   readCurrentTime: () => Date
+  signal: AbortSignal
   longestCheck?: number
 }
 
@@ -33,15 +34,18 @@ type Problem = { outcome: 'problem'; problem: ProblemOfCheck }
 
 type TokenReplaced = { outcome: 'token-replaced' }
 
+type Interrupted = { outcome: 'interrupted' }
+
 type UsableToken = { outcome: 'opened'; token: string; sealedToken: string }
 
 const LONGEST_CHECK_IN_MILLISECONDS = LONGEST_CHECK_IN_MINUTES * 60_000
 const TOO_OLD: TooOld = { outcome: 'too-old' }
+const INTERRUPTED: Interrupted = { outcome: 'interrupted' }
 
 const problemOf = (problem: ProblemOfCheck): Problem => ({ outcome: 'problem', problem })
 
 export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<EndOfCheck> => {
-  const { people, jobs, settings, createReader, pause, readCurrentTime } = parts
+  const { people, jobs, settings, createReader, pause, readCurrentTime, signal } = parts
   const { longestCheck = LONGEST_CHECK_IN_MILLISECONDS } = parts
   const { personId } = job
 
@@ -66,13 +70,13 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
 
   const readMail = async (
     connection: GmailConnection,
-  ): Promise<{ outcome: 'read'; mail: CheckedMail } | Problem | TokenReplaced> => {
+  ): Promise<{ outcome: 'read'; mail: CheckedMail } | Problem | TokenReplaced | Interrupted> => {
     const stored = await people.storeOf(personId).readThreads()
     if (stored.outcome === 'failed') return problemOf('database')
     const prepared = await prepareToken(connection.sealedToken)
     if (prepared.outcome !== 'opened') return prepared
     const wish = buildFetchWish(settings)
-    const waiting: Waiting = { pause, signal: AbortSignal.timeout(longestCheck) }
+    const waiting: Waiting = { pause, signal: AbortSignal.any([signal, AbortSignal.timeout(longestCheck)]) }
     const gmail = createReader(prepared.token)
     const storedIds = stored.threads.map(({ thread }) => thread.id)
     const fetching = chooseKindOfFetch({ ...connection, storedIds }, settings, readCurrentTime())
@@ -84,6 +88,7 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
     const read = isFullFetch
       ? await readGmail(gmail, wish, waiting, { ...NOTHING_KNOWN, threadIds: storedIds })
       : changes
+    if (read.outcome === 'stopped' && signal.aborted) return INTERRUPTED
     if (read.outcome !== 'read') {
       const problem = nameProblemOfCheck(read)
       return problem === 'sign-in' ? askForSignIn(prepared.sealedToken) : problemOf(problem)
@@ -98,7 +103,7 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
 
   const checkAllowed = async (connection: GmailConnection, lastOpenedAt: string): Promise<EndOfCheck> => {
     const read = await readMail(connection)
-    if (read.outcome === 'problem') return read
+    if (read.outcome === 'problem' || read.outcome === 'interrupted') return read
     const now = readCurrentTime()
     const end =
       read.outcome === 'read'
@@ -125,6 +130,11 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
   }
 
   const end = await checkAllowed(connection, lastSignedInAt).catch(() => problemOf('unexpected'))
+  if (end.outcome === 'interrupted') {
+    const released = await jobs.releaseJob(job, { nextDueAt: readCurrentTime().toISOString() })
+    return released.outcome === 'failed' ? released : end
+  }
+  if (end.outcome === 'job-lost' && signal.aborted) return INTERRUPTED
   if (end.outcome !== 'problem') return end
   const { problem } = end
   const plan = planAfterProblem({ tries: job.tries, problem }, settings, lastSignedInAt, readCurrentTime())

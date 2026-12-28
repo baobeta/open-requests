@@ -5,6 +5,7 @@ import { findKindOfProblem, type GoogleProblem } from './googleProblem.ts'
 import type { FetchOfPerson, GmailConnection } from './people.ts'
 import type { ServerSettings } from './serverSettings.ts'
 import { decideSignIn } from './signIn.ts'
+import { countOf } from './wording.ts'
 
 const problemOfCheckSchema = z.enum([
   'too-fast',
@@ -35,6 +36,7 @@ export type EndOfCheck =
   | { outcome: 'not-allowed' }
   | { outcome: 'token-replaced' }
   | { outcome: 'job-lost' }
+  | { outcome: 'interrupted' }
   | { outcome: 'problem'; problem: ProblemOfCheck }
   | Failure
 
@@ -176,6 +178,7 @@ export const reportEndOfCheck = (jobId: string, end: EndOfCheck): string | null 
     case 'checked':
     case 'not-allowed':
     case 'token-replaced':
+    case 'interrupted':
       return null
   }
 }
@@ -187,3 +190,10 @@ const LOST_STEPS = {
 
 export const reportLostDatabase = (step: keyof typeof LOST_STEPS, { reason }: Failure): string =>
   `${LOST_STEPS[step]} (${reason})`
+
+const MINUTES_AFTER_BREAK = 1
+
+export const PAUSE_AFTER_BREAK_IN_MILLISECONDS = MINUTES_AFTER_BREAK * MILLISECONDS_PER_MINUTE
+
+export const reportBrokenChecks = (cause: string): string =>
+  `The checks of the mailboxes broke and start again in ${countOf(MINUTES_AFTER_BREAK, 'minute')} (${cause})`

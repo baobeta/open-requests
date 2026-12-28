@@ -14,7 +14,7 @@ import type { Saved } from '@open-requests/store/store'
 export type WorkerParts = {
   jobs: Pick<Jobs, 'planJob' | 'readPeopleWithoutJob' | 'takeDueJob'>
   settings: Pick<ServerSettings, 'checkEveryMinutes'>
-  check: (job: TakenJob) => Promise<EndOfCheck>
+  check: (job: TakenJob, signal: AbortSignal) => Promise<EndOfCheck>
   readCurrentTime: () => Date
   chooseOffset: () => number
   pause: (milliseconds: number, signal: AbortSignal) => Promise<unknown>
@@ -28,7 +28,9 @@ const PAUSE_WITHOUT_DATABASE_IN_MILLISECONDS = 60_000
 const UNEXPECTED_PROBLEM: EndOfCheck = { outcome: 'problem', problem: 'unexpected' }
 
 export const runWorker = async (parts: WorkerParts): Promise<void> => {
-  const { jobs, settings, check, readCurrentTime, chooseOffset, pause, longestPause, report, signal } = parts
+  const { jobs, settings, check, readCurrentTime, chooseOffset, pause, longestPause, report } = parts
+  const breaking = new AbortController()
+  const signal = AbortSignal.any([parts.signal, breaking.signal])
 
   const waitFor = async (milliseconds: number): Promise<void> => {
     try {
@@ -60,7 +62,7 @@ export const runWorker = async (parts: WorkerParts): Promise<void> => {
   }
 
   const runCheck = async (job: TakenJob): Promise<void> => {
-    const end = await check(job).catch(() => UNEXPECTED_PROBLEM)
+    const end = await check(job, signal).catch(() => UNEXPECTED_PROBLEM)
     const line = reportEndOfCheck(job.jobId, end)
     if (line !== null) report(line)
   }
@@ -83,5 +85,15 @@ export const runWorker = async (parts: WorkerParts): Promise<void> => {
     }
   }
 
-  await Promise.all([planFirstChecks(), ...Array.from({ length: CHECKS_AT_ONCE }, takeJobs)])
+  const stopOthersAfterError = (error: unknown): never => {
+    breaking.abort()
+    throw error
+  }
+  const ends = await Promise.allSettled(
+    [planFirstChecks(), ...Array.from({ length: CHECKS_AT_ONCE }, takeJobs)].map((part) =>
+      part.catch(stopOthersAfterError),
+    ),
+  )
+  const broken = ends.find((end) => end.status === 'rejected')
+  if (broken) throw broken.reason
 }

@@ -1,7 +1,8 @@
+import { setTimeout as wait } from 'node:timers/promises'
 import { expect, test, vi } from 'vite-plus/test'
 import type { FetchWish } from '@open-requests/core/gmailFetch'
 import type { GmailReader } from './googleClient.ts'
-import { readGmail } from './readGmail.ts'
+import { readGmail, type Waiting } from './readGmail.ts'
 
 const ONE_MINUTE_IN_MILLISECONDS = 60_000
 const wish: FetchWish = { query: 'label:"Clients" newer_than:30d', label: 'Clients', limit: 50 }
@@ -31,7 +32,11 @@ const gmailThread = (id: string, body = 'When is the visit?') => ({
 
 const readWith = (
   change: Partial<GmailReader>,
-  { limit = wish.limit, pause = vi.fn(async () => {}), signal = new AbortController().signal } = {},
+  {
+    limit = wish.limit,
+    pause = vi.fn(async () => {}),
+    signal = new AbortController().signal,
+  }: Partial<Waiting> & { limit?: number } = {},
 ) =>
   readGmail(
     {
@@ -126,7 +131,7 @@ test('waits when Google limits the speed, and then reads the rest', async () => 
   const readThread = vi.fn<GmailReader['readThread']>(async (id) => gmailThread(id)).mockRejectedValueOnce(tooFast)
   const pause = vi.fn(async () => {})
   expect(await readWith({ readThread }, { pause })).toMatchObject({ threads: [{ id: 't1' }, { id: 't2' }] })
-  expect(pause).toHaveBeenCalledExactlyOnceWith(ONE_MINUTE_IN_MILLISECONDS)
+  expect(pause).toHaveBeenCalledExactlyOnceWith(ONE_MINUTE_IN_MILLISECONDS, expect.any(AbortSignal))
 })
 
 test('gives up when Google still limits the speed after three pauses', async () => {
@@ -153,6 +158,32 @@ test('does not ask again after a pause when somebody stopped it in the meantime'
   const pause = vi.fn(async () => stopping.abort())
   expect(await readWith({ readProfile }, { pause, signal: stopping.signal })).toEqual({ outcome: 'stopped' })
   expect(readProfile).toHaveBeenCalledTimes(1)
+})
+
+test('ends at once when somebody stops it during a pause', async () => {
+  const stopping = new AbortController()
+  const readProfile = () => Promise.reject(googleError(429, {}))
+  const pause: Waiting['pause'] = (milliseconds, signal) => {
+    setTimeout(() => stopping.abort(), 1)
+    return wait(milliseconds, undefined, { signal })
+  }
+  expect(await readWith({ readProfile }, { pause, signal: stopping.signal })).toEqual({ outcome: 'stopped' })
+})
+
+test('ends at once when somebody stops it while Google does not answer', async () => {
+  const stopping = new AbortController()
+  const readProfile = () => {
+    setTimeout(() => stopping.abort(), 1)
+    return new Promise<never>(() => {})
+  }
+  expect(await readWith({ readProfile }, { signal: stopping.signal })).toEqual({ outcome: 'stopped' })
+})
+
+test('does not hide a pause that fails for another reason', async () => {
+  const readProfile = () => Promise.reject(googleError(429, {}))
+  await expect(readWith({ readProfile }, { pause: () => Promise.reject(new Error('No timer')) })).rejects.toThrow(
+    'No timer',
+  )
 })
 
 test('reads a thread once that Gmail lists on two pages, because it moved while the pages were read', async () => {

@@ -243,11 +243,65 @@ describe('a check that fails', () => {
   })
 
   test('because the database cannot be used at all, leaves the job to the end of its lock', async () => {
-    const jobs = { finishJob: async () => failed, failJob: async () => failed }
+    const jobs = { ...world.jobs, finishJob: async () => failed, failJob: async () => failed }
     expect(await check({ jobs })).toEqual(failed)
     expect(await readNextDueAt()).toBe('2026-11-20T09:10:00.000Z')
     const people = { ...world.people, readPerson: async () => failed }
     expect(await checkAgain({ people }, 10)).toEqual(failed)
+  })
+})
+
+describe('a check that is stopped in the middle', () => {
+  const stopWhileGoogleIsAsked = (before: () => Promise<unknown> = async () => null): Partial<CheckParts> => {
+    const stopping = new AbortController()
+    const listThreads = async () => {
+      await before()
+      stopping.abort()
+      return new Promise<never>(() => {})
+    }
+    return {
+      signal: stopping.signal,
+      createReader: (token) => ({ ...world.parts.createReader(token), listThreads }),
+    }
+  }
+
+  test('ends at once, is not counted as a failed try, and starts again with the next worker', async () => {
+    expect(await check(stopWhileGoogleIsAsked())).toEqual({ outcome: 'interrupted' })
+    expect(await world.readThreadIds(personId)).toEqual([])
+    expect(await world.jobs.readJob(personId)).toMatchObject({
+      job: { dueAt: '2026-11-20T09:00:00.000Z', lockedUntil: null, lastProblem: null },
+    })
+    expect((await world.takeJob()).tries).toBe(0)
+  })
+
+  test('because its person is gone, has nothing to tell', async () => {
+    const parts = stopWhileGoogleIsAsked(() => world.people.deletePerson(personId))
+    expect(await check(parts)).toEqual({ outcome: 'interrupted' })
+  })
+
+  test('because its person is gone while the emails are saved, has nothing to tell', async () => {
+    const stopping = new AbortController()
+    const finishJob: CheckParts['jobs']['finishJob'] = async (...end) => {
+      await world.people.deletePerson(personId)
+      stopping.abort()
+      return world.jobs.finishJob(...end)
+    }
+    expect(await check({ signal: stopping.signal, jobs: { ...world.jobs, finishJob } })).toEqual({
+      outcome: 'interrupted',
+    })
+  })
+
+  test('while the database cannot be used, says so', async () => {
+    const jobs = { ...world.jobs, releaseJob: async () => failed }
+    expect(await check({ ...stopWhileGoogleIsAsked(), jobs })).toEqual(failed)
+  })
+
+  test('is not mixed up with one that takes too long', async () => {
+    const createReader: CheckParts['createReader'] = (token) => ({
+      ...world.parts.createReader(token),
+      listThreads: () => new Promise<never>(() => {}),
+    })
+    expect(await check({ createReader, longestCheck: 20 })).toEqual(problemOf('too-slow'))
   })
 })
 

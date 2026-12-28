@@ -90,7 +90,7 @@ test(
     await runWorker({
       jobs: world.jobs,
       settings: testSettings,
-      check: (job) => checkMailbox(job, world.parts),
+      check: (job, signal) => checkMailbox(job, { ...world.parts, signal }),
       readCurrentTime: world.parts.readCurrentTime,
       chooseOffset: () => 0.5,
       longestPause: 5 * MILLISECONDS_PER_MINUTE,
@@ -235,6 +235,18 @@ describe('while the worker runs', () => {
 })
 
 describe('when the worker is told to stop', () => {
+  test('the running checks learn it, so nobody waits for Google', async () => {
+    const { parts, stop, reports } = prepareWorker(['one', 'two'], {
+      check: (_job, signal) =>
+        new Promise((resolve) => signal.addEventListener('abort', () => resolve({ outcome: 'interrupted' }))),
+    })
+    const worker = runWorker(parts)
+    await wait(5)
+    stop.abort()
+    await worker
+    expect(reports).toEqual([])
+  })
+
   test('it finishes the running checks and starts no new one', async () => {
     const { running, check } = holdChecks()
     const { parts, stop, waitingJobs } = prepareWorker(['one', 'two', 'three'], { check })
@@ -283,6 +295,23 @@ describe('when the worker is told to stop', () => {
     expect(waitingJobs).toHaveLength(1)
     expect(pauses).toEqual([])
   })
+})
+
+test('a worker that breaks ends completely, also its other half, before anybody starts it again', async () => {
+  let isOtherCheckRunning = false
+  const { parts } = prepareWorker(['long'], {
+    check: (_job, signal) =>
+      new Promise((resolve) => {
+        isOtherCheckRunning = true
+        signal.addEventListener('abort', () => {
+          isOtherCheckRunning = false
+          resolve({ outcome: 'interrupted' })
+        })
+      }),
+    pause: () => Promise.reject(new Error('No timer')),
+  })
+  await expect(runWorker(parts)).rejects.toThrow('No timer')
+  expect(isOtherCheckRunning).toBe(false)
 })
 
 test('a pause that fails for another reason ends the worker instead of asking the database without a break', async () => {
