@@ -28,6 +28,7 @@ export type Jobs = {
   readJob: (personId: string) => Promise<{ outcome: 'read'; job: JobState } | { outcome: 'missing' } | Failure>
   readPeopleWithoutJob: (visitedSince: string) => Promise<{ outcome: 'read'; personIds: string[] } | Failure>
   takeDueJob: (now: string) => Promise<{ outcome: 'taken'; job: TakenJob } | NothingDue | Failure>
+  askForJob: (job: TakenJob) => Promise<{ outcome: 'held' } | JobLost | Failure>
   finishJob: (
     job: TakenJob,
     end: { nextDueAt: string | null; mail: CheckedMail | null },

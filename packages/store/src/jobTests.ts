@@ -308,6 +308,22 @@ export const testJobs = (
       expect(await jobsOfOther.finishJob(quick, { nextDueAt: null, mail: makeMail(['twice']) })).toEqual(LOST)
     })
 
+    test('a worker can ask whether its job is still its own, also after the person is gone', async () => {
+      const held = { outcome: 'held' }
+      await planFor()
+      const slow = await take()
+      expect(await jobs.askForJob(slow)).toEqual(held)
+      const quick = await take(LOCK_END, jobsOfOther)
+      expect(await jobs.askForJob(slow)).toEqual(LOST)
+      expect(await jobsOfOther.askForJob(quick)).toEqual(held)
+      await jobsOfOther.finishJob(quick, { nextDueAt: NEXT_CHECK, mail: null })
+      expect(await jobs.askForJob(quick)).toEqual(LOST)
+      const personId = await planFor()
+      const ofPersonWhoLeaves = await take()
+      await people.deletePerson(personId)
+      expect(await jobs.askForJob(ofPersonWhoLeaves)).toEqual(LOST)
+    })
+
     test('the emails, the place at Gmail and the next check are saved together', async () => {
       const personId = await planFor()
       const mail = makeMail(['a', 'b'])

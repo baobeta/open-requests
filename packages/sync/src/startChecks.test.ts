@@ -11,6 +11,7 @@ const NOTHING_DUE = { outcome: 'nothing-due' as const, nextDueAt: null }
 const JOBS_WITHOUT_PEOPLE: Omit<ChecksParts['jobs'], 'takeDueJob'> = {
   readPeopleWithoutJob: async () => ({ outcome: 'read', personIds: [] }),
   planJob: async () => ({ outcome: 'saved' }),
+  askForJob: async () => ({ outcome: 'held' }),
 }
 
 const makeJob = (personId: string): TakenJob => ({
@@ -130,6 +131,72 @@ describe('checks that break', () => {
     await vi.waitFor(() => expect(checked).toEqual(['mia']))
     expect(reports).toEqual(['The checks of the mailboxes broke and start again in 1 minute (EIO)'])
     expect(pauses[0]).toBe(60_000)
+  })
+})
+
+describe('a check whose job is gone, because another program deleted the person or took the job', () => {
+  const FAILED = { outcome: 'failed' as const, reason: 'The disk is full' }
+  const LOST = { outcome: 'job-lost' as const }
+  const HELD = { outcome: 'held' as const }
+
+  const startWithLooks = (looks: Awaited<ReturnType<ChecksParts['jobs']['askForJob']>>[]) => {
+    const dueJobs = [makeJob('mia')]
+    const stopped: string[] = []
+    const pausesBetweenLooks: number[] = []
+    start({
+      check: checkUntilStopped(stopped),
+      jobs: {
+        ...JOBS_WITHOUT_PEOPLE,
+        takeDueJob: async () => {
+          const job = dueJobs.shift()
+          return job ? { outcome: 'taken', job } : NOTHING_DUE
+        },
+        askForJob: async () => looks.shift() ?? HELD,
+      },
+      pause: (milliseconds, signal) => {
+        if (milliseconds === LONGEST_PAUSE) return wait(milliseconds, undefined, { signal })
+        pausesBetweenLooks.push(milliseconds)
+        return wait(1, undefined, { signal })
+      },
+    })
+    return { stopped, pausesBetweenLooks, looks }
+  }
+
+  test('is stopped after a few seconds, so nothing more is read from Gmail', async () => {
+    const { stopped, pausesBetweenLooks } = startWithLooks([HELD, LOST])
+    await vi.waitFor(() => expect(stopped).toEqual(['mia']))
+    expect(pausesBetweenLooks).toEqual([3_000, 3_000])
+  })
+
+  test('goes on when the database does not answer once', async () => {
+    const { stopped, looks } = startWithLooks([FAILED, HELD])
+    await vi.waitFor(() => expect(looks).toEqual([]))
+    await wait(5)
+    expect(stopped).toEqual([])
+  })
+
+  test('is not looked after any more when it has ended', async () => {
+    const askForJob = vi.fn(async () => HELD)
+    const dueJobs = [makeJob('mia')]
+    const endedLooks: boolean[] = []
+    const { checked, pauses } = start({
+      jobs: {
+        ...JOBS_WITHOUT_PEOPLE,
+        askForJob,
+        takeDueJob: async () => {
+          const job = dueJobs.shift()
+          return job ? { outcome: 'taken', job } : NOTHING_DUE
+        },
+      },
+      pause: (milliseconds, signal) => {
+        pauses.push(milliseconds)
+        if (milliseconds !== LONGEST_PAUSE) signal.addEventListener('abort', () => endedLooks.push(true))
+        return wait(milliseconds, undefined, { signal })
+      },
+    })
+    await vi.waitFor(() => expect(checked).toEqual(['mia']))
+    await vi.waitFor(() => expect(endedLooks).toEqual([true]))
+    expect(askForJob).not.toHaveBeenCalled()
   })
 })
 

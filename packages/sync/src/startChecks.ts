@@ -1,8 +1,11 @@
 import { PAUSE_AFTER_BREAK_IN_MILLISECONDS, reportBrokenChecks } from '@open-requests/core/mailboxCheck'
+import type { Jobs, TakenJob } from '@open-requests/store/jobs'
 import { nameCause } from '@open-requests/store/errorCause'
 import { runWorker, type WorkerParts } from './runWorker.ts'
 
-export type ChecksParts = Omit<WorkerParts, 'signal'>
+export type ChecksParts = Omit<WorkerParts, 'signal' | 'jobs'> & { jobs: WorkerParts['jobs'] & Pick<Jobs, 'askForJob'> }
+
+const PAUSE_BETWEEN_LOOKS_IN_MILLISECONDS = 3_000
 
 export type Checks = {
   wake: () => void
@@ -46,12 +49,28 @@ export const startChecks = (parts: ChecksParts): Checks => {
   const { wake, pause } = createWakeablePause(parts.pause)
   const running = new Map<string, AbortController>()
 
+  const waitUntilLost = async (job: TakenJob, signalOfCheck: AbortSignal): Promise<boolean> => {
+    while (!signalOfCheck.aborted) {
+      await parts.pause(PAUSE_BETWEEN_LOOKS_IN_MILLISECONDS, signalOfCheck)
+      const asked = await parts.jobs.askForJob(job)
+      if (asked.outcome === 'job-lost') return true
+    }
+    return false
+  }
+
   const check: WorkerParts['check'] = async (job, signalOfWorker) => {
     const own = new AbortController()
+    const ended = new AbortController()
+    const watching = waitUntilLost(job, AbortSignal.any([signalOfWorker, own.signal, ended.signal])).then(
+      (isLost) => isLost && own.abort(),
+      () => {},
+    )
     running.set(job.personId, own)
     try {
       return await parts.check(job, AbortSignal.any([signalOfWorker, own.signal]))
     } finally {
+      ended.abort()
+      await watching
       if (running.get(job.personId) === own) running.delete(job.personId)
     }
   }

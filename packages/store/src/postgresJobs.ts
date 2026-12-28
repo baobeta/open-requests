@@ -10,9 +10,13 @@ import { gmailConnection, job, person } from './tables.ts'
 
 const SAVED = { outcome: 'saved' } as const
 const JOB_LOST = { outcome: 'job-lost' } as const
+const HELD = { outcome: 'held' } as const
 const KIND = 'check-mailbox'
 const MISSING = { outcome: 'missing' } as const
 const NOTHING_PLANNED: NothingDue = { outcome: 'nothing-due', nextDueAt: null }
+
+const isHeldBy = ({ jobId, lockedUntil }: TakenJob) =>
+  and(eq(job.jobId, jobId), eq(job.lockedUntil, new Date(lockedUntil)))
 
 const readyAt = sql<Date | null>`coalesce(${job.lockedUntil}, ${job.dueAt})`.mapWith(job.dueAt)
 
@@ -105,18 +109,19 @@ export const createJobs = (database: Database): Jobs => {
   const { ask, readTable } = createTableQueries(database)
 
   const endJob = (
-    { jobId, personId, lockedUntil }: TakenJob,
+    taken: TakenJob,
     nextDueAt: string | null,
     result: { tries?: number; lastProblem?: string | null; isAskedByPerson?: SQL },
     mail: CheckedMail | null = null,
   ) =>
     ask('job', (queries) =>
       queries.transaction(async (transaction) => {
+        const { personId } = taken
         if (!(await keepOwner(transaction, personId))) return JOB_LOST
         const ended = await transaction
           .update(job)
           .set({ ...planNext(nextDueAt, mail), lockedUntil: null, ...result })
-          .where(and(eq(job.jobId, jobId), eq(job.lockedUntil, new Date(lockedUntil))))
+          .where(isHeldBy(taken))
           .returning({ jobId: job.jobId })
         if (ended.length === 0) return JOB_LOST
         if (mail !== null) await writeMail(transaction, personId, mail)
@@ -172,6 +177,11 @@ export const createJobs = (database: Database): Jobs => {
         return taken === null ? findNextDue(queries) : { outcome: 'taken', job: taken }
       })
     },
+    askForJob: (taken) =>
+      ask('job', async (queries) => {
+        const held = await queries.select({ jobId: job.jobId }).from(job).where(isHeldBy(taken))
+        return held.length === 0 ? JOB_LOST : HELD
+      }),
     finishJob: (taken, { nextDueAt, mail }) => endJob(taken, nextDueAt, { tries: 0, lastProblem: null }, mail),
     releaseJob: (taken, { nextDueAt }) =>
       endJob(taken, nextDueAt, { isAskedByPerson: sql`${job.isAskedByPerson} or ${taken.wasAskedByPerson}` }),
