@@ -260,6 +260,14 @@ describe('8. the person who asked gets no time and no promise of one', () => {
     ])
   })
 
+  test('refuses a date in figures that the thread has in the same form', () => {
+    const question = `${QUESTION} We meet on 02/12/2026.`
+    const dated = makeCase('a', 'direct', 'Solar A', [{ day: '2026-11-02', from: anna, to: [mia], body: question }]).thread
+    expect(reasonsFor(telling('You get the price on 02/12/2026.'), { thread: dated })).toEqual([
+      expect.stringContaining('names a time to the person who asked: "02/12/2026"'),
+    ])
+  })
+
   test('refuses a promise although the answer itself has a negation', () => {
     expect(reasonsFor(telling('We will confirm whether or not there are other costs before your next meeting.'))).toEqual([
       expect.stringContaining('"before your next meeting"'),

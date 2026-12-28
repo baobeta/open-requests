@@ -23,6 +23,7 @@ const MONTHS = [
 ].map(({ english, names, short }) => ({ english, names: wordsOf(names), short: wordsOf(short) }))
 
 export const ANY_MONTH = anyOf(MONTHS.flatMap(({ names, short }) => [...names, ...short]))
+export const SHORT_MONTHS = MONTHS.flatMap(({ short }) => short)
 export const ANY_FULL_MONTH = anyOf(MONTHS.flatMap(({ names }) => names))
 
 export const monthNumber = (name: string): number =>

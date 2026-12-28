@@ -95,6 +95,60 @@ describe('a message that names a length of time', () => {
   })
 })
 
+describe('a message that names a date or a week in figures', () => {
+  test.each([
+    ['Vous aurez l’extrait le 02/12/2026.', '02/12/2026'],
+    ['Tendrá el extracto el 2/12.', '2/12'],
+    ['U krijgt het uittreksel uiterlijk 02-12-2026.', '02-12-2026'],
+    ['You will have the extract by 2/12/2026.', '2/12/2026'],
+    ['You will have the extract by 2-12-26.', '2-12-26'],
+    ['Sie bekommen den Auszug in KW 49.', 'KW 49'],
+    ['You will have the extract in week 49.', 'week 49'],
+    ['Vous aurez l’extrait en semaine 49.', 'semaine 49'],
+    ['Sie bekommen den Auszug in der 49. Woche.', '49. Woche'],
+  ])('refuses "%s"', (text, time) => {
+    expect(timesIn(text)).toEqual([time])
+  })
+
+  test.each([
+    'It covers 2/3 of the land and 3-4 boreholes on plot 47/2.',
+    'By 2/3 of the votes it was approved.',
+    'The number of the plan is 40-20-30.',
+    'It needs 200 cubic metres per week 18 times.',
+  ])('accepts "%s"', (text) => {
+    expect(timesIn(text)).toEqual([])
+  })
+})
+
+describe('a message that names a short month or a time without a number', () => {
+  test.each([
+    ['You will have it in Dec.', 'in Dec'],
+    ['You will have it by Dec.', 'by Dec'],
+    ['You will have it mid Jan.', 'mid Jan'],
+    ['We expect it in Sept.', 'in Sept'],
+    ['Sie bekommen ihn im Dez.', 'im Dez'],
+    ['You will have it within the week.', 'within the week'],
+    ['We will send it by the end of the day.', 'end of the day'],
+    ['We will send it by EOD.', 'EOD'],
+    ['You get it in days.', 'in days'],
+    ['You will have it in 2 wks.', '2 wks'],
+    ['Sie bekommen ihn im Laufe der Woche.', 'im Laufe der Woche'],
+    ['Sie bekommen ihn Mitte der Woche.', 'Mitte der Woche'],
+    ['Vous l’aurez dans la semaine.', 'dans la semaine'],
+    ['Vous l’aurez dans la journée.', 'dans la journée'],
+    ['U krijgt het in de loop van de week.', 'in de loop van de week'],
+  ])('refuses "%s"', (text, time) => {
+    expect(timesIn(text)).toEqual([time])
+  })
+
+  test.each(['The noise is higher during the day.', 'We asked Jan Berg.', 'Il y a sept boreholes en sept lignes.', 'El parque está en mar abierto.'])(
+    'accepts "%s"',
+    (text) => {
+      expect(timesIn(text)).toEqual([])
+    },
+  )
+})
+
 describe('a message that promises something for an event', () => {
   test.each([
     ['We will confirm it before your meeting.', 'before your meeting'],

@@ -1,27 +1,14 @@
 import { withoutAddresses } from './addresses.ts'
 import { findFacts, type FoundFact } from './numbers.ts'
-import { UNITS_OF_TIME } from './numberWords.ts'
-import { eachOnce, wholeWords, wordList } from './phrases.ts'
+import { OTHER_TIMES, UNIT_OF_TIME, WORDS_BEFORE_UNIT } from './otherTimes.ts'
+import { eachOnce } from './phrases.ts'
 import { findPromisedEvents, type Place } from './promisedEvents.ts'
 import { withPlainQuotationMarks } from './quotes.ts'
 import { isDayWithoutMonth } from './timeWords.ts'
 
 const DAYS_IN_LONGEST_MONTH = 31
 
-const UNIT_OF_TIME = `(?:${UNITS_OF_TIME.toSorted((first, second) => second.length - first.length).join('|')})(?!\\p{L})`
-const WORDS_BEFORE_UNIT = '(?:(?:working|business|calendar|more|full|weitere[nr]?|autres|andere)\\s+)?'
 const STARTS_WITH_UNIT = new RegExp(`^[\\s-]{0,3}${WORDS_BEFORE_UNIT}${UNIT_OF_TIME}`, 'iu')
-const UNCOUNTED_TIME = wholeWords(
-  `(?:${wordList(`
-    few several some coming next within half
-    paar einige einigen wenige wenigen nächste nächsten kommende kommenden halbe halben
-    quelques prochains prochaines demi
-    unos unas pocos pocas algunos algunas próximos próximas medio media
-    enkele aantal komende volgende
-    kilka kilku najbliższe najbliższych pół
-  `)}|couple\\s+of|half\\s+an?|par\\s+de)[\\s-]{1,3}${WORDS_BEFORE_UNIT}(?:${UNIT_OF_TIME}|(?:dniach|tygodniach|miesiącach)(?!\\p{L}))`,
-)
-
 const CLOCK = /^\d{1,2}:\d{2}$/
 const PART_OF_CLOCK = /^\s?(?:uhr|h|pm|[ap]\.m\.?)(?!\p{L})/iu
 const PART_OF_CLOCK_AFTER_AT = /^\s?am(?!\p{L})/iu
@@ -86,7 +73,7 @@ export const findNamedTimes = (message: string, names: string[]): string[] => {
   const partsOfNames = new Set(plainNames.flatMap((name) => name.split(/\s+/)))
   const places = [
     ...findFacts(text).flatMap((fact) => placeOfTime(text, fact, partsOfNames) ?? []),
-    ...placesOf(text, UNCOUNTED_TIME),
+    ...OTHER_TIMES.flatMap((pattern) => placesOf(text, pattern)),
     ...findPromisedEvents(text),
   ]
   const wholePlaces = places
