@@ -72,10 +72,12 @@ describe('the languages in which a text may be written', () => {
   })
 
   test.each([
-    ['Italian', 'Buongiorno Mia, qual è la potenza della pompa? Il cliente lo chiede per questa settimana. Grazie'],
-    ['Portuguese', 'Bom dia, qual é a potência da bomba? O cliente pede o valor para esta semana. Obrigada'],
-    ['Catalan', 'Bon dia, quina és la potència de la bomba? El client la demana per a aquesta setmana. Gràcies'],
-    ['Croatian', 'Dobar dan, kada će nacrt biti gotov? Trebamo ga za ponudu, ali nije hitno. Hvala i pozdrav'],
+    ['Italian', 'Buongiorno, il progetto è pronto su carta, ma lo schema del cavo non è nella cartella. Grazie'],
+    ['Portuguese', 'Bom dia, para esta obra o cabo está disponível desde julho? O cliente pede o valor este mês.'],
+    ['Danish', 'Hej Mia, kan vi få en ny pris over kablet? Der er nok tid til det, og de beder om et tal.'],
+    ['Catalan', 'Hola Mia, el plànol del cable encara no és a la carpeta. El client el demana i hi ha pressa. Gràcies'],
+    ['Croatian', 'Dobar dan, trebamo nacrt kabela za ponudu do petka. Klijent čeka na njega od srpnja. Hvala'],
+    ['Slovenian', 'Dober dan, ali je načrt pripravljen? Čakamo na njega od julija, stranka pa ga potrebuje do petka za ponudbo.'],
   ])('nothing is said about a text in %s', (_name, text) => {
     expect(findPossibleLanguages(text)).toEqual([])
   })
