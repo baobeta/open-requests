@@ -151,3 +151,11 @@ export const reportEndOfCheck = (jobId: string, end: EndOfCheck): string | null 
       return null
   }
 }
+
+const LOST_STEPS = {
+  'plan-checks': 'The checks could not be planned',
+  'read-next-check': 'The next check could not be read',
+}
+
+export const reportLostDatabase = (step: keyof typeof LOST_STEPS, { reason }: Failure): string =>
+  `${LOST_STEPS[step]} (${reason})`

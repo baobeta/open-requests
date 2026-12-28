@@ -10,6 +10,7 @@ import {
   planNextCheck,
   planNextTry,
   reportEndOfCheck,
+  reportLostDatabase,
   type ProblemOfCheck,
 } from './mailboxCheck.ts'
 
@@ -200,4 +201,10 @@ describe('a worker without work', () => {
   test('always waits a moment, so it never asks the database again and again', () => {
     expect(chooseWorkerPause(at('09:00:00').toISOString(), longest, NOW)).toBe(1_000)
   })
+})
+
+test('a worker that cannot use the database says which step failed and why', () => {
+  const failure = { outcome: 'failed' as const, reason: 'The disk is full' }
+  expect(reportLostDatabase('plan-checks', failure)).toBe('The checks could not be planned (The disk is full)')
+  expect(reportLostDatabase('read-next-check', failure)).toBe('The next check could not be read (The disk is full)')
 })
