@@ -1,0 +1,16 @@
+import type { Failure } from './commandResult.ts'
+
+export type TableName = 'thread' | 'thread_check' | 'draft' | 'mark'
+
+const failed = (reason: string): Failure => ({ outcome: 'failed', reason })
+
+export const describeTableFailure = (table: TableName, cause: string): Failure =>
+  failed(`The database refused to read or write the table ${table} (${cause})`)
+
+export const describeUnopenedDatabase = (cause: string): Failure =>
+  failed(`The database could not be opened (${cause})`)
+
+export const describeBusyDatabase = (lockName: string): Failure =>
+  failed(
+    `Another program is using the database at this moment. Try again in a few seconds. If this does not help, stop all commands of this tool and remove the file ${lockName} next to the folder of the database`,
+  )
