@@ -150,6 +150,16 @@ test('fetching reads further pages until the limit is reached, and says that mor
   expect(result).toEqual({ outcome: 'done', text: expect.stringMatching(/^Fetched 3 threads, 3 emails\. More threads match/) })
 })
 
+test('fetching one label asks Gmail for it and saves its name', async () => {
+  await writeMailFile(tokenFile, writeSavedToken('some-refresh'))
+  const listThreads = vi.fn<GmailReader['listThreads']>(async () => ({ threads: [{ id: 'a' }] }))
+  const result = await fetchWith({ listThreads }, { options: { label: 'Clients' } })
+  const query = 'label:"Clients" newer_than:30d'
+  expect(listThreads).toHaveBeenCalledWith({ query, limit: 50, pageToken: undefined })
+  expect(JSON.parse(await readFile(threadsFile, 'utf8'))).toMatchObject({ label: 'Clients', query })
+  expect(result).toEqual({ outcome: 'done', text: 'Fetched 1 thread, 1 email.' })
+})
+
 test('fetching waits when Google limits the speed, and then reads the rest', async () => {
   await writeMailFile(tokenFile, writeSavedToken('some-refresh'))
   const tooFast = googleError(403, { error: { errors: [{ reason: 'userRateLimitExceeded' }] } })

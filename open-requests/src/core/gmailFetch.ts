@@ -2,13 +2,15 @@ import { z } from 'zod'
 import type { Failure } from './commandResult.ts'
 import { countOf } from './wording.ts'
 
-export type FetchWish = { query: string; limit: number }
+export type FetchOptions = { query?: string | undefined; label?: string | undefined; limit?: string | undefined }
+
+export type FetchWish = { query: string; label?: string; limit: number }
 
 export type ThreadPage = { ids: string[]; nextPageToken: string | null }
 
 export type FetchedCounts = { threadCount: number; emailCount: number; withoutTextCount: number; hasMore: boolean }
 
-const DEFAULT_QUERY = 'newer_than:30d'
+const LAST_30_DAYS = 'newer_than:30d'
 const DEFAULT_THREAD_LIMIT = 50
 const HIGHEST_THREAD_LIMIT = 200
 
@@ -17,20 +19,30 @@ export const UNKNOWN_GMAIL_ANSWER: Failure = {
   reason: 'Gmail sent an answer in a form that this tool does not know. Nothing was saved',
 }
 
-export const readFetchWish = ({
-  query = DEFAULT_QUERY,
-  limit: limitText = String(DEFAULT_THREAD_LIMIT),
-}: {
-  query?: string | undefined
-  limit?: string | undefined
-}): ({ outcome: 'read' } & FetchWish) | Failure => {
-  const limit = Number(limitText)
-  if (!Number.isInteger(limit) || limit < 1 || limit > HIGHEST_THREAD_LIMIT) {
-    return { outcome: 'failed', reason: `--limit must be a whole number from 1 to ${HIGHEST_THREAD_LIMIT}` }
+const failed = (reason: string): Failure => ({ outcome: 'failed', reason })
+
+const buildLabelQuery = (label: string): string => `label:"${label}" ${LAST_30_DAYS}`
+
+const readQuery = ({ query, label }: FetchOptions): { outcome: 'read'; query: string; label?: string } | Failure => {
+  if (label === undefined) {
+    return query?.trim() === ''
+      ? failed(`--query must not be empty. Without it: ${LAST_30_DAYS}`)
+      : { outcome: 'read', query: query ?? LAST_30_DAYS }
   }
-  return query.trim() === ''
-    ? { outcome: 'failed', reason: `--query must not be empty. Without it: ${DEFAULT_QUERY}` }
-    : { outcome: 'read', query, limit }
+  if (query !== undefined) return failed('Use either --label or --query, not both')
+  const name = label.trim()
+  if (name === '') return failed('--label must not be empty')
+  if (name.includes('"')) return failed('--label must not contain a double quotation mark')
+  return { outcome: 'read', query: buildLabelQuery(name), label: name }
+}
+
+export const readFetchWish = (options: FetchOptions): ({ outcome: 'read' } & FetchWish) | Failure => {
+  const limit = Number(options.limit ?? DEFAULT_THREAD_LIMIT)
+  if (!Number.isInteger(limit) || limit < 1 || limit > HIGHEST_THREAD_LIMIT) {
+    return failed(`--limit must be a whole number from 1 to ${HIGHEST_THREAD_LIMIT}`)
+  }
+  const wish = readQuery(options)
+  return wish.outcome === 'failed' ? wish : { ...wish, limit }
 }
 
 const profileSchema = z.object({ emailAddress: z.string().min(1) })
@@ -55,7 +67,7 @@ export const describeFetchedMail = ({ threadCount, emailCount, withoutTextCount,
     ...(withoutTextCount > 0 ? [`${countOf(withoutTextCount, 'email')} had no readable text.`] : []),
     ...(hasMore
       ? [
-          `More threads match and were not fetched. Use a larger --limit, at most ${HIGHEST_THREAD_LIMIT}, or another --query.`,
+          `More threads match and were not fetched. Use a larger --limit, at most ${HIGHEST_THREAD_LIMIT}, or another --query or --label.`,
         ]
       : []),
   ].join(' ')

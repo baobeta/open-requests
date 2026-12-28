@@ -6,7 +6,9 @@ import { createGmailReader } from './googleClient.ts'
 import { THREADS_FILE, TOKEN_FILE } from './mailFiles.ts'
 
 await runCommand(async () => {
-  const { values } = parseArgs({ options: { query: { type: 'string' }, limit: { type: 'string' } } })
+  const { values } = parseArgs({
+    options: { label: { type: 'string' }, query: { type: 'string' }, limit: { type: 'string' } },
+  })
   return fetchGmail({
     environment: process.env,
     options: values,

@@ -21,6 +21,9 @@ test.each([null, '', '[]', '{"threads":[]}'])('asks to fetch when the file has "
   expect(readFetchedMail(text)).toEqual({ outcome: 'failed', reason: expect.stringContaining('npm run gmail-fetch') })
 })
 
-test('names the mailbox after its owner', () => {
+test('names the mailbox after its owner and the label', () => {
+  const labelled = { ...mail, label: 'Clients' }
   expect(nameGmailMailbox(mail)).toBe('Gmail of mia@mail.example')
+  expect(readFetchedMail(writeFetchedMail(labelled))).toEqual({ outcome: 'read', mail: labelled })
+  expect(nameGmailMailbox(labelled)).toBe('Gmail of mia@mail.example, label Clients')
 })

@@ -38,7 +38,7 @@ Run them inside `open-requests/`.
 | `npm run dev` | Shows the page with hot reload while you change it. Takes the data from a running `npm start`, normally at port 4310. For another port: `DATA_PORT=4311 npm run dev` | Free |
 | `npm run -s list` | Prints the list in the terminal, found by the word rules. Also with `-- --mailbox fetched` | Free |
 | `npm run gmail-connect` | Signs in to your Gmail once, with read access only | Free |
-| `npm run gmail-fetch` | Fetches emails from your Gmail to this computer | Free |
+| `npm run gmail-fetch -- --label "Clients"` | Fetches the emails with one label from your Gmail to this computer | Free |
 | `npm run -s score` | Compares the word rules with the known answers and saves the result in `results/` | Free |
 | `npm run -s score -- --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
 | `npm run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
@@ -108,13 +108,21 @@ You can fetch your own emails and see which questions in them are still open. Re
 
 ```bash
 npm run gmail-connect
-npm run gmail-fetch -- --query "newer_than:30d" --limit 50
+npm run gmail-fetch -- --label "Clients"
 npm start -- --mailbox fetched
 ```
 
 1. `gmail-connect` prints an address. Open it in a browser on this computer and allow the access. Google warns that it has not verified the app: it is your own app. The command waits for 5 minutes at most.
-2. `gmail-fetch` saves the threads that match the query. The query works like the search box in Gmail. Without options it takes 50 threads of the last 30 days, and `--limit` can be at most 200. Google allows about 50 threads per minute, so the command sometimes waits for a minute. Each run replaces the emails of the run before.
-3. `npm start -- --mailbox fetched` shows the page with these emails. `npm run -s list -- --mailbox fetched` prints the list in the terminal.
+2. `gmail-fetch` saves threads on this computer. **Fetch one label, not the whole mailbox.** Then private emails and newsletters stay in Gmail, and the list is shorter. In Gmail, give the label to the emails that you want to check, and write its name after `--label`. If the result is 0 threads, check the name.
+
+   | Option | What it does |
+   | --- | --- |
+   | `--label "Clients"` | Only threads of the last 30 days with this label |
+   | `--query "from:client.example newer_than:90d"` | A free query, as in the search box of Gmail. Not together with `--label` |
+   | `--limit 100` | At most 100 threads. Without it: 50. The highest is 200 |
+
+   Without `--label` and `--query` it looks in the whole mailbox of the last 30 days. Threads without an email in the last 30 days are not fetched. To go further back with a label, write `--query 'label:"Clients" newer_than:90d'`. Google allows about 50 threads per minute, so the command sometimes waits for a minute. Each run replaces the emails of the run before.
+3. `npm start -- --mailbox fetched` shows the page with these emails. The bottom of the page names the label. `npm run -s list -- --mailbox fetched` prints the list in the terminal.
 
 **What you should know**
 

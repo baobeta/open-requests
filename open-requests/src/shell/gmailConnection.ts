@@ -7,6 +7,7 @@ import {
   readOwnAddress,
   readThreadPage,
   UNKNOWN_GMAIL_ANSWER,
+  type FetchOptions,
   type FetchWish,
 } from '../core/gmailFetch.ts'
 import {
@@ -54,7 +55,7 @@ export type ConnectParts = {
 
 export type FetchParts = {
   environment: Record<string, string | undefined>
-  options: { query?: string | undefined; limit?: string | undefined }
+  options: FetchOptions
   createReader: (client: GoogleClient, refreshToken: string) => GmailReader
   tokenFile: string
   threadsFile: string
@@ -159,7 +160,7 @@ export const fetchGmail = async (parts: FetchParts): Promise<CommandResult> => {
   const converted = convertGmailThreads(gmailThreads, { ownAddress, decodeBody })
   if (converted.outcome === 'failed') return converted
   const { threads, withoutTextCount } = converted
-  const mail = { fetchedAt: readNow().toISOString(), ownAddress, query: wish.query, threads }
+  const mail = { fetchedAt: readNow().toISOString(), ownAddress, query: wish.query, label: wish.label, threads }
   const saved = await writeMailFile(threadsFile, writeFetchedMail(mail))
   if (saved.outcome === 'failed') return saved
   return {

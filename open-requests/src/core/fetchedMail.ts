@@ -4,12 +4,19 @@ import { parseJson } from './json.ts'
 import type { Thread } from './mail.ts'
 import { threadSchema } from './pageList.ts'
 
-export type FetchedMail = { fetchedAt: string; ownAddress: string; query: string; threads: Thread[] }
+export type FetchedMail = {
+  fetchedAt: string
+  ownAddress: string
+  query: string
+  label?: string | undefined
+  threads: Thread[]
+}
 
 const fetchedMailSchema: z.ZodType<FetchedMail> = z.object({
   fetchedAt: z.string(),
   ownAddress: z.string().min(1),
   query: z.string(),
+  label: z.string().optional(),
   threads: z.array(threadSchema),
 })
 
@@ -22,4 +29,5 @@ export const readFetchedMail = (text: string | null): { outcome: 'read'; mail: F
     : { outcome: 'failed', reason: 'There are no fetched emails that can be read. Run npm run gmail-fetch first' }
 }
 
-export const nameGmailMailbox = ({ ownAddress }: FetchedMail): string => `Gmail of ${ownAddress}`
+export const nameGmailMailbox = ({ ownAddress, label }: FetchedMail): string =>
+  `Gmail of ${ownAddress}${label === undefined ? '' : `, label ${label}`}`
