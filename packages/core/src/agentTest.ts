@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import type { AgentCase } from './agentScore.ts'
+import { INVENTED_FIRM_DOMAIN } from './case.ts'
+import { markColleagues } from './colleagues.ts'
 import { NEXT_STEPS } from './draft.ts'
 import { buildList } from './list.ts'
 import type { RequestMaterial } from './requestTools.ts'
@@ -50,7 +52,8 @@ const answersSchema = z.object({
 })
 
 export const readAgentTest = (materialText: string, answersText: string, today: Date): AgentTest => {
-  const { projects, roles, files, contacts, threads, requests } = materialSchema.parse(JSON.parse(materialText))
+  const { projects, roles, files, contacts, requests, ...material } = materialSchema.parse(JSON.parse(materialText))
+  const threads = markColleagues(material.threads, INVENTED_FIRM_DOMAIN)
   const { answers } = answersSchema.parse(JSON.parse(answersText))
   const { items } = buildList(
     threads.map((thread) => ({

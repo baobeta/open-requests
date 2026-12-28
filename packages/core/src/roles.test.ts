@@ -7,14 +7,15 @@ const roles: PersonRole[] = [
 ]
 
 test('shows the role that the firm keeps for an address, with any capitals', () => {
-  expect(findRole('Nora@Bank.example', roles)).toBe('bank')
+  expect(findRole({ address: 'Nora@Bank.example' }, roles)).toBe('bank')
 })
 
-test('everybody with an address of the firm is a colleague, whatever the data says', () => {
-  expect(findRole('tom@firm.example', roles)).toBe('colleague')
-  expect(findRole('Mia@Firm.example', roles)).toBe('colleague')
+test('everybody who is marked as a colleague is one, whatever the data says', () => {
+  expect(findRole({ address: 'tom@firm.example', isColleague: true }, roles)).toBe('colleague')
+  expect(findRole({ address: 'mia@firm.example', isColleague: true }, roles)).toBe('colleague')
 })
 
 test('does not guess a role from an address', () => {
-  expect(findRole('anna@bank.example', roles)).toBe('not known')
+  expect(findRole({ address: 'anna@bank.example' }, roles)).toBe('not known')
+  expect(findRole({ address: 'tom@firm.example' }, roles)).toBe('not known')
 })

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import type { Spellings } from '@open-requests/core/agentScore'
-import { inventedPeople } from '@open-requests/core/case'
+import { INVENTED_FIRM_DOMAIN, inventedPeople } from '@open-requests/core/case'
+import { markColleague } from '@open-requests/core/colleagues'
 import { buildList } from '@open-requests/core/list'
 import { isOutside } from '@open-requests/core/mail'
 import { isMentionedIn } from '@open-requests/core/mention'
@@ -64,17 +65,19 @@ const readableTexts = (requestId: string): string[] => [
 ]
 
 const { newsletter, ...peopleWithRole } = inventedPeople
-const knownPeople = [...projectContacts, ...Object.values(peopleWithRole).filter(isOutside)]
+const knownPeople = [...projectContacts, ...Object.values(peopleWithRole)]
+  .map((person) => markColleague(person, INVENTED_FIRM_DOMAIN))
+  .filter(isOutside)
 
 describe('roles of the invented people', () => {
-  test.each(knownPeople)('$name has a known role', ({ address }) => {
-    expect(findRole(address, projectRoles)).not.toBe(ROLE_NOT_KNOWN)
+  test.each(knownPeople)('$name has a known role', (person) => {
+    expect(findRole(person, projectRoles)).not.toBe(ROLE_NOT_KNOWN)
   })
 
   test.each(agentCases)('$requestId: the person who asked has a known role', ({ requestId }) => {
     const { emailId } = requestOf(requestId) ?? {}
     const asker = emailsOf(requestId).find(({ id }) => id === emailId)?.from
-    expect(findRole(asker?.address ?? '', projectRoles)).not.toBe(ROLE_NOT_KNOWN)
+    expect(findRole(asker ?? { address: '' }, projectRoles)).not.toBe(ROLE_NOT_KNOWN)
   })
 
   test('every address has only one role, and the newsletter has none', () => {

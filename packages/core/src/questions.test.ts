@@ -1,9 +1,11 @@
 import { expect, test } from 'vite-plus/test'
+import { INVENTED_FIRM_DOMAIN } from './case.ts'
+import { markColleague } from './colleagues.ts'
 import type { Thread } from './mail.ts'
 import { checkQuestions, isListed, listedQuestions, type FoundQuestion } from './questions.ts'
 
 const client = { name: 'Anna', address: 'anna@client.example' }
-const manager = { name: 'Mia', address: 'mia@firm.example' }
+const manager = markColleague({ name: 'Mia', address: 'mia@firm.example' }, INVENTED_FIRM_DOMAIN)
 
 const thread: Thread = {
   id: 't1',

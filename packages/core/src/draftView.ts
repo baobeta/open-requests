@@ -148,7 +148,7 @@ export const viewDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: Cop
     messages: putHelpersFirst(draft).map((message, index) =>
       viewMessage(message, {
         stepNumber: draft.nextStep === 'ask' ? index + 1 : null,
-        role: findRoleOnPage(drafts, message.address),
+        role: findRoleOnPage(drafts, message),
         copyOutcome: findCopyOutcome(message),
       }),
     ),

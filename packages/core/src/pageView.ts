@@ -391,7 +391,7 @@ const viewEmail = (email: Email, item: ListItem | undefined, drafts: PageDrafts)
   return {
     id: email.id,
     from: name,
-    details: joinDetails(findRoleOnPage(drafts, address), address),
+    details: joinDetails(findRoleOnPage(drafts, email.from), address),
     recipients: `To ${nameList(email.to)}${email.cc.length > 0 ? `, copied ${nameList(email.cc)}` : ''}`,
     sentOn: formatFullDay(email.sentAt),
     isOutside: isOutside(email.from),
@@ -455,11 +455,11 @@ const viewActions = (mark: Mark | undefined, draft: PageDraft | undefined, isNam
 }
 
 const describeAsker = (item: ListItem, thread: Thread, drafts: PageDrafts): QuestionView['asker'] => {
-  const address = thread.emails.find(({ id }) => id === item.emailId)?.from.address
+  const asker = thread.emails.find(({ id }) => id === item.emailId)?.from
   const asked = item.daysWaiting < 1 ? 'asked today' : `asked ${countOf(item.daysWaiting, 'day')} ago`
   return {
     name: item.askedBy,
-    details: joinDetails(address ? findRoleOnPage(drafts, address) : null, `${asked} ${describePlace(item.project)}`),
+    details: joinDetails(asker ? findRoleOnPage(drafts, asker) : null, `${asked} ${describePlace(item.project)}`),
   }
 }
 

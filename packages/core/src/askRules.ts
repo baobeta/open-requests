@@ -1,11 +1,13 @@
+import { isSameAddress } from './addresses.ts'
 import { isAnswerFor } from './answerReceiver.ts'
 import { findCalledClients, findCalledColleagues } from './calledRoles.ts'
+import type { Person } from './mail.ts'
 import { findNamedTimes } from './promisedTimes.ts'
 import { findRole, ROLE_NOT_KNOWN, type FoundRole, type PersonRole } from './roles.ts'
 
 export type AskedMessage = { to: string; copyTo: string | null; text: string }
 
-export type PeopleOfRequest = { askerAddress: string; names: string[]; roles: PersonRole[] }
+export type PeopleOfRequest = { askerAddress: string; colleagues: Person[]; names: string[]; roles: PersonRole[] }
 
 const listWords = (words: string[]): string => words.map((word) => `"${word}"`).join(', ')
 
@@ -25,7 +27,7 @@ const describeRole = (called: string, role: FoundRole): string =>
     : `${called}. Their role is ${role}. Use their name or this role instead`
 
 const checkClients = (messages: AskedMessage[], { askerAddress, roles }: PeopleOfRequest): string[] => {
-  const role = findRole(askerAddress, roles)
+  const role = findRole({ address: askerAddress }, roles)
   if (role === 'client') return []
   return messages.flatMap(({ text }, index) => {
     const words = findCalledClients(text)
@@ -37,10 +39,11 @@ const checkClients = (messages: AskedMessage[], { askerAddress, roles }: PeopleO
   })
 }
 
-const checkColleagues = (messages: AskedMessage[], { askerAddress, roles }: PeopleOfRequest): string[] => {
+const checkColleagues = (messages: AskedMessage[], { askerAddress, colleagues, roles }: PeopleOfRequest): string[] => {
   const helper = messages.find((message) => !isAnswerFor(message, askerAddress))
   if (helper === undefined) return []
-  const role = findRole(helper.to, roles)
+  if (colleagues.some(({ address }) => isSameAddress(address, helper.to))) return []
+  const role = findRole({ address: helper.to }, roles)
   if (role === 'colleague') return []
   return messages.flatMap(({ text }, index) => {
     const words = findCalledColleagues(text)

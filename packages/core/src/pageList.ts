@@ -14,7 +14,12 @@ export type PageList = OpenList & {
   threads: Thread[]
 }
 
-const personSchema = z.object({ name: z.string(), address: z.string(), isOwn: z.boolean().optional() })
+const personSchema = z.object({
+  name: z.string(),
+  address: z.string(),
+  isOwn: z.boolean().optional(),
+  isColleague: z.boolean().optional(),
+})
 
 const emailSchema = z.object({
   id: z.string(),

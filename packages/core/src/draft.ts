@@ -90,6 +90,7 @@ type Material = { id: string; quotableTexts: string[]; day: string }
 type KnownMaterial = {
   answer: AnswerMaterial | null
   helperAddresses: string[]
+  colleagues: Person[]
   names: string[]
   roles: PersonRole[]
   threadMaterial: Material[]
@@ -145,6 +146,7 @@ const collectMaterial = (request: ListItem, context: DraftContext, { messages, s
   return {
     answer,
     helperAddresses: people.map(({ address }) => address),
+    colleagues: people.filter(({ isColleague }) => isColleague),
     names: [request.project, ...[...people, ...namedReceivers].map(({ name }) => name)],
     roles: context.roles,
     threadMaterial,
@@ -260,8 +262,10 @@ const checkFacts = (draft: Draft, material: KnownMaterial): string[] => {
   return [...problemsOfMessages, ...checkAddresses('The reason', draft.reason)]
 }
 
-const checkAsk = ({ nextStep, messages }: Draft, { answer, names, roles }: KnownMaterial): string[] =>
-  nextStep === 'ask' && answer ? checkAskMessages(messages, { askerAddress: answer.asker.address, names, roles }) : []
+const checkAsk = ({ nextStep, messages }: Draft, { answer, colleagues, names, roles }: KnownMaterial): string[] =>
+  nextStep === 'ask' && answer
+    ? checkAskMessages(messages, { askerAddress: answer.asker.address, colleagues, names, roles })
+    : []
 
 const checkLanguages = ({ messages }: Draft, { answer }: KnownMaterial): string[] =>
   answer ? checkMessageLanguages(messages, { askerAddress: answer.asker.address, emails: answer.emails }) : []

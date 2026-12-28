@@ -1,5 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from './case.ts'
+import { markColleagues } from './colleagues.ts'
 import type { Thread } from './mail.ts'
 import {
   chooseThreadsToCheck,
@@ -80,6 +81,13 @@ test('the order of the emails counts, the order of their parts does not', () => 
   expect(listHashedText({ emails: [reversed], id: 'a' })).toBe(listHashedText(thread))
   const withoutOwnSign = { ...email, from: { ...email.from, isOwn: false } }
   expect(listHashedText({ ...thread, emails: [withoutOwnSign] })).toBe(listHashedText(thread))
+})
+
+test('a change of who counts as a colleague does not make a stored thread or its result old', () => {
+  const nobodyMarked = markColleagues([threadWithReply], null)
+  const everybodyMarked = markColleagues([threadWithReply], 'client-a.example')
+  expect(everybodyMarked).not.toEqual(nobodyMarked)
+  expect(everybodyMarked.map(listHashedText)).toEqual(nobodyMarked.map(listHashedText))
 })
 
 test('results come back in the order of the threads', () => {

@@ -3,7 +3,7 @@ import { inventedPeople, makeCase } from './case.ts'
 import { buildPageList, hasQuestion, readPageList, type ListSettings } from './pageList.ts'
 import type { ThreadResult } from './questions.ts'
 
-const { mia, anna } = inventedPeople
+const { mia, tom, anna } = inventedPeople
 const { thread } = makeCase('open', 'direct', 'Solar A', [
   { day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit?' },
 ])
@@ -45,10 +45,10 @@ test('the page reads the list exactly as it was sent', () => {
   expect(readPageList(JSON.stringify(list))).toEqual(list)
 })
 
-test('the page still knows which person owns the mailbox', () => {
+test('the page still knows which person owns the mailbox, and who is a colleague', () => {
   const owner = { name: 'Mia Berg', address: 'mia@mail.example', isOwn: true }
   const { thread: ownThread } = makeCase('own', 'direct', 'Visit', [
-    { day: '2026-11-02', from: anna, to: [owner], body: 'When is the visit?' },
+    { day: '2026-11-02', from: anna, to: [owner], cc: [tom], body: 'When is the visit?' },
   ])
   const answer: ThreadResult['answer'] = { outcome: 'failed', reason: 'refusal' }
   const settings = {
@@ -59,7 +59,7 @@ test('the page still knows which person owns the mailbox', () => {
   } satisfies ListSettings
   const sent = JSON.stringify(buildPageList([{ thread: ownThread, answer }], { ...settings, isOwnMail: true }))
   expect(readPageList(sent)?.isOwnMail).toBe(true)
-  expect(readPageList(sent)?.threads[0]?.emails[0]?.to).toEqual([owner])
+  expect(readPageList(sent)?.threads[0]?.emails[0]).toMatchObject({ to: [owner], cc: [{ ...tom, isColleague: true }] })
 })
 
 test.each(['', '{}', '<html></html>'])('the page refuses an answer that is not a list: "%s"', (text) => {

@@ -242,9 +242,9 @@ const materialWithRoles: RequestMaterial = {
 
 test('the page knows the role of the person who asked and of each receiver, and of nobody else', () => {
   const drafts = buildPageDrafts({ outcome: 'read', drafts: [draft] }, materialWithRoles)
-  expect(findRoleOnPage(drafts, 'anna@client-a.example')).toBe('client')
-  expect(findRoleOnPage(drafts, 'joris@pipe-planning.example')).toBe('outside partner')
-  expect(findRoleOnPage(drafts, 'mia@firm.example')).toBe('colleague')
+  expect(findRoleOnPage(drafts, anna)).toBe('client')
+  expect(findRoleOnPage(drafts, { address: 'joris@pipe-planning.example' })).toBe('outside partner')
+  expect(findRoleOnPage(drafts, { ...mia, isColleague: true })).toBe('colleague')
   expect(JSON.stringify(drafts)).not.toContain('clara@notary.example')
   expect(readPageDrafts(JSON.stringify(drafts))).toEqual(drafts)
 })
@@ -252,12 +252,21 @@ test('the page knows the role of the person who asked and of each receiver, and 
 test('the page knows the role of the person who asked when there is no draft or the drafts are broken', () => {
   const withoutDrafts = buildPageDrafts({ outcome: 'read', drafts: [] }, materialWithRoles)
   const broken = buildPageDrafts({ outcome: 'broken', reason: 'Not a list' }, materialWithRoles)
-  expect(findRoleOnPage(withoutDrafts, 'anna@client-a.example')).toBe('client')
-  expect(findRoleOnPage(broken, 'anna@client-a.example')).toBe('client')
+  expect(findRoleOnPage(withoutDrafts, anna)).toBe('client')
+  expect(findRoleOnPage(broken, anna)).toBe('client')
+})
+
+test('the page knows that a message goes to a colleague', () => {
+  const messages = [{ to: mia.address, copyTo: null, text: 'Please send the layout.' }]
+  const drafts = buildPageDrafts({ outcome: 'read', drafts: [{ ...draft, messages }] }, material)
+  const [message] =
+    readPageDrafts(JSON.stringify(drafts)).outcome === 'read' ? (findDraft(drafts, item.id)?.messages ?? []) : []
+  expect(message && findRoleOnPage(drafts, message)).toBe('colleague')
+  expect(readPageDrafts(JSON.stringify(drafts))).toEqual(drafts)
 })
 
 test('nothing is said about a role that is not known', () => {
-  expect(findRoleOnPage(NO_DRAFTS, 'anna@client-a.example')).toBeNull()
+  expect(findRoleOnPage(NO_DRAFTS, anna)).toBeNull()
 })
 
 test('finds the draft of a question and the person who can help', () => {

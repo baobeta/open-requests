@@ -16,7 +16,7 @@ import type { Person } from './mail.ts'
 import { findPassages } from './passage.ts'
 import { contactsOf, filesOf } from './projectFiles.ts'
 import { findDraftContext, type RequestMaterial } from './requestTools.ts'
-import { findRole, ROLE_NOT_KNOWN, ROLES, type PersonRole, type Role } from './roles.ts'
+import { findRole, ROLE_NOT_KNOWN, ROLES, type PersonRole, type PersonWithSigns, type Role } from './roles.ts'
 import { describeBrokenDrafts, type SavedDrafts } from './savedDrafts.ts'
 
 export type PageDraftMessage = Person & {
@@ -44,7 +44,7 @@ export const NO_DRAFTS: PageDrafts = { outcome: 'read', drafts: [], unlistedCoun
 
 const markedTextSchema = z.object({ before: z.string(), question: z.string(), after: z.string() })
 
-const personSchema = z.object({ name: z.string(), address: z.string() })
+const personSchema = z.object({ name: z.string(), address: z.string(), isColleague: z.boolean().optional() })
 
 const messageSchema = personSchema.extend({
   copyTo: personSchema.nullable(),
@@ -76,11 +76,10 @@ const pageDraftsSchema: z.ZodType<PageDrafts> = z.discriminatedUnion('outcome', 
 type KnownSource = { id: string; title: string; day: string; texts: string[] }
 
 const findPerson = (written: string, people: Person[]): Person => {
-  const { name, address } = people.find((person) => isSameAddress(person.address, written)) ?? {
-    name: written,
-    address: written,
-  }
-  return { name, address }
+  const matches = people.filter((person) => isSameAddress(person.address, written))
+  const { name, address } = matches[0] ?? { name: written, address: written }
+  const isColleague = matches.some((person) => person.isColleague)
+  return { name, address, ...(isColleague && { isColleague }) }
 }
 
 const nameReceiver = (
@@ -165,8 +164,8 @@ export const findDraft = (pageDrafts: PageDrafts, requestId: string): PageDraft 
 export const findHelper = ({ nextStep, messages }: PageDraft): PageDraftMessage | undefined =>
   nextStep === 'ask' ? messages.find(({ isAnswer }) => !isAnswer) : undefined
 
-export const findRoleOnPage = ({ roles = [] }: PageDrafts, address: string): Role | null => {
-  const role = findRole(address, roles)
+export const findRoleOnPage = ({ roles = [] }: PageDrafts, person: PersonWithSigns): Role | null => {
+  const role = findRole(person, roles)
   return role === ROLE_NOT_KNOWN ? null : role
 }
 

@@ -60,6 +60,10 @@ test('turns the two files into open requests with their expected next steps', ()
   ])
 })
 
+test('knows the colleagues of the invented firm', () => {
+  expect(read().threads[0]?.emails[0]).toMatchObject({ from: anna, to: [{ ...ola, isColleague: true }] })
+})
+
 test('reads who should get the answer when it is somebody else', () => {
   expect(read({ answerTo: 'eva@plans.example' }).cases).toMatchObject([{ answerTo: 'eva@plans.example' }])
 })

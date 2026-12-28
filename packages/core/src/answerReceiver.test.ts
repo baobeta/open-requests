@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vite-plus/test'
+import { findQuotedWish } from './answerReceiver.ts'
 import { inventedPeople, makeCase } from './case.ts'
 import { checkDraft, type Draft, type DraftMessage, type Source } from './draft.ts'
 import type { ListItem } from './list.ts'
 import type { Contact, ProjectFile } from './projectFiles.ts'
 import type { PersonRole } from './roles.ts'
 
-const { mia, anna, paul, grid, nora } = inventedPeople
+const { mia, tom, anna, paul, grid, nora } = inventedPeople
 const eva = { name: 'Eva Lund', address: 'eva@client-a.example' }
 const STRANGER = 'eve@evil.example'
 const QUESTION = 'How long is the cable?'
@@ -152,6 +153,20 @@ describe('the wish counts only in the own words of the person who asked', () => 
   test('a wish of a colleague in the firm does not count', () => {
     const laterEmails = [{ day: '2026-11-03', from: mia, to: [anna], body: WISH }]
     expect(replyTo({}, { sourceId: 'a-2', quote: WISH }, { laterEmails })).toEqual([NO_WISH])
+  })
+
+  test('a colleague whom the person who asked names later is not somebody else who wants the answer', () => {
+    const body = `${QUESTION} ${WISH} ${tom.name}, ${tom.address} knows the project.`
+    const { thread } = makeCase('a', 'direct', 'Solar A', [
+      { day: '2026-11-02', from: anna, to: [mia], cc: [tom], body },
+    ])
+    const material = {
+      asker: anna,
+      emails: thread.emails,
+      peopleOfRequest: thread.emails.flatMap(({ from, to, cc }) => [from, ...to, ...cc]),
+      sources: [{ sourceId: 'a-1', quote: WISH }],
+    }
+    expect(findQuotedWish({ to: eva.address, copyTo: anna.address }, material)).toEqual({ words: WISH, laterWords: [] })
   })
 
   test('a wish in a project file does not count', () => {

@@ -1,3 +1,4 @@
+import { markColleaguesOfThread } from './colleagues.ts'
 import type { Email, Person, Thread } from './mail.ts'
 
 export const KINDS = {
@@ -20,6 +21,8 @@ export type Kind = keyof typeof KINDS
 export type ExpectedQuestion = { emailId: string; quote: string; status: 'open' | 'answered' }
 
 export type Case = { id: string; kind: Kind; thread: Thread; expected: ExpectedQuestion[] }
+
+export const INVENTED_FIRM_DOMAIN = 'firm.example'
 
 export const inventedPeople = {
   mia: { name: 'Mia Berg', address: 'mia@firm.example' },
@@ -52,16 +55,19 @@ export const makeCase = (
 ): Case => ({
   id,
   kind,
-  thread: {
-    id,
-    emails: emails.map(({ day, cc = [], ...email }, index): Email => ({
-      ...email,
-      id: `${id}-${index + 1}`,
-      sentAt: `${day}T09:00:00Z`,
-      cc,
-      subject,
-    })),
-  },
+  thread: markColleaguesOfThread(
+    {
+      id,
+      emails: emails.map(({ day, cc = [], ...email }, index): Email => ({
+        ...email,
+        id: `${id}-${index + 1}`,
+        sentAt: `${day}T09:00:00Z`,
+        cc,
+        subject,
+      })),
+    },
+    INVENTED_FIRM_DOMAIN,
+  ),
   expected: expected.map(({ emailNumber, quote, status = 'open' }) => ({
     emailId: `${id}-${emailNumber}`,
     quote,

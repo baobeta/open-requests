@@ -72,10 +72,10 @@ export const describeOpenRequests = (
   ])
 }
 
-const describePerson = ({ name, address }: Person, roles: PersonRole[]): Person & { role: FoundRole } => ({
-  name,
-  address,
-  role: findRole(address, roles),
+const describePerson = (person: Person, roles: PersonRole[]): Person & { role: FoundRole } => ({
+  name: person.name,
+  address: person.address,
+  role: findRole(person, roles),
 })
 
 const describeEmail = ({ id, sentAt, from, to, cc, subject, body }: Email, roles: PersonRole[]) => ({
