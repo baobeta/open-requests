@@ -30,7 +30,7 @@ const findOneQuestion: QuestionFinder = async ({ id }) => ({
   found: [{ emailId: `${id}-1`, quote: QUOTE, status: 'open' }],
 })
 
-const prepareCheck = (store: Store, answer: QuestionFinder = findOneQuestion) => {
+const prepareCheck = (store: Store, answer: QuestionFinder = findOneQuestion, change: Partial<CheckParts> = {}) => {
   const findQuestions = vi.fn(answer)
   const logs: string[] = []
   const parts: CheckParts = {
@@ -38,6 +38,7 @@ const prepareCheck = (store: Store, answer: QuestionFinder = findOneQuestion) =>
     readCurrentTime: () => new Date('2026-12-28T10:00:00Z'),
     log: (message) => logs.push(message),
     makeFinder: () => findQuestions,
+    ...change,
   }
   const check = async (shownThreads = threads, finder = 'claude-invented') => {
     findQuestions.mockClear()
@@ -112,6 +113,21 @@ test('only a thread that changed and a new thread are checked again', async () =
   expect(checkedIds).toEqual(['d', 'a'])
   if (checked.outcome === 'failed') throw new Error(checked.reason)
   expect(checked.list.threads.map(({ id }) => id)).toEqual(['d', 'c', 'a', 'b'])
+})
+
+test('threads that were read from the database are not written back over newer ones', async () => {
+  const store = createNewStore()
+  const newer = makeThread('a', 'I am still waiting.')
+  await store.saveThreads([newer], '2026-12-28T09:59:00.000Z')
+  const { checkedIds, checked } = await prepareCheck(store, findOneQuestion, { areThreadsSaved: true }).check([
+    makeThread('a'),
+  ])
+  expect(checked).toMatchObject({ outcome: 'checked', list: { items: [{}] } })
+  expect(checkedIds).toEqual(['a'])
+  expect(await store.readThreads()).toMatchObject({ threads: [{ thread: newer }] })
+  expect((await prepareCheck(store, findOneQuestion, { areThreadsSaved: true }).check([newer])).checkedIds).toEqual([
+    'a',
+  ])
 })
 
 test('another model checks again, and so does another version of the instructions', async () => {

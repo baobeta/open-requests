@@ -13,19 +13,26 @@ import type { Store } from '@open-requests/store/store'
 import { hashThread } from '@open-requests/store/hashes'
 import { checkThreads, type QuestionFinder } from './checkThreads.ts'
 
-export type StorageParts = { store: Store; readCurrentTime: () => Date; log: (message: string) => void }
+export type StorageParts = {
+  store: Store
+  readCurrentTime: () => Date
+  log: (message: string) => void
+  areThreadsSaved?: boolean
+}
 
 export const checkOnlyNewThreads = async (
   threads: Thread[],
   finder: FinderChoice,
   findQuestions: QuestionFinder,
-  { store, readCurrentTime, log }: StorageParts,
+  { store, readCurrentTime, log, areThreadsSaved = false }: StorageParts,
 ): Promise<{ outcome: 'checked'; results: ThreadResult[] } | Failure> => {
   const storedFinder = nameStoredFinder(finder)
   if (storedFinder === null) return { outcome: 'checked', results: await checkThreads(threads, findQuestions) }
 
-  const savedThreads = await store.saveThreads(threads, readCurrentTime().toISOString())
-  if (savedThreads.outcome === 'failed') return savedThreads
+  if (!areThreadsSaved) {
+    const savedThreads = await store.saveThreads(threads, readCurrentTime().toISOString())
+    if (savedThreads.outcome === 'failed') return savedThreads
+  }
   const stored = await store.readChecks(storedFinder)
   if (stored.outcome === 'failed') return stored
   const addHash = (thread: Thread) => ({ thread, contentHash: hashThread(thread) })

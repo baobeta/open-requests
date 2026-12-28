@@ -57,7 +57,7 @@ export const openPersonMailbox = (
         readNow: readCurrentTime,
         readThreads: async () => markColleagues(read.threads, settings.firmDomain),
       }
-      return checkMailbox(mailbox, FREE_FINDER, { store, readCurrentTime, log: () => {} })
+      return checkMailbox(mailbox, FREE_FINDER, { store, readCurrentTime, log: () => {}, areThreadsSaved: true })
     },
     readDrafts: store.readDrafts,
     marks: store,
