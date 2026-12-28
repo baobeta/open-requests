@@ -13,6 +13,7 @@ import type { Store } from './store.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const LONG_QUESTION_LENGTH = 5000
+const THREADS_AT_ONCE = 100
 const PEOPLE_AT_ONCE = 8
 const EARLIER = '2026-11-12T09:00:00.000Z'
 const LATER = '2026-11-12T09:05:00.000Z'
@@ -288,6 +289,15 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
           { thread: fence, contentHash: hashThread(fence), fetchedAt: EARLIER },
         ],
       })
+    })
+
+    test('two programs can save the same threads at once, in any order', async () => {
+      const threads = Array.from({ length: THREADS_AT_ONCE }, (_, index) => ({ ...visit, id: `thread ${index}` }))
+      const saved = await Promise.all([
+        store.saveThreads(threads, EARLIER),
+        storeOfOther.saveThreads(threads.toReversed(), EARLIER),
+      ])
+      expect(saved).toEqual([{ outcome: 'saved' }, { outcome: 'saved' }])
     })
 
     test('of several threads none is saved when one of them cannot be saved', async () => {

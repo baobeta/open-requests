@@ -1,5 +1,6 @@
 import type { Kysely, Transaction } from 'kysely'
 import type { Failure } from '@open-requests/core/commandResult'
+import type { Thread } from '@open-requests/core/mail'
 import {
   decideMarkChange,
   findMarkProblem,
@@ -26,6 +27,8 @@ const MARK_COLUMNS = [
   'version',
   'changed_at as changedAt',
 ] as const
+
+const byId = (first: Thread, second: Thread): number => Number(first.id > second.id) - Number(first.id < second.id)
 
 const writeMark = ({ mark, version, changedAt }: SavedMark) => {
   const { kind, waitingOn } = writeMarkColumns(mark)
@@ -100,7 +103,7 @@ export const createStore = (database: Database, mailboxId: string): Store => {
     saveThreads: (threads, fetchedAt) =>
       ask('thread', (queries) =>
         queries.transaction().execute(async (transaction) => {
-          for (const thread of threads) {
+          for (const thread of threads.toSorted(byId)) {
             const entry = {
               content_hash: hashThread(thread),
               content: JSON.stringify(thread),
