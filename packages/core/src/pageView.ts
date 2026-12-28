@@ -227,10 +227,11 @@ const viewProjects = (material: PageMaterial, state: PageState): ProjectChoice[]
       Number(first === UNSORTED) - Number(second === UNSORTED) || first.localeCompare(second, 'en', { numeric: true }),
   )
   if (projects.length < 2) return []
+  const view = state.view === 'not-checked' ? 'open' : state.view
   return [null, ...projects].map((project) => ({
     project,
     label: project ?? 'All projects',
-    count: countAt(material, state, { view: 'open', project, step: 'all' }),
+    count: countAt(material, state, { view, project, step: 'all' }),
     isSelected: project === state.project,
   }))
 }

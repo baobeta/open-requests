@@ -18,6 +18,7 @@ import {
   undoLastChange,
   type PageState,
   type SavedChoices,
+  type ViewName,
 } from './pageState.ts'
 import { describeListProblem, viewPage, type PageMaterial } from './pageView.ts'
 import type { FinderAnswer, FoundQuestion, ThreadResult } from './questions.ts'
@@ -133,6 +134,15 @@ describe('the rail', () => {
       { project: 'Solar A', label: 'Solar A', count: 1, isSelected: false },
       { project: 'Wind B', label: 'Wind B', count: 1, isSelected: true },
     ])
+  })
+
+  test('counts the questions of every project in the chosen view, and the open ones beside unchecked emails', () => {
+    const state = waitOnTom(answer(answer(fresh, a), c), b)
+    const countsIn = (view: ViewName) =>
+      viewPage(plain, chooseView(plain, state, view)).projects.map(({ count }) => count)
+    expect(countsIn('cleared')).toEqual([2, 1, 1])
+    expect(countsIn('waiting')).toEqual([1, 1, 0])
+    expect(countsIn('not-checked')).toEqual(countsIn('open'))
   })
 
   test('puts the questions without a known project last', () => {
