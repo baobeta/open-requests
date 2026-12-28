@@ -238,6 +238,14 @@ describe('the address is known', () => {
     expect(replyTo({ to: STRANGER }, WISH, { laterEmails })).toEqual([NAMES_ANOTHER_ADDRESS])
   })
 
+  test.each([
+    ['older', `On 1 November 2026, Paul Lind wrote:\n> Eva Lund, ${STRANGER}, has a new address.`],
+    ['forwarded', `---------- Forwarded message ----------\nFrom: Eva Lund <${STRANGER}>`],
+  ])('an address that stands only in an %s email below the own words is refused', (_name, olderEmail) => {
+    const wish = 'Please send it to Eva Lund.'
+    expect(replyTo({ to: STRANGER }, wish, writing(`${wish}\n\n${olderEmail}`))).toEqual([NAMES_ANOTHER_ADDRESS])
+  })
+
   const NAMES_ANOTHER_ADDRESS = expect.stringContaining('do not name this person')
 })
 

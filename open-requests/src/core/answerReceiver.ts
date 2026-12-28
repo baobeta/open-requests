@@ -22,7 +22,7 @@ const emailsOf = (emails: Email[], { address }: Person): Email[] =>
   emails.filter(({ from }) => isSameAddress(from.address, address))
 
 export const findPeopleNamedBy = (asker: Person, emails: Email[]): Person[] =>
-  emailsOf(emails, asker).flatMap(({ body }) => findPeopleWithAddress(body))
+  emailsOf(emails, asker).flatMap(({ body }) => findPeopleWithAddress(ownWordsOf(body)).map(({ person }) => person))
 
 const findOwnQuotes = ({ asker, emails, sources }: AnswerMaterial): string[] => {
   const ownEmails = emailsOf(emails, asker)

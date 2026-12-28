@@ -1,9 +1,19 @@
 import { EMAIL_ADDRESS, isSameAddress } from './addresses.ts'
 import type { Person } from './mail.ts'
+import {
+  inAnyCase,
+  isSmallWordOfName,
+  NAME_GOES_ON,
+  NOT_INSIDE_WORD_AFTER,
+  NOT_INSIDE_WORD_BEFORE,
+  patternOfNameWord,
+  SPACES,
+  withSimpleLetters,
+} from './nameWords.ts'
 import { placesOf, wordList, type Place } from './phrases.ts'
 import { ANY_MONTH } from './timeWords.ts'
 
-const TITLES = wordList(`
+export const TITLES = wordList(`
   mr mrs ms miss mx dr prof professor
   herr herrn frau
   m mme mlle monsieur madame mademoiselle maître
@@ -23,71 +33,144 @@ const WORDS_BEFORE_A_RECEIVER = wordList(`
 `)
 const SPANISH_TO = '(?:enviar|envi\\p{L}+|mand\\p{L}+|respond\\p{L}+|contest\\p{L}+|escrib\\p{L}+|directamente|copia)\\s+a'
 
-const SMALL_WORD = /^\p{Ll}/u
+const WORDS_BEFORE_A_TIME = wordList(`
+  by on in until till before after from since
+  am im ab bis vor nach seit
+  le en avant après dès
+  el hasta desde antes
+  op tot voor vanaf na
+  w we od po przed
+`)
+
 const TITLE = new RegExp(`^(?:${TITLES})\\.?$`, 'iu')
-const NOT_INSIDE_WORD_BEFORE = '(?<![\\p{L}\\p{N}-])'
-const NOT_INSIDE_WORD_AFTER = '(?![\\p{L}\\p{N}-])'
-const NO_NAME_GOES_ON = '(?![ \\t]+\\p{Lu})'
+const INITIAL = /^\p{Lu}\.?$/u
+const TWO_CAPITALS = /\p{Lu}.*\p{Lu}/u
+const TEXT_IN_BRACKETS = /\([^)]*\)|\[[^\]]*\]/gu
+const TEXT_AFTER_BAR = /\|.*$/su
 
 const NAME_WORD = "\\p{Lu}[\\p{L}\\p{M}'’-]*"
 const PERSON_BEFORE_ADDRESS = new RegExp(
-  `(?<![\\p{L}\\p{N}'’-])(${NAME_WORD}(?:[ \\t]+\\p{Ll}{2,3}){0,2}[ \\t]+${NAME_WORD})[ \\t]*[,;:(<\\[–-]?[ \\t]*(?:mailto:)?(${EMAIL_ADDRESS})`,
+  `(?<![\\p{L}\\p{N}'’-])(?!(?:${inAnyCase(WORDS_BEFORE_A_TIME)})\\s)(${NAME_WORD}(?:[ \\t]+\\p{Ll}{2,3}){0,2}[ \\t]+${NAME_WORD})[ \\t]*[,;:(<\\[–-]?[ \\t]*(?:mailto:)?(${EMAIL_ADDRESS})`,
   'gu',
 )
 
-const withoutAccents = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '')
+const BETWEEN_NAME_WORDS = `${SPACES}(?:\\p{Lu}\\.?${SPACES})?`
+const AFTER_TITLE = `(?<=${NOT_INSIDE_WORD_BEFORE}(?:${inAnyCase(TITLES)})\\.?${SPACES})`
+const AFTER_WORD_BEFORE_RECEIVER = `(?<=${NOT_INSIDE_WORD_BEFORE}(?:${inAnyCase(WORDS_BEFORE_A_RECEIVER)}|${SPANISH_TO})${SPACES})`
+const NO_MONTH = `(?!(?:${inAnyCase(ANY_MONTH)})${NOT_INSIDE_WORD_AFTER})`
+const WORD_THAT_IS_NO_FIRST_NAME = `(?:${inAnyCase(TITLES)}|${inAnyCase(WORDS_BEFORE_A_RECEIVER)})${NOT_INSIDE_WORD_AFTER}`
+
+export type PersonWithAddress = { person: Person; place: Place }
+
+type NameParts = { wholeNames: string[]; firstNames: string[]; lastNames: string[]; shortNames: string[] }
+
+const personalPartOf = (name: string): string =>
+  name.replace(TEXT_IN_BRACKETS, ' ').replace(TEXT_AFTER_BAR, ' ').replace(/\s+/g, ' ').trim()
 
 const inUsualOrder = (name: string): string => {
   const [lastName = '', firstName = '', ...others] = name.split(',')
   return firstName.trim() === '' || others.length > 0 ? name : `${firstName} ${lastName}`
 }
 
-const nameWordsOf = (name: string): string[] =>
-  name.includes('@')
-    ? []
-    : withoutAccents(inUsualOrder(name))
-        .split(/\s+/)
-        .filter((word) => /\p{L}/u.test(word) && !TITLE.test(word))
+const withCapitals = (name: string): string =>
+  /\p{Lu}/u.test(name) ? name : name.replace(/(?<!\p{L})\p{Ll}/gu, (letter) => letter.toUpperCase())
 
-const patternOfWord = (word: string): string => {
-  const exactWord = word.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')
-  return SMALL_WORD.test(word) ? `[${word.charAt(0)}${word.charAt(0).toUpperCase()}]${exactWord.slice(1)}` : exactWord
+const wordsOfName = (name: string): string[] =>
+  name.includes('@') ? [] : withCapitals(inUsualOrder(name)).split(/\s+/).filter((word) => /\p{L}/u.test(word))
+
+const isInCapitals = (word: string): boolean => TWO_CAPITALS.test(word) && word === word.toUpperCase()
+
+const withLastNameAtEnd = (words: string[]): string[] => {
+  const firstOther = words.findIndex((word) => !isInCapitals(word))
+  const others = words.slice(firstOther)
+  return firstOther <= 0 || others.some(isInCapitals) ? words : [...others, ...words.slice(0, firstOther)]
 }
 
-const patternOfWords = (words: string[]): string => words.map(patternOfWord).join('\\s+')
+const isPartOfNextWord = (word: string, position: number): boolean =>
+  /^\p{Ll}/u.test(word) || (position > 0 && isSmallWordOfName(word))
 
-const ignoringCapitals = (words: string): string =>
-  withoutAccents(words).replace(/(?<![\\\p{L}])\p{Ll}/gu, (letter) => `[${letter}${letter.toUpperCase()}]`)
+const joinSmallWords = (words: string[]): string[][] =>
+  words.reduce<string[][]>((parts, word, position) => {
+    const previous = words[position - 1]
+    const belongsToPrevious = previous !== undefined && isPartOfNextWord(previous, position - 1)
+    return belongsToPrevious ? [...parts.slice(0, -1), [...(parts.at(-1) ?? []), word]] : [...parts, [word]]
+  }, [])
 
-const AFTER_TITLE = `(?<=${NOT_INSIDE_WORD_BEFORE}(?:${ignoringCapitals(TITLES)})\\.?\\s+)`
-const AFTER_WORD_BEFORE_RECEIVER = `(?<=${NOT_INSIDE_WORD_BEFORE}(?:${ignoringCapitals(WORDS_BEFORE_A_RECEIVER)}|${SPANISH_TO})\\s+)`
-const NO_MONTH = `(?!(?:${ignoringCapitals(ANY_MONTH)})${NOT_INSIDE_WORD_AFTER})`
+const patternOfWords = (words: string[]): string => words.map(patternOfNameWord).join(BETWEEN_NAME_WORDS)
 
-const patternsOfName = (name: string): RegExp[] => {
-  const words = nameWordsOf(name)
-  const partsOfName = [words.slice(0, 1), words.slice(1), words.slice(-1)].filter(({ length }) => length > 0)
-  const anyPart = partsOfName.map(patternOfWords).join('|')
-  const wholeName = words.length > 1 ? [`${NOT_INSIDE_WORD_BEFORE}${patternOfWords(words)}${NOT_INSIDE_WORD_AFTER}`] : []
-  const partAlone =
-    partsOfName.length === 0
+const patternOfNames = (names: string[]): string => `(?:${names.join('|')})${NOT_INSIDE_WORD_AFTER}`
+
+const partsOfName = (name: string): NameParts => {
+  const allWords = wordsOfName(personalPartOf(name.normalize('NFC')))
+  const fullWords = allWords.filter((word) => !TITLE.test(word) && !INITIAL.test(word))
+  const words = withLastNameAtEnd(fullWords)
+  const parts = joinSmallWords(words)
+  const lastParts = parts.slice(1)
+  const isOnlyLastName = parts.length === 1 && allWords.some((word) => TITLE.test(word))
+  return {
+    wholeNames: words.length > 1 ? [words, fullWords].map(patternOfWords) : [],
+    firstNames: isOnlyLastName
       ? []
-      : [
-          `(?:${AFTER_TITLE}|${AFTER_WORD_BEFORE_RECEIVER}${NO_MONTH})(?:${anyPart})${NOT_INSIDE_WORD_AFTER}${NO_NAME_GOES_ON}`,
-        ]
-  return [...wholeName, ...partAlone].map((pattern) => new RegExp(pattern, 'gu'))
+      : parts.map((_, position) => patternOfWords(parts.slice(0, Math.max(1, parts.length - 1 - position)).flat())),
+    lastNames: [lastParts.flat(), ...lastParts, words.slice(-1)].filter(({ length }) => length > 0).map(patternOfWords),
+    shortNames: lastParts.map((lastName) => patternOfWords([...(parts[0] ?? []), ...lastName])),
+  }
 }
 
-const findPlacesOfName = (words: string, { name }: Person): Place[] =>
-  patternsOfName(name).flatMap((pattern) => placesOf(withoutAccents(words), pattern))
+const hasOtherPerson = (words: string, { firstNames, lastNames }: NameParts): { first: boolean; last: boolean } => {
+  const ownNames = [...firstNames, ...lastNames]
+  if (ownNames.length === 0) return { first: false, last: false }
+  const own = patternOfNames(ownNames)
+  const first = firstNames.at(-1)
+  const last = lastNames.length > 0 ? patternOfNames(lastNames) : null
+  const otherLastName = `${NOT_INSIDE_WORD_BEFORE}${first}${NOT_INSIDE_WORD_AFTER}(?!${BETWEEN_NAME_WORDS}${own})${NAME_GOES_ON}`
+  const otherFirstName = `${NOT_INSIDE_WORD_BEFORE}(?!${WORD_THAT_IS_NO_FIRST_NAME}|${own})\\p{Lu}\\p{L}+${SPACES}${last}`
+  return {
+    first: first !== undefined && new RegExp(otherLastName, 'u').test(words),
+    last: last !== null && new RegExp(otherFirstName, 'u').test(words),
+  }
+}
+
+const NO_NAME_GOES_ON = `(?!${NAME_GOES_ON})`
+
+const findPlacesWithPatterns = (words: string, patterns: string[]): Place[] =>
+  patterns.flatMap((pattern) => placesOf(words, new RegExp(pattern, 'gu')))
+
+const patternsOfWholeName = ({ wholeNames, shortNames }: NameParts): string[] => [
+  ...wholeNames.map((name) => `${NOT_INSIDE_WORD_BEFORE}${name}${NOT_INSIDE_WORD_AFTER}`),
+  ...shortNames.map((name) => `${NOT_INSIDE_WORD_BEFORE}${name}${NOT_INSIDE_WORD_AFTER}${NO_NAME_GOES_ON}`),
+]
+
+const findPlacesOfName = (written: string, { name }: Person): Place[] => {
+  const words = withSimpleLetters(written)
+  const parts = partsOfName(name)
+  const other = hasOtherPerson(words, parts)
+  const firstNames = other.first ? [] : parts.firstNames
+  const lastNames = other.last ? [] : parts.lastNames
+  const namesAfterTitle = [...firstNames, ...lastNames]
+  return findPlacesWithPatterns(words, [
+    ...patternsOfWholeName(parts),
+    ...(namesAfterTitle.length > 0 ? [`${AFTER_TITLE}${patternOfNames(namesAfterTitle)}${NO_NAME_GOES_ON}`] : []),
+    ...(firstNames.length > 0
+      ? [`${AFTER_WORD_BEFORE_RECEIVER}${NO_MONTH}${patternOfNames(firstNames)}${NO_NAME_GOES_ON}`]
+      : []),
+  ])
+}
 
 const overlaps = (first: Place, second: Place): boolean => first.start < second.end && second.start < first.end
 
-export const isNamedIn = (words: string, person: Person, knownPeople: Person[]): boolean => {
+export const findPlacesOfPerson = (words: string, person: Person, knownPeople: Person[]): Place[] => {
   const placesOfOthers = knownPeople
     .filter(({ address }) => !isSameAddress(address, person.address))
     .flatMap((other) => findPlacesOfName(words, other))
-  return findPlacesOfName(words, person).some((place) => !placesOfOthers.some((other) => overlaps(place, other)))
+  return findPlacesOfName(words, person).filter((place) => !placesOfOthers.some((other) => overlaps(place, other)))
 }
 
-export const findPeopleWithAddress = (text: string): Person[] =>
-  [...text.matchAll(PERSON_BEFORE_ADDRESS)].map(([, name = '', address = '']) => ({ name, address }))
+export const isNamedIn = (words: string, person: Person, knownPeople: Person[]): boolean =>
+  findPlacesOfPerson(words, person, knownPeople).length > 0
+
+export const findPeopleWithAddress = (text: string): PersonWithAddress[] =>
+  [...text.matchAll(PERSON_BEFORE_ADDRESS)].map(({ 0: written, 1: name = '', 2: address = '', index }) => ({
+    person: { name, address },
+    place: { start: index, end: index + written.length },
+  }))

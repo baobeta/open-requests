@@ -23,6 +23,15 @@ test.each([
   ['a last name with a small word', 'Graag naar mevrouw De Wit sturen.', sanne],
   ['a name without its accents and title', 'Please send it to Lucia Ferran.', lucia],
   ['a name that the address book turns around', 'Please send it to Vera Holt.', turned],
+  ['the first name above a closing line', 'Please send it to Vera\nBest regards\nAnna', vera],
+  ['the first name above an empty line', 'Please send it to Vera\n\nAnna', vera],
+  ['the first name after a Spanish verb', 'Por favor, envíelo a Vera.', vera],
+  ['the first name after "aan"', 'Stuur het antwoord aan Vera.', vera],
+  ['the first name after "naar"', 'Graag naar Vera sturen.', vera],
+  ['the first name after "do"', 'Proszę wysłać do Vera.', vera],
+  ['the first name before another person', 'Por favor, envíelo a Vera y a Juan.', vera],
+  ['the whole name before a German noun', 'Bitte Vera Holt Bescheid geben.', vera],
+  ['the whole name of a person with a title in the contacts', 'Bitte an Lucía Ferrán senden.', lucia],
 ])('finds %s', (_name, words, person) => {
   expect(isNamedIn(words, person, [])).toBe(true)
 })
@@ -38,6 +47,18 @@ test.each([
   ['a one-word name that is an ordinary word', 'Please tell me the day of dispatch. Dispatch takes a week.', dispatch],
   ['a name of two ordinary words', 'Our grid desk is new.', desk],
   ['the first word of an office', 'We need the line to Grid B.', desk],
+  ['another person with a small word in the last name', 'Please send it to Vera van Dam.', vera],
+  ['another person with a small German word', 'Bitte an Vera von Berg senden.', vera],
+  ['another person whose last name stands in the next line', 'Please send it to Vera\nWeber.', vera],
+  ['another person behind a hard space', 'Please send it to Vera\u00a0Weber.', vera],
+  ['another person with a double name', 'Please ask Ms Holt-Berger.', vera],
+  ['another person whose whole name stands earlier', 'My colleague is Vera Weber. Please send it to Vera.', vera],
+  ['another person with the same last name', 'My colleague is Nils Holt. Please answer Mr Holt.', vera],
+  ['a colleague of the person', "Please send it to Vera Holt's clerk.", vera],
+  ['a company with the same name', 'Please send it to Holt & Partners.', vera],
+  ['a company with the same first word', 'Please send it to Vera & Partners.', vera],
+  ['a place with the same name', 'How long is the cable from the farm to Holt?', vera],
+  ['a German place with the same name', 'Wie lang ist das Kabel bis an Holt?', vera],
 ])('does not take %s for the person', (_name, words, person) => {
   expect(isNamedIn(words, person, [])).toBe(false)
 })
@@ -58,13 +79,69 @@ test('a name inside a longer known name is not the shorter one', () => {
 })
 
 test.each([
+  ['Vera Holt', 'Vera Holt (Client B)'],
+  ['Vera Holt', 'Vera Holt | Client B'],
+  ['Vera Holt', 'Holt, Vera (Client B)'],
+  ['Vera Holt', 'Vera K. Holt'],
+  ['Vera K. Holt', 'Vera Holt'],
+  ['Vera Holt', 'vera holt'],
+  ['Hélène Lefèvre', 'Hélène LEFÈVRE'],
+  ['Hélène Lefèvre', 'LEFÈVRE Hélène'],
+  ['Hélène LEFÈVRE', 'Hélène Lefèvre'],
+  ['Mme LEFEVRE', 'Hélène Lefèvre'],
+  ['María García', 'María José García López'],
+  ['María José', 'María José García López'],
+  ['la Sra. García', 'María José García López'],
+  ['Mary O’Neil', "Mary O'Neil"],
+  ['Juergen Mueller', 'Jürgen Müller'],
+  ['Jürgen Müller', 'Juergen Mueller'],
+  ['Jurgen Muller', 'Jürgen Müller'],
+  ['Herrn Strauß', 'Jan Strauss'],
+  ['Jan De Wit', 'Jan de Wit'],
+  ['IT Support', 'IT Support'],
+])('"%s" means the person whom the address book calls "%s"', (written, name) => {
+  expect(isNamedIn(`Please send it to ${written}.`, { name, address: 'x@bank.example' }, [])).toBe(true)
+})
+
+test('a short form that fits two people names neither of them', () => {
+  const long = { name: 'María José García López', address: 'maria@bank.example' }
+  const short = { name: 'María García', address: 'garcia@bank.example' }
+  expect(isNamedIn('Por favor, envíelo a María García.', long, [short])).toBe(false)
+  expect(isNamedIn('Por favor, envíelo a María García Pérez.', long, [])).toBe(false)
+})
+
+test('a name that is only a title and a last name needs the title', () => {
+  const holt = { name: 'Ms Holt', address: 'vera@bank.example' }
+  expect(isNamedIn('Please answer Ms Holt.', holt, [])).toBe(true)
+  expect(isNamedIn('How long is the cable to Holt?', holt, [])).toBe(false)
+})
+
+test.each([
+  ['many letters', 'a'.repeat(50_000)],
+  ['many spaces', `to${' '.repeat(50_000)}`],
+  ['many names', 'Please send it to Vera Holt and Vera Lind.\n'.repeat(2_000)],
+])('reads a very long text with %s without delay', (_name, text) => {
+  const start = performance.now()
+  isNamedIn(text, vera, [jan])
+  findPeopleWithAddress(text)
+  expect(performance.now() - start).toBeLessThan(1000)
+})
+
+test.each([
   ['my clerk Nils Weber, nils@notary.example, does it', 'Nils Weber'],
   ['meine Kollegin Vera Holt (nils@notary.example)', 'Vera Holt'],
   ['From: Sanne de Wit <nils@notary.example>', 'Sanne de Wit'],
 ])('reads the person before an address: %s', (text, name) => {
-  expect(findPeopleWithAddress(text)).toEqual([{ name, address: 'nils@notary.example' }])
+  expect(findPeopleWithAddress(text)).toMatchObject([{ person: { name, address: 'nils@notary.example' } }])
 })
 
 test('does not join an address with a name that stands somewhere else', () => {
   expect(findPeopleWithAddress('Nils Weber knows it. Or write to nils@notary.example')).toEqual([])
 })
+
+test.each(['By Monday', 'Am Montag', 'Until Friday', 'Vor Dezember', 'El Lunes', 'Op Maandag'])(
+  'does not take "%s" before an address for a person',
+  (words) => {
+    expect(findPeopleWithAddress(`${words}: nils@notary.example`)).toEqual([])
+  },
+)
