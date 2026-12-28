@@ -117,12 +117,13 @@ export const createGoogleSignIn = (
     if (checked.outcome === 'refused') return refuseIdentity(checked.problem)
     const read = readIdentity(checked.answer.getPayload(), { nonce })
     if (read.outcome === 'refused') return read
-    const decided = decideSignIn(read.identity, settings)
-    if (decided.outcome === 'refused') return decided
+    const { identity } = read
+    const decided = decideSignIn(identity, settings)
+    if (decided.outcome === 'refused') return { ...decided, subject: identity.subject }
     const grant = readGrant(tokens)
     return grant.outcome === 'refused'
-      ? grant
-      : { outcome: 'finished', identity: read.identity, refreshToken: grant.refreshToken }
+      ? { ...grant, subject: identity.subject }
+      : { outcome: 'finished', identity, refreshToken: grant.refreshToken }
   }
 
   const revokeAccess: GoogleSignIn['revokeAccess'] = async (token) => {
@@ -156,7 +157,9 @@ export const createGoogleSignIn = (
       const { tokens } = exchanged.answer
       const decided = await decidePerson(tokens, nonce)
       const givenToken = tokens.refresh_token ?? tokens.access_token
-      return decided.outcome === 'refused' && mustWithdrawPermission(decided) && givenToken
+      return decided.outcome === 'refused' &&
+        mustWithdrawPermission(decided, Boolean(tokens.refresh_token)) &&
+        givenToken
         ? describeWithdrawal(decided, await revokeAccess(givenToken))
         : decided
     },

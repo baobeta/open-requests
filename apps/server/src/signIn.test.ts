@@ -25,6 +25,7 @@ import {
   mia,
   openTestWorld,
   PAGE,
+  readAccount,
   readList,
   SESSION,
   STARTED_AT,
@@ -224,18 +225,70 @@ describe('somebody who may not sign in', () => {
     expect(reported).toEqual(['A sign-in was refused (google-problem, 400 invalid_grant)'])
   })
 
-  test.each(['saveAttempt', 'takeAttempt', 'signIn', 'startSession'] as const)(
-    'gets no session when the database fails at %s',
-    async (step) => {
+  test.each([
+    ['saveAttempt', 0, ''],
+    ['takeAttempt', 0, ''],
+    ['signIn', 1, ''],
+    ['endSession', 1, '&permission=ended'],
+    ['startSession', 1, '&permission=ended'],
+  ] as const)(
+    'gets no session when the database fails at %s, and Google keeps no permission that nobody uses',
+    async (step, withdrawals, permission) => {
       await world.server.close()
       const reason = 'The database could not be opened (ECONNREFUSED)'
       world.server = world.createServer({}, { ...people, [step]: async () => ({ outcome: 'failed', reason }) })
-      const { browser, answer } = await world.signInAs(mia)
-      expect(answer.headers.location).toBe('/?sign-in=server-problem')
-      expect(browser.cookies.has(SESSION)).toBe(false)
+      google.behavior.account = mia
+      const browser = createTestBrowser(world.server)
+      if (step === 'endSession') browser.cookies.set(SESSION, 'some-old-session')
+      const answer = await browser.signIn()
+      expect(answer.headers.location).toBe(`/?sign-in=server-problem${permission}`)
+      expect(answer.cookies.filter(({ name, value }) => name === SESSION && value !== '')).toEqual([])
+      expect(google.requests.filter(({ path }) => path === '/revoke')).toHaveLength(withdrawals)
       expect(reported).toEqual([`A sign-in was refused (server-problem, ${reason})`])
     },
   )
+})
+
+describe('a permission that ended at Google', () => {
+  const withoutGmail = { givenScopes: ['openid', 'email'] }
+
+  test('because the person signed in again without Gmail, is told in the page and in an open session', async () => {
+    const { browser } = await world.signInAs(mia)
+    await waitForFetch(browser)
+    Object.assign(google.behavior, withoutGmail)
+    const answer = await browser.signIn()
+    expect(answer.headers.location).toBe('/?sign-in=no-gmail-permission&permission=ended')
+    expect((await readAccount(browser)).mailbox).toMatchObject({ needsSignIn: true, fetchedAt: STARTED_AT })
+  })
+
+  test('is not told to somebody who never had one here', async () => {
+    Object.assign(google.behavior, withoutGmail)
+    expect((await world.signInAs(mia)).answer.headers.location).toBe('/?sign-in=no-gmail-permission')
+  })
+
+  test('but could not be withdrawn, is told with the way to remove it, and an earlier one keeps working', async () => {
+    const { browser } = await world.signInAs(mia)
+    await waitForFetch(browser)
+    Object.assign(google.behavior, withoutGmail)
+    google.behavior.answers['/revoke'] = { status: 503, body: {} }
+    const answer = await browser.signIn()
+    expect(answer.headers.location).toBe('/?sign-in=no-gmail-permission&permission=stays')
+    expect((await readAccount(browser)).mailbox).toMatchObject({ needsSignIn: false })
+    expect(reported).toEqual([
+      expect.stringMatching(/no-gmail-permission, the permission stays at Google .*google.com\/permissions, 503/),
+    ])
+  })
+
+  test('is reported when the database could not remember it', async () => {
+    const reason = 'The database could not be opened (ECONNREFUSED)'
+    vi.spyOn(people, 'requireSignIn').mockResolvedValueOnce({ outcome: 'failed', reason })
+    Object.assign(google.behavior, withoutGmail)
+    await world.signInAs(mia)
+    expect(reported).toEqual([
+      `The next fetch of a person will fail, because the permission at Google has ended (${reason})`,
+      'A sign-in was refused (no-gmail-permission)',
+    ])
+  })
 })
 
 describe('a session', () => {

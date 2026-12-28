@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PERMISSIONS_AT_GOOGLE } from './gmailSignIn.ts'
 import { parseJson } from './json.ts'
 import type { Withdrawal } from './signIn.ts'
 
@@ -40,8 +41,7 @@ const deletionSchema = z.object({ outcome: z.literal('deleted'), notice: z.strin
 
 export type DeletionAnswer = z.infer<typeof deletionSchema>
 
-const PERMISSION_STILL_THERE =
-  'They are deleted from the database, but Google did not confirm that the permission ended. Remove this tool at myaccount.google.com/permissions'
+const PERMISSION_STILL_THERE = `They are deleted from the database, but Google did not confirm that the permission ended. Remove this tool at ${PERMISSIONS_AT_GOOGLE}`
 
 export const describeDeletion = ({ outcome }: Withdrawal): DeletionAnswer => ({
   outcome: 'deleted',
@@ -49,7 +49,7 @@ export const describeDeletion = ({ outcome }: Withdrawal): DeletionAnswer => ({
 })
 
 export const reportPermissionLeft = (cause: string): string =>
-  `The permission of a deleted person is still at Google (${cause})`
+  `The permission of a deleted person is still at Google (${cause}). The person can remove it at ${PERMISSIONS_AT_GOOGLE}`
 
 export const reportTracesLeft = (cause: string): string =>
   `Emails of a deleted person can still be in the files of the database (${cause})`

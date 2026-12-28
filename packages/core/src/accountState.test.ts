@@ -7,6 +7,7 @@ import {
   chooseListToLoad,
   endSession,
   mustAskAgain,
+  NOTHING_IN_ADDRESS,
   startAccount,
   type AccountState,
 } from './accountState.ts'
@@ -23,12 +24,12 @@ const signedIn = (change: object = {}) => ({
     ...change,
   },
 })
-const answered = (answer: object, before = startAccount(null)): AccountState =>
+const answered = (answer: object, before = startAccount(NOTHING_IN_ADDRESS)): AccountState =>
   adoptAccount(before, JSON.stringify(answer))
 
 describe('the list', () => {
   test('is loaded at once when no sign-in is needed', () => {
-    expect(chooseListToLoad(startAccount(null))).toBeNull()
+    expect(chooseListToLoad(startAccount(NOTHING_IN_ADDRESS))).toBeNull()
     expect(chooseListToLoad(answered({ outcome: 'no-sign-in-needed' }))).not.toBeNull()
   })
 
@@ -56,7 +57,7 @@ describe('asking the server again', () => {
     expect(mustAskAgain(answered(signedIn({ isFetching: true })))).toBe(true)
     expect(mustAskAgain(answered(signedIn()))).toBe(false)
     expect(mustAskAgain(endSession(answered(signedIn({ isFetching: true }))))).toBe(false)
-    expect(mustAskAgain(startAccount(null))).toBe(false)
+    expect(mustAskAgain(startAccount(NOTHING_IN_ADDRESS))).toBe(false)
   })
 
   test('goes on when one answer is lost, and what is known stays on the page', () => {
@@ -67,8 +68,8 @@ describe('asking the server again', () => {
 })
 
 test('a page that never got an answer knows that it failed, and not only that it waits', () => {
-  expect(startAccount(null).isAnswered).toBe(false)
-  expect(adoptAccount(startAccount(null), null)).toMatchObject({ isAnswered: true, answer: null })
+  expect(startAccount(NOTHING_IN_ADDRESS).isAnswered).toBe(false)
+  expect(adoptAccount(startAccount(NOTHING_IN_ADDRESS), null)).toMatchObject({ isAnswered: true, answer: null })
 })
 
 test('a started fetch shows at once, and one that was not started says why', () => {

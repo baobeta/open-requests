@@ -15,6 +15,7 @@ import {
   readSignInAnswer,
   refuseIdentity,
   reportRefusal,
+  tellEndedPermission,
   type Refused,
   type SignInAnswer,
 } from './signIn.ts'
@@ -140,22 +141,39 @@ describe('a problem while the identity is checked', () => {
 })
 
 describe('the permission of somebody who is refused', () => {
-  test('is withdrawn, but not after a problem that may pass', () => {
+  test('is withdrawn, but not after a problem that may pass when an earlier permission would end with it', () => {
     const mustWithdraw = Object.keys(SIGN_IN_REFUSALS).filter((refusal) =>
-      mustWithdrawPermission({ outcome: 'refused', refusal: refusal as SignInRefusal }),
+      mustWithdrawPermission({ outcome: 'refused', refusal: refusal as SignInRefusal }, false),
     )
     expect(mustWithdraw).toEqual(expect.arrayContaining(['not-on-the-list', 'no-gmail-permission']))
     expect(mustWithdraw).not.toContain('google-problem')
     expect(mustWithdraw).not.toContain('server-problem')
   })
 
-  test('is named in the cause only when it could not be withdrawn', () => {
+  test('is withdrawn after every refusal when it is new, because nobody keeps it', () => {
+    for (const refusal of Object.keys(SIGN_IN_REFUSALS))
+      expect(mustWithdrawPermission({ outcome: 'refused', refusal: refusal as SignInRefusal }, true)).toBe(true)
+  })
+
+  test('is named in the cause only when it could not be withdrawn, with the way to remove it', () => {
     const notOnTheList = refused('not-on-the-list')
-    expect(describeWithdrawal(notOnTheList, { outcome: 'withdrawn' })).toEqual(notOnTheList)
+    expect(describeWithdrawal(notOnTheList, { outcome: 'withdrawn' })).toEqual({ ...notOnTheList, permission: 'ended' })
+    const left = 'the permission stays at Google until the person removes it at myaccount.google.com/permissions, 503'
     expect(describeWithdrawal(notOnTheList, { outcome: 'failed', cause: '503' })).toEqual({
       ...notOnTheList,
-      cause: 'the permission stays at Google, 503',
+      permission: 'stays',
+      cause: left,
     })
+    const problem = { ...refused('google-problem'), cause: '404' }
+    expect(describeWithdrawal(problem, { outcome: 'failed', cause: '503' })).toMatchObject({ cause: `404, ${left}` })
+  })
+
+  test('is told as ended only to somebody who had one here before', () => {
+    const withoutGmail = { ...refused('no-gmail-permission'), permission: 'ended' } as const
+    expect(tellEndedPermission(withoutGmail, true)).toEqual(withoutGmail)
+    expect(tellEndedPermission(withoutGmail, false)).toEqual(refused('no-gmail-permission'))
+    const stays = { ...withoutGmail, permission: 'stays' } as const
+    expect(tellEndedPermission(stays, false)).toEqual(stays)
   })
 })
 
@@ -240,6 +258,11 @@ describe('the answer of Google in the address', () => {
 
 test('the page learns only the code of a refusal, and the terminal also its cause', () => {
   expect(describeRefusedAddress(refused('too-late'))).toBe('/?sign-in=too-late')
+  const withoutGmail = refused('no-gmail-permission')
+  expect(describeRefusedAddress({ ...withoutGmail, permission: 'stays', cause: '503', subject: 'some-subject' })).toBe(
+    '/?sign-in=no-gmail-permission&permission=stays',
+  )
+  expect(reportRefusal({ ...withoutGmail, subject: 'some-subject' })).not.toContain('some-subject')
   expect(reportRefusal(refused('too-late'))).toBe('A sign-in was refused (too-late)')
   expect(reportRefusal({ ...refused('google-problem'), cause: '503' })).toBe(
     'A sign-in was refused (google-problem, 503)',

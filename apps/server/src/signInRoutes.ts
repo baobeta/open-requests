@@ -7,9 +7,12 @@ import {
   belongsToThisBrowser,
   decideWithoutToken,
   describeRefusedAddress,
+  describeWithdrawal,
   readAnswerQuery,
   readSignInAnswer,
+  reportEndedPermission,
   reportRefusal,
+  tellEndedPermission,
   type Refused,
 } from '@open-requests/core/signIn'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
@@ -20,8 +23,8 @@ import type { PersonFetches } from './personFetches.ts'
 import type { Sessions } from './sessions.ts'
 
 export type SignInParts = {
-  google: Pick<GoogleSignIn, 'start' | 'finish'>
-  people: Pick<People, 'saveAttempt' | 'takeAttempt' | 'signIn'>
+  google: Pick<GoogleSignIn, 'start' | 'finish' | 'revokeAccess'>
+  people: Pick<People, 'saveAttempt' | 'takeAttempt' | 'signIn' | 'requireSignIn'>
   settings: Pick<ServerSettings, 'tokenKey'>
   sessions: Sessions
   fetches: Pick<PersonFetches, 'start'>
@@ -41,6 +44,14 @@ export const addSignInRoutes = (
   const refuseSignIn = (reply: FastifyReply, refused: Refused): FastifyReply => {
     reportFailure(reportRefusal(refused))
     return reply.redirect(describeRefusedAddress(refused))
+  }
+
+  const refuseAndRemember = async (reply: FastifyReply, refused: Refused): Promise<FastifyReply> => {
+    const { permission, subject } = refused
+    if (permission !== 'ended' || subject === undefined) return refuseSignIn(reply, tellEndedPermission(refused, false))
+    const remembered = await people.requireSignIn(subject)
+    if (remembered.outcome === 'failed') reportFailure(reportEndedPermission(remembered.reason))
+    return refuseSignIn(reply, tellEndedPermission(refused, remembered.outcome === 'saved'))
   }
 
   const goToGoogle = async (reply: FastifyReply, asksForPermission: boolean): Promise<FastifyReply> => {
@@ -68,22 +79,27 @@ export const addSignInRoutes = (
     const read = readSignInAnswer(answer, taken?.outcome === 'taken' ? taken.attempt : null, readCurrentTime())
     if (read.outcome === 'refused') return refuseSignIn(reply, read)
     const finished = await google.finish(read.code, read.attempt)
-    if (finished.outcome === 'refused') return refuseSignIn(reply, finished)
+    if (finished.outcome === 'refused') return refuseAndRemember(reply, finished)
 
     const { identity, refreshToken } = finished
+    const refuseAfterGrant = async (cause: string): Promise<FastifyReply> => {
+      const refused = { ...refuseAfterFailure(cause), subject: identity.subject }
+      if (refreshToken === null) return refuseSignIn(reply, refused)
+      return refuseAndRemember(reply, describeWithdrawal(refused, await google.revokeAccess(refreshToken)))
+    }
     const seal =
       refreshToken === null ? null : (personId: string) => sealToken(refreshToken, personId, settings.tokenKey)
     const signedIn = await people.signIn(identity, seal, readCurrentTime().toISOString())
-    if (signedIn.outcome === 'failed') return refuseSignIn(reply, refuseAfterFailure(signedIn.reason))
+    if (signedIn.outcome === 'failed') return refuseAfterGrant(signedIn.reason)
     if (signedIn.outcome === 'no-token') {
       const decision = decideWithoutToken(read.attempt)
       return decision.outcome === 'refused' ? refuseSignIn(reply, decision) : goToGoogle(reply, true)
     }
 
     const ended = await sessions.end(request, reply)
-    if (ended.outcome === 'failed') return refuseSignIn(reply, refuseAfterFailure(ended.reason))
+    if (ended.outcome === 'failed') return refuseAfterGrant(ended.reason)
     const started = await sessions.start(reply, signedIn.person.personId)
-    if (started.outcome === 'failed') return refuseSignIn(reply, refuseAfterFailure(started.reason))
+    if (started.outcome === 'failed') return refuseAfterGrant(started.reason)
     const fetching = await fetches.start(signedIn.person.personId)
     if (fetching.outcome === 'failed') reportFailure(reportProblemOfFetch(fetching.reason))
     return reply.redirect(PAGE)

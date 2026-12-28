@@ -130,16 +130,29 @@ describe('a finished sign-in', () => {
 describe('a person who is refused after Google gave the permission', () => {
   const findWithdrawals = () => google.requests.filter(({ path }) => path === '/revoke')
 
-  const refusals: [string, Partial<FakeBehavior>, string][] = [
-    ['is not on the list', { account: { ...account, address: 'eve@evil.example' } }, 'not-on-the-list'],
-    ['did not allow Gmail', { givenScopes: ['openid', 'email'] }, 'no-gmail-permission'],
-    ['has an address that is not verified', { changedClaims: { email_verified: false } }, 'address-not-verified'],
-    ['has an identity that is not accepted', { changedClaims: { nonce: 'other' } }, 'identity-not-accepted'],
+  const { subject } = account
+  const refusals: [string, Partial<FakeBehavior>, object][] = [
+    [
+      'is not on the list',
+      { account: { ...account, address: 'eve@evil.example' } },
+      { refusal: 'not-on-the-list', subject },
+    ],
+    ['did not allow Gmail', { givenScopes: ['openid', 'email'] }, { refusal: 'no-gmail-permission', subject }],
+    [
+      'has an address that is not verified',
+      { changedClaims: { email_verified: false } },
+      { refusal: 'address-not-verified' },
+    ],
+    [
+      'has an identity that is not accepted',
+      { changedClaims: { nonce: 'other' } },
+      { refusal: 'identity-not-accepted' },
+    ],
   ]
 
   test.each(refusals)('because the person %s, leaves no permission at Google', async (_name, behavior, refusal) => {
     Object.assign(google.behavior, behavior)
-    expect(await signInCompletely()).toEqual({ outcome: 'refused', refusal })
+    expect(await signInCompletely()).toEqual({ outcome: 'refused', permission: 'ended', ...refusal })
     expect(findWithdrawals()).toMatchObject([{ method: 'POST', query: {}, form: { token: expect.any(String) } }])
     Object.assign(google.behavior, { account, changedClaims: {}, givenScopes: [GMAIL_READ_ONLY_SCOPE] })
     expect(await signInCompletely()).toMatchObject({ outcome: 'finished', refreshToken: expect.any(String) })
@@ -151,14 +164,32 @@ describe('a person who is refused after Google gave the permission', () => {
     expect(await signInCompletely()).toEqual({
       outcome: 'refused',
       refusal: 'no-gmail-permission',
-      cause: 'the permission stays at Google, 503 backendError',
+      subject,
+      permission: 'stays',
+      cause: expect.stringMatching(/stays at Google .*myaccount.google.com\/permissions, 503 backendError$/),
     })
   })
 
-  test('keeps the permission when only Google had a problem, because the next try can succeed', async () => {
+  test('leaves no new permission when only Google had a problem, because nobody keeps it', async () => {
     google.behavior.answers['/certificates'] = { status: 404, body: {} }
-    expect(await signInCompletely()).toMatchObject({ refusal: 'google-problem' })
+    expect(await signInCompletely()).toEqual({
+      outcome: 'refused',
+      refusal: 'google-problem',
+      cause: '404',
+      permission: 'ended',
+    })
+    expect(findWithdrawals()).toHaveLength(1)
+  })
+
+  test('keeps an earlier permission when only Google had a problem, because the next try can succeed', async () => {
+    const earlier = await readRefreshToken()
+    signIn = createGoogleSignIn(settings, google.addresses)
+    google.behavior.answers['/certificates'] = { status: 404, body: {} }
+    expect(await signInCompletely()).toEqual({ outcome: 'refused', refusal: 'google-problem', cause: '404' })
     expect(findWithdrawals()).toEqual([])
+    google.behavior.answers = {}
+    const reader = createGmailReader(client, earlier, google.addresses)
+    expect(await reader.readProfile()).toEqual({ emailAddress: mia.address })
   })
 })
 
@@ -171,7 +202,7 @@ describe('a Google that does not answer', () => {
 
   test.each(['/token', '/certificates'])('ends the sign-in after a limit at %s', async (path) => {
     google.behavior.silentPaths = [path]
-    expect(await signInCompletely()).toEqual({
+    expect(await signInCompletely()).toMatchObject({
       outcome: 'refused',
       refusal: 'google-problem',
       cause: RAN_OUT_OF_TIME,
@@ -206,8 +237,8 @@ const changeHead = (token: string, change: object): string => {
 
 describe('an identity token is refused, and the refusal names nothing from it,', () => {
   const now = Math.floor(Date.now() / 1000)
-  const NOT_ACCEPTED = { outcome: 'refused', refusal: 'identity-not-accepted' }
-  const NOT_VERIFIED = { outcome: 'refused', refusal: 'address-not-verified' }
+  const NOT_ACCEPTED = { outcome: 'refused', refusal: 'identity-not-accepted', permission: 'ended' }
+  const NOT_VERIFIED = { outcome: 'refused', refusal: 'address-not-verified', permission: 'ended' }
 
   test.each([
     ['for another program', { aud: 'other-id' }, NOT_ACCEPTED],
@@ -254,7 +285,7 @@ describe('a sign-in that Google does not finish', () => {
 
   test('says when the keys of Google cannot be read', async () => {
     google.behavior.answers['/certificates'] = { status: 404, body: {} }
-    expect(await signInCompletely()).toEqual({ outcome: 'refused', refusal: 'google-problem', cause: '404' })
+    expect(await signInCompletely()).toMatchObject({ outcome: 'refused', refusal: 'google-problem', cause: '404' })
   })
 })
 

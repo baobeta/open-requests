@@ -10,23 +10,27 @@ import {
   mustAskAgain,
   startAccount,
   type AccountState,
+  type SignInInAddress,
 } from '@open-requests/core/accountState'
-import { buildAccountView, REFUSAL_IN_ADDRESS } from '@open-requests/core/accountView'
+import { buildAccountView, PERMISSION_IN_ADDRESS, REFUSAL_IN_ADDRESS } from '@open-requests/core/accountView'
 import { ACCOUNT_PATH, FETCH_PATH, SESSION_PATH, SIGN_OUT_PATH } from '@open-requests/core/localServer'
 import { askServer, onSessionEnd, sendChange } from './useServer.ts'
 
 const PAUSE_BETWEEN_QUESTIONS_IN_MILLISECONDS = 2_000
 const PAUSE_BETWEEN_CLOCK_TIMES_IN_MILLISECONDS = 30_000
 
-const takeRefusalFromAddress = (): string | null => {
+const takeSignInFromAddress = (): SignInInAddress => {
   const address = useUrlSearchParams('history')
-  const code = address[REFUSAL_IN_ADDRESS]
-  delete address[REFUSAL_IN_ADDRESS]
-  return typeof code === 'string' ? code : null
+  const take = (name: string): string | null => {
+    const code = address[name]
+    delete address[name]
+    return typeof code === 'string' ? code : null
+  }
+  return { refusal: take(REFUSAL_IN_ADDRESS), permission: take(PERMISSION_IN_ADDRESS) }
 }
 
 export const useAccount = () => {
-  const state = shallowRef(startAccount(takeRefusalFromAddress()))
+  const state = shallowRef(startAccount(takeSignInFromAddress()))
   const now = useNow({ scheduler: (update) => useIntervalFn(update, PAUSE_BETWEEN_CLOCK_TIMES_IN_MILLISECONDS) })
   let latestChange = 0
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { adoptAccount, startAccount } from './accountState.ts'
+import { adoptAccount, NOTHING_IN_ADDRESS, startAccount } from './accountState.ts'
 import { buildAccountView, describeSignInRefusal, SIGN_IN_REFUSALS } from './accountView.ts'
 
 test('says in its own words why a sign-in did not work', () => {
@@ -27,18 +27,41 @@ const mailbox = {
   needsSignIn: false,
   problem: null,
 }
-const see = (answer: object | null, refusalCode: string | null = null) =>
-  buildAccountView(adoptAccount(startAccount(refusalCode), answer && JSON.stringify(answer)), NOW)
+const see = (answer: object | null, refusalCode: string | null = null, permissionCode: string | null = null) =>
+  buildAccountView(
+    adoptAccount(startAccount({ refusal: refusalCode, permission: permissionCode }), answer && JSON.stringify(answer)),
+    NOW,
+  )
 const seeMailbox = (change: object, refusalCode: string | null = null) =>
   see({ outcome: 'signed-in', address: 'mia@firm.example', mailbox: { ...mailbox, ...change } }, refusalCode)
 
 describe('what the page shows about the sign-in', () => {
+  test.each([
+    ['ended', 'has ended too'],
+    ['stays', 'Remove it at myaccount.google.com/permissions'],
+  ])('says what happened to the permission at Google: %s', (permission, words) => {
+    expect(see({ outcome: 'sign-in-needed' }, 'no-gmail-permission', permission)).toMatchObject({
+      notes: [{ text: expect.stringMatching(/allow it, because .*emails\. The .*[^.]\.$/) }],
+    })
+    expect(JSON.stringify(see({ outcome: 'sign-in-needed' }, 'no-gmail-permission', permission))).toContain(words)
+  })
+
+  test('shows nothing about the permission that is not known, or without a refusal', () => {
+    const plain = see({ outcome: 'sign-in-needed' }, 'not-on-the-list')
+    expect(see({ outcome: 'sign-in-needed' }, 'not-on-the-list', '<b>stays</b>')).toEqual(plain)
+    expect(see({ outcome: 'sign-in-needed' }, null, 'stays')).toEqual({ screen: 'sign-in', notes: [] })
+  })
+
+  test('says nothing wrong when the server failed after the sign-in was saved', () => {
+    expect(describeSignInRefusal('server-problem')).not.toMatch(/saved/)
+  })
+
   test('is nothing when the emails are invented, also after a strange address', () => {
     expect(see({ outcome: 'no-sign-in-needed' }, 'too-late')).toEqual({ screen: 'list', account: null })
   })
 
   test('is that it waits, and then that the server did not answer', () => {
-    expect(buildAccountView(startAccount(null), NOW)).toEqual({ screen: 'loading' })
+    expect(buildAccountView(startAccount(NOTHING_IN_ADDRESS), NOW)).toEqual({ screen: 'loading' })
     expect(see(null)).toEqual({ screen: 'failed' })
   })
 

@@ -11,6 +11,9 @@ const PERMISSION_STILL_THERE = {
   notice: expect.stringContaining('myaccount.google.com/permissions'),
 }
 
+const PERMISSION_LEFT =
+  'The permission of a deleted person is still at Google (503). The person can remove it at myaccount.google.com/permissions'
+
 let world: TestWorld
 
 beforeEach(async () => {
@@ -66,7 +69,7 @@ test('deleting works also when Google cannot be reached, and says what is left t
   world.google.behavior.answers['/revoke'] = { status: 503, body: {} }
   expect((await deleteAccount(browser)).json()).toEqual(PERMISSION_STILL_THERE)
   expect(await world.people.readConnection(personId)).toEqual({ outcome: 'missing' })
-  expect(world.reported).toEqual(['The permission of a deleted person is still at Google (503)'])
+  expect(world.reported).toEqual([PERMISSION_LEFT])
 })
 
 test('deleting works also when the saved token cannot be opened', async () => {
@@ -113,7 +116,7 @@ test('a running fetch stops reading Gmail after its person is deleted, also when
   expect((await deleteAccount(browser)).json()).toEqual(PERMISSION_STILL_THERE)
   await world.server.close()
   expect(readThreadRequests().length).toBeLessThan(MANY_THREADS)
-  expect(world.reported).toEqual(['The permission of a deleted person is still at Google (503)'])
+  expect(world.reported).toEqual([PERMISSION_LEFT])
 })
 
 test('when the database refuses to delete, the person stays signed in and the permission stays', async () => {

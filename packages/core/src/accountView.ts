@@ -2,7 +2,7 @@ import type { MailboxState } from './accountMessages.ts'
 import type { AccountState } from './accountState.ts'
 import type { Note } from './draftView.ts'
 import { HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
-import { LONGEST_SIGN_IN_IN_MINUTES } from './gmailSignIn.ts'
+import { LONGEST_SIGN_IN_IN_MINUTES, PERMISSIONS_AT_GOOGLE } from './gmailSignIn.ts'
 import { SIGN_IN_AGAIN } from './personFetch.ts'
 import { countOf, endWithFullStop } from './wording.ts'
 
@@ -22,13 +22,13 @@ export type ScreenView =
   | { screen: 'list'; account: AccountView | null }
 
 export const REFUSAL_IN_ADDRESS = 'sign-in'
+export const PERMISSION_IN_ADDRESS = 'permission'
 
 export const SIGN_IN_REFUSALS = {
   'refused-by-person': 'You refused the access to Gmail. Nothing was saved',
   'no-gmail-permission':
     'Google gave no permission to read Gmail. Nothing was saved. Sign in again and allow it, because the list is made from your emails',
-  'no-lasting-permission':
-    'Google sent no lasting permission. Remove this tool at myaccount.google.com/permissions, then sign in again',
+  'no-lasting-permission': `Google sent no lasting permission. Remove this tool at ${PERMISSIONS_AT_GOOGLE}, then sign in again`,
   'not-on-the-list':
     'This Google account is not on the list of people who may sign in. Nothing was saved. Ask the person who runs this tool',
   'address-not-verified': 'Google has not verified the address of this account. Nothing was saved',
@@ -36,15 +36,29 @@ export const SIGN_IN_REFUSALS = {
   'other-sign-in': 'This answer does not belong to a sign-in that you started here. Nothing was saved. Sign in again',
   'too-late': `The sign-in took longer than ${LONGEST_SIGN_IN_IN_MINUTES} minutes. Nothing was saved. Sign in again`,
   'google-problem': 'Google stopped the sign-in. Nothing was saved. Try again later',
-  'server-problem': 'The sign-in could not be saved. Try again later',
+  'server-problem': 'You could not be signed in, because this tool has a problem. Try again later',
 } as const
 
 export type SignInRefusal = keyof typeof SIGN_IN_REFUSALS
 
-const isSignInRefusal = (code: string): code is SignInRefusal => Object.hasOwn(SIGN_IN_REFUSALS, code)
+const PERMISSION_AFTER_REFUSAL = {
+  ended:
+    'The permission that this tool had at Google has ended too, so new emails can only be fetched after you sign in again',
+  stays: `The permission of this tool is still at Google. Remove it at ${PERMISSIONS_AT_GOOGLE}`,
+} as const
 
-export const describeSignInRefusal = (code: string): string | null =>
-  isSignInRefusal(code) ? SIGN_IN_REFUSALS[code] : null
+export type PermissionAfterRefusal = keyof typeof PERMISSION_AFTER_REFUSAL
+
+const isKnownIn = <Words extends object>(words: Words, code: string): code is keyof Words & string =>
+  Object.hasOwn(words, code)
+
+export const describeSignInRefusal = (code: string, permission = ''): string | null => {
+  if (!isKnownIn(SIGN_IN_REFUSALS, code)) return null
+  const reason = SIGN_IN_REFUSALS[code]
+  return isKnownIn(PERMISSION_AFTER_REFUSAL, permission)
+    ? `${endWithFullStop(reason)} ${PERMISSION_AFTER_REFUSAL[permission]}`
+    : reason
+}
 
 const MINUTES_PER_HOUR = 60
 const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR

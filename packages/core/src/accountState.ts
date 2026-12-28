@@ -9,6 +9,8 @@ import { describeSignInRefusal } from './accountView.ts'
 import type { Note } from './draftView.ts'
 import { endWithFullStop } from './wording.ts'
 
+export type SignInInAddress = { refusal: string | null; permission: string | null }
+
 export type AccountState = { answer: AccountAnswer | null; isAnswered: boolean; message: Note | null }
 
 const LIST_OF_INVENTED_EMAILS = 'invented emails'
@@ -24,15 +26,17 @@ const SESSION_ENDED: Note = {
 
 const describeFailedAction = (title: string): Note => ({ title, text: TRY_AGAIN })
 
-const describeRefusalAtStart = (code: string | null): Note | null => {
-  const text = describeSignInRefusal(code ?? '')
+export const NOTHING_IN_ADDRESS: SignInInAddress = { refusal: null, permission: null }
+
+const describeRefusalAtStart = ({ refusal, permission }: SignInInAddress): Note | null => {
+  const text = describeSignInRefusal(refusal ?? '', permission ?? '')
   return text === null ? null : { title: 'The sign-in did not work', text }
 }
 
-export const startAccount = (refusalCode: string | null): AccountState => ({
+export const startAccount = (signIn: SignInInAddress): AccountState => ({
   answer: null,
   isAnswered: false,
-  message: describeRefusalAtStart(refusalCode),
+  message: describeRefusalAtStart(signIn),
 })
 
 export const adoptAccount = (state: AccountState, text: string | null): AccountState => ({

@@ -142,9 +142,10 @@ describe('a person who is signed out', () => {
   })
 
   test('sees why the sign-in did not work, once, and never the words of the address', async () => {
-    history.replaceState(null, '', '/?sign-in=not-on-the-list')
+    history.replaceState(null, '', '/?sign-in=not-on-the-list&permission=stays')
     await openPage()
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('not on the list')
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('still at Google')
     await flushPromises()
     expect(location.search).toBe('')
     page.unmount()

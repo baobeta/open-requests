@@ -35,6 +35,7 @@ export type People = {
     seenSealedToken: string,
     change: TokenChange,
   ) => Promise<Saved | { outcome: 'other-token-is-there' } | Failure>
+  requireSignIn: (subject: string) => Promise<Saved | Missing | Failure>
   deletePerson: (personId: string) => Promise<Saved | Failure>
   removeTraces: () => Promise<Saved | Failure>
   storeOf: (personId: string) => Store

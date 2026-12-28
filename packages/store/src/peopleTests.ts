@@ -292,6 +292,16 @@ export const testPeople = (
       expect(await people.readConnection(personId)).toEqual({ outcome: 'missing' })
     })
 
+    test('somebody whose permission ended at Google must sign in again, and nobody else', async () => {
+      const [subject, otherSubject] = [randomUUID(), randomUUID()]
+      const personId = await signInAs(subject, 'mia@firm.example')
+      const otherId = await signInAs(otherSubject, 'tom@firm.example')
+      expect(await people.requireSignIn(subject)).toEqual({ outcome: 'saved' })
+      expect(await people.readConnection(personId)).toMatchObject({ connection: { needsSignIn: true } })
+      expect(await people.readConnection(otherId)).toMatchObject({ connection: { needsSignIn: false } })
+      expect(await people.requireSignIn(randomUUID())).toEqual({ outcome: 'missing' })
+    })
+
     test('a started sign-in can be taken once', async () => {
       const attempt = makeAttempt({ askedForPermission: true })
       expect(await people.saveAttempt(attempt)).toEqual({ outcome: 'saved' })

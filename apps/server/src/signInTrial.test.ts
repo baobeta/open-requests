@@ -49,7 +49,8 @@ test(
     expect((await readList(browser)).items.length).toBeGreaterThan(0)
     expect((await chooseAtGoogle('Tom Falk')).location).toBe('/')
     expect((await chooseAtGoogle('not on the list')).location).toBe('/?sign-in=not-on-the-list')
-    expect((await chooseAtGoogle('does not allow Gmail')).location).toBe('/?sign-in=no-gmail-permission')
+    const withoutGmail = await chooseAtGoogle('does not allow Gmail')
+    expect(withoutGmail.location).toBe('/?sign-in=no-gmail-permission&permission=ended')
     expect((await chooseAtGoogle('Refuse')).location).toBe('/?sign-in=refused-by-person')
   },
   LONGEST_TRIAL_IN_MILLISECONDS,

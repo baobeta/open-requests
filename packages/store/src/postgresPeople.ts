@@ -159,6 +159,19 @@ export const createPeople = (database: Database): People => {
           .returning({ personId: gmailConnection.personId })
         return changed.length > 0 ? SAVED : { outcome: 'other-token-is-there' }
       }),
+    requireSignIn: (subject) =>
+      ask('gmail_connection', async (queries) => {
+        const known = queries
+          .select({ personId: person.personId })
+          .from(person)
+          .where(eq(person.googleSubject, subject))
+        const changed = await queries
+          .update(gmailConnection)
+          .set({ needsSignIn: true })
+          .where(inArray(gmailConnection.personId, known))
+          .returning({ personId: gmailConnection.personId })
+        return changed.length > 0 ? SAVED : MISSING
+      }),
     deletePerson: (personId) =>
       ask('person', (queries) =>
         queries.transaction(async (transaction) => {
