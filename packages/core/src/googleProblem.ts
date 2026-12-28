@@ -1,6 +1,4 @@
 import { z } from 'zod'
-import { CONNECT_AGAIN } from './gmailSignIn.ts'
-import { countOf } from './wording.ts'
 
 export type GoogleProblem = { status?: number | undefined; code?: string | undefined; answer?: unknown }
 
@@ -60,22 +58,3 @@ export const findKindOfProblem = (problem: GoogleProblem): KindOfProblem => {
 }
 
 export const needsNewSignIn = (problem: GoogleProblem): boolean => findKindOfProblem(problem) === 'sign-in'
-
-export const describeGoogleProblem = (problem: GoogleProblem): string => {
-  switch (findKindOfProblem(problem)) {
-    case 'too-fast':
-      return 'Google limits how many emails can be read per minute. Try again in a few minutes, or use a smaller --limit'
-    case 'client':
-      return `Google does not accept this client. Check GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the .env file. ${CONNECT_AGAIN}`
-    case 'disabled':
-      return 'The Gmail API is not enabled in your Google Cloud project. Enable the Gmail API, wait a few minutes and try again'
-    case 'firm':
-      return 'Your firm does not allow this tool to read Gmail. Ask the administrator of your Google accounts'
-    case 'sign-in':
-      return `Google no longer accepts the saved sign-in. ${CONNECT_AGAIN}`
-    case 'unreachable':
-      return `Google could not be reached or did not answer as expected (${nameProblem(problem)}). Try again later`
-  }
-}
-
-export const PAUSE_NOTICE = `Google limits how many emails can be read per minute. Waiting ${countOf(PAUSE_IN_MINUTES, 'minute')}`

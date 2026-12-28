@@ -17,9 +17,9 @@ import { readLoadedMarks, readMarkAnswer, writeMarkWish, type MarkWish } from '@
 import { readPageDrafts } from '@open-requests/core/pageDrafts'
 import { buildPageList, readPageList, type PageList } from '@open-requests/core/pageList'
 import type { SavedDrafts } from '@open-requests/core/savedDrafts'
-import { openInMemoryDatabase } from '@open-requests/store/openDatabase'
 import { createStore } from '@open-requests/store/postgresStore'
 import { createPageServer, isPageBuilt, startServer, type PageServerParts } from './pageServer.ts'
+import { openStartedDatabase } from './testWorld.ts'
 
 const { mia, anna } = inventedPeople
 const { thread } = makeCase('x', 'direct', 'Visit', [
@@ -60,7 +60,7 @@ await Promise.all(
 )
 
 const NOW = '2026-11-20T09:00:00.000Z'
-const database = openInMemoryDatabase()
+const database = await openStartedDatabase()
 const servers: FastifyInstance[] = []
 const build = (change: Partial<PageServerParts> = {}): FastifyInstance => {
   const server = createPageServer({

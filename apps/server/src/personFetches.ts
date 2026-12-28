@@ -72,7 +72,7 @@ export const createPersonFetches = ({
   const saveMail = async (personId: string, refreshToken: string, seenToken: string): Promise<FetchEnd> => {
     const wish = buildFetchWish(settings)
     const store = people.storeOf(personId)
-    const read = await readGmail(createReader(refreshToken), wish, { pause, say: () => {} })
+    const read = await readGmail(createReader(refreshToken), wish, { pause })
     if (read.outcome === 'failed') return { outcome: 'problem', problem: read.reason, cause: read.reason }
     if (read.outcome === 'refused') {
       const cause = nameCauseAtGoogle(read.problem)

@@ -8,12 +8,12 @@ import {
   PAGE_NOT_BUILT,
   readPort,
 } from '@open-requests/core/localServer'
-import { chooseMailbox, DEFAULT_MAILBOX, type MailboxKind } from '@open-requests/core/mailboxChoice'
+import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import type { PageList } from '@open-requests/core/pageList'
 import { readServerSettings, type ServerSettings } from '@open-requests/core/serverSettings'
 import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/googleClient'
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
-import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
+import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 import { openPeople, openStore } from '@open-requests/store/openStore'
 import { PAGE_DIRECTORY } from './pageFolder.ts'
 import { createPageServer, createPageServerWithSignIn, isPageBuilt, startServer } from './pageServer.ts'
@@ -64,13 +64,10 @@ const startWithSignIn = async (settings: ServerSettings): Promise<void> => {
   await startOrStop(server, settings.publicAddress)
 }
 
-const startWithoutSignIn = async (kind: MailboxKind, finder: string): Promise<void> => {
-  const storage = openStore(process.env, kind)
+const startWithoutSignIn = async (finder: string): Promise<void> => {
+  const storage = openStore(process.env, 'invented')
   if (storage.outcome === 'failed') stop(storage.reason)
   const { store } = storage
-  const opened = await openMailbox(kind, store)
-  if (opened.outcome === 'failed') stop(opened.reason)
-  const { mailbox } = opened
   const checkedMail = Promise.withResolvers<PageList>()
   const server = createPageServer({
     pageDirectory: PAGE_DIRECTORY,
@@ -78,14 +75,14 @@ const startWithoutSignIn = async (kind: MailboxKind, finder: string): Promise<vo
     readDrafts: store.readDrafts,
     marks: store,
     readCurrentTime,
-    projectFiles: mailbox.files,
-    contacts: mailbox.contacts,
-    roles: mailbox.roles,
+    projectFiles: inventedMailbox.files,
+    contacts: inventedMailbox.contacts,
+    roles: inventedMailbox.roles,
     reportFailure: console.error,
   })
   await startOrStop(server, `http://${LOCAL_ADDRESS}:${port}`)
   try {
-    const checked = await checkMailbox(mailbox, finder, { store, readCurrentTime, log: console.log })
+    const checked = await checkMailbox(inventedMailbox, finder, { store, readCurrentTime, log: console.log })
     if (checked.outcome === 'failed') throw new Error(checked.reason)
     checkedMail.resolve(checked.list)
   } catch (error) {
@@ -93,5 +90,5 @@ const startWithoutSignIn = async (kind: MailboxKind, finder: string): Promise<vo
   }
 }
 
-if (signIn === null) await startWithoutSignIn(choice.mailbox, choice.finder)
+if (signIn === null) await startWithoutSignIn(choice.finder)
 else await startWithSignIn(signIn.settings)

@@ -10,12 +10,6 @@ test.each([
     { mailbox: 'invented', finder: 'rules' },
     { mailbox: 'invented', finder: 'rules' },
   ],
-  ['fetched emails with the free word rules', { mailbox: 'fetched' }, { mailbox: 'fetched', finder: 'rules' }],
-  [
-    'fetched emails with Claude only by name',
-    { mailbox: 'fetched', finder: 'claude-some-model' },
-    { mailbox: 'fetched', finder: 'claude-some-model' },
-  ],
   ['the mailbox of each person with the free word rules', { mailbox: 'gmail' }, { mailbox: 'gmail', finder: 'rules' }],
   [
     'the mailbox of each person when the free finder is named',
@@ -26,9 +20,9 @@ test.each([
   expect(chooseMailbox(wish, 'prepared')).toEqual({ outcome: 'chosen', ...choice })
 })
 
-test('prepared answers do not know fetched emails', () => {
-  expect(chooseMailbox({ mailbox: 'fetched', finder: 'prepared' }, 'prepared')).toEqual(
-    failed('only knows the invented emails'),
+test('the fetched emails of earlier versions are unknown', () => {
+  expect(chooseMailbox({ mailbox: 'fetched' }, 'prepared')).toEqual(
+    failed('Unknown mailbox: fetched. Use invented or gmail'),
   )
 })
 

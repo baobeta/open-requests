@@ -1,0 +1,98 @@
+import { expect, test, vi } from 'vite-plus/test'
+import type { FetchWish } from '@open-requests/core/gmailFetch'
+import type { GmailReader } from './googleClient.ts'
+import { readGmail } from './readGmail.ts'
+
+const ONE_MINUTE_IN_MILLISECONDS = 60_000
+const wish: FetchWish = { query: 'label:"Clients" newer_than:30d', label: 'Clients', limit: 50 }
+
+const googleError = (status: number, data: unknown) =>
+  Object.assign(new Error('some-refresh'), { status, response: { data } })
+
+const gmailThread = (id: string, body = 'When is the visit?') => ({
+  id,
+  messages: [
+    {
+      id: `${id}-1`,
+      internalDate: '1793610000000',
+      labelIds: ['INBOX'],
+      payload: {
+        mimeType: 'text/plain',
+        headers: [
+          { name: 'From', value: 'Anna Roth <anna@client.example>' },
+          { name: 'To', value: 'mia@mail.example' },
+          { name: 'Subject', value: 'Visit' },
+        ],
+        body: { data: Buffer.from(body).toString('base64url') },
+      },
+    },
+  ],
+})
+
+const readWith = (change: Partial<GmailReader>, { limit = wish.limit, pause = vi.fn(async () => {}) } = {}) =>
+  readGmail(
+    {
+      readProfile: async () => ({ emailAddress: 'mia@mail.example' }),
+      listThreads: async () => ({ threads: [{ id: 't1' }, { id: 't2' }] }),
+      readThread: async (id) => gmailThread(id),
+      ...change,
+    },
+    { ...wish, limit },
+    { pause },
+  )
+
+test('reads the threads, knows whose mailbox it is, and leaves out threads without a readable text', async () => {
+  const read = await readWith({ readThread: async (id) => gmailThread(id, id === 't2' ? '> Old' : undefined) })
+  expect(read).toMatchObject({
+    outcome: 'read',
+    ownAddress: 'mia@mail.example',
+    threads: [{ id: 't1', emails: [{ body: 'When is the visit?', to: [{ isOwn: true }] }] }],
+    withoutTextCount: 1,
+    hasMore: false,
+  })
+})
+
+test('reads further pages until the limit is reached, and says that more threads match', async () => {
+  const listThreads = vi
+    .fn<GmailReader['listThreads']>()
+    .mockResolvedValueOnce({ threads: [{ id: 'a' }, { id: 'b' }], nextPageToken: 'second' })
+    .mockResolvedValueOnce({ threads: [{ id: 'c' }], nextPageToken: 'third' })
+  const read = await readWith({ listThreads }, { limit: 3 })
+  expect(listThreads.mock.calls).toEqual([
+    [{ query: wish.query, limit: 3, pageToken: undefined }],
+    [{ query: wish.query, limit: 1, pageToken: 'second' }],
+  ])
+  expect(read).toMatchObject({ threads: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], hasMore: true })
+})
+
+test('waits when Google limits the speed, and then reads the rest', async () => {
+  const tooFast = googleError(403, { error: { errors: [{ reason: 'userRateLimitExceeded' }] } })
+  const readThread = vi.fn<GmailReader['readThread']>(async (id) => gmailThread(id)).mockRejectedValueOnce(tooFast)
+  const pause = vi.fn(async () => {})
+  expect(await readWith({ readThread }, { pause })).toMatchObject({ threads: [{ id: 't1' }, { id: 't2' }] })
+  expect(pause).toHaveBeenCalledExactlyOnceWith(ONE_MINUTE_IN_MILLISECONDS)
+})
+
+test('gives up when Google still limits the speed after three pauses', async () => {
+  const pause = vi.fn(async () => {})
+  const readThread = async () => Promise.reject(googleError(429, {}))
+  expect(await readWith({ readThread }, { pause })).toMatchObject({ outcome: 'refused', problem: { status: 429 } })
+  expect(pause).toHaveBeenCalledTimes(3)
+})
+
+test('an ended sign-in is refused without the token in it, and without a pause', async () => {
+  const pause = vi.fn(async () => {})
+  const readProfile = async () => Promise.reject(googleError(400, { error: 'invalid_grant' }))
+  const read = await readWith({ readProfile }, { pause })
+  expect(read).toMatchObject({ outcome: 'refused', problem: { answer: { error: 'invalid_grant' } } })
+  expect(JSON.stringify(read)).not.toContain('some-refresh')
+  expect(pause).not.toHaveBeenCalled()
+})
+
+test.each<[string, Partial<GmailReader>]>([
+  ['profile', { readProfile: async () => ({}) }],
+  ['list', { listThreads: async () => ({ threads: 'none' }) }],
+  ['thread', { readThread: async () => 'thread' }],
+])('ends with one sentence when Gmail sends an unknown %s', async (_name, gmail) => {
+  expect(await readWith(gmail)).toEqual({ outcome: 'failed', reason: expect.stringContaining('does not know') })
+})

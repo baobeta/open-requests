@@ -1,8 +1,10 @@
 import { demoProjects, demoToday } from '@open-requests/cases/demo'
 import { projectContacts, projectFiles } from '@open-requests/cases/projectFiles'
 import { projectRoles } from '@open-requests/cases/projectRoles'
+import type { Failure } from '@open-requests/core/commandResult'
 import type { Project } from '@open-requests/core/list'
 import type { Thread } from '@open-requests/core/mail'
+import { GMAIL_NEEDS_SIGN_IN, type MailboxKind } from '@open-requests/core/mailboxChoice'
 import type { Contact, ProjectFile } from '@open-requests/core/projectFiles'
 import type { PersonRole } from '@open-requests/core/roles'
 import { readCaseSet } from './caseSets.ts'
@@ -27,3 +29,6 @@ export const inventedMailbox: Mailbox = {
   readNow: () => demoToday,
   readThreads: async () => readCaseSet('practice').map(({ thread }) => thread),
 }
+
+export const openMailbox = (kind: MailboxKind): { outcome: 'opened'; mailbox: Mailbox } | Failure =>
+  kind === 'invented' ? { outcome: 'opened', mailbox: inventedMailbox } : GMAIL_NEEDS_SIGN_IN

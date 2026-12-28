@@ -13,8 +13,6 @@
     "cases": "vp run @open-requests/cli#cases",
     "score": "vp run @open-requests/cli#score",
     "list": "vp run @open-requests/cli#list",
-    "gmail-connect": "vp run @open-requests/cli#gmail-connect",
-    "gmail-fetch": "vp run @open-requests/cli#gmail-fetch",
     "import-files": "vp run @open-requests/cli#import-files",
     "agent": "vp run @open-requests/cli#agent",
     "agent-score": "vp run @open-requests/cli#agent-score",

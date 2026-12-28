@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
-import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
+import { openMailbox } from '@open-requests/mailbox/mailbox'
 import { createRequestServer } from '@open-requests/agent/mcpServer'
 import { openStore } from '@open-requests/store/openStore'
 
@@ -14,11 +14,11 @@ try {
   })
   const choice = chooseMailbox(values, 'prepared')
   if (choice.outcome === 'failed') throw new Error(choice.reason)
+  const opened = openMailbox(choice.mailbox)
+  if (opened.outcome === 'failed') throw new Error(opened.reason)
   const storage = openStore(process.env, choice.mailbox)
   if (storage.outcome === 'failed') throw new Error(storage.reason)
   const { store } = storage
-  const opened = await openMailbox(choice.mailbox, store)
-  if (opened.outcome === 'failed') throw new Error(opened.reason)
   const readCurrentTime = (): Date => new Date()
   const checked = await checkMailbox(opened.mailbox, choice.finder, { store, readCurrentTime, log })
   if (checked.outcome === 'failed') throw new Error(checked.reason)

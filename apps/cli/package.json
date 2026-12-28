@@ -7,8 +7,6 @@
     "cases": "node src/casesCommand.ts",
     "score": "node --env-file-if-exists=../../.env src/scoreCommand.ts",
     "list": "node --env-file-if-exists=../../.env src/listCommand.ts",
-    "gmail-connect": "node --env-file-if-exists=../../.env src/gmailConnectCommand.ts",
-    "gmail-fetch": "node --env-file-if-exists=../../.env src/gmailFetchCommand.ts",
     "import-files": "node --env-file-if-exists=../../.env src/importFilesCommand.ts",
     "agent": "node --env-file-if-exists=../../.env src/agentCommand.ts",
     "agent-score": "node --env-file-if-exists=../../.env src/agentScoreCommand.ts",
@@ -20,8 +18,6 @@
     "@open-requests/agent": "workspace:*",
     "@open-requests/cases": "workspace:*",
     "@open-requests/core": "workspace:*",
-    "@open-requests/files": "workspace:*",
-    "@open-requests/gmail": "workspace:*",
     "@open-requests/mailbox": "workspace:*",
     "@open-requests/store": "workspace:*"
   },

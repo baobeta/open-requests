@@ -1,16 +1,11 @@
 import type { Failure } from '@open-requests/core/commandResult'
 import { readOwnAddress, readThreadPage, UNKNOWN_GMAIL_ANSWER, type FetchWish } from '@open-requests/core/gmailFetch'
 import { convertGmailThreads } from '@open-requests/core/gmailThread'
-import {
-  MOST_PAUSES_IN_A_ROW,
-  mustWaitForGoogle,
-  PAUSE_IN_MINUTES,
-  PAUSE_NOTICE,
-} from '@open-requests/core/googleProblem'
+import { MOST_PAUSES_IN_A_ROW, mustWaitForGoogle, PAUSE_IN_MINUTES } from '@open-requests/core/googleProblem'
 import type { Thread } from '@open-requests/core/mail'
 import { askGoogle, decodeBody, type Answered, type GmailReader, type RefusedByGoogle } from './googleClient.ts'
 
-export type Waiting = { pause: (milliseconds: number) => Promise<unknown>; say: (text: string) => void }
+export type Waiting = { pause: (milliseconds: number) => Promise<unknown> }
 
 export type GmailRead = {
   outcome: 'read'
@@ -27,14 +22,13 @@ const THREADS_AT_ONCE = 5
 
 const askPatiently = async <Answer>(
   ask: () => Promise<Answer>,
-  { pause, say }: Waiting,
+  { pause }: Waiting,
   pausesLeft = MOST_PAUSES_IN_A_ROW,
 ): Promise<Answered<Answer> | RefusedByGoogle> => {
   const asked = await askGoogle(ask)
   if (asked.outcome === 'answered' || pausesLeft === 0 || !mustWaitForGoogle(asked.problem)) return asked
-  say(PAUSE_NOTICE)
   await pause(PAUSE_IN_MINUTES * MILLISECONDS_PER_MINUTE)
-  return askPatiently(ask, { pause, say }, pausesLeft - 1)
+  return askPatiently(ask, { pause }, pausesLeft - 1)
 }
 
 const findThreads = async (

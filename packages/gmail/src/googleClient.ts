@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { gmail } from '@googleapis/gmail'
 import { CodeChallengeMethod, OAuth2Client, type Credentials, type OAuth2ClientOptions } from 'google-auth-library'
-import { GMAIL_READ_ONLY_SCOPE, type GoogleClient } from '@open-requests/core/gmailSignIn'
+import type { GoogleClient } from '@open-requests/core/gmailSignIn'
 import {
   isAlreadyWithdrawn,
   LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS,
@@ -25,10 +25,6 @@ import {
   type Refused,
   type Withdrawal,
 } from '@open-requests/core/signIn'
-
-export type StartedSignIn = { address: string; exchangeCode: (code: string) => Promise<unknown> }
-
-export type SignIn = { start: (redirectAddress: string, state: string) => Promise<StartedSignIn> }
 
 export type StartedGoogleSignIn = { address: string; state: string } & Pick<SignInAttempt, 'nonce' | 'codeVerifier'>
 
@@ -91,24 +87,6 @@ const createProof = async (google: OAuth2Client): Promise<{ codeVerifier: string
 }
 
 const createSecret = (): string => randomBytes(SECRET_LENGTH_IN_BYTES).toString('base64url')
-
-export const createSignIn = (client: GoogleClient, { endpoints }: GoogleAddresses = {}): SignIn => ({
-  start: async (redirectAddress, state) => {
-    const google = new OAuth2Client({ ...client, redirectUri: redirectAddress, ...(endpoints && { endpoints }) })
-    const { codeVerifier, codeChallenge } = await createProof(google)
-    return {
-      address: google.generateAuthUrl({
-        access_type: 'offline',
-        prompt: 'consent',
-        scope: GMAIL_READ_ONLY_SCOPE,
-        state,
-        code_challenge_method: CodeChallengeMethod.S256,
-        code_challenge: codeChallenge,
-      }),
-      exchangeCode: async (code) => (await google.getToken({ code, codeVerifier })).tokens,
-    }
-  },
-})
 
 const withdrawAt = async (address: string, token: string, longestWait: number): Promise<void> => {
   const response = await fetch(address, {

@@ -6,7 +6,7 @@ import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoic
 import { reportList } from '@open-requests/core/report'
 import { checkOnlyNewThreads } from '@open-requests/mailbox/checkOnlyNewThreads'
 import { runCommand } from './commandOutput.ts'
-import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
+import { openMailbox } from '@open-requests/mailbox/mailbox'
 import { createFinder } from '@open-requests/mailbox/finders'
 import { openStore } from '@open-requests/store/openStore'
 
@@ -18,11 +18,11 @@ await runCommand(async (): Promise<CommandResult> => {
   if (choice.outcome === 'failed') return choice
   const finder = readFinderChoice(choice.finder)
   if (finder.kind === 'unknown') return { outcome: 'failed', reason: describeUnknownFinder(finder) }
+  const opened = openMailbox(choice.mailbox)
+  if (opened.outcome === 'failed') return opened
   const storage = openStore(process.env, choice.mailbox)
   if (storage.outcome === 'failed') return storage
   const { store } = storage
-  const opened = await openMailbox(choice.mailbox, store)
-  if (opened.outcome === 'failed') return opened
   const { projects, readNow, readThreads } = opened.mailbox
   const findQuestions = createFinder(choice.finder, () => {})
   const checked = await checkOnlyNewThreads(await readThreads(), finder, findQuestions, {

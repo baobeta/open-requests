@@ -1,10 +1,8 @@
 import { once } from 'node:events'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { OAuth2Client } from 'google-auth-library'
-import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
-import { GMAIL_READ_ONLY_SCOPE } from '@open-requests/core/gmailSignIn'
-import { createGmailReader, createSignIn, decodeBody, readGoogleProblem } from './googleClient.ts'
+import { afterEach, beforeEach, expect, test } from 'vite-plus/test'
+import { createGmailReader, decodeBody, readGoogleProblem } from './googleClient.ts'
 
 const client = { clientId: 'some-id', clientSecret: 'some-secret' }
 
@@ -48,46 +46,6 @@ afterEach(() => {
 
 const endpoints = () => ({ oauth2TokenUrl: `${address}/token` })
 const createReader = () => createGmailReader(client, 'some-refresh', { endpoints: endpoints(), rootUrl: `${address}/` })
-
-test('the address for the sign-in asks only for read access, with a lasting sign-in and a fresh proof', async () => {
-  const signIn = createSignIn(client)
-  const start = await signIn.start('http://127.0.0.1:5000', 'some-state')
-  const query = Object.fromEntries(new URL(start.address).searchParams)
-  expect(start.address).toMatch(/^https:\/\/accounts\.google\.com\//)
-  expect(query).toEqual({
-    access_type: 'offline',
-    client_id: 'some-id',
-    code_challenge: expect.stringMatching(/^[\w-]{43}$/),
-    code_challenge_method: 'S256',
-    prompt: 'consent',
-    redirect_uri: 'http://127.0.0.1:5000',
-    response_type: 'code',
-    scope: GMAIL_READ_ONLY_SCOPE,
-    state: 'some-state',
-  })
-})
-
-test('refuses to start a sign-in that would go without a proof', async () => {
-  const withoutProof = vi
-    .spyOn(OAuth2Client.prototype, 'generateCodeVerifierAsync')
-    .mockResolvedValue({ codeVerifier: 'some-verifier' })
-  await expect(createSignIn(client).start('http://127.0.0.1:5000', 'some-state')).rejects.toThrow('proof')
-  withoutProof.mockRestore()
-})
-
-test('exchanges the code together with the proof', async () => {
-  const signIn = createSignIn(client, { endpoints: endpoints() })
-  const { exchangeCode } = await signIn.start('http://127.0.0.1:5000', 'some-state')
-  expect(await exchangeCode('some-code')).toMatchObject({ access_token: 'some-access' })
-  expect(asked[0]?.form).toEqual({
-    client_id: 'some-id',
-    client_secret: 'some-secret',
-    code: 'some-code',
-    code_verifier: expect.stringMatching(/^[\w.~-]{43,128}$/),
-    grant_type: 'authorization_code',
-    redirect_uri: 'http://127.0.0.1:5000',
-  })
-})
 
 test('reads the profile, a page of threads and one whole thread with the saved sign-in', async () => {
   answers['/gmail/v1/users/me/profile'] = { status: 200, body: { emailAddress: 'mia@mail.example' } }

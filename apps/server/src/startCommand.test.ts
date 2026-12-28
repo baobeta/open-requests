@@ -29,8 +29,8 @@ const expectOneLine = ({ status, stdout, stderr }: ReturnType<typeof start>, wor
   expect(stderr.trim().split('\n')).toHaveLength(1)
 }
 
-test('fetched emails with the prepared finder end startCommand with one line', () => {
-  expectOneLine(start(['--mailbox', 'fetched', '--finder', 'prepared']), 'only knows the invented emails')
+test('the fetched emails of earlier versions are unknown', () => {
+  expectOneLine(start(['--mailbox', 'fetched']), 'Unknown mailbox: fetched')
 })
 
 test(

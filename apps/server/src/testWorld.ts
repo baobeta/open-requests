@@ -11,7 +11,7 @@ import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { startFakeGoogle, type FakeAccount, type FakeGoogle } from '@open-requests/gmail/fakeGoogle'
 import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/googleClient'
 import { hashSecret } from '@open-requests/store/hashes'
-import { openInMemoryDatabase } from '@open-requests/store/openDatabase'
+import { openInMemoryDatabase, type Database } from '@open-requests/store/openDatabase'
 import type { People } from '@open-requests/store/people'
 import { createPeople } from '@open-requests/store/postgresPeople'
 import { createPageServerWithSignIn } from './pageServer.ts'
@@ -58,10 +58,18 @@ export type TestWorld = {
   close: () => Promise<void>
 }
 
+export const openStartedDatabase = async (): Promise<Database> => {
+  const database = openInMemoryDatabase()
+  const opened = await database.open()
+  if (opened.outcome === 'failed') throw new Error(opened.reason)
+  await opened.release()
+  return database
+}
+
 export const openTestWorld = async (): Promise<TestWorld> => {
   const pageDirectory = await mkdtemp(join(tmpdir(), 'open-requests-sign-in-'))
   await writeFile(join(pageDirectory, 'index.html'), PAGE)
-  const database = openInMemoryDatabase()
+  const database = await openStartedDatabase()
   const people = createPeople(database)
   const google = await startFakeGoogle(testSettings.client, mia)
   const reported: string[] = []
