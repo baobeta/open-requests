@@ -1,38 +1,69 @@
-import type { ColumnType } from 'kysely'
+import { sql } from 'drizzle-orm'
+import { check, foreignKey, integer, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 
-type JsonColumn = ColumnType<unknown, string, string>
-type TimeColumn = ColumnType<Date, string, string>
+const requiredTime = (name: string) => timestamp(name, { withTimezone: true }).notNull()
 
-export type Tables = {
-  thread: {
-    mailbox_id: string
-    thread_id: string
-    content_hash: string
-    content: JsonColumn
-    fetched_at: TimeColumn
-  }
-  thread_check: {
-    mailbox_id: string
-    thread_id: string
-    finder: string
-    content_hash: string
-    result: JsonColumn
-    checked_at: TimeColumn
-  }
-  draft: {
-    mailbox_id: string
-    question_key: string
-    question_id: string
-    content: JsonColumn
-    saved_at: TimeColumn
-  }
-  mark: {
-    mailbox_id: string
-    question_key: string
-    question_id: string
-    kind: string
-    waiting_on: string | null
-    version: number
-    changed_at: TimeColumn
-  }
-}
+export const thread = pgTable(
+  'thread',
+  {
+    mailboxId: text('mailbox_id').notNull(),
+    threadId: text('thread_id').notNull(),
+    contentHash: text('content_hash').notNull(),
+    content: jsonb('content').notNull(),
+    fetchedAt: requiredTime('fetched_at'),
+  },
+  (table) => [primaryKey({ columns: [table.mailboxId, table.threadId] })],
+)
+
+export const threadCheck = pgTable(
+  'thread_check',
+  {
+    mailboxId: text('mailbox_id').notNull(),
+    threadId: text('thread_id').notNull(),
+    finder: text('finder').notNull(),
+    contentHash: text('content_hash').notNull(),
+    result: jsonb('result').notNull(),
+    checkedAt: requiredTime('checked_at'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.mailboxId, table.threadId, table.finder] }),
+    foreignKey({
+      name: 'thread_check_has_a_thread',
+      columns: [table.mailboxId, table.threadId],
+      foreignColumns: [thread.mailboxId, thread.threadId],
+    }).onDelete('cascade'),
+  ],
+)
+
+export const draft = pgTable(
+  'draft',
+  {
+    mailboxId: text('mailbox_id').notNull(),
+    questionKey: text('question_key').notNull(),
+    questionId: text('question_id').notNull(),
+    content: jsonb('content').notNull(),
+    savedAt: requiredTime('saved_at'),
+  },
+  (table) => [primaryKey({ columns: [table.mailboxId, table.questionKey] })],
+)
+
+export const mark = pgTable(
+  'mark',
+  {
+    mailboxId: text('mailbox_id').notNull(),
+    questionKey: text('question_key').notNull(),
+    questionId: text('question_id').notNull(),
+    kind: text('kind').notNull(),
+    waitingOn: text('waiting_on'),
+    version: integer('version').notNull(),
+    changedAt: requiredTime('changed_at'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.mailboxId, table.questionKey] }),
+    check(
+      'mark_kind_is_known',
+      sql`${table.kind} in ('open', 'answered', 'waiting', 'not-a-question', 'no-reply-needed')`,
+    ),
+    check('mark_waiting_names_a_person', sql`(${table.kind} = 'waiting') = (${table.waitingOn} is not null)`),
+  ],
+)

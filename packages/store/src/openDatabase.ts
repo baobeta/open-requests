@@ -2,16 +2,18 @@ import { access, mkdir } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
-import { Kysely, PostgresDialect } from 'kysely'
-import { PGliteDialect } from 'kysely-pglite-dialect'
+import { drizzle as connectToServer } from 'drizzle-orm/node-postgres'
+import { migrate as migrateServer } from 'drizzle-orm/node-postgres/migrator'
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
+import { drizzle as connectToFolder } from 'drizzle-orm/pglite'
+import { migrate as migrateFolder } from 'drizzle-orm/pglite/migrator'
 import { Pool } from 'pg'
 import type { Failure } from '@open-requests/core/commandResult'
 import type { DatabaseChoice } from '@open-requests/core/databaseChoice'
 import { describeBusyDatabase, describeUnopenedDatabase } from '@open-requests/core/storeFailure'
 import { nameCause } from './errorCause.ts'
 import { takeLock } from './fileLock.ts'
-import { migrate } from './migrate.ts'
-import type { Tables } from './tables.ts'
+import { runMigrations } from './migrate.ts'
 
 export const DATABASE_FOLDER = fileURLToPath(new URL('../../../data/database', import.meta.url))
 
@@ -20,7 +22,11 @@ const FILE_OF_EVERY_DATABASE = 'PG_VERSION'
 const LONGEST_WAIT_FOR_OTHERS_IN_MILLISECONDS = 30_000
 const LONGEST_WAIT_FOR_SERVER_IN_MILLISECONDS = 10_000
 
-export type OpenedDatabase = { outcome: 'opened'; queries: Kysely<Tables>; release: () => Promise<void> }
+export type Queries = PgDatabase<PgQueryResultHKT>
+
+type Connection = { queries: Queries; migrate: () => Promise<void>; close: () => Promise<void> }
+
+export type OpenedDatabase = Omit<Connection, 'close'> & { outcome: 'opened'; release: () => Promise<void> }
 
 export type Database = {
   exists: () => Promise<boolean | Failure>
@@ -28,21 +34,21 @@ export type Database = {
   close: () => Promise<void>
 }
 
-const keepOpen = (queries: Kysely<Tables>): Database => {
+const keepOpen = ({ queries, migrate, close }: Connection): Database => {
   let migration: Promise<void> | null = null
   return {
     exists: async () => true,
     open: async () => {
       try {
-        migration ??= migrate(queries)
+        migration ??= migrate()
         await migration
-        return { outcome: 'opened', queries, release: async () => {} }
+        return { outcome: 'opened', queries, migrate, release: async () => {} }
       } catch (error) {
         migration = null
         return describeUnopenedDatabase(nameCause(error))
       }
     },
-    close: () => queries.destroy(),
+    close,
   }
 }
 
@@ -54,11 +60,23 @@ const openPostgres = (address: string): Database => {
   })
   const continueWithoutLostConnection = (): void => {}
   pool.on('error', continueWithoutLostConnection)
-  return keepOpen(new Kysely<Tables>({ dialect: new PostgresDialect({ pool }) }))
+  const queries = connectToServer(pool)
+  return keepOpen({
+    queries,
+    migrate: () => runMigrations((migrations) => migrateServer(queries, migrations)),
+    close: () => pool.end(),
+  })
 }
 
-const connectInProcess = (folder?: string): Kysely<Tables> =>
-  new Kysely<Tables>({ dialect: new PGliteDialect(new PGlite(folder)) })
+const connectInProcess = (folder?: string): Connection => {
+  const client = new PGlite(folder)
+  const queries = connectToFolder(client)
+  return {
+    queries,
+    migrate: () => runMigrations((migrations) => migrateFolder(queries, migrations)),
+    close: () => client.close(),
+  }
+}
 
 export const openInMemoryDatabase = (): Database => keepOpen(connectInProcess())
 
@@ -69,19 +87,19 @@ const openFolderAlone = async (folder: string, longestWait: number): Promise<Ope
   if (lock === null) return describeBusyDatabase(basename(lockPath))
   try {
     await mkdir(folder, { recursive: true, mode: ONLY_OWNER_MAY_OPEN })
-    const queries = connectInProcess(folder)
+    const { queries, migrate, close } = connectInProcess(folder)
     const release = async (): Promise<void> => {
       try {
-        await queries.destroy()
+        await close()
       } finally {
         await lock.release()
       }
     }
     try {
-      await migrate(queries)
-      return { outcome: 'opened', queries, release }
+      await migrate()
+      return { outcome: 'opened', queries, migrate, release }
     } catch (error) {
-      await queries.destroy()
+      await close()
       throw error
     }
   } catch (error) {

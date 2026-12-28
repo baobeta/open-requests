@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { sql } from 'kysely'
 import { afterEach, beforeEach, expect, test } from 'vite-plus/test'
 import type { DatabaseChoice } from '@open-requests/core/databaseChoice'
 import { DATABASE_FOLDER, openDatabase, type Database } from './openDatabase.ts'
 import { createStore } from './postgresStore.ts'
+import { mark } from './tables.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const SHORT_WAIT_IN_MILLISECONDS = 100
@@ -33,7 +33,7 @@ const openFolder = (): Database => openDatabase(chooseFolder())
 const countMarks = async (database: Database): Promise<number> => {
   const opened = await database.open()
   if (opened.outcome === 'failed') throw new Error(opened.reason)
-  const rows = await opened.queries.selectFrom('mark').select('question_id').execute()
+  const rows = await opened.queries.select().from(mark)
   await opened.release()
   return rows.length
 }
@@ -41,24 +41,29 @@ const countMarks = async (database: Database): Promise<number> => {
 const addMark = async (database: Database, questionId: string): Promise<void> => {
   const opened = await database.open()
   if (opened.outcome === 'failed') throw new Error(opened.reason)
-  await sql`insert into mark values ('some-mailbox', ${questionId}, ${questionId}, 'answered', null, 1, '2026-11-12T09:00:00Z')`.execute(
-    opened.queries,
-  )
+  await opened.queries.insert(mark).values({
+    mailboxId: 'some-mailbox',
+    questionKey: questionId,
+    questionId,
+    kind: 'answered',
+    version: 1,
+    changedAt: new Date('2026-11-12T09:00:00Z'),
+  })
   await opened.release()
 }
 
 const runNode = promisify(execFile)
 const ADD_MARKS_IN_OTHER_PROGRAM = `
-  const [databaseModule, address, name, count] = process.argv.slice(1)
+  const [databaseModule, tablesModule, address, name, count] = process.argv.slice(1)
   const { openDatabase } = await import(databaseModule)
+  const { mark } = await import(tablesModule)
   const database = openDatabase({ outcome: 'chosen', kind: 'other-folder', address })
   for (let index = 0; index < Number(count); index += 1) {
     const opened = await database.open()
     if (opened.outcome === 'failed') throw new Error(opened.reason)
     await opened.queries
-      .insertInto('mark')
-      .values({ mailbox_id: 'some-mailbox', question_key: name + index, question_id: name + index, kind: 'answered', waiting_on: null, version: 1, changed_at: '2026-11-12T09:00:00Z' })
-      .execute()
+      .insert(mark)
+      .values({ mailboxId: 'some-mailbox', questionKey: name + index, questionId: name + index, kind: 'answered', version: 1, changedAt: new Date('2026-11-12T09:00:00Z') })
     await opened.release()
   }
 `
@@ -68,6 +73,7 @@ const addMarksInOtherProgram = (name: string, count: number) =>
     '--eval',
     ADD_MARKS_IN_OTHER_PROGRAM,
     new URL('./openDatabase.ts', import.meta.url).href,
+    new URL('./tables.ts', import.meta.url).href,
     pathToFileURL(folder()).href,
     name,
     String(count),

@@ -1,14 +1,21 @@
-import type { Kysely } from 'kysely'
-import { Migrator, type Migration } from 'kysely/migration'
-import { createFirstTables } from './migrations/0001_first_tables.ts'
-import type { Tables } from './tables.ts'
+import { fileURLToPath } from 'node:url'
+import type { MigrationConfig } from 'drizzle-orm/migrator'
+import { nameCause } from './errorCause.ts'
 
-const MIGRATIONS: Record<string, Migration> = {
-  '0001_first_tables': { up: createFirstTables },
+const GENERATED_MIGRATIONS: MigrationConfig = {
+  migrationsFolder: fileURLToPath(new URL('../migrations', import.meta.url)),
 }
+const MOST_TRIES = 5
+const ALREADY_DONE_BY_OTHER_PROGRAM = /^(?:23505|42\w{3})$/
 
-export const migrate = async (queries: Kysely<Tables>): Promise<void> => {
-  const migrator = new Migrator({ db: queries, provider: { getMigrations: async () => MIGRATIONS } })
-  const { error } = await migrator.migrateToLatest()
-  if (error) throw error
+export const runMigrations = async (
+  migrate: (migrations: MigrationConfig) => Promise<void>,
+  triesLeft = MOST_TRIES,
+): Promise<void> => {
+  try {
+    await migrate(GENERATED_MIGRATIONS)
+  } catch (error) {
+    if (triesLeft <= 1 || !ALREADY_DONE_BY_OTHER_PROGRAM.test(nameCause(error))) throw error
+    await runMigrations(migrate, triesLeft - 1)
+  }
 }

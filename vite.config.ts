@@ -6,7 +6,14 @@ export default defineConfig({
     semi: false,
     printWidth: 120,
     sortPackageJson: false,
-    ignorePatterns: ['dist/', 'pnpm-lock.yaml', 'apps/cli/results/', 'apps/cli/unseen/', '*.md'],
+    ignorePatterns: [
+      'dist/',
+      'pnpm-lock.yaml',
+      'apps/cli/results/',
+      'apps/cli/unseen/',
+      'packages/store/migrations/',
+      '*.md',
+    ],
   },
   lint: {
     ignorePatterns: ['dist/'],

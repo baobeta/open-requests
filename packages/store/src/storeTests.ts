@@ -1,4 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto'
+import { and, eq } from 'drizzle-orm'
+import { pgSchema, text } from 'drizzle-orm/pg-core'
 import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Draft } from '@open-requests/core/draft'
@@ -6,10 +8,10 @@ import type { MarkChange } from '@open-requests/core/markChange'
 import type { Mark } from '@open-requests/core/marks'
 import type { StoredCheck } from '@open-requests/core/threadChecks'
 import { hashQuestion, hashThread } from './hashes.ts'
-import { migrate } from './migrate.ts'
-import type { Database, OpenedDatabase } from './openDatabase.ts'
+import type { Database, OpenedDatabase, Queries } from './openDatabase.ts'
 import { createStore } from './postgresStore.ts'
 import type { Store } from './store.ts'
+import { draft as draftTable, mark as markTable, thread as threadTable, threadCheck as checkTable } from './tables.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const LONG_QUESTION_LENGTH = 5000
@@ -20,6 +22,11 @@ const LATER = '2026-11-12T09:05:00.000Z'
 const REFUSED_BY_A_CHECK = '23514'
 const REFUSED_WITHOUT_ITS_THREAD = '23503'
 const FINDER = 'claude-invented@1'
+
+const listedTables = pgSchema('information_schema').table('tables', {
+  schema: text('table_schema').notNull(),
+  name: text('table_name').notNull(),
+})
 
 const { mia, anna } = inventedPeople
 const question = { day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit? It’s 23,000 €' }
@@ -68,21 +75,21 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
     afterAll(() => Promise.all([...new Set([database, databaseOfOther])].map((opened) => opened.close())))
 
     const askDatabase = async <Answer>(
-      ask: (queries: OpenedDatabase['queries']) => Promise<Answer>,
+      ask: (queries: Queries, migrate: OpenedDatabase['migrate']) => Promise<Answer>,
     ): Promise<Answer> => {
       const opened = await database.open()
       if (opened.outcome === 'failed') throw new Error(opened.reason)
       try {
-        return await ask(opened.queries)
+        return await ask(opened.queries, opened.migrate)
       } finally {
         await opened.release()
       }
     }
 
     test('has every table once, also after the migrations ran twice', async () => {
-      const tables = await askDatabase(async (queries) => {
-        await migrate(queries)
-        return queries.introspection.getTables()
+      const tables = await askDatabase(async (queries, migrate) => {
+        await migrate()
+        return queries.select().from(listedTables).where(eq(listedTables.schema, 'public'))
       })
       expect(tables.map((table) => table.name).toSorted()).toEqual(['draft', 'mark', 'thread', 'thread_check'])
     })
@@ -181,16 +188,16 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
       ['a name without waiting', 'answered', 'Tom Falk'],
     ])('the database itself refuses %s', async (_name, kind, waitingOn) => {
       const row = {
-        mailbox_id: mailboxId,
-        question_key: hashQuestion('a'),
-        question_id: 'a',
+        mailboxId,
+        questionKey: hashQuestion('a'),
+        questionId: 'a',
         kind,
-        waiting_on: waitingOn,
+        waitingOn,
         version: 1,
-        changed_at: EARLIER,
+        changedAt: new Date(EARLIER),
       }
-      await expect(askDatabase((queries) => queries.insertInto('mark').values(row).execute())).rejects.toMatchObject({
-        code: REFUSED_BY_A_CHECK,
+      await expect(askDatabase(async (queries) => queries.insert(markTable).values(row))).rejects.toMatchObject({
+        cause: { code: REFUSED_BY_A_CHECK },
       })
     })
 
@@ -256,17 +263,13 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
     test('reports a broken entry until its request gets a new draft, and still saves other drafts', async () => {
       const questionId = 'when is the visit?'
       const broken = {
-        mailbox_id: mailboxId,
-        question_key: hashQuestion(questionId),
-        question_id: questionId,
-        content: '{"requestId":7}',
+        mailboxId,
+        questionKey: hashQuestion(questionId),
+        questionId,
+        content: { requestId: 7 },
+        savedAt: new Date(EARLIER),
       }
-      await askDatabase((queries) =>
-        queries
-          .insertInto('draft')
-          .values({ ...broken, saved_at: EARLIER })
-          .execute(),
-      )
+      await askDatabase(async (queries) => queries.insert(draftTable).values(broken))
       const problem = { outcome: 'broken', reason: 'The table draft has 1 entry that cannot be read' }
       expect(await store.readDrafts()).toEqual(problem)
       expect(await store.saveDraft(makeDraft('a'), LATER)).toEqual({ outcome: 'saved' })
@@ -298,13 +301,11 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
     test('a thread that cannot be read is left out, and is written again with the next fetch', async () => {
       await store.saveThreads([visit, fence], EARLIER)
       const breakThread = (threadId: string) =>
-        askDatabase((queries) =>
+        askDatabase(async (queries) =>
           queries
-            .updateTable('thread')
-            .set({ content: '{"id":7}' })
-            .where('mailbox_id', '=', mailboxId)
-            .where('thread_id', '=', threadId)
-            .execute(),
+            .update(threadTable)
+            .set({ content: { id: 7 } })
+            .where(and(eq(threadTable.mailboxId, mailboxId), eq(threadTable.threadId, threadId))),
         )
       await breakThread(visit.id)
       expect(await store.readThreads()).toMatchObject({ outcome: 'read', threads: [{ thread: fence }] })
@@ -321,13 +322,11 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
       await store.saveThreads([visit, fence], EARLIER)
       await store.saveCheck(check)
       await store.saveCheck({ ...check, threadId: fence.id })
-      await askDatabase((queries) =>
+      await askDatabase(async (queries) =>
         queries
-          .updateTable('thread_check')
-          .set({ result: '{"outcome":"failed"}' })
-          .where('mailbox_id', '=', mailboxId)
-          .where('thread_id', '=', visit.id)
-          .execute(),
+          .update(checkTable)
+          .set({ result: { outcome: 'failed' } })
+          .where(and(eq(checkTable.mailboxId, mailboxId), eq(checkTable.threadId, visit.id))),
       )
       expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [{ ...check, threadId: fence.id }] })
       await store.saveCheck(check)
