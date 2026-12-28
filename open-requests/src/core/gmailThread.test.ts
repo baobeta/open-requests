@@ -1,0 +1,141 @@
+import { describe, expect, test } from 'vitest'
+import { convertGmailThreads, type GmailPart } from './gmailThread.ts'
+import { findWithWordRules } from './wordRules.ts'
+
+const OWNER = 'Mia@Mail.example'
+const FIRST_DAY = Date.parse('2026-11-02T09:00:00Z')
+const ONE_DAY = 24 * 60 * 60 * 1000
+
+const headersOf = (headers: Record<string, string>) => Object.entries(headers).map(([name, value]) => ({ name, value }))
+
+const plain = (text: string): GmailPart => ({ mimeType: 'text/plain', filename: '', body: { data: text } })
+const html = (text: string): GmailPart => ({ mimeType: 'text/html', filename: '', body: { data: text } })
+const attachment: GmailPart = { ...plain('Is this a secret?'), filename: 'notes.txt' }
+
+type MessageChange = { id?: string; day?: number; labelIds?: string[]; headers?: Record<string, string>; part?: GmailPart }
+
+const message = ({ id = 'm1', day = 0, labelIds = ['INBOX'], headers = {}, part = plain('When is the visit?') }: MessageChange) => ({
+  id,
+  labelIds,
+  internalDate: String(FIRST_DAY + day * ONE_DAY),
+  payload: {
+    ...part,
+    headers: headersOf({
+      From: '"Roth, Anna" <anna@client.example>',
+      To: 'mia@mail.example, Paul Lind <paul@x.example>',
+      Subject: 'Visit',
+      Date: 'Fri, 1 Jan 2021 00:00:00 +0000',
+      ...headers,
+    }),
+  },
+})
+
+const convert = (...messages: unknown[]) =>
+  convertGmailThreads([{ id: 't1', messages }], { ownAddress: OWNER, decodeBody: (data) => data })
+
+const emailsOf = (...messages: unknown[]) => {
+  const converted = convert(...messages)
+  return converted.outcome === 'converted' ? (converted.threads[0]?.emails ?? []) : []
+}
+
+const bodyOf = (part: GmailPart): string | undefined => emailsOf(message({ part }))[0]?.body
+
+test('turns a Gmail thread into the threads of this project', () => {
+  expect(convert(message({ headers: { cc: 'Lena Vogt <lena@y.example>' } }))).toEqual({
+    outcome: 'converted',
+    withoutTextCount: 0,
+    threads: [
+      {
+        id: 't1',
+        emails: [
+          {
+            id: 'm1',
+            sentAt: '2026-11-02T09:00:00.000Z',
+            from: { name: 'Roth, Anna', address: 'anna@client.example' },
+            to: [
+              { name: 'mia@mail.example', address: 'mia@mail.example', isOwn: true },
+              { name: 'Paul Lind', address: 'paul@x.example' },
+            ],
+            cc: [{ name: 'Lena Vogt', address: 'lena@y.example' }],
+            subject: 'Visit',
+            body: 'When is the visit?',
+          },
+        ],
+      },
+    ],
+  })
+})
+
+describe('the text of an email', () => {
+  test('is the plain text when there is one', () => {
+    expect(bodyOf({ mimeType: 'multipart/alternative', parts: [plain('Plain'), html('<p>HTML</p>')] })).toBe('Plain')
+  })
+
+  test.each([
+    ['there is no plain text', [html('<p>When is<br>the visit?</p>')]],
+    ['the plain text is empty', [plain(' \n'), html('<p>When is<br>the visit?</p>')]],
+  ])('comes from the HTML when %s', (_name, parts) => {
+    expect(bodyOf({ mimeType: 'multipart/alternative', parts })).toBe('When is\nthe visit?')
+  })
+
+  test('has all written parts, but no attachment and no attached email', () => {
+    const text: GmailPart = { mimeType: 'multipart/alternative', parts: [plain('Hello'), html('<p>Hello</p>')] }
+    const attachedEmail: GmailPart = { mimeType: 'message/rfc822', filename: '', parts: [plain('Attached?')] }
+    expect(bodyOf({ mimeType: 'multipart/mixed', parts: [text, attachment, attachedEmail, plain('Bye')] })).toBe('Hello\nBye')
+  })
+
+  test('has no earlier emails', () => {
+    expect(bodyOf(plain('Thanks.\n\nOn 2 Nov 2026 Mia wrote:\n> When?'))).toBe('Thanks.')
+  })
+})
+
+test('counts emails without readable text and leaves them out', () => {
+  const converted = convert(message({}), message({ id: 'm2', part: attachment }), message({ id: 'm3', part: plain('> Old') }))
+  expect(converted).toMatchObject({ withoutTextCount: 2, threads: [{ emails: [{ id: 'm1' }] }] })
+})
+
+test('leaves out a thread in which nothing is left to read', () => {
+  expect(convert(message({ part: attachment }))).toEqual({ outcome: 'converted', threads: [], withoutTextCount: 1 })
+})
+
+test.each(['DRAFT', 'SPAM', 'TRASH', 'CHAT'])('leaves out messages with the label %s without counting them', (label) => {
+  expect(convert(message({ labelIds: [label] }))).toEqual({ outcome: 'converted', threads: [], withoutTextCount: 0 })
+})
+
+test('sorts the emails with the oldest first', () => {
+  expect(emailsOf(message({ id: 'late', day: 3 }), message({ id: 'early', day: 1 })).map(({ id }) => id)).toEqual([
+    'early',
+    'late',
+  ])
+})
+
+test('an answer from the owner of the mailbox closes the question', () => {
+  const question = message({})
+  const answer = message({ id: 'm2', day: 1, headers: { From: 'Mia Berg <MIA@mail.example>' }, part: plain('On Monday.') })
+  const [openQuestion] = findWithWordRules({ id: 't1', emails: emailsOf(question) })
+  const [answeredQuestion] = findWithWordRules({ id: 't1', emails: emailsOf(question, answer) })
+  expect(openQuestion?.status).toBe('open')
+  expect(answeredQuestion?.status).toBe('answered')
+})
+
+test('an email that Gmail sent for the owner is their own, also from a second address', () => {
+  const [email] = emailsOf(message({ labelIds: ['SENT'], headers: { From: 'Mia <berg@second.example>' } }))
+  expect(email?.from).toEqual({ name: 'Mia', address: 'berg@second.example', isOwn: true })
+})
+
+test('an email without a sender or subject is still shown', () => {
+  expect(emailsOf(message({ headers: { From: '', Subject: '' } }))[0]).toMatchObject({
+    from: { name: 'Unknown sender', address: '' },
+    subject: 'No subject',
+  })
+})
+
+test.each([[null], [{}], [{ id: 't1', messages: [{ id: 'm1', internalDate: 'yesterday' }] }]])(
+  'says so when Gmail sends something unknown',
+  (answer) => {
+    expect(convertGmailThreads([answer], { ownAddress: OWNER, decodeBody: (data) => data })).toEqual({
+      outcome: 'failed',
+      reason: expect.stringContaining('Gmail'),
+    })
+  },
+)
