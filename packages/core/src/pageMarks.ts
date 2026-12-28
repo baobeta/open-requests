@@ -7,24 +7,43 @@ export type MarkConflict = { itemId: string; mine: Mark | null }
 
 export type FailedSave = { itemIds: string[]; reason: string }
 
+export type MarkToSend = Omit<MarkWish, 'questionId'> & { itemId: string }
+
 export type MarksOnPage = {
   marks: Marks
   savedMarks: SavedMarks
+  unansweredSaves: MarkToSend[]
   conflicts: MarkConflict[]
   failedSave: FailedSave | null
   marksProblem: string | null
 }
 
-export type MarkToSend = Omit<MarkWish, 'questionId'> & { itemId: string }
-
-const NO_MARKS: MarksOnPage = { marks: {}, savedMarks: {}, conflicts: [], failedSave: null, marksProblem: null }
+const NO_MARKS: MarksOnPage = {
+  marks: {},
+  savedMarks: {},
+  unansweredSaves: [],
+  conflicts: [],
+  failedSave: null,
+  marksProblem: null,
+}
 
 const shownMark = ({ marks }: MarksOnPage, itemId: string): Mark | null => marks[itemId] ?? null
 
 const lastSeen = ({ savedMarks }: MarksOnPage, itemId: string): SavedMark => savedMarks[itemId] ?? NEVER_MARKED
 
-const isUnsent = (page: MarksOnPage, itemId: string): boolean =>
+const isChanged = (page: MarksOnPage, itemId: string): boolean =>
   !isSameMark(shownMark(page, itemId), lastSeen(page, itemId).mark)
+
+const isUnsent = (page: MarksOnPage, itemId: string): boolean =>
+  isChanged(page, itemId) || page.unansweredSaves.some((save) => save.itemId === itemId)
+
+const withoutSaves = (saves: MarkToSend[], itemId: string): MarkToSend[] =>
+  saves.filter((save) => save.itemId !== itemId)
+
+const addSave = (saves: MarkToSend[], added: MarkToSend): MarkToSend[] => [
+  ...saves.filter((save) => save.itemId !== added.itemId || !isSameMark(save.mark, added.mark)),
+  added,
+]
 
 const withoutConflict = (conflicts: MarkConflict[], itemId: string): MarkConflict[] =>
   conflicts.filter((conflict) => conflict.itemId !== itemId)
@@ -54,7 +73,11 @@ export const changeMarkOnPage = (page: MarksOnPage, itemId: string, mark: Mark |
 })
 
 export const chooseMarkToSend = (page: MarksOnPage): MarkToSend | null => {
-  const itemIds = [...new Set([...Object.keys(page.marks), ...Object.keys(page.savedMarks)])]
+  const itemIds = [
+    ...Object.keys(page.marks),
+    ...Object.keys(page.savedMarks),
+    ...page.unansweredSaves.map((save) => save.itemId),
+  ]
   const itemId = itemIds.find((id) => isUnsent(page, id) && !page.failedSave?.itemIds.includes(id))
   return itemId === undefined
     ? null
@@ -63,7 +86,7 @@ export const chooseMarkToSend = (page: MarksOnPage): MarkToSend | null => {
 
 const showTheirs = (page: MarksOnPage, itemId: string, theirs: SavedMark): MarksOnPage => {
   const mine = shownMark(page, itemId)
-  const mustChoose = isUnsent(page, itemId) && !isSameMark(mine, theirs.mark)
+  const mustChoose = isChanged(page, itemId) && !isSameMark(mine, theirs.mark)
   const otherConflicts = withoutConflict(page.conflicts, itemId)
   return {
     ...page,
@@ -73,15 +96,25 @@ const showTheirs = (page: MarksOnPage, itemId: string, theirs: SavedMark): Marks
   }
 }
 
-export const adoptAnswer = (page: MarksOnPage, { itemId }: MarkToSend, answer: MarkOutcome | Failure): MarksOnPage => {
+const isOwnSave = ({ unansweredSaves }: MarksOnPage, itemId: string, { mark, version }: SavedMark): boolean =>
+  unansweredSaves.some(
+    (save) => save.itemId === itemId && save.seenVersion + 1 === version && isSameMark(save.mark, mark),
+  )
+
+export const adoptAnswer = (page: MarksOnPage, sent: MarkToSend, answer: MarkOutcome | Failure): MarksOnPage => {
+  const { itemId } = sent
+  const answered = { ...page, unansweredSaves: withoutSaves(page.unansweredSaves, itemId) }
   switch (answer.outcome) {
     case 'saved':
-      return { ...page, savedMarks: { ...page.savedMarks, [itemId]: answer.saved } }
+      return { ...answered, savedMarks: { ...page.savedMarks, [itemId]: answer.saved } }
     case 'conflict':
-      return showTheirs(page, itemId, answer.saved)
+      return isOwnSave(page, itemId, answer.saved)
+        ? { ...answered, savedMarks: { ...page.savedMarks, [itemId]: answer.saved } }
+        : showTheirs(answered, itemId, answer.saved)
     case 'failed':
       return {
         ...page,
+        unansweredSaves: addSave(page.unansweredSaves, sent),
         failedSave: { itemIds: [...(page.failedSave?.itemIds ?? []), itemId], reason: answer.reason },
       }
   }

@@ -556,6 +556,31 @@ describe('marks that everybody sees', () => {
     ])
   })
 
+  test('a choice that was saved although its answer was lost can be undone and changed without a question', async () => {
+    const loseAnswers = () =>
+      vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
+        const answer = await answerRequest(path, options)
+        if (options?.method === 'PUT') throw new TypeError('The connection was lost')
+        return answer
+      })
+    loseAnswers()
+    await openPage('computer')
+    await click('Mark as answered')
+    expect(readServer(PRICE)).toEqual({ kind: 'answered' })
+    vi.stubGlobal('fetch', answerRequest)
+    await click('Undo')
+    await comeBackToTheWindow()
+    expect(readServer(PRICE)).toBeNull()
+    expect(openQuestion()).toBe(PRICE)
+    loseAnswers()
+    await click('Mark as answered')
+    vi.stubGlobal('fetch', answerRequest)
+    await click('Undo')
+    await click('Not a question')
+    expect(readServer(PRICE)).toEqual({ kind: 'not-a-question' })
+    expect(shownText()).not.toContain('Somebody else')
+  })
+
   test('the page says when the saved marks could not be read, and shows them as soon as it can', async () => {
     markOnServer(PRICE, { kind: 'answered' })
     vi.stubGlobal('fetch', async (path: string, options?: RequestInit) =>

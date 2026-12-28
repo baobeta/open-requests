@@ -95,6 +95,50 @@ describe('a change that could not be saved', () => {
   })
 })
 
+describe('a change that was saved although its answer was lost', () => {
+  const page = sendAndGet(changeMarkOnPage(nothingMarked, 'a', answered), failed)
+  const ownSave = { outcome: 'conflict' as const, saved: save(answered) }
+
+  test('can still be undone, also when the saved marks are loaded first', () => {
+    const undone = changeMarkOnPage(page, 'a', null)
+    const loaded = adoptLoadedMarks(undone, { outcome: 'read', marks: { a: save(answered) } })
+    expect(loaded.marks).toEqual({})
+    const recognized = sendAndGet(loaded, ownSave)
+    expect(recognized).toMatchObject({ marks: {}, conflicts: [] })
+    expect(chooseMarkToSend(recognized)).toEqual({ itemId: 'a', mark: null, seenVersion: 1 })
+    const saved = sendAndGet(recognized, { outcome: 'saved', saved: save(null, 2) })
+    expect(chooseMarkToSend(saved)).toBeNull()
+  })
+
+  test('is not mistaken for the mark of somebody else when the person chooses again', () => {
+    const recognized = sendAndGet(changeMarkOnPage(page, 'a', waiting), ownSave)
+    expect(recognized).toMatchObject({ marks: { a: waiting }, conflicts: [] })
+    expect(chooseMarkToSend(recognized)).toEqual({ itemId: 'a', mark: waiting, seenVersion: 1 })
+  })
+
+  test('is recognized after several lost answers, whichever change was saved', () => {
+    const lostTwice = sendAndGet(changeMarkOnPage(page, 'a', waiting), failed)
+    const chosenAgain = changeMarkOnPage(lostTwice, 'a', notAQuestion)
+    for (const mark of [answered, waiting])
+      expect(sendAndGet(chosenAgain, { outcome: 'conflict', saved: save(mark) })).toMatchObject({
+        marks: { a: notAQuestion },
+        conflicts: [],
+      })
+  })
+
+  test.each([save(notAQuestion), save(answered, 2)])('does not hide what somebody else did: %o', (saved) => {
+    const late = sendAndGet(changeMarkOnPage(page, 'a', waiting), { outcome: 'conflict', saved })
+    expect(late).toMatchObject({ marks: { a: saved.mark }, conflicts: [{ itemId: 'a', mine: waiting }] })
+    expect(chooseMarkToSend(late)).toBeNull()
+  })
+
+  test('does not ask a person who has undone it when somebody else was first', () => {
+    const late = sendAndGet(changeMarkOnPage(page, 'a', null), { outcome: 'conflict', saved: save(waiting) })
+    expect(late).toMatchObject({ marks: { a: waiting }, conflicts: [] })
+    expect(chooseMarkToSend(late)).toBeNull()
+  })
+})
+
 describe('when somebody else was first', () => {
   const theirs = save(waiting, 1)
   const page = sendAndGet(changeMarkOnPage(nothingMarked, 'a', answered), { outcome: 'conflict', saved: theirs })
