@@ -218,6 +218,7 @@ describe('the rows', () => {
         isLongWait: true,
         text: VISIT,
         signs: [],
+        label: 'Anna Roth, Solar A, 18 days. When is the visit?',
         isSelected: true,
       },
       expect.objectContaining({ id: b, wait: '9 days', isLongWait: false, isSelected: false }),
@@ -231,6 +232,12 @@ describe('the rows', () => {
       [{ kind: 'reply', text: 'Reply is ready' }],
       [],
     ])
+  })
+
+  test('have one sentence for people who listen to the page, with the next step at the end', () => {
+    expect(viewPage(prepared, open(prepared)).rows[0]?.label).toBe(
+      'Anna Roth, Solar A, 18 days. When is the visit? Ask Joris Maas first.',
+    )
   })
 
   test('say in the other views what happened instead of the next step', () => {
@@ -253,6 +260,7 @@ describe('the rows', () => {
         isLongWait: false,
         text: 'Lease',
         signs: [{ kind: 'check', text: 'Reason: refusal' }],
+        label: 'Anna Roth. Lease. Reason: refusal.',
         isSelected: true,
       },
     ])

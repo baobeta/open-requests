@@ -37,6 +37,7 @@ export type RowView = {
   isLongWait: boolean
   text: string
   signs: Sign[]
+  label: string
   isSelected: boolean
 }
 
@@ -178,7 +179,21 @@ const signsOf = (item: ListItem, mark: Mark | undefined, draft: PageDraft | unde
   return draft ? [{ kind: draft.nextStep, text: describeNextStep(draft) }, ...check] : check
 }
 
-const viewQuestionRow = (item: ListItem, { drafts }: PageMaterial, { marks, selectedId, view }: PageState): RowView => ({
+type UnlabelledRow = Omit<RowView, 'label'>
+
+const labelRow = (row: UnlabelledRow): RowView => ({
+  ...row,
+  label: [joinDetails(row.person, row.project, row.wait), row.text, ...row.signs.map(({ text }) => text)]
+    .filter((text) => text !== '')
+    .map(endWithFullStop)
+    .join(' '),
+})
+
+const viewQuestionRow = (
+  item: ListItem,
+  { drafts }: PageMaterial,
+  { marks, selectedId, view }: PageState,
+): UnlabelledRow => ({
   id: item.id,
   person: item.askedBy,
   project: item.project,
@@ -189,7 +204,7 @@ const viewQuestionRow = (item: ListItem, { drafts }: PageMaterial, { marks, sele
   isSelected: item.id === selectedId,
 })
 
-const viewUncheckedRows = ({ notChecked, threads }: PageList, { selectedId }: PageState): RowView[] =>
+const viewUncheckedRows = ({ notChecked, threads }: PageList, { selectedId }: PageState): UnlabelledRow[] =>
   notChecked.map(({ threadId, subject, reason }) => ({
     id: threadId,
     person: threads.find(({ id }) => id === threadId)?.emails[0]?.from.name ?? '',
@@ -202,9 +217,10 @@ const viewUncheckedRows = ({ notChecked, threads }: PageList, { selectedId }: Pa
   }))
 
 const viewRows = (material: PageMaterial, state: PageState): RowView[] =>
-  state.view === 'not-checked'
+  (state.view === 'not-checked'
     ? viewUncheckedRows(material.list, state)
     : questionsAt(material, state.marks, state).map((item) => viewQuestionRow(item, material, state))
+  ).map(labelRow)
 
 const countPeople = (items: ListItem[], threads: Thread[]): number => {
   const emails = new Map(threads.flatMap((thread) => thread.emails).map((email) => [email.id, email]))
