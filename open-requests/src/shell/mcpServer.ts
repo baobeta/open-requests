@@ -13,6 +13,7 @@ import {
   findDraftContext,
   type ToolResult,
 } from '../core/requestTools.ts'
+import type { PersonRole } from '../core/roles.ts'
 import type { DraftStore } from './draftStore.ts'
 
 export type RequestServerParts = {
@@ -20,6 +21,7 @@ export type RequestServerParts = {
   drafts: DraftStore
   files: ProjectFile[]
   contacts: Contact[]
+  roles: PersonRole[]
 }
 
 const INSTRUCTIONS = [
@@ -39,8 +41,8 @@ const answerWith = (result: ToolResult): CallToolResult =>
     ? { content: [{ type: 'text', text: JSON.stringify(result.content, null, 2) }] }
     : { content: [{ type: 'text', text: result.reasons.join('\n') }], isError: true }
 
-export const createRequestServer = ({ requests, drafts, files, contacts }: RequestServerParts): McpServer => {
-  const material = { ...requests, files, contacts }
+export const createRequestServer = ({ requests, drafts, files, contacts, roles }: RequestServerParts): McpServer => {
+  const material = { ...requests, files, contacts, roles }
   const server = new McpServer({ name: 'open-requests', version: '0.1.0' }, { instructions: INSTRUCTIONS })
 
   server.registerTool(
@@ -62,7 +64,7 @@ export const createRequestServer = ({ requests, drafts, files, contacts }: Reque
     {
       title: 'Read a request',
       description:
-        'Shows one open request, its whole email thread from old to new, and the contacts of its project with what each of them can provide. Read this before writing a draft. An emailId can be cited as a source.',
+        'Shows one open request, its whole email thread from old to new, and the contacts of its project with what each of them can provide. Every person has a role, such as client, bank, authority, outside partner or colleague. The firm keeps these roles. "not known" means that nobody knows the role: do not guess it. Read this before writing a draft. An emailId can be cited as a source.',
       inputSchema: z.strictObject({ requestId: requestIdSchema }),
       annotations: READS_ONLY,
     },

@@ -5,6 +5,7 @@ import { afterEach, expect, test } from 'vitest'
 import { inventedPeople, makeCase } from '../core/case.ts'
 import type { Draft } from '../core/draft.ts'
 import { buildList } from '../core/list.ts'
+import type { PersonRole } from '../core/roles.ts'
 import { readSavedDrafts, replaceDraft, type SavedDrafts } from '../core/savedDrafts.ts'
 import type { DraftStore } from './draftStore.ts'
 import { createRequestServer } from './mcpServer.ts'
@@ -27,6 +28,10 @@ const files = ['Solar A', 'Wind B'].map((project) => ({
   text: 'The fence costs 23,000 euros.',
 }))
 const contacts = [{ project: 'Solar A', ...grid, provides: 'Prices' }]
+const roles: PersonRole[] = [
+  { address: anna.address, role: 'client' },
+  { address: grid.address, role: 'grid company' },
+]
 
 const draft: Draft = {
   requestId: REQUEST_ID,
@@ -55,7 +60,7 @@ afterEach(async () => {
 const connect = async (drafts = createMemoryStore()): Promise<Client> => {
   const client = new Client({ name: 'test', version: '1' })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  await createRequestServer({ requests: { items, threads: [thread] }, drafts, files, contacts }).connect(serverSide)
+  await createRequestServer({ requests: { items, threads: [thread] }, drafts, files, contacts, roles }).connect(serverSide)
   await client.connect(clientSide)
   clients.push(client)
   return client
@@ -90,7 +95,11 @@ test('takes a request from the list to a saved draft', async () => {
   expect(JSON.parse(list.text)).toMatchObject({ requests: [{ requestId: REQUEST_ID, hasDraft: false }] })
 
   const request = await call(client, 'read_request', { requestId: REQUEST_ID })
-  expect(JSON.parse(request.text)).toMatchObject({ thread: [{ emailId: 'a-1' }], contacts: [{ name: grid.name }] })
+  expect(JSON.parse(request.text)).toMatchObject({
+    request: { askedBy: { role: 'client' } },
+    thread: [{ emailId: 'a-1' }],
+    contacts: [{ name: grid.name, role: 'grid company' }],
+  })
 
   const search = await call(client, 'search_project_files', { requestId: REQUEST_ID, words: 'fence' })
   expect(JSON.parse(search.text).files).toMatchObject([{ fileId: 'fence of Solar A' }])

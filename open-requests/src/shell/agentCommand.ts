@@ -36,6 +36,7 @@ const drafts = createDraftStore(DRAFTS_FILE)
 const saved = await drafts.readDrafts()
 if (saved.outcome === 'broken') stop(describeBrokenDrafts(saved.reason))
 
+const { files, contacts, roles, readNow } = inventedMailbox
 const requests = await checkMailbox(inventedMailbox, values.finder, console.log)
 const choice = chooseRequests(requests.items, saved.drafts, { project, request, limit, again })
 if (choice.outcome === 'failed') stop(choice.reason)
@@ -47,11 +48,11 @@ console.log(`Requests to prepare with ${model}: ${choice.requests.length}`)
 const tokens: TokensUsed = { input: 0, output: 0 }
 const runs = await prepareDrafts(
   choice.requests,
-  { requests, drafts, files: inventedMailbox.files, contacts: inventedMailbox.contacts },
+  { requests, drafts, files, contacts, roles },
   {
     client: new Anthropic(),
     model,
-    today: inventedMailbox.readNow(),
+    today: readNow(),
     reportTokens: ({ input, output }) => {
       tokens.input += input
       tokens.output += output

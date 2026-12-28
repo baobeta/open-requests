@@ -26,7 +26,7 @@ if (modelProblem) throw new Error(modelProblem)
 const runCount = Number(values.runs)
 if (!Number.isInteger(runCount) || runCount < 1) throw new Error('--runs must be a whole number of 1 or more')
 
-const { projects, files, contacts, readNow } = inventedMailbox
+const { projects, files, contacts, roles, readNow } = inventedMailbox
 const threads = practiceCases.map(({ thread }) => thread)
 const { items } = buildList(
   practiceCases.map(({ thread, expected }) => ({ thread, answer: { outcome: 'checked', found: expected } })),
@@ -34,7 +34,7 @@ const { items } = buildList(
   readNow(),
 )
 const requests = items.filter(({ id }) => agentCases.some(({ requestId }) => requestId === id))
-const material = { items, threads, files, contacts }
+const material = { items, threads, files, contacts, roles }
 
 const client = new Anthropic()
 const tokens: TokensUsed = { input: 0, output: 0 }
@@ -50,7 +50,7 @@ try {
     const drafts = createDraftStore(join(temporaryFolder, `run-${run}.json`))
     const agentRuns = await prepareDrafts(
       requests,
-      { requests: { items, threads }, drafts, files, contacts },
+      { requests: { items, threads }, drafts, files, contacts, roles },
       { client, model, today: readNow(), reportTokens },
     )
     const answers = agentRuns.map(({ request, result }) => ({ requestId: request.id, result }))

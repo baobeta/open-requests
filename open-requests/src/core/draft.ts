@@ -5,6 +5,7 @@ import { isOutside, type Email, type Person, type Thread } from './mail.ts'
 import { findUnknownFacts } from './numbers.ts'
 import { contactsOf, filesOf, type Contact, type ProjectFile } from './projectFiles.ts'
 import { isQuotedIn } from './quotes.ts'
+import type { PersonRole } from './roles.ts'
 import { wordsIn } from './words.ts'
 
 export const NEXT_STEPS = ['reply', 'ask', 'person'] as const
@@ -58,6 +59,7 @@ export type DraftContext = {
   thread: Thread | undefined
   files: ProjectFile[]
   contacts: Contact[]
+  roles: PersonRole[]
 }
 
 type Material = { id: string; quotableTexts: string[]; day: string }

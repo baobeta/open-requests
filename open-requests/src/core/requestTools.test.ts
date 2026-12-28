@@ -12,13 +12,13 @@ import {
 } from './requestTools.ts'
 import type { SavedDrafts } from './savedDrafts.ts'
 
-const { mia, anna, paul, grid } = inventedPeople
+const { mia, anna, paul, greta, grid } = inventedPeople
 const COST = 'What does the fence cost?'
 const VISIT = 'When is the visit?'
 
 const cases = [
   makeCase('a', 'direct', 'Solar A', [
-    { day: '2026-11-02', from: anna, to: [mia], body: COST },
+    { day: '2026-11-02', from: anna, to: [mia], cc: [greta], body: COST },
     { day: '2026-11-03', from: mia, to: [anna], body: 'I will check' },
   ]),
   makeCase('b', 'direct', 'Hello', [{ day: '2026-11-05', from: paul, to: [mia], body: VISIT }]),
@@ -42,6 +42,10 @@ const material: RequestMaterial = {
     text: 'The fence costs 23,000 euros',
   })),
   contacts: ['Solar A', 'Wind B', UNSORTED].map((project) => ({ project, ...grid, provides: `Prices for ${project}` })),
+  roles: [
+    { address: anna.address, role: 'client' },
+    { address: grid.address, role: 'grid company' },
+  ],
 }
 const COST_ID = 'a-1 what does the fence cost?'
 const VISIT_ID = 'b-1 when is the visit?'
@@ -93,6 +97,21 @@ test('shows a request with its whole thread and only the contacts of its project
         { emailId: 'a-2', from: mia, isFromFirm: true, body: 'I will check' },
       ],
       contacts: [{ address: grid.address, provides: 'Prices for Solar A' }],
+    },
+  })
+})
+
+test('shows the role of the person who asked, of everybody in the thread and of every contact', () => {
+  const client = { ...anna, role: 'client' }
+  const colleague = { ...mia, role: 'colleague' }
+  expect(describeRequest(material, COST_ID)).toMatchObject({
+    content: {
+      request: { askedBy: client },
+      thread: [
+        { from: client, to: [colleague], cc: [{ ...greta, role: 'not known' }] },
+        { from: colleague, to: [client] },
+      ],
+      contacts: [{ ...grid, role: 'grid company' }],
     },
   })
 })

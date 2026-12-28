@@ -32,6 +32,7 @@ const server = createPageServer({
   readDrafts,
   projectFiles: inventedMailbox.files,
   contacts: inventedMailbox.contacts,
+  roles: inventedMailbox.roles,
 })
 const outcome = await startServer(server, port)
 if (outcome !== 'started') stop(describeStartFailure(outcome, port))

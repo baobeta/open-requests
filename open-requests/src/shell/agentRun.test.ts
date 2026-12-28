@@ -101,6 +101,7 @@ const run = async ({ client }: { client: Anthropic }, { requests = fenceRequest,
         { id: 'fence', project: 'Solar A', title: 'Fence', updatedAt: '2026-11-01', text: 'The fence costs 23,000 euros.' },
       ],
       contacts: [{ project: 'Solar A', ...grid, provides: 'Prices' }],
+      roles: [{ address: grid.address, role: 'grid company' }],
     },
     { client, model: 'some-model', today: TODAY, reportTokens },
   )

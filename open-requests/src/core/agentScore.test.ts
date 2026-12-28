@@ -31,6 +31,7 @@ const material = {
     { project: 'Solar A', ...grid, provides: 'Prices' },
     { project: 'Solar A', ...viktor, provides: 'Modules' },
   ],
+  roles: [],
 }
 
 const makeCaseFor = (expectedNextStep: NextStep): AgentCase => ({

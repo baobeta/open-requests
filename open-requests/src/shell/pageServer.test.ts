@@ -35,6 +35,7 @@ const start = async (port = 0, readDrafts = async (): Promise<SavedDrafts> => no
     readDrafts,
     projectFiles: [],
     contacts: [],
+    roles: [],
   })
   servers.push(server)
   return { outcome: await startServer(server, port), port: (server.address() as AddressInfo | null)?.port ?? 0 }

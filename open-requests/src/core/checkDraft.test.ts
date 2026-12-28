@@ -3,6 +3,7 @@ import { inventedPeople, makeCase } from './case.ts'
 import { checkDraft, type Draft } from './draft.ts'
 import { UNSORTED, type ListItem } from './list.ts'
 import type { Contact, ProjectFile } from './projectFiles.ts'
+import type { PersonRole } from './roles.ts'
 
 const { mia, tom, anna, paul, grid } = inventedPeople
 const QUESTION = 'What is the grid connection cost?'
@@ -38,7 +39,11 @@ const contacts: Contact[] = [
   { project: 'Solar A', ...grid, provides: 'Prices' },
   { project: 'Wind B', name: 'Crane Desk', address: 'dates@crane.example', provides: 'Cranes' },
 ]
-const context = { request, thread, files, contacts }
+const roles: PersonRole[] = [
+  { address: anna.address, role: 'client' },
+  { address: grid.address, role: 'grid company' },
+]
+const context = { request, thread, files, contacts, roles }
 
 const costSource = { sourceId: 'costs', quote: 'The grid connection costs 1,250 euros.' }
 const reply: Draft = {

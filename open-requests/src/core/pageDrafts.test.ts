@@ -30,6 +30,7 @@ const material: RequestMaterial = {
     { id: 'other', project: 'Solar A', title: 'Cost sheet', updatedAt: '2026-11-16', text: 'Fence' },
   ],
   contacts: [{ project: 'Heat Pump H', name: 'Joris Maas', address: 'joris@pipe-planning.example', provides: 'Pipe layout' }],
+  roles: [],
 }
 
 const draft: Draft = {

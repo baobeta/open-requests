@@ -6,6 +6,7 @@ import { agentCases } from './agentCases.ts'
 import { demoProjects, demoToday } from './demo.ts'
 import { practiceCases } from './practice.ts'
 import { projectContacts, projectFiles } from './projectFiles.ts'
+import { projectRoles } from './projectRoles.ts'
 
 const threads = practiceCases.map(({ thread }) => thread)
 const { items } = buildList(
@@ -13,7 +14,7 @@ const { items } = buildList(
   demoProjects,
   demoToday,
 )
-const material = { items, threads, files: projectFiles, contacts: projectContacts }
+const material = { items, threads, files: projectFiles, contacts: projectContacts, roles: projectRoles }
 
 const askerOf = (requestId: string): string => {
   const { threadId, emailId } = items.find(({ id }) => id === requestId) ?? {}

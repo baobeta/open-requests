@@ -3,6 +3,7 @@ import { chooseReply, LOCAL_ADDRESS, SECURITY_HEADERS } from '../core/localServe
 import { buildPageDrafts, type PageDrafts } from '../core/pageDrafts.ts'
 import type { PageList } from '../core/pageList.ts'
 import type { Contact, ProjectFile } from '../core/projectFiles.ts'
+import type { PersonRole } from '../core/roles.ts'
 import type { SavedDrafts } from '../core/savedDrafts.ts'
 
 export type PageFile = { type: string; content: Buffer }
@@ -13,9 +14,17 @@ export type PageServerParts = {
   readDrafts: () => Promise<SavedDrafts>
   projectFiles: ProjectFile[]
   contacts: Contact[]
+  roles: PersonRole[]
 }
 
-export const createPageServer = ({ pageFiles, list, readDrafts, projectFiles, contacts }: PageServerParts): Server =>
+export const createPageServer = ({
+  pageFiles,
+  list,
+  readDrafts,
+  projectFiles,
+  contacts,
+  roles,
+}: PageServerParts): Server =>
   createServer(async ({ method, headers, url }, response) => {
     const send = (status: number, type: string, content: string | Buffer) =>
       response.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': type }).end(content)
@@ -27,7 +36,7 @@ export const createPageServer = ({ pageFiles, list, readDrafts, projectFiles, co
     if (reply.kind === 'list') return sendJson(await list)
     if (reply.kind === 'drafts') {
       const { items, threads } = await list
-      return sendJson(buildPageDrafts(await readDrafts(), { items, threads, files: projectFiles, contacts }))
+      return sendJson(buildPageDrafts(await readDrafts(), { items, threads, files: projectFiles, contacts, roles }))
     }
     const file = pageFiles.get(reply.path)
     if (file) send(200, file.type, file.content)

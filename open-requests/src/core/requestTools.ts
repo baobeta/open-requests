@@ -1,11 +1,18 @@
 import { describeUnknownRequest, findPersonWhoAsked, type Draft, type DraftContext } from './draft.ts'
 import { UNSORTED, type ListItem } from './list.ts'
-import { isOutside, type Email, type Thread } from './mail.ts'
+import { isOutside, type Email, type Person, type Thread } from './mail.ts'
 import { contactsOf, searchProjectFiles, type Contact, type ProjectFile } from './projectFiles.ts'
 import { ignoringSpacesAndCapitals } from './questions.ts'
+import { findRole, type FoundRole, type PersonRole } from './roles.ts'
 import { describeBrokenDrafts, type SavedDraft, type SavedDrafts } from './savedDrafts.ts'
 
-export type RequestMaterial = { items: ListItem[]; threads: Thread[]; files: ProjectFile[]; contacts: Contact[] }
+export type RequestMaterial = {
+  items: ListItem[]
+  threads: Thread[]
+  files: ProjectFile[]
+  contacts: Contact[]
+  roles: PersonRole[]
+}
 
 export type ToolResult =
   | { outcome: 'found'; content: Record<string, unknown> }
@@ -25,11 +32,11 @@ const unknownRequest = (requestId: string): ToolResult => ({
 })
 
 export const findDraftContext = (
-  { items, threads, files, contacts }: RequestMaterial,
+  { items, threads, files, contacts, roles }: RequestMaterial,
   requestId: string,
 ): DraftContext => {
   const request = items.find(({ id }) => id === requestId)
-  return { request, thread: threads.find(({ id }) => id === request?.threadId), files, contacts }
+  return { request, thread: threads.find(({ id }) => id === request?.threadId), files, contacts, roles }
 }
 
 export const isInProject = ({ project }: ListItem, chosenProject: string | undefined): boolean =>
@@ -65,34 +72,44 @@ export const describeOpenRequests = (
   ])
 }
 
-const describeEmail = ({ id, sentAt, from, to, cc, subject, body }: Email) => ({
+const describePerson = ({ name, address }: Person, roles: PersonRole[]): Person & { role: FoundRole } => ({
+  name,
+  address,
+  role: findRole(address, roles),
+})
+
+const describeEmail = ({ id, sentAt, from, to, cc, subject, body }: Email, roles: PersonRole[]) => ({
   emailId: id,
   sentAt,
-  from,
+  from: describePerson(from, roles),
   isFromFirm: !isOutside(from),
-  to,
-  cc,
+  to: to.map((person) => describePerson(person, roles)),
+  cc: cc.map((person) => describePerson(person, roles)),
   subject,
   body,
 })
 
 export const describeRequest = (material: RequestMaterial, requestId: string): ToolResult => {
-  const { request, thread } = findDraftContext(material, requestId)
+  const { request, thread, contacts, roles } = findDraftContext(material, requestId)
   if (!request) return unknownRequest(requestId)
   const { project, emailId, quote, daysWaiting, needsPersonToCheck } = request
+  const asker = findPersonWhoAsked(request, thread)
   return found(
     {
       request: {
         requestId,
         project,
-        askedBy: findPersonWhoAsked(request, thread) ?? null,
+        askedBy: asker ? describePerson(asker, roles) : null,
         askedInEmail: emailId,
         question: quote,
         daysWaiting,
         needsPersonToCheck,
       },
-      thread: thread?.emails.map(describeEmail) ?? [],
-      contacts: contactsOf(material.contacts, project).map(({ name, address, provides }) => ({ name, address, provides })),
+      thread: thread?.emails.map((email) => describeEmail(email, roles)) ?? [],
+      contacts: contactsOf(contacts, project).map((contact) => ({
+        ...describePerson(contact, roles),
+        provides: contact.provides,
+      })),
     },
     project === UNSORTED ? [PROJECT_NOT_KNOWN] : [],
   )
