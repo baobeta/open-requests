@@ -54,6 +54,6 @@ Every file belongs to one side.
 
 ## 5. Before every commit
 
-Run `vp run verify` in the root of the repository.
+Run `vp run verify` in the root of the repository. It checks format and lint, compiles every package and runs all tests.
 
 `tooling/code-rules` fails when a comment or `v-html` appears, also in `.vue` files, or when the core stops being pure. The `tsconfig.json` of `packages/core` and `packages/cases` also compiles the core without Node and browser types. Fix the code, never the check.
