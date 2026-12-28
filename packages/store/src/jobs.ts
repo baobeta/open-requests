@@ -10,7 +10,6 @@ export type CheckedMail = {
   threads: Thread[]
   lastFetch: FetchOfPerson
   historyId: string | null
-  labelId: string | null
   isFullFetch: boolean
 }
 

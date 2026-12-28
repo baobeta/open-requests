@@ -59,7 +59,6 @@ describe('a check of a mailbox', () => {
         threadIds: ['visit-of-mia', 'fence-of-mia'],
       },
       historyId: '1000',
-      labelId: 'Label_1',
       fullFetchAt: '2026-11-20T09:00:00.000Z',
     })
     expect(await readNextDueAt()).toBe('2026-11-20T09:15:00.000Z')
@@ -81,7 +80,7 @@ describe('a check of a mailbox', () => {
     })
     world.google.requests.length = 0
     expect(await checkAgain()).toEqual(CHECKED)
-    expect(countRequests('threads')).toBe(0)
+    expect(world.google.requests.filter(({ path }) => path.startsWith(`${GMAIL}/threads/`))).toEqual([])
     expect((await world.readLastFetch(personId)).fetchedAt).toBe('2026-11-20T09:30:00.000Z')
   })
 
@@ -148,7 +147,7 @@ describe('Google is not asked at all', () => {
 describe('a check that fails', () => {
   test('because Google cannot be reached, is tried again after a growing pause and keeps the emails', async () => {
     await check()
-    world.google.behavior.answers[`${GMAIL}/labels`] = { status: 400, body: {} }
+    world.google.behavior.answers[`${GMAIL}/threads`] = { status: 400, body: {} }
     expect(await checkAgain()).toEqual(problemOf('unreachable'))
     expect(await readNextDueAt()).toBe('2026-11-20T09:16:00.000Z')
     expect(await checkAgain({}, 1)).toEqual(problemOf('unreachable'))

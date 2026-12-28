@@ -23,7 +23,6 @@ const LABELS_OF_THE_OWNER = [
   { id: 'Label_2', name: 'Projects' },
 ]
 const EVERY_LABEL = LABELS_OF_THE_OWNER.map(({ name }) => name)
-const LABELS_OF_GMAIL = ['INBOX', 'SENT', 'UNREAD', 'STARRED', 'TRASH', 'SPAM'].map((name) => ({ id: name, name }))
 const LABELS_THAT_HIDE = ['TRASH', 'SPAM']
 const FIRST_HISTORY_ID = 1000
 const STEP_BETWEEN_HISTORY_IDS = 7
@@ -170,8 +169,6 @@ export const createFakeMailbox = ({ address, threads }: FakeAccount): FakeMailbo
       switch (path) {
         case '/profile':
           return answerWith({ emailAddress: address, historyId: String(historyId) })
-        case '/labels':
-          return answerWith({ labels: [...LABELS_OF_GMAIL, ...LABELS_OF_THE_OWNER] })
         case '/history':
           return listHistory(query)
         case '/threads':

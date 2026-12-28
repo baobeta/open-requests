@@ -76,22 +76,18 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
     const fetching = chooseKindOfFetch({ ...connection, storedIds }, settings, readCurrentTime())
     const changes =
       fetching.kind === 'changes'
-        ? await readChanges(
-            gmail,
-            { ...fetching.lastFetch, ...wish, historyId: fetching.historyId, labelId: connection.labelId },
-            waiting,
-          )
+        ? await readChanges(gmail, { ...fetching.lastFetch, ...wish, historyId: fetching.historyId }, waiting)
         : TOO_OLD
     const read = changes.outcome === 'too-old' ? await readGmail(gmail, wish, waiting) : changes
     if (read.outcome !== 'read') {
       const problem = nameProblemOfCheck(read)
       return problem === 'sign-in' ? askForSignIn(prepared.sealedToken) : problemOf(problem)
     }
-    const { threads, historyId, labelId } = read
+    const { threads, historyId } = read
     const lastFetch = describeFetch(read, wish, readCurrentTime().toISOString())
     return {
       outcome: 'read',
-      mail: { threads, lastFetch, historyId, labelId, isFullFetch: changes.outcome === 'too-old' },
+      mail: { threads, lastFetch, historyId, isFullFetch: changes.outcome === 'too-old' },
     }
   }
 

@@ -60,7 +60,7 @@ const lastFetch: FetchOfPerson = {
   leftOutIds: ['c', 'd'],
   withoutTextOf: { a: 1 },
 }
-const NEVER_CHECKED = { historyId: null, labelId: null, fullFetchAt: null }
+const NEVER_CHECKED = { historyId: null, fullFetchAt: null }
 
 const sealFor = (token: string): NewToken => ({ seal: (personId) => `${token} of ${personId}` })
 const SAVED_TOKEN: SavedToken = { canOpen: () => true }

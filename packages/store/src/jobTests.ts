@@ -41,7 +41,6 @@ const makeMail = (threadIds: string[], change: Partial<CheckedMail> = {}): Check
     threads: threadIds.map((id) => makeThread(id)),
     lastFetch,
     historyId: '1005',
-    labelId: 'Label_7',
     isFullFetch: true,
     ...change,
   }
@@ -235,7 +234,6 @@ export const testJobs = (
       expect(await readConnection(personId)).toMatchObject({
         lastFetch: mail.lastFetch,
         historyId: '1005',
-        labelId: 'Label_7',
         fullFetchAt: NOW,
       })
     })

@@ -36,7 +36,6 @@ const readWith = (
   readGmail(
     {
       readProfile: async () => ({ emailAddress: 'mia@mail.example', historyId: '1000' }),
-      listLabels: async () => ({ labels: [{ id: 'Label_7', name: 'Clients' }] }),
       listHistory: async () => ({ historyId: '1000' }),
       listThreads: async () => ({ threads: [{ id: 't1' }, { id: 't2' }] }),
       readThread: async (id) => gmailThread(id),
@@ -56,19 +55,17 @@ test('reads the threads, knows whose mailbox it is, and leaves out threads witho
     leftOutCount: 0,
     hasMore: false,
     historyId: '1000',
-    labelId: 'Label_7',
     threadIds: ['t1'],
     leftOutIds: [],
     withoutTextOf: { t2: 1 },
   })
 })
 
-test('works without the place in the history and without the label, so the next fetch reads everything again', async () => {
+test('works without the place in the history, so the next fetch reads everything again', async () => {
   const read = await readWith({
     readProfile: async () => ({ emailAddress: 'mia@mail.example' }),
-    listLabels: async () => ({ labels: [] }),
   })
-  expect(read).toMatchObject({ outcome: 'read', historyId: null, labelId: null, threadIds: ['t1', 't2'] })
+  expect(read).toMatchObject({ outcome: 'read', historyId: null, threadIds: ['t1', 't2'] })
 })
 
 test('notes where Gmail was before it reads the list, so a change in between is found by the next check', async () => {
@@ -169,7 +166,6 @@ test('an ended sign-in is refused without the token in it, and without a pause',
 
 test.each<[string, Partial<GmailReader>]>([
   ['profile', { readProfile: async () => ({}) }],
-  ['list of labels', { listLabels: async () => ({ labels: 'none' }) }],
   ['list', { listThreads: async () => ({ threads: 'none' }) }],
   ['thread', { readThread: async () => 'thread' }],
 ])('ends with one sentence when Gmail sends an unknown %s', async (_name, gmail) => {

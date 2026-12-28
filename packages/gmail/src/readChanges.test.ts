@@ -59,9 +59,9 @@ const readEverything = async (from = gmail): Promise<GmailRead> => {
   return read
 }
 
-const wishAfter = ({ historyId, labelId, threadIds, leftOutIds, withoutTextOf, hasMore }: GmailRead): ChangesWish => {
+const wishAfter = ({ historyId, threadIds, leftOutIds, withoutTextOf }: GmailRead): ChangesWish => {
   if (historyId === null) throw new Error('Gmail did not say where it is')
-  return { ...wish, historyId, labelId, threadIds, leftOutIds, withoutTextOf, hasMore }
+  return { ...wish, historyId, threadIds, leftOutIds, withoutTextOf }
 }
 
 const askedPaths = async (ask: () => Promise<unknown>): Promise<string[]> => {
@@ -71,7 +71,7 @@ const askedPaths = async (ask: () => Promise<unknown>): Promise<string[]> => {
 }
 
 describe('the changes of a mailbox', () => {
-  test('are nothing when nothing happened, and that costs no thread and no list', async () => {
+  test('are nothing when nothing happened, and that costs no thread', async () => {
     const wanted = wishAfter(await readEverything())
     const paths = await askedPaths(async () => {
       expect(await readChanges(gmail, wanted, waiting)).toEqual({
@@ -84,10 +84,9 @@ describe('the changes of a mailbox', () => {
         withoutTextCount: 0,
         hasMore: false,
         historyId: wanted.historyId,
-        labelId: wanted.labelId,
       })
     })
-    expect(paths.toSorted()).toEqual(['history', 'labels'])
+    expect(paths).toEqual(['history', 'threads'])
   })
 
   test('are a reply in a thread of the list, also when Gmail did not give the label to the reply', async () => {
@@ -103,6 +102,25 @@ describe('the changes of a mailbox', () => {
     })
     expect(paths).toContain('threads/fence')
     expect(paths.filter((path) => path.startsWith('threads/'))).toHaveLength(1)
+  })
+
+  test('are a reply without the label in a thread that was too far down the list before', async () => {
+    const shortWish = { ...wish, limit: 2 }
+    const read = await readGmail(gmail, shortWish, waiting)
+    expect(read).toMatchObject({ threadIds: ['visit', 'fence'], hasMore: true })
+    if (read.outcome !== 'read') throw new Error('Nothing was read')
+    mailbox.addEmail('roof', makeEmail('roof-2', 'Is it still planned?'), [])
+    expect(await readChanges(gmail, { ...wishAfter(read), limit: 2 }, waiting)).toMatchObject({
+      threads: [{ id: 'roof' }],
+      threadIds: ['roof', 'visit'],
+      hasMore: true,
+    })
+  })
+
+  test('take a thread off the list that Gmail does not list any more, also in a quiet mailbox', async () => {
+    const wanted = wishAfter(await readEverything())
+    google.behavior.answers[`${GMAIL}/threads`] = { status: 200, body: { threads: [{ id: 'visit' }] } }
+    expect(await readChanges(gmail, wanted, waiting)).toMatchObject({ threads: [], threadIds: ['visit'] })
   })
 
   test('know the emails of the owner, so an answer counts as one', async () => {
@@ -131,7 +149,7 @@ describe('the changes of a mailbox', () => {
     const paths = await askedPaths(async () => {
       expect(await readChanges(gmail, wanted, waiting)).toMatchObject({ outcome: 'read', threads: [] })
     })
-    expect(paths.toSorted()).toEqual(['history', 'labels'])
+    expect(paths.toSorted()).toEqual(['history', 'threads'])
     mailbox.addThread(makeThread('window'))
     const pathsWithNews = await askedPaths(() => readChanges(gmail, wanted, waiting))
     expect(pathsWithNews.filter((path) => path.startsWith('threads/'))).toEqual(['threads/window'])
@@ -147,7 +165,7 @@ describe('the changes of a mailbox', () => {
     const paths = await askedPaths(async () => {
       expect(await readChanges(gmail, wanted, waiting)).toMatchObject({ threads: [], threadIds: ['visit', 'roof'] })
     })
-    expect(paths.toSorted()).toEqual(['history', 'labels', 'threads'])
+    expect(paths.toSorted()).toEqual(['history', 'threads'])
   })
 
   test('bring a thread back that left the trash', async () => {
@@ -166,7 +184,7 @@ describe('the changes of a mailbox', () => {
       expect(read).toMatchObject({ outcome: 'read', threads: [] })
       expect(read).not.toMatchObject({ historyId: wanted.historyId })
     })
-    expect(paths.toSorted()).toEqual(['history', 'labels'])
+    expect(paths.toSorted()).toEqual(['history', 'threads'])
   })
 
   test('go on where the last check ended', async () => {
@@ -239,7 +257,7 @@ describe('a thread that cannot be read', () => {
 })
 
 describe('a check of the changes that fails', () => {
-  test.each(['history', 'labels', 'threads', 'profile'])('because Google has a problem with %s', async (path) => {
+  test.each(['history', 'threads', 'profile'])('because Google has a problem with %s', async (path) => {
     const wanted = wishAfter(await readEverything())
     mailbox.addThread(makeThread('window'))
     google.behavior.answers[`${GMAIL}/${path}`] = { status: 400, body: {} }
@@ -251,7 +269,6 @@ describe('a check of the changes that fails', () => {
 
   test.each<[string, unknown]>([
     ['history', { history: [] }],
-    ['labels', { labels: 'none' }],
     ['threads', { threads: 'none' }],
     ['profile', {}],
   ])('because Google sends %s in an unknown form', async (path, body) => {

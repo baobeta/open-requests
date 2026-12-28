@@ -372,11 +372,10 @@ test('the access token only goes to Google, whatever the environment says', asyn
     reader.readProfile(),
     reader.listThreads(wish),
     reader.readThread('a'),
-    reader.listLabels(),
     reader.listHistory({ startHistoryId: '1', pageToken: undefined }),
   ])
   const hosts = request.mock.calls.map(([{ url = '' }]) => new URL(url).host)
   request.mockRestore()
   vi.unstubAllEnvs()
-  expect(hosts).toEqual(Array.from({ length: 5 }, () => 'gmail.googleapis.com'))
+  expect(hosts).toEqual(Array.from({ length: 4 }, () => 'gmail.googleapis.com'))
 })

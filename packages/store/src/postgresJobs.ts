@@ -49,14 +49,14 @@ const findNextDue = async (queries: Queries): Promise<NothingDue> => {
 const writeMail = async (
   transaction: Queries,
   personId: string,
-  { threads, lastFetch, historyId, labelId, isFullFetch }: CheckedMail,
+  { threads, lastFetch, historyId, isFullFetch }: CheckedMail,
 ): Promise<void> => {
   const mailboxId = nameMailboxOf(personId)
   await writeThreads(transaction, mailboxId, threads, lastFetch.fetchedAt)
   await removeOtherThreads(transaction, mailboxId, lastFetch.threadIds)
   await transaction
     .update(gmailConnection)
-    .set({ lastFetch, historyId, labelId, ...(isFullFetch && { fullFetchAt: new Date(lastFetch.fetchedAt) }) })
+    .set({ lastFetch, historyId, ...(isFullFetch && { fullFetchAt: new Date(lastFetch.fetchedAt) }) })
     .where(eq(gmailConnection.personId, personId))
 }
 

@@ -63,15 +63,13 @@ test('reads the profile, a page of threads and one whole thread with the saved s
   expect(asked[3]).toMatchObject({ query: { format: 'full' }, authorization: 'Bearer some-access' })
 })
 
-test('reads the labels and the changes since a place in the history, as many at once as Gmail allows', async () => {
-  answers['/gmail/v1/users/me/labels'] = { status: 200, body: { labels: [] } }
+test('reads the changes since a place in the history, as many at once as Gmail allows', async () => {
   answers['/gmail/v1/users/me/history'] = { status: 200, body: { historyId: '1005' } }
   const gmail = createReader()
-  expect(await gmail.listLabels()).toEqual({ labels: [] })
   expect(await gmail.listHistory({ startHistoryId: '1000', pageToken: undefined })).toEqual({ historyId: '1005' })
   await gmail.listHistory({ startHistoryId: '1000', pageToken: 'next' })
-  expect(asked[2]?.query).toEqual({ startHistoryId: '1000', maxResults: '500' })
-  expect(asked[3]?.query).toEqual({ startHistoryId: '1000', maxResults: '500', pageToken: 'next' })
+  expect(asked[1]?.query).toEqual({ startHistoryId: '1000', maxResults: '500' })
+  expect(asked[2]?.query).toEqual({ startHistoryId: '1000', maxResults: '500', pageToken: 'next' })
 })
 
 test('an ended sign-in becomes a problem without the token in it', async () => {

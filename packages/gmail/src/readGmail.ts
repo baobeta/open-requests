@@ -1,11 +1,8 @@
 import type { Failure } from '@open-requests/core/commandResult'
 import {
-  addCounts,
   chooseThreadsToRead,
-  findLabelId,
   joinChanges,
   mergeWithLastFetch,
-  mustAskForList,
   NOTHING_KNOWN,
   NOTHING_READ,
   readHistoryPage,
@@ -42,12 +39,11 @@ export type Waiting = { pause: (milliseconds: number) => Promise<unknown>; signa
 
 export type Stopped = { outcome: 'stopped' }
 
-export type MailRead = { outcome: 'read'; threads: Thread[]; labelId: string | null } & MergedList
+export type MailRead = { outcome: 'read'; threads: Thread[] } & MergedList
 
 export type GmailRead = MailRead & { ownAddress: string; historyId: string | null }
 
-export type ChangesWish = FetchWish &
-  KnownThreads & { historyId: string; labelId: string | null } & Pick<ListedThreads, 'hasMore'>
+export type ChangesWish = FetchWish & KnownThreads & { historyId: string }
 
 export type ChangesRead = MailRead & { historyId: string }
 
@@ -95,11 +91,6 @@ const findThreads = async (
   return { outcome: 'found', listedIds: ids, hasMore: pageToken !== undefined }
 }
 
-const findLabel = async (gmail: GmailReader, { label }: FetchWish, waiting: Waiting) => {
-  const listed = await askPatiently(() => gmail.listLabels(), waiting)
-  return listed.outcome === 'answered' ? findLabelId(listed.answer, label) : listed
-}
-
 const askForThread = async (gmail: GmailReader, id: string): Promise<AskedThread> => {
   try {
     return { id, answer: await gmail.readThread(id), isGone: false }
@@ -135,8 +126,6 @@ export const readGmail = async (
   if (profile.outcome !== 'answered') return profile
   const ownAddress = readOwnAddress(profile.answer)
   if (ownAddress === null) return UNKNOWN_GMAIL_ANSWER
-  const label = await findLabel(gmail, wish, waiting)
-  if (label.outcome !== 'found') return label
   const listed = await findThreads(gmail, wish, waiting)
   if (listed.outcome !== 'found') return listed
   const asked = await askForThreads(gmail, listed.listedIds, waiting)
@@ -147,7 +136,6 @@ export const readGmail = async (
       outcome: 'read',
       ownAddress,
       threads: read.threads,
-      labelId: label.labelId,
       historyId: readHistoryId(profile.answer),
       ...mergeWithLastFetch(listed, NOTHING_KNOWN, { ...read, threadIds: listIds(read.threads) }),
     }
@@ -157,7 +145,6 @@ export const readGmail = async (
 const findChanges = async (
   gmail: GmailReader,
   startHistoryId: string,
-  labelId: string | null,
   waiting: Waiting,
 ): Promise<FoundChanges | TooOld | NoAnswer | Failure> => {
   let found: MailChanges | null = null
@@ -167,7 +154,7 @@ const findChanges = async (
     const listed = await askPatiently(() => gmail.listHistory(wish), waiting)
     if (listed.outcome === 'refused' && isGoneAtGoogle(listed.problem)) return TOO_OLD
     if (listed.outcome !== 'answered') return listed
-    const page = readHistoryPage(listed.answer, labelId)
+    const page = readHistoryPage(listed.answer)
     if (page.outcome === 'failed') return page
     found = joinChanges(found === null ? [page] : [found, page])
     pageToken = page.nextPageToken ?? undefined
@@ -192,14 +179,9 @@ export const readChanges = async (
   wish: ChangesWish,
   waiting: Waiting,
 ): Promise<ChangesRead | TooOld | NoAnswer | Failure> => {
-  const label = await findLabel(gmail, wish, waiting)
-  if (label.outcome !== 'found') return label
-  const { labelId } = label
-  const found = await findChanges(gmail, wish.historyId, labelId, waiting)
+  const found = await findChanges(gmail, wish.historyId, waiting)
   if (found.outcome !== 'found') return found
-  const { changedIds, possiblyNewIds, historyId } = found.changes
-  if (!mustAskForList({ changedIds, possiblyNewIds, labelId }, wish))
-    return { outcome: 'read', threads: [], labelId, historyId, ...addCounts(wish) }
+  const { changedIds, historyId } = found.changes
   const listed = await findThreads(gmail, wish, waiting)
   if (listed.outcome !== 'found') return listed
   const converted = await readThreads(gmail, chooseThreadsToRead(listed.listedIds, changedIds, wish), waiting)
@@ -208,7 +190,6 @@ export const readChanges = async (
   return {
     outcome: 'read',
     threads: read.threads,
-    labelId,
     historyId,
     ...mergeWithLastFetch(listed, wish, { ...read, threadIds: listIds(read.threads) }),
   }

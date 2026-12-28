@@ -42,7 +42,6 @@ export type GmailReader = {
   readProfile: () => Promise<unknown>
   listThreads: (wish: { query: string; limit: number; pageToken: string | undefined }) => Promise<unknown>
   readThread: (id: string) => Promise<unknown>
-  listLabels: () => Promise<unknown>
   listHistory: (wish: { startHistoryId: string; pageToken: string | undefined }) => Promise<unknown>
 }
 
@@ -194,7 +193,6 @@ export const createGmailReader = (
         })
       ).data,
     readThread: async (id) => (await users.threads.get({ userId: SIGNED_IN_PERSON, id, format: 'full' })).data,
-    listLabels: async () => (await users.labels.list({ userId: SIGNED_IN_PERSON })).data,
     listHistory: async ({ startHistoryId, pageToken }) =>
       (
         await users.history.list({

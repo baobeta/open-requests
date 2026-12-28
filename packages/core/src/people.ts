@@ -35,7 +35,6 @@ export type GmailConnection = {
   needsSignIn: boolean
   lastFetch: FetchOfPerson | null
   historyId: string | null
-  labelId: string | null
   fullFetchAt: string | null
 }
 
