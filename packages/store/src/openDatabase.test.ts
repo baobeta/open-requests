@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
@@ -148,6 +149,27 @@ test(
     await Promise.all(Array.from({ length: 5 }, (_, index) => addMark(openFolder(), `question ${index}`)))
     expect(await countMarks(openFolder())).toBe(5)
     expect(await readdir(join(directory, 'data'))).toEqual(['database'])
+  },
+  LONGEST_TEST_IN_MILLISECONDS,
+)
+
+test(
+  'cleans up what killed programs left behind, and nothing else',
+  async () => {
+    const { stdout: endedProcessId } = await runNode(process.execPath, ['--eval', PRINT_PROCESS_ID])
+    await mkdir(join(directory, 'data'))
+    const leave = (name: string, text: string) => writeFile(join(directory, 'data', name), text)
+    const fileOfEndedProgram = `database.lock.${randomUUID()}`
+    const fileOfRunningProgram = `database.lock.${randomUUID()}`
+    const fileNotWrittenYet = `database.lock.${randomUUID()}`
+    await leave(fileOfEndedProgram, `${endedProcessId} ${randomUUID()}`)
+    await leave(fileOfRunningProgram, `${process.pid} ${randomUUID()}`)
+    await leave(fileNotWrittenYet, '')
+    await leave('database.lock.notes', `${endedProcessId} ${randomUUID()}`)
+    await addMark(openFolder(), 'first')
+    expect((await readdir(join(directory, 'data'))).toSorted()).toEqual(
+      ['database', 'database.lock.notes', fileOfRunningProgram, fileNotWrittenYet].toSorted(),
+    )
   },
   LONGEST_TEST_IN_MILLISECONDS,
 )

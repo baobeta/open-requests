@@ -14,7 +14,9 @@ export const describeBrokenRows = (table: TableName, count: number): Failure =>
 export const describeUnopenedDatabase = (cause: string): Failure =>
   failed(`The database could not be opened (${cause})`)
 
+export const nameRemovalFile = (lockName: string): string => `${lockName}.removal`
+
 export const describeBusyDatabase = (lockName: string): Failure =>
   failed(
-    `Another program is using the database at this moment. Try again in a few seconds. If this does not help, stop all commands of this tool and remove the file ${lockName} next to the folder of the database`,
+    `Another program is using the database at this moment. Try again in a few seconds. If this does not help, stop all commands of this tool and remove the files ${lockName} and ${nameRemovalFile(lockName)} next to the folder of the database, if they are there`,
   )

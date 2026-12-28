@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { link, readFile, rm, writeFile } from 'node:fs/promises'
+import { link, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
+import { nameRemovalFile } from '@open-requests/core/storeFailure'
 import { nameCause } from './errorCause.ts'
 
 export type HeldLock = { release: () => Promise<void> }
 
+const RANDOM_ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+const RANDOM_ENDING = new RegExp(`^\\.${RANDOM_ID}$`)
+const COMPLETE_OWNER = new RegExp(`^\\d+ ${RANDOM_ID}$`)
 const PAUSE_BETWEEN_TRIES_IN_MILLISECONDS = 20
 
 const didHappen = async (action: Promise<unknown>, codeOfExpectedFailure: string): Promise<boolean> => {
@@ -43,7 +48,7 @@ const removeIfOwnedBy = async (path: string, owner: string): Promise<void> => {
 const removeAbandonedLock = async (path: string): Promise<void> => {
   const owner = await readOwner(path)
   if (owner === null || isStillRunning(owner)) return
-  const permissionToRemove = `${path}.removal`
+  const permissionToRemove = nameRemovalFile(path)
   if (!(await didHappen(writeFile(permissionToRemove, '', { flag: 'wx' }), 'EEXIST'))) return
   try {
     await removeIfOwnedBy(path, owner)
@@ -52,7 +57,20 @@ const removeAbandonedLock = async (path: string): Promise<void> => {
   }
 }
 
+const removeFilesOfEndedPrograms = async (path: string): Promise<void> => {
+  const lockName = basename(path)
+  const names = (await readdir(dirname(path))).filter(
+    (name) => name.startsWith(lockName) && RANDOM_ENDING.test(name.slice(lockName.length)),
+  )
+  for (const name of names) {
+    const signedFile = join(dirname(path), name)
+    const owner = await readOwner(signedFile)
+    if (owner !== null && COMPLETE_OWNER.test(owner) && !isStillRunning(owner)) await rm(signedFile, { force: true })
+  }
+}
+
 export const takeLock = async (path: string, longestWaitInMilliseconds: number): Promise<HeldLock | null> => {
+  await removeFilesOfEndedPrograms(path)
   const owner = `${process.pid} ${randomUUID()}`
   const signedFile = `${path}.${randomUUID()}`
   await writeFile(signedFile, owner, { flag: 'wx' })
