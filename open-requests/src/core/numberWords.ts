@@ -177,6 +177,12 @@ const TIME: Record<Language, TimeLanguage> = {
   },
 }
 
+const NO_UNIT_ON_THEIR_OWN = new Set(['an', 'working', 'business'])
+
+export const UNITS_OF_TIME = LANGUAGES.flatMap((language) => [...TIME[language].units, ...TIME[language].plurals]).filter(
+  (word) => !NO_UNIT_ON_THEIR_OWN.has(word),
+)
+
 const DAY_UNITS = new Set(wordsOf('day tag tages jour día dia dag dzień dnia'))
 
 const MEASURES: Record<Language, string[]> = {

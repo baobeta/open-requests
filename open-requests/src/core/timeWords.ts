@@ -123,7 +123,7 @@ export const ANY_DAY_WITHOUT_MONTH = longestFirst([
   .replaceAll(' ', '[\\s-]+')
 
 const WORDS_BEFORE_DAY =
-  /(?<!\p{L})(?:(?:on|by|until|till|before|after|since|from)\s+the|am|bis\s+zum|vom|(?:op|tot|voor|vanaf|sinds)\s+de|do|od|dnia)\s+$/iu
+  /(?<!\p{L})(?:(?:on|by|until|till|before|after|since|from)\s+the|am|bis\s+zum|vom|(?:op|tot|voor|vanaf|sinds)\s+de|do|od|dnia|le|el)\s+$/iu
 const GERMAN_WORDS_BEFORE_DAY = /(?<!\p{L})(?:am|bis\s+zum|vom)\s+$/iu
 const END_OF_CLAUSE = /^\s*(?:$|[.,;:!?)])/u
 const GERMAN_WORD_THAT_IS_NO_NOUN = /^\s+(?!(?:und|oder)\s)\p{Ll}/u
