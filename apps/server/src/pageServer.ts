@@ -98,6 +98,8 @@ type Access = {
   openMailbox: (request: FastifyRequest) => ShownMailbox
 }
 
+const LONGEST_WAIT_FOR_ANSWERS_IN_MILLISECONDS = 3_000
+const PAUSE_BETWEEN_LOOKS_IN_MILLISECONDS = 100
 const NO_CHECKS: NextDue = { outcome: 'read', nextDueAt: null }
 const NOBODY_KNOWN = 'A mailbox was asked for without a session'
 
@@ -317,6 +319,18 @@ export const startServer = async (server: FastifyInstance, port: number): Promis
   } catch (error) {
     return { outcome: 'failed', reason: nameError(error) }
   }
+}
+
+export const stopServer = async (
+  server: FastifyInstance,
+  longestWaitForAnswers = LONGEST_WAIT_FOR_ANSWERS_IN_MILLISECONDS,
+): Promise<void> => {
+  const { server: connections } = server
+  const closeAnswered = setInterval(() => connections.closeIdleConnections(), PAUSE_BETWEEN_LOOKS_IN_MILLISECONDS)
+  const closeAll = setTimeout(() => connections.closeAllConnections(), longestWaitForAnswers)
+  await server.close()
+  clearInterval(closeAnswered)
+  clearTimeout(closeAll)
 }
 
 export const isPageBuilt = async (pageDirectory: string): Promise<boolean> => {

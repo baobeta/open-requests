@@ -21,7 +21,7 @@ import { createProgramLog, createReport, endOnUnexpectedError } from '@open-requ
 import { stopOnSignal } from '@open-requests/sync/stopOnSignal'
 import { readTokenKeyFile } from '@open-requests/sync/tokenKeyFile'
 import { nameError } from './errorNames.ts'
-import { createPageServer, isPageBuilt, startServer } from './pageServer.ts'
+import { createPageServer, isPageBuilt, startServer, stopServer } from './pageServer.ts'
 import { openPageWithChecks } from './pageWithChecks.ts'
 
 const LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS = 60_000
@@ -83,7 +83,7 @@ const startWithoutSignIn = async (pageDirectory: string, port: number, finder: s
   const storage = openStore(process.env, 'invented')
   if (storage.outcome === 'failed') stop(storage.reason)
   await stopOnOldDatabase(storage)
-  const { store, readState } = storage
+  const { store, readState, close } = storage
   const checkedMail = Promise.withResolvers<PageList>()
   const server = createPageServer({
     pageDirectory,
@@ -98,6 +98,10 @@ const startWithoutSignIn = async (pageDirectory: string, port: number, finder: s
     log,
   })
   await startOrStop(server, port, `http://${LOCAL_ADDRESS}:${port}`)
+  stopOnSignal(async () => {
+    await stopServer(server)
+    await close()
+  })
   const checked = await checkMailbox(inventedMailbox, finder, {
     store,
     readCurrentTime,

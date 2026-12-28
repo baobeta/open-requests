@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { createServer, type AddressInfo } from 'node:net'
+import { connect, createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -12,6 +12,7 @@ import { startFakePostgres } from '@open-requests/store/fakePostgres'
 
 const LONGEST_TEST_IN_MILLISECONDS = 30_000
 const LONGEST_RUN_IN_MILLISECONDS = 20_000
+const LONGEST_STOP_IN_MILLISECONDS = 6_000
 const NO_DATABASE = 'file:///nowhere/database'
 const NOBODY_LISTENS_HERE = 'http://127.0.0.1:9'
 const NO_SETTINGS = {
@@ -136,17 +137,22 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
     })
   }
 
-  const runUntilStopped = async (address: string, signal: 'SIGINT' | 'SIGTERM') => {
+  const runUntilStopped = async (address: string, signal: 'SIGINT' | 'SIGTERM', mailbox = 'gmail') => {
     const port = await findFreePort()
-    const program = startReal(address, port, 'gmail')
+    const program = startReal(address, port, mailbox)
     let printed = ''
     let logged = ''
     program.stdout.on('data', (text: Buffer) => (logged += text.toString()))
     program.stderr.on('data', (text: Buffer) => (printed += text.toString()))
-    await expect.poll(() => printed, { timeout: LONGEST_RUN_IN_MILLISECONDS }).toContain('The emails')
+    await expect.poll(() => printed, { timeout: LONGEST_RUN_IN_MILLISECONDS }).toMatch(/The emails|Checking \d+/)
     const page = await fetch(`http://127.0.0.1:${port}/`)
+    const idleConnection = connect(port, '127.0.0.1')
+    await once(idleConnection, 'connect')
+    const askedAt = performance.now()
     program.kill(signal)
     const [exitCode] = await once(program, 'close')
+    expect(performance.now() - askedAt).toBeLessThan(LONGEST_STOP_IN_MILLISECONDS)
+    idleConnection.destroy()
     const entries = logged
       .trim()
       .split('\n')
@@ -175,6 +181,11 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
     expect(run.printed).toContain('checked with the word rules')
     expect(run.printed).not.toContain(CHECKS_NEED_WORKER)
     expect(run.printed).not.toMatch(/Claude|some-secret|mia@/)
+  })
+
+  test('ends soon with the invented emails too', async () => {
+    const run = await runUntilStopped(pathToFileURL(join(folder, 'database')).href, 'SIGTERM', 'invented')
+    expect(run).toMatchObject({ exitCode: 0, page: '<h1>Page</h1>' })
   })
 
   test('says with a Postgres server that a worker is needed, and ends', async () => {

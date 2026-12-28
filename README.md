@@ -142,6 +142,10 @@ A program that watches the page can ask two addresses. They need no session and 
 
 `oldestDueCheckInSeconds` says how long the oldest check that is due has waited, or `null` when none is due. When it keeps growing past the seconds of `CHECK_EVERY_MINUTES`, the worker does not run or cannot keep up. This alone does not make the answer `503`, because the page still works without new checks.
 
+## How it stops
+
+Control and C, or the signal `SIGTERM`, stops the page and the worker in this order: no new requests, answers that are running are finished for at most 3 seconds, a running check of a mailbox gives its work back, the database closes, and the program ends with 0. When that takes longer than 8 seconds, for example because the database does not answer any more, the program ends with 1. A second signal ends it at once. A check that was cut off starts again after at most 10 minutes.
+
 ## Your own Gmail
 
 People can sign in with Google and see which questions in their own emails are still open. Read [Before real email is used](#before-real-email-is-used) first, and ask your firm before you use work emails.

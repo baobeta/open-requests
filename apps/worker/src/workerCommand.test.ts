@@ -2,9 +2,12 @@ import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { expect, test } from 'vite-plus/test'
 import { startFakePostgres } from '@open-requests/store/fakePostgres'
+import { listKnownMigrations } from '@open-requests/store/migrate'
 
 const LONGEST_TEST_IN_MILLISECONDS = 30_000
 const LONGEST_RUN_IN_MILLISECONDS = 20_000
+const LONGEST_STOP_IN_MILLISECONDS = 5_000
+const PATIENCE_OF_DOCKER_IN_MILLISECONDS = 10_000
 const TIME_LIMIT = { timeout: LONGEST_RUN_IN_MILLISECONDS, killSignal: 'SIGKILL' } as const
 const SETTINGS = {
   GOOGLE_CLIENT_ID: 'some-id',
@@ -81,8 +84,10 @@ test.each(['SIGINT', 'SIGTERM'] as const)(
     worker.stderr.on('data', (text: Buffer) => (printed += text.toString()))
     await expect.poll(() => printed, { timeout: LONGEST_TEST_IN_MILLISECONDS / 2 }).toContain('ECONNREFUSED')
     expect(worker.exitCode).toBeNull()
+    const askedAt = performance.now()
     worker.kill(signal)
     const [exitCode] = await once(worker, 'exit')
+    expect(performance.now() - askedAt).toBeLessThan(LONGEST_STOP_IN_MILLISECONDS)
     expect(exitCode).toBe(0)
     expect(printed).toContain('The worker checks the emails')
     const entries = logged
@@ -91,5 +96,31 @@ test.each(['SIGINT', 'SIGTERM'] as const)(
       .map((line) => JSON.parse(line))
     expect(entries).toContainEqual(expect.objectContaining({ level: 'error', event: 'report' }))
     expect(printed).not.toMatch(SECRETS)
+  },
+)
+
+test(
+  'the worker ends before a container is killed, also when its database does not answer any more',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  async () => {
+    const isAsked = Promise.withResolvers<void>()
+    const server = await startFakePostgres({
+      lastMigration: Math.max(...listKnownMigrations()),
+      isSilentAt: (text) => {
+        const isAboutJobs = text.includes('"job"')
+        if (isAboutJobs) isAsked.resolve()
+        return isAboutJobs
+      },
+    })
+    const worker = spawn(process.execPath, COMMAND, {
+      ...TIME_LIMIT,
+      env: chooseEnvironment({ DATABASE_URL: server.address }),
+    })
+    await isAsked.promise
+    const askedAt = performance.now()
+    worker.kill('SIGTERM')
+    await once(worker, 'exit')
+    server.close()
+    expect(performance.now() - askedAt).toBeLessThan(PATIENCE_OF_DOCKER_IN_MILLISECONDS)
   },
 )

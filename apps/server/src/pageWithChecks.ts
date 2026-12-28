@@ -9,7 +9,7 @@ import type { MailboxChecksParts } from '@open-requests/sync/startMailboxChecks'
 import { createReport } from '@open-requests/sync/programLog'
 import { CHECKED_BY_ANOTHER_PROGRAM } from '@open-requests/sync/startChecks'
 import { startMailboxChecks } from '@open-requests/sync/startMailboxChecks'
-import { createPageServerWithSignIn } from './pageServer.ts'
+import { createPageServerWithSignIn, stopServer } from './pageServer.ts'
 
 export type PageWithChecksParts = Pick<MailboxChecksParts, 'createReader' | 'longestPause'> & {
   pageDirectory: string
@@ -55,7 +55,7 @@ export const openPageWithChecks = ({
       return null
     },
     stop: async () => {
-      await Promise.all([server.close(), checks.stop()])
+      await Promise.all([stopServer(server), checks.stop()])
       await people.close()
     },
   }

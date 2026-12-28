@@ -27,6 +27,7 @@ export const openStore = (environment: Record<string, string | undefined>, mailb
     isFolder: database.isFolder,
     readState: database.readState,
     store: createStore(database, mailbox),
+    close: database.close,
   }))
 
 export const openPeople = (environment: Record<string, string | undefined>) =>
