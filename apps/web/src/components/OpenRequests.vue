@@ -81,7 +81,7 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
         </QuestionList>
         <div
           v-if="(view.notice || view.conflict) && (isWide || !view.question)"
-          class="sticky bottom-0 grid gap-2 p-3 md:max-w-106"
+          class="sticky bottom-0 grid grid-cols-[minmax(0,1fr)] gap-2 p-3 md:max-w-106"
         >
           <LastChange />
         </div>
@@ -90,7 +90,9 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
     </main>
     <QuestionDialog v-if="!isWide" :question-id="view.question?.id ?? null" @close="close" @closed="returnToList">
       <template #notice>
-        <div v-if="view.notice || view.conflict" class="grid gap-2 px-3 pb-3"><LastChange /></div>
+        <div v-if="view.notice || view.conflict" class="grid grid-cols-[minmax(0,1fr)] gap-2 px-3 pb-3">
+          <LastChange />
+        </div>
       </template>
       <OpenDetail :title-tag="DialogTitle" />
     </QuestionDialog>

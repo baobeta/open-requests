@@ -464,6 +464,20 @@ describe('clearing a question', () => {
   })
 })
 
+test.each(['computer', 'phone'] as const)(
+  'on a %s a long question never makes the message about the last change wider than its place',
+  async (screen) => {
+    const longQuestion = `Can you ${'please tell us the date '.repeat(4)}?`
+    answers[LIST_PATH] = listOf([ask('long', '2026-11-01', anna, longQuestion), ...resultsOfOneProject])
+    await openPage(screen)
+    if (screen === 'phone') await openRow(0)
+    await click('Mark as answered')
+    const placeOfMessage = findButton('Undo').closest('.grid')
+    expect(placeOfMessage?.textContent).toContain(longQuestion.trim())
+    expect([...(placeOfMessage?.classList ?? [])]).toContain('grid-cols-[minmax(0,1fr)]')
+  },
+)
+
 describe('marks that everybody sees', () => {
   const CONFLICT = 'Somebody else marked this as answered before you'
   const NOT_SAVED = 'Your choices are not saved'
