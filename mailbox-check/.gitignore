@@ -1,0 +1,3 @@
+node_modules/
+dist/
+*.mailbox-check.json
