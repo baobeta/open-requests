@@ -5,6 +5,7 @@ import {
   LONGEST_CHECK_IN_MINUTES,
   mayCheckMailbox,
   nameProblemOfCheck,
+  planAfterNewSignIn,
   planAfterProblem,
   type EndOfCheck,
   type ProblemOfCheck,
@@ -102,7 +103,7 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
     const end =
       read.outcome === 'read'
         ? { nextDueAt: findNextCheck(settings, lastOpenedAt, now), mail: read.mail }
-        : { nextDueAt: now.toISOString(), mail: null }
+        : { nextDueAt: planAfterNewSignIn(now), mail: null }
     const finished = await jobs.finishJob(job, end)
     if (finished.outcome === 'failed') return problemOf('database')
     if (finished.outcome === 'job-lost') return finished

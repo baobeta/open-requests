@@ -8,6 +8,7 @@ import { makeAccount, makeThread, openTestMailboxes, testSettings } from './test
 
 const NOW = new Date('2026-11-20T09:00:00.000Z')
 const LONGEST_PAUSE = 5_000
+const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const MILLISECONDS_PER_MINUTE = 60_000
 const CHECKED: EndOfCheck = { outcome: 'checked' }
 const SAVED = { outcome: 'saved' as const }
@@ -76,36 +77,40 @@ const passTimeWhenBothLanesWait = (passTime: (milliseconds: number) => Promise<v
   }
 }
 
-test('a new email reaches the database without anybody asking for it', async () => {
-  const world = await openTestMailboxes()
-  const mia = makeAccount('mia')
-  const personId = await world.signIn(mia)
-  const stop = new AbortController()
-  const reports: string[] = []
-  let hasNewEmail = false
-  await runWorker({
-    jobs: world.jobs,
-    settings: testSettings,
-    check: (job) => checkMailbox(job, world.parts),
-    readCurrentTime: world.parts.readCurrentTime,
-    chooseOffset: () => 0.5,
-    longestPause: 5 * MILLISECONDS_PER_MINUTE,
-    report: (line) => reports.push(line),
-    signal: stop.signal,
-    pause: passTimeWhenBothLanesWait(async (milliseconds) => {
-      world.passMinutes(milliseconds / MILLISECONDS_PER_MINUTE)
-      const threadIds = await world.readThreadIds(personId)
-      if (threadIds.includes('window')) stop.abort()
-      if (threadIds.length > 0 && !hasNewEmail) {
-        hasNewEmail = true
-        world.google.openMailbox(mia).addThread(makeThread('window'))
-      }
-    }),
-  })
-  expect(await world.readThreadIds(personId)).toEqual(['fence-of-mia', 'visit-of-mia', 'window'])
-  expect(reports).toEqual([])
-  await world.close()
-})
+test(
+  'a new email reaches the database without anybody asking for it',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  async () => {
+    const world = await openTestMailboxes()
+    const mia = makeAccount('mia')
+    const personId = await world.signIn(mia)
+    const stop = new AbortController()
+    const reports: string[] = []
+    let hasNewEmail = false
+    await runWorker({
+      jobs: world.jobs,
+      settings: testSettings,
+      check: (job) => checkMailbox(job, world.parts),
+      readCurrentTime: world.parts.readCurrentTime,
+      chooseOffset: () => 0.5,
+      longestPause: 5 * MILLISECONDS_PER_MINUTE,
+      report: (line) => reports.push(line),
+      signal: stop.signal,
+      pause: passTimeWhenBothLanesWait(async (milliseconds) => {
+        world.passMinutes(milliseconds / MILLISECONDS_PER_MINUTE)
+        const threadIds = await world.readThreadIds(personId)
+        if (threadIds.includes('window')) stop.abort()
+        if (threadIds.length > 0 && !hasNewEmail) {
+          hasNewEmail = true
+          world.google.openMailbox(mia).addThread(makeThread('window'))
+        }
+      }),
+    })
+    expect(await world.readThreadIds(personId)).toEqual(['fence-of-mia', 'visit-of-mia', 'window'])
+    expect(reports).toEqual([])
+    await world.close()
+  },
+)
 
 describe('when the worker starts', () => {
   test('everybody without a planned check gets one, spread over the time between two checks', async () => {

@@ -101,6 +101,8 @@ export const mayCheckMailbox = (
 ): boolean =>
   !needsSignIn && comesToThePage(lastOpenedAt, now) && decideSignIn({ address }, settings).outcome === 'allowed'
 
+export const planAfterNewSignIn = (now: Date): string => now.toISOString()
+
 const isRecentFullFetch = (fullFetchAt: string, now: Date): boolean => {
   const age = now.getTime() - Date.parse(fullFetchAt)
   return age >= 0 && age < DAYS_BETWEEN_FULL_FETCHES * MILLISECONDS_PER_DAY

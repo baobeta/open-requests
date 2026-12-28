@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { EVERY_THREAD_IS_GONE, UNKNOWN_GMAIL_ANSWER } from './gmailFetch.ts'
+import { LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS, PAUSE_IN_MINUTES } from './googleProblem.ts'
 import {
   chooseKindOfFetch,
   chooseWorkerPause,
+  lockJob,
+  LONGEST_CHECK_IN_MINUTES,
   mayCheckMailbox,
   nameProblemOfCheck,
+  planAfterNewSignIn,
   planAfterProblem,
   planFirstCheck,
   planNextCheck,
@@ -207,4 +211,14 @@ test('a worker that cannot use the database says which step failed and why', () 
   const failure = { outcome: 'failed' as const, reason: 'The disk is full' }
   expect(reportLostDatabase('plan-checks', failure)).toBe('The checks could not be planned (The disk is full)')
   expect(reportLostDatabase('read-next-check', failure)).toBe('The next check could not be read (The disk is full)')
+})
+
+test('a check that runs as long as it may, and then still waits for Google, ends before another worker gets its job', () => {
+  const longestCheck = LONGEST_CHECK_IN_MINUTES + PAUSE_IN_MINUTES + LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS / 60
+  const lockInMinutes = (Date.parse(lockJob(NOW)) - NOW.getTime()) / 60_000
+  expect(longestCheck).toBeLessThan(lockInMinutes)
+})
+
+test('a mailbox whose person signed in again during the check is checked at once with the new sign-in', () => {
+  expect(planAfterNewSignIn(NOW)).toBe(NOW.toISOString())
 })
