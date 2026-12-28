@@ -12,12 +12,14 @@ import {
   type MarkOutcome,
   type SavedMark,
 } from '@open-requests/core/markChange'
+import { NO_CONNECTION } from '@open-requests/core/people'
 import { readDraftRows } from '@open-requests/core/savedDrafts'
+import type { TableName } from '@open-requests/core/storeFailure'
 import { chooseThreadsToSave, readCheckRows, readThreadRows } from '@open-requests/core/threadChecks'
 import { createTableQueries } from './askTable.ts'
 import type { Database, Queries } from './openDatabase.ts'
 import type { Store } from './store.ts'
-import { draft, mark, thread, threadCheck } from './tables.ts'
+import { draft, mark, person, thread, threadCheck } from './tables.ts'
 import { hashQuestion, hashThread } from './hashes.ts'
 
 const MARK_COLUMNS = {
@@ -43,8 +45,27 @@ const writeDraft = (content: Draft, savedAt: string) => ({
   savedAt: new Date(savedAt),
 })
 
-export const createStore = (database: Database, mailboxId: string): Store => {
+export const createStore = (database: Database, mailboxId: string, ownerId: string | null = null): Store => {
   const { ask, readTable } = createTableQueries(database)
+
+  const keepOwner = async (transaction: Queries, owner: string): Promise<boolean> => {
+    const found = await transaction
+      .select({ personId: person.personId })
+      .from(person)
+      .where(eq(person.personId, owner))
+      .for('key share')
+    return found.length > 0
+  }
+
+  const changeTable = <Answer>(
+    table: TableName,
+    use: (transaction: Queries) => Promise<Answer>,
+  ): Promise<Answer | Failure> =>
+    ask<Answer | Failure>(table, (queries) =>
+      queries.transaction(async (transaction) =>
+        ownerId === null || (await keepOwner(transaction, ownerId)) ? use(transaction) : NO_CONNECTION,
+      ),
+    )
 
   const changeLockedMark = async (transaction: Queries, change: MarkChange): Promise<MarkOutcome | Failure> => {
     const questionKey = hashQuestion(change.questionId)
@@ -71,22 +92,20 @@ export const createStore = (database: Database, mailboxId: string): Store => {
 
   return {
     saveThreads: (threads, fetchedAt) =>
-      ask('thread', (queries) =>
-        queries.transaction(async (transaction) => {
-          const hashedThreads = threads
-            .toSorted(byId)
-            .map((content) => ({ thread: content, contentHash: hashThread(content) }))
-          const storedRows = await selectThreads(transaction)
-          for (const { thread: content, contentHash } of chooseThreadsToSave(hashedThreads, storedRows)) {
-            const entry = { contentHash, content, fetchedAt: new Date(fetchedAt) }
-            await transaction
-              .insert(thread)
-              .values({ mailboxId, threadId: content.id, ...entry })
-              .onConflictDoUpdate({ target: [thread.mailboxId, thread.threadId], set: entry })
-          }
-          return { outcome: 'saved' }
-        }),
-      ),
+      changeTable('thread', async (transaction) => {
+        const hashedThreads = threads
+          .toSorted(byId)
+          .map((content) => ({ thread: content, contentHash: hashThread(content) }))
+        const storedRows = await selectThreads(transaction)
+        for (const { thread: content, contentHash } of chooseThreadsToSave(hashedThreads, storedRows)) {
+          const entry = { contentHash, content, fetchedAt: new Date(fetchedAt) }
+          await transaction
+            .insert(thread)
+            .values({ mailboxId, threadId: content.id, ...entry })
+            .onConflictDoUpdate({ target: [thread.mailboxId, thread.threadId], set: entry })
+        }
+        return { outcome: 'saved' }
+      }),
     readThreads: () =>
       readTable(
         'thread',
@@ -110,7 +129,7 @@ export const createStore = (database: Database, mailboxId: string): Store => {
             .where(and(eq(threadCheck.mailboxId, mailboxId), eq(threadCheck.finder, finder))),
       ),
     saveCheck: ({ threadId, finder, contentHash, result, checkedAt }) =>
-      ask('thread_check', async (queries) => {
+      changeTable('thread_check', async (queries) => {
         const entry = { contentHash, result, checkedAt: new Date(checkedAt) }
         await queries
           .insert(threadCheck)
@@ -130,7 +149,7 @@ export const createStore = (database: Database, mailboxId: string): Store => {
       return read.outcome === 'failed' ? { outcome: 'broken', reason: read.reason } : read
     },
     saveDraft: (content, savedAt) =>
-      ask('draft', async (queries) => {
+      changeTable('draft', async (queries) => {
         const entry = writeDraft(content, savedAt)
         await queries
           .insert(draft)
@@ -139,20 +158,18 @@ export const createStore = (database: Database, mailboxId: string): Store => {
         return { outcome: 'saved' }
       }),
     addMissingDrafts: (drafts, savedAt) =>
-      ask('draft', (queries) =>
-        queries.transaction(async (transaction) => {
-          const added = []
-          for (const content of drafts) {
-            const rows = await transaction
-              .insert(draft)
-              .values({ mailboxId, ...writeDraft(content, savedAt) })
-              .onConflictDoNothing({ target: [draft.mailboxId, draft.questionKey] })
-              .returning({ questionKey: draft.questionKey })
-            added.push(...rows)
-          }
-          return { outcome: 'saved', addedCount: added.length }
-        }),
-      ),
+      changeTable('draft', async (transaction) => {
+        const added = []
+        for (const content of drafts) {
+          const rows = await transaction
+            .insert(draft)
+            .values({ mailboxId, ...writeDraft(content, savedAt) })
+            .onConflictDoNothing({ target: [draft.mailboxId, draft.questionKey] })
+            .returning({ questionKey: draft.questionKey })
+          added.push(...rows)
+        }
+        return { outcome: 'saved', addedCount: added.length }
+      }),
     readMarks: () =>
       readTable('mark', readMarkRows, async (queries) =>
         queries
@@ -163,8 +180,7 @@ export const createStore = (database: Database, mailboxId: string): Store => {
     changeMark: async (wanted) => {
       const completed = completeChange(wanted)
       if (completed.outcome === 'failed') return completed
-      const { change } = completed
-      return ask('mark', (queries) => queries.transaction((transaction) => changeLockedMark(transaction, change)))
+      return changeTable('mark', (transaction) => changeLockedMark(transaction, completed.change))
     },
     close: () => database.close(),
   }

@@ -1,11 +1,12 @@
 import type { Failure } from '@open-requests/core/commandResult'
 import type {
-  ConnectionChange,
+  FetchOfPerson,
   GmailConnection,
   GoogleIdentity,
   SignedInPerson,
   SignInAttempt,
   StoredSession,
+  TokenChange,
 } from '@open-requests/core/people'
 import type { Saved, Store } from './store.ts'
 
@@ -20,7 +21,7 @@ export type People = {
     identity: Pick<GoogleIdentity, 'subject' | 'address'>,
     sealToken: SealForPerson | null,
     now: string,
-  ) => Promise<{ outcome: 'signed-in'; person: SignedInPerson; hasToken: boolean } | Failure>
+  ) => Promise<{ outcome: 'signed-in'; person: SignedInPerson } | { outcome: 'no-token' } | Failure>
   startSession: (personId: string, tokenHash: string, now: string) => Promise<Saved | Failure>
   readSession: (
     tokenHash: string,
@@ -28,7 +29,13 @@ export type People = {
   touchSession: (tokenHash: string, now: string) => Promise<Saved | Failure>
   endSession: (tokenHash: string) => Promise<Saved | Failure>
   readConnection: (personId: string) => Promise<{ outcome: 'read'; connection: GmailConnection } | Missing | Failure>
-  saveConnection: (personId: string, change: ConnectionChange) => Promise<Saved | Failure>
+  saveLastFetch: (personId: string, lastFetch: FetchOfPerson) => Promise<Saved | Failure>
+  changeToken: (
+    personId: string,
+    seenSealedToken: string,
+    change: TokenChange,
+  ) => Promise<Saved | { outcome: 'other-token-is-there' } | Failure>
   deletePerson: (personId: string) => Promise<Saved | Failure>
   storeOf: (personId: string) => Store
+  close: () => Promise<void>
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { ATTEMPT_COOKIE, decideSession, SESSION_COOKIE } from './session.ts'
+import { ATTEMPT_COOKIE, decideSession, findLimitsOfEnded, SESSION_COOKIE } from './session.ts'
 
 const at = (time: string) => `2026-11-12T${time}.000Z`
 const decide = (createdAt: string, lastUsedAt: string, now: string) =>
@@ -29,6 +29,14 @@ describe('a session', () => {
   test('writes its last use at most once a minute', () => {
     expect(decide('09:00:00', '09:10:00', '09:10:59')).toEqual({ outcome: 'valid', mustWriteUse: false })
     expect(decide('09:00:00', '09:10:00', '09:11:00')).toEqual({ outcome: 'valid', mustWriteUse: true })
+  })
+})
+
+test('what counts as ended can be found by its times', () => {
+  expect(findLimitsOfEnded(new Date(at('17:00:00')))).toEqual({
+    lastUseOfSession: at('16:00:00'),
+    startOfSession: at('09:00:00'),
+    startOfAttempt: at('16:55:00'),
   })
 })
 

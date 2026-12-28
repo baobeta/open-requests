@@ -23,9 +23,13 @@ import {
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const PEOPLE_AT_ONCE = 8
+const ROUNDS_OF_A_RACE = 20
 const EARLIER = '2026-11-12T09:00:00.000Z'
 const LATER = '2026-11-12T09:05:00.000Z'
 const MUCH_LATER = '2026-11-12T09:05:00.001Z'
+const ONE_HOUR_LATER = '2026-11-12T10:00:00.000Z'
+const EIGHT_HOURS_LATER = '2026-11-12T17:00:00.000Z'
+const SHORTLY_BEFORE_THAT = '2026-11-12T16:59:00.000Z'
 const REFUSED_WITHOUT_ITS_PERSON = '23503'
 const FINDER = 'claude-invented@1'
 
@@ -85,7 +89,7 @@ export const testPeople = (
 
     const signInAs = async (subject: string, address: string, now = EARLIER): Promise<string> => {
       const signedIn = await people.signIn({ subject, address }, sealFor('token'), now)
-      if (signedIn.outcome === 'failed') throw new Error(signedIn.reason)
+      if (signedIn.outcome !== 'signed-in') throw new Error('Not signed in')
       return signedIn.person.personId
     }
 
@@ -123,9 +127,8 @@ export const testPeople = (
       expect(signedIn).toEqual({
         outcome: 'signed-in',
         person: { personId: expect.stringMatching(/^[0-9a-f-]{36}$/), address: 'mia@firm.example' },
-        hasToken: true,
       })
-      if (signedIn.outcome === 'failed') return
+      if (signedIn.outcome !== 'signed-in') return
       const { personId } = signedIn.person
       expect(await people.readConnection(personId)).toEqual({
         outcome: 'read',
@@ -139,7 +142,6 @@ export const testPeople = (
       expect(await people.signIn({ subject, address: 'mia.berg@firm.example' }, null, LATER)).toEqual({
         outcome: 'signed-in',
         person: { personId, address: 'mia.berg@firm.example' },
-        hasToken: true,
       })
       const rows = await askDatabase(async (queries) =>
         queries.select().from(personTable).where(eq(personTable.googleSubject, subject)),
@@ -171,23 +173,40 @@ export const testPeople = (
       expect(new Set(ids).size).toBe(1)
     })
 
-    test('says that there is no token until one was given, and again after Google refused it', async () => {
+    const countPeople = async (subject: string): Promise<number> => {
+      const rows = await askDatabase(async (queries) =>
+        queries.select().from(personTable).where(eq(personTable.googleSubject, subject)),
+      )
+      return rows.length
+    }
+
+    test('nobody becomes a person without a token, so nothing stays when somebody gives up', async () => {
       const identity = { subject: randomUUID(), address: 'mia@firm.example' }
-      const signedIn = await people.signIn(identity, null, EARLIER)
-      expect(signedIn).toMatchObject({ outcome: 'signed-in', hasToken: false })
-      if (signedIn.outcome === 'failed') return
-      const { personId } = signedIn.person
-      expect(await people.readConnection(personId)).toEqual({ outcome: 'missing' })
-      expect(await people.signIn(identity, sealFor('token'), EARLIER)).toMatchObject({ hasToken: true })
-      expect(await people.saveConnection(personId, { needsSignIn: true })).toEqual({ outcome: 'saved' })
-      expect(await people.signIn(identity, null, LATER)).toMatchObject({ hasToken: false })
+      expect(await people.signIn(identity, null, EARLIER)).toEqual({ outcome: 'no-token' })
+      expect(await countPeople(identity.subject)).toBe(0)
+    })
+
+    test('a token that Google refused counts as none, and the person stays as before', async () => {
+      const subject = randomUUID()
+      const personId = await signInAs(subject, 'mia@firm.example')
+      expect(await people.changeToken(personId, `token of ${personId}`, { needsSignIn: true })).toEqual({
+        outcome: 'saved',
+      })
+      expect(await people.signIn({ subject, address: 'new@firm.example' }, null, LATER)).toEqual({
+        outcome: 'no-token',
+      })
+      const [row] = await askDatabase(async (queries) =>
+        queries.select().from(personTable).where(eq(personTable.personId, personId)),
+      )
+      expect(row).toMatchObject({ address: 'mia@firm.example', lastSignedInAt: new Date(EARLIER) })
     })
 
     test('a new token replaces the refused one, and the last fetch stays', async () => {
       const identity = { subject: randomUUID(), address: 'mia@firm.example' }
       const personId = await signInAs(identity.subject, identity.address)
-      await people.saveConnection(personId, { lastFetch, needsSignIn: true })
-      expect(await people.signIn(identity, sealFor('new token'), LATER)).toMatchObject({ hasToken: true })
+      await people.saveLastFetch(personId, lastFetch)
+      await people.changeToken(personId, `token of ${personId}`, { needsSignIn: true })
+      expect(await people.signIn(identity, sealFor('new token'), LATER)).toMatchObject({ outcome: 'signed-in' })
       expect(await people.readConnection(personId)).toEqual({
         outcome: 'read',
         connection: { sealedToken: `new token of ${personId}`, grantedAt: LATER, needsSignIn: false, lastFetch },
@@ -208,13 +227,44 @@ export const testPeople = (
       expect(rows).toEqual([])
     })
 
-    test('a change of the connection keeps everything that it does not name', async () => {
+    test('a changed token and a new fetch keep everything else', async () => {
       const personId = await signInSomebody()
-      expect(await people.saveConnection(personId, { lastFetch })).toEqual({ outcome: 'saved' })
-      expect(await people.saveConnection(personId, { sealedToken: 'sealed again' })).toEqual({ outcome: 'saved' })
+      expect(await people.saveLastFetch(personId, lastFetch)).toEqual({ outcome: 'saved' })
+      expect(await people.changeToken(personId, `token of ${personId}`, { sealedToken: 'sealed again' })).toEqual({
+        outcome: 'saved',
+      })
       expect(await people.readConnection(personId)).toEqual({
         outcome: 'read',
         connection: { sealedToken: 'sealed again', grantedAt: EARLIER, needsSignIn: false, lastFetch },
+      })
+    })
+
+    test.each([{ sealedToken: 'old token, sealed again' }, { needsSignIn: true }])(
+      'a token that a new sign-in saved meanwhile is not changed by what was found out about the old one: %o',
+      async (change) => {
+        const identity = { subject: randomUUID(), address: 'mia@firm.example' }
+        const personId = await signInAs(identity.subject, identity.address)
+        await people.signIn(identity, sealFor('new token'), LATER)
+        expect(await people.changeToken(personId, `token of ${personId}`, change)).toEqual({
+          outcome: 'other-token-is-there',
+        })
+        expect(await people.readConnection(personId)).toMatchObject({
+          connection: { sealedToken: `new token of ${personId}`, needsSignIn: false },
+        })
+      },
+    )
+
+    test('a sign-in at the same moment always keeps its new token', async () => {
+      const identity = { subject: randomUUID(), address: 'mia@firm.example' }
+      const personId = await signInAs(identity.subject, identity.address)
+      await Promise.all([
+        ...Array.from({ length: PEOPLE_AT_ONCE }, () =>
+          peopleOfOther.changeToken(personId, `token of ${personId}`, { sealedToken: 'sealed again' }),
+        ),
+        people.signIn(identity, sealFor('new token'), LATER),
+      ])
+      expect(await people.readConnection(personId)).toMatchObject({
+        connection: { sealedToken: `new token of ${personId}` },
       })
     })
 
@@ -232,7 +282,10 @@ export const testPeople = (
     test('the connection of a person who is gone cannot be saved', async () => {
       const personId = await signInSomebody()
       await people.deletePerson(personId)
-      expect(await people.saveConnection(personId, { lastFetch })).toMatchObject({ outcome: 'failed' })
+      expect(await people.saveLastFetch(personId, lastFetch)).toMatchObject({ outcome: 'failed' })
+      expect(await people.changeToken(personId, `token of ${personId}`, { needsSignIn: true })).toEqual({
+        outcome: 'other-token-is-there',
+      })
       expect(await people.readConnection(personId)).toEqual({ outcome: 'missing' })
     })
 
@@ -304,6 +357,30 @@ export const testPeople = (
       expect(await people.readSession(second)).toMatchObject({ session: { lastUsedAt: EARLIER } })
     })
 
+    const readSessionHashes = () =>
+      askDatabase(async (queries) => (await queries.select().from(sessionTable)).map(({ tokenHash }) => tokenHash))
+
+    test.each([
+      ['a new sign-in starts', (now: string) => people.saveAttempt(makeAttempt({ createdAt: now }))],
+      ['somebody is signed in', async (now: string) => people.startSession(await signInSomebody(), randomUUID(), now)],
+    ])('when %s, ended sessions and old attempts are removed, and no others', async (_name, act) => {
+      const personId = await signInSomebody()
+      const [unused, old, valid] = [randomUUID(), randomUUID(), randomUUID()]
+      await people.startSession(personId, old, EARLIER)
+      await people.touchSession(old, SHORTLY_BEFORE_THAT)
+      await people.startSession(personId, unused, EARLIER)
+      const attempt = makeAttempt()
+      await people.saveAttempt(attempt)
+      await act(ONE_HOUR_LATER)
+      expect(await readSessionHashes()).not.toContain(unused)
+      expect(await readSessionHashes()).toContain(old)
+      expect(await people.takeAttempt(attempt.stateHash)).toEqual({ outcome: 'missing' })
+      await people.startSession(personId, valid, SHORTLY_BEFORE_THAT)
+      await act(EIGHT_HOURS_LATER)
+      expect(await readSessionHashes()).not.toContain(old)
+      expect(await readSessionHashes()).toContain(valid)
+    })
+
     test('nobody gets a session without being a person', async () => {
       expect(await people.startSession(randomUUID(), randomUUID(), EARLIER)).toEqual({
         outcome: 'failed',
@@ -349,6 +426,34 @@ export const testPeople = (
       expect(await countRowsOf(staying)).toEqual(everything)
       expect(await invented.readDrafts()).toEqual({ outcome: 'read', drafts: [draft] })
       expect(await people.readSession(tokenHashOfGone)).toEqual({ outcome: 'missing' })
+    })
+
+    test('nothing can be saved for a person who is gone, also by a program that still has their mailbox', async () => {
+      const personId = await signInSomebody()
+      const store = peopleOfOther.storeOf(personId)
+      expect(await store.saveThreads([thread], EARLIER)).toEqual({ outcome: 'saved' })
+      await people.deletePerson(personId)
+      const gone = { outcome: 'failed', reason: expect.stringContaining('not connected') }
+      expect(await store.saveThreads([thread], LATER)).toEqual(gone)
+      expect(await store.saveCheck(check)).toEqual(gone)
+      expect(await store.saveDraft(draft, LATER)).toEqual(gone)
+      expect(await store.addMissingDrafts([draft], LATER)).toEqual(gone)
+      expect(await store.changeMark(change)).toEqual(gone)
+      expect(Object.values(await countRowsOf(personId))).toEqual([0, 0, 0, 0, 0, 0, 0])
+    })
+
+    test('emails that are saved while the person is deleted do not stay', async () => {
+      for (let round = 0; round < ROUNDS_OF_A_RACE; round += 1) {
+        const personId = await signInSomebody()
+        const store = peopleOfOther.storeOf(personId)
+        await Promise.all([
+          store.saveThreads([thread], EARLIER),
+          store.changeMark(change),
+          people.deletePerson(personId),
+          store.saveThreads([thread], LATER),
+        ])
+        expect(await countRowsOf(personId)).toMatchObject({ person: 0, thread: 0, mark: 0 })
+      }
     })
 
     test('a person is deleted completely or not at all', async () => {

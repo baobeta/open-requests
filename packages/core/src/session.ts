@@ -3,6 +3,8 @@ import type { StoredSession } from './people.ts'
 
 export type SessionDecision = { outcome: 'valid'; mustWriteUse: boolean } | { outcome: 'ended' }
 
+export type LimitsOfEnded = { lastUseOfSession: string; startOfSession: string; startOfAttempt: string }
+
 export type Cookie = {
   name: string
   attributes: { httpOnly: true; secure: true; sameSite: 'lax'; path: '/'; maxAge: number }
@@ -27,6 +29,15 @@ export const decideSession = ({ createdAt, lastUsedAt }: StoredSession, now: Dat
     ? { outcome: 'valid', mustWriteUse: minutesWithoutUse >= SHORTEST_TIME_BETWEEN_WRITES_IN_MINUTES }
     : { outcome: 'ended' }
 }
+
+const subtractMinutes = (now: Date, minutes: number): string =>
+  new Date(now.getTime() - minutes * MILLISECONDS_PER_MINUTE).toISOString()
+
+export const findLimitsOfEnded = (now: Date): LimitsOfEnded => ({
+  lastUseOfSession: subtractMinutes(now, LONGEST_TIME_WITHOUT_USE_IN_MINUTES),
+  startOfSession: subtractMinutes(now, LONGEST_SESSION_IN_MINUTES),
+  startOfAttempt: subtractMinutes(now, LONGEST_SIGN_IN_IN_MINUTES),
+})
 
 const describeCookie = (name: string, lifetimeInMinutes: number): Cookie => ({
   name: `__Host-${name}`,

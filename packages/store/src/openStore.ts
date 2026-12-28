@@ -3,19 +3,25 @@ import { chooseDatabase } from '@open-requests/core/databaseChoice'
 import type { MailboxKind } from '@open-requests/core/mailboxChoice'
 import { describeUnopenedDatabase } from '@open-requests/core/storeFailure'
 import { nameCause } from './errorCause.ts'
-import { openDatabase } from './openDatabase.ts'
+import { openDatabase, type Database } from './openDatabase.ts'
+import { createPeople } from './postgresPeople.ts'
 import { createStore } from './postgresStore.ts'
-import type { Store } from './store.ts'
 
-export const openStore = (
+const useDatabase = <Opened>(
   environment: Record<string, string | undefined>,
-  mailbox: MailboxKind,
-): { outcome: 'opened'; store: Store } | Failure => {
+  use: (database: Database) => { outcome: 'opened' } & Opened,
+): ({ outcome: 'opened' } & Opened) | Failure => {
   const choice = chooseDatabase(environment)
   if (choice.outcome === 'failed') return choice
   try {
-    return { outcome: 'opened', store: createStore(openDatabase(choice), mailbox) }
+    return use(openDatabase(choice))
   } catch (error) {
     return describeUnopenedDatabase(nameCause(error))
   }
 }
+
+export const openStore = (environment: Record<string, string | undefined>, mailbox: MailboxKind) =>
+  useDatabase(environment, (database) => ({ outcome: 'opened', store: createStore(database, mailbox) }))
+
+export const openPeople = (environment: Record<string, string | undefined>) =>
+  useDatabase(environment, (database) => ({ outcome: 'opened', people: createPeople(database) }))

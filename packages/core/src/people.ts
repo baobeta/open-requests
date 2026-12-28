@@ -24,7 +24,7 @@ export type GmailConnection = {
   lastFetch: FetchOfPerson | null
 }
 
-export type ConnectionChange = Partial<Pick<GmailConnection, 'sealedToken' | 'needsSignIn' | 'lastFetch'>>
+export type TokenChange = Partial<Pick<GmailConnection, 'sealedToken' | 'needsSignIn'>>
 
 export const NO_CONNECTION: Failure = {
   outcome: 'failed',

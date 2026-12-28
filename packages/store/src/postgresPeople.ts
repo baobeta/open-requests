@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { eq, lt } from 'drizzle-orm'
-import { LONGEST_SIGN_IN_IN_MINUTES } from '@open-requests/core/gmailSignIn'
+import { and, eq, lt, lte, or } from 'drizzle-orm'
 import { nameMailboxOf, NO_CONNECTION, readFetchOfPerson } from '@open-requests/core/people'
+import { findLimitsOfEnded } from '@open-requests/core/session'
 import { createTableQueries } from './askTable.ts'
-import type { Database } from './openDatabase.ts'
+import type { Database, Queries } from './openDatabase.ts'
 import type { People } from './people.ts'
 import { createStore } from './postgresStore.ts'
 import { draft, gmailConnection, mark, person, session, signInAttempt, thread } from './tables.ts'
-
-const LONGEST_SIGN_IN_IN_MILLISECONDS = LONGEST_SIGN_IN_IN_MINUTES * 60_000
 
 const SAVED = { outcome: 'saved' } as const
 const MISSING = { outcome: 'missing' } as const
@@ -39,6 +37,14 @@ const readConnectionRow = ([found]: ConnectionRow[]) =>
       }
     : MISSING
 
+const removeEnded = async (queries: Queries, now: Date): Promise<void> => {
+  const { startOfAttempt, startOfSession, lastUseOfSession } = findLimitsOfEnded(now)
+  await queries.delete(signInAttempt).where(lt(signInAttempt.createdAt, new Date(startOfAttempt)))
+  await queries
+    .delete(session)
+    .where(or(lte(session.createdAt, new Date(startOfSession)), lte(session.lastUsedAt, new Date(lastUseOfSession))))
+}
+
 export const createPeople = (database: Database): People => {
   const { ask, readTable } = createTableQueries(database)
 
@@ -46,8 +52,7 @@ export const createPeople = (database: Database): People => {
     saveAttempt: ({ createdAt, ...attempt }) =>
       ask('sign_in_attempt', async (queries) => {
         const startedAt = new Date(createdAt)
-        const oldestInTime = new Date(startedAt.getTime() - LONGEST_SIGN_IN_IN_MILLISECONDS)
-        await queries.delete(signInAttempt).where(lt(signInAttempt.createdAt, oldestInTime))
+        await removeEnded(queries, startedAt)
         await queries.insert(signInAttempt).values({ ...attempt, createdAt: startedAt })
         return SAVED
       }),
@@ -61,29 +66,34 @@ export const createPeople = (database: Database): People => {
         queries.transaction(async (transaction) => {
           const signedInAt = new Date(now)
           const latest = { address, lastSignedInAt: signedInAt }
+          if (sealToken === null) {
+            const [known] = await transaction
+              .select({ personId: person.personId })
+              .from(person)
+              .innerJoin(gmailConnection, eq(gmailConnection.personId, person.personId))
+              .where(and(eq(person.googleSubject, subject), eq(gmailConnection.needsSignIn, false)))
+            if (!known) return { outcome: 'no-token' }
+            await transaction.update(person).set(latest).where(eq(person.personId, known.personId))
+            return { outcome: 'signed-in', person: { ...known, address } }
+          }
           const [saved] = await transaction
             .insert(person)
             .values({ personId: randomUUID(), googleSubject: subject, firstSignedInAt: signedInAt, ...latest })
             .onConflictDoUpdate({ target: person.googleSubject, set: latest })
             .returning({ personId: person.personId, address: person.address })
           if (!saved) throw new Error('The database returned no person')
-          if (sealToken !== null) {
-            const granted = { sealedToken: sealToken(saved.personId), grantedAt: signedInAt, needsSignIn: false }
-            await transaction
-              .insert(gmailConnection)
-              .values({ personId: saved.personId, ...granted })
-              .onConflictDoUpdate({ target: gmailConnection.personId, set: granted })
-          }
-          const [connection] = await transaction
-            .select({ needsSignIn: gmailConnection.needsSignIn })
-            .from(gmailConnection)
-            .where(eq(gmailConnection.personId, saved.personId))
-          return { outcome: 'signed-in', person: saved, hasToken: connection?.needsSignIn === false }
+          const granted = { sealedToken: sealToken(saved.personId), grantedAt: signedInAt, needsSignIn: false }
+          await transaction
+            .insert(gmailConnection)
+            .values({ personId: saved.personId, ...granted })
+            .onConflictDoUpdate({ target: gmailConnection.personId, set: granted })
+          return { outcome: 'signed-in', person: saved }
         }),
       ),
     startSession: (personId, tokenHash, now) =>
       ask('session', async (queries) => {
         const startedAt = new Date(now)
+        await removeEnded(queries, startedAt)
         await queries.insert(session).values({ tokenHash, personId, createdAt: startedAt, lastUsedAt: startedAt })
         return SAVED
       }),
@@ -117,14 +127,27 @@ export const createPeople = (database: Database): People => {
       readTable('gmail_connection', readConnectionRow, async (queries) =>
         queries.select().from(gmailConnection).where(eq(gmailConnection.personId, personId)),
       ),
-    saveConnection: (personId, change) =>
+    saveLastFetch: (personId, lastFetch) =>
       ask('gmail_connection', async (queries) => {
         const changed = await queries
           .update(gmailConnection)
-          .set(change)
+          .set({ lastFetch })
           .where(eq(gmailConnection.personId, personId))
           .returning({ personId: gmailConnection.personId })
         return changed.length > 0 ? SAVED : NO_CONNECTION
+      }),
+    changeToken: (personId, seenSealedToken, change) =>
+      ask('gmail_connection', async (queries) => {
+        const isSeenToken = and(
+          eq(gmailConnection.personId, personId),
+          eq(gmailConnection.sealedToken, seenSealedToken),
+        )
+        const changed = await queries
+          .update(gmailConnection)
+          .set(change)
+          .where(isSeenToken)
+          .returning({ personId: gmailConnection.personId })
+        return changed.length > 0 ? SAVED : { outcome: 'other-token-is-there' }
       }),
     deletePerson: (personId) =>
       ask('person', (queries) =>
@@ -137,6 +160,7 @@ export const createPeople = (database: Database): People => {
           return SAVED
         }),
       ),
-    storeOf: (personId) => createStore(database, nameMailboxOf(personId)),
+    storeOf: (personId) => createStore(database, nameMailboxOf(personId), personId),
+    close: () => database.close(),
   }
 }
