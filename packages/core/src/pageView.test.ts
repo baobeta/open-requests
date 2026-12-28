@@ -855,8 +855,11 @@ describe('a list that did not load', () => {
     expect(text).toBe('Some emails are missing. The list shows the emails from before.')
   })
 
-  test('names the command when nobody signs in', () => {
-    const { text } = describeListProblem({ status: null, text: null }, { account: null, hasList: false })
-    expect(text).toContain('vp run start')
+  test('names the command only as an extra line, and only when nobody signs in', () => {
+    const answer = { status: null, text: null }
+    const signedOut = describeListProblem(answer, { account: null, hasList: false })
+    expect(signedOut.text).toBe(describeListProblem(answer, { account, hasList: false }).text)
+    expect(signedOut.help).toContain('vp run start')
+    expect(describeListProblem(answer, { account, hasList: false }).help).toBeNull()
   })
 })

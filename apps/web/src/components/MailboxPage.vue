@@ -94,7 +94,13 @@ watch(
       @fetch-emails="emit('fetchEmails')"
     />
     <LoadingMessage v-else-if="isLoading || !problem" :message="LOADING" is-loading />
-    <LoadingMessage v-else :message="problem" :is-loading="view.account?.isFetching" @try-again="loadAndFocus">
+    <LoadingMessage
+      v-else
+      :message="problem"
+      :help="problem.help"
+      :is-loading="view.account?.isFetching"
+      @try-again="loadAndFocus"
+    >
       <AccountNotes v-if="view.account" :account="view.account" />
       <ProblemAction />
     </LoadingMessage>

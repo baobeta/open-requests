@@ -267,10 +267,18 @@ describe('opening the page', () => {
     answers = {}
     await openPage('computer')
     expect(textOf('h1')).toBe('The list did not load')
+    expect(document.body.textContent).not.toContain('vp run start')
     answers = { [SESSION_PATH]: NO_SIGN_IN_NEEDED, [LIST_PATH]: list, [DRAFTS_PATH]: drafts }
     await click('Try again')
     await vi.waitFor(() => expect(openQuestion()).toBe(PRICE))
     expect(document.activeElement?.id).toBe('list-title')
+  })
+
+  test('a list that does not load names the command for the person who runs the page', async () => {
+    answers = { [SESSION_PATH]: NO_SIGN_IN_NEEDED }
+    await openPage('computer')
+    expect(textOf('h1')).toBe('The list did not load')
+    expect(textOf('main .text-caption')).toContain('vp run start')
   })
 
   test('the focus stays on “Try again” when the list fails to load again', async () => {

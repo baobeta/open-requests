@@ -6,7 +6,7 @@ import type { Note } from '@open-requests/core/draftView'
 import { PAGE_NAME } from '@open-requests/core/pageView'
 import PageButton from './PageButton.vue'
 
-const { isLoading } = defineProps<{ message: Note; isLoading?: boolean }>()
+const { isLoading } = defineProps<{ message: Note; isLoading?: boolean; help?: string | null }>()
 const emit = defineEmits<{ tryAgain: [] }>()
 
 const card = useTemplateRef('card')
@@ -29,6 +29,7 @@ useFocus(firstHelp, { initialValue: true })
           {{ message.title }}
         </h1>
         <p class="mt-2 text-quiet-ink">{{ message.text }}</p>
+        <p v-if="help" class="mt-2 text-caption text-quiet-ink">{{ help }}</p>
       </div>
       <slot>
         <PageButton v-if="!isLoading" kind="main" class="w-fit" @click="emit('tryAgain')"> Try again </PageButton>

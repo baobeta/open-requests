@@ -128,13 +128,12 @@ export const SERVER_NOT_REACHED: Note = {
   text: `The page cannot reach its server. ${TRY_AGAIN_OR_TELL}.`,
 }
 
-const HELP_WITHOUT_SIGN_IN = 'Make sure that “vp run start” is still running in the terminal, then try again.'
+const HELP_WITHOUT_SIGN_IN = 'Did you start this page yourself? Then “vp run start” must still run in the terminal.'
 
-export type ListProblemView = Note & { action: 'try-again' | 'fetch-emails' | null }
+export type ListProblemView = Note & { action: 'try-again' | 'fetch-emails' | null; help: string | null }
 
-const describeWhyNotLoaded = ({ status, text }: ServerAnswer, isSignedIn: boolean): string => {
+const describeWhyNotLoaded = ({ status, text }: ServerAnswer): string => {
   if (status === EMAILS_MISSING && text) return endWithFullStop(text)
-  if (!isSignedIn) return HELP_WITHOUT_SIGN_IN
   return status === null ? SERVER_NOT_REACHED.text : `The server could not answer. ${TRY_AGAIN_OR_TELL}.`
 }
 
@@ -143,12 +142,13 @@ export const describeListProblem = (
   { account, hasList }: { account: Pick<AccountView, 'canFetch' | 'isFetching'> | null; hasList: boolean },
 ): ListProblemView => {
   const isMissingEmails = answer.status === EMAILS_MISSING
-  if (isMissingEmails && account?.isFetching && !hasList) return { ...FIRST_FETCH_RUNS, action: null }
-  const reason = describeWhyNotLoaded(answer, account !== null)
+  if (isMissingEmails && account?.isFetching && !hasList) return { ...FIRST_FETCH_RUNS, action: null, help: null }
+  const reason = describeWhyNotLoaded(answer)
   return {
     title: hasList ? NEW_LIST_NOT_LOADED : LIST_NOT_LOADED,
     text: hasList ? `${reason} ${EARLIER_EMAILS}` : reason,
     action: isMissingEmails ? (account?.canFetch ? 'fetch-emails' : null) : 'try-again',
+    help: account === null ? HELP_WITHOUT_SIGN_IN : null,
   }
 }
 
