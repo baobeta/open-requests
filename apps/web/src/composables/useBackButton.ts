@@ -8,7 +8,12 @@ const hasOwnStep = (): boolean => history.state?.isQuestionOpen === true
 
 const addStep = () => history.pushState({ ...history.state, ...OWN_STEP }, '')
 
+const forgetStepBeforeReload = () => {
+  if (hasOwnStep()) history.replaceState({ ...history.state, isQuestionOpen: false }, '')
+}
+
 export const useBackButton = (isListCovered: () => boolean, closeQuestion: () => void) => {
+  forgetStepBeforeReload()
   let isRemovedByPage = false
 
   watch(isListCovered, (isCovered) => {

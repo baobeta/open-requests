@@ -1047,6 +1047,17 @@ describe('the back button of a phone', () => {
     expect(document.activeElement?.getAttribute('data-row-id')).toBe(idOf(VISIT))
   })
 
+  test('never leaves the page after a reload with an open question', async () => {
+    history.replaceState({ isQuestionOpen: true }, '')
+    await openPage('phone')
+    const stepsBefore = history.length
+    await openRow(1)
+    expect(history.length).toBe(stepsBefore + 1)
+    await click('Back to the list')
+    await vi.waitFor(() => expect(history.state?.isQuestionOpen).not.toBe(true))
+    expect(rows()).toHaveLength(3)
+  })
+
   test('has one step for all questions that are answered one after the other', async () => {
     await openPage('phone')
     await openRow(0)
