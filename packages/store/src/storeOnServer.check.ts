@@ -46,7 +46,7 @@ test('a worker takes the next job at once while another one is still taking the 
     const second = await planFor('2026-11-12T08:00:00.000Z')
     return queries.transaction(async (transaction) => {
       await transaction.execute(sql`select 1 from job where person_id = ${first} for update`)
-      return { second, next: await jobs.takeDueJob(NOW) }
+      return { second, next: await jobs.takeDueJob({ now: NOW, lateSince: NOW }) }
     })
   })
   expect(taken.next).toMatchObject({ outcome: 'taken', job: { personId: taken.second } })

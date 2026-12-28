@@ -1,5 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises'
-import { describe, expect, test } from 'vite-plus/test'
+import { describe, expect, test, vi } from 'vite-plus/test'
 import type { EndOfCheck } from '@open-requests/core/mailboxCheck'
 import type { TakenJob } from '@open-requests/store/jobs'
 import { checkMailbox } from './checkMailbox.ts'
@@ -77,6 +77,14 @@ const passTimeWhenBothLanesWait = (passTime: (milliseconds: number) => Promise<v
     return turn.promise
   }
 }
+
+test('a worker names the time since when a check is late, so the database can put it first', async () => {
+  const { parts } = prepareWorker([])
+  const takeDueJob = vi.fn(parts.jobs.takeDueJob)
+  await runWorker({ ...parts, jobs: { ...parts.jobs, takeDueJob } })
+  const lateSince = new Date(NOW.getTime() - testSettings.checkEveryMinutes * MILLISECONDS_PER_MINUTE)
+  expect(takeDueJob).toHaveBeenCalledWith({ now: NOW.toISOString(), lateSince: lateSince.toISOString() })
+})
 
 test(
   'a new email reaches the database without anybody asking for it',
@@ -222,7 +230,7 @@ describe('while the worker runs', () => {
     let isBroken = true
     await runWorker({
       ...parts,
-      jobs: { ...parts.jobs, takeDueJob: async (now) => (isBroken ? failed : parts.jobs.takeDueJob(now)) },
+      jobs: { ...parts.jobs, takeDueJob: async (time) => (isBroken ? failed : parts.jobs.takeDueJob(time)) },
       pause: async (milliseconds) => {
         pauses.push(milliseconds)
         isBroken = false

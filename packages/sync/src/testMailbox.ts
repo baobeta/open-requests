@@ -121,7 +121,7 @@ export const openTestMailboxes = async (): Promise<TestMailboxes> => {
       if (planned.outcome === 'failed') throw new Error(planned.reason)
     },
     takeJob: async () => {
-      const taken = await jobs.takeDueJob(readNow())
+      const taken = await jobs.takeDueJob({ now: readNow(), lateSince: readNow() })
       if (taken.outcome !== 'taken') throw new Error('No job is due')
       return taken.job
     },

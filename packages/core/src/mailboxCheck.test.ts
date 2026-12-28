@@ -3,6 +3,7 @@ import { EVERY_THREAD_IS_GONE, UNKNOWN_GMAIL_ANSWER } from './gmailFetch.ts'
 import { LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS, PAUSE_IN_MINUTES } from './googleProblem.ts'
 import {
   chooseCheckingProgram,
+  findLateSince,
   chooseKindOfFetch,
   describeBackgroundChecks,
   chooseWorkerPause,
@@ -242,4 +243,10 @@ test.each([
 test('one program can open a database in a folder, so the page checks there, and the worker on a server', () => {
   expect(chooseCheckingProgram({ isFolder: true })).toBe('page')
   expect(chooseCheckingProgram({ isFolder: false })).toBe('worker')
+})
+
+test('a check is late when it waits for longer than the time between two checks', () => {
+  expect(findLateSince({ checkEveryMinutes: 15 }, new Date('2026-11-20T09:00:00.000Z'))).toBe(
+    '2026-11-20T08:45:00.000Z',
+  )
 })

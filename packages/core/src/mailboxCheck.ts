@@ -159,6 +159,9 @@ export const chooseKindOfFetch = (
     : FULL_FETCH
 }
 
+export const findLateSince = ({ checkEveryMinutes }: IntervalSetting, now: Date): string =>
+  addMinutes(now, -checkEveryMinutes)
+
 export const chooseWorkerPause = (nextDueAt: string | null, longestPause: number, now: Date): number => {
   const untilNextCheck = nextDueAt === null ? longestPause : Date.parse(nextDueAt) - now.getTime()
   return Math.max(SHORTEST_PAUSE_OF_WORKER_IN_MILLISECONDS, Math.min(longestPause, untilNextCheck))

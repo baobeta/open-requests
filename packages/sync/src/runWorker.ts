@@ -2,6 +2,7 @@ import type { Failure } from '@open-requests/core/commandResult'
 import {
   chooseWorkerPause,
   findEarliestVisit,
+  findLateSince,
   planFirstCheck,
   reportEndOfCheck,
   reportLostDatabase,
@@ -70,7 +71,7 @@ export const runWorker = async (parts: WorkerParts): Promise<void> => {
   const takeJobs = async (): Promise<void> => {
     while (!signal.aborted) {
       const now = readCurrentTime()
-      const next = await jobs.takeDueJob(now.toISOString())
+      const next = await jobs.takeDueJob({ now: now.toISOString(), lateSince: findLateSince(settings, now) })
       switch (next.outcome) {
         case 'taken':
           await runCheck(next.job)

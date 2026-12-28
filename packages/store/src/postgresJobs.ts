@@ -53,14 +53,17 @@ const readJobRow = ([found]: (typeof job.$inferSelect)[]) =>
       }
     : MISSING
 
-const takeFirstDue = async (queries: Queries, now: string): Promise<TakenJob | null> => {
+const takeFirstDue = async (
+  queries: Queries,
+  { now, lateSince }: { now: string; lateSince: string },
+): Promise<TakenJob | null> => {
   const lockedUntil = lockJob(new Date(now))
   const firstDue = queries.$with('first_due').as(
     queries
       .select({ dueJobId: sql<string>`${job.jobId}`.as('due_job_id'), wasAskedByPerson: job.isAskedByPerson })
       .from(job)
       .where(sql`${readyAt} <= ${timeOf(now)}`)
-      .orderBy(sql`${job.isAskedByPerson} desc`, readyAt)
+      .orderBy(sql`(${job.isAskedByPerson} or ${readyAt} <= ${timeOf(lateSince)}) desc`, readyAt)
       .limit(1)
       .for('update', { skipLocked: true }),
   )
@@ -168,12 +171,12 @@ export const createJobs = (database: Database): Jobs => {
               ),
             ),
       ),
-    takeDueJob: async (now) => {
+    takeDueJob: async (time) => {
       const exists = await database.exists()
       if (exists === false) return NOTHING_PLANNED
       if (exists !== true) return exists
       return ask('job', async (queries) => {
-        const taken = await takeFirstDue(queries, now)
+        const taken = await takeFirstDue(queries, time)
         return taken === null ? findNextDue(queries) : { outcome: 'taken', job: taken }
       })
     },

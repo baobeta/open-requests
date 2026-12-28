@@ -18,6 +18,7 @@ const at = (time: string) => `2026-11-12T${time}.000Z`
 const NOW = at('09:00:00')
 const LOCK_END = at('09:10:00')
 const SHORTLY_BEFORE_LOCK_END = at('09:09:59')
+const NOTHING_IS_LATE = at('00:00:00')
 const NEXT_CHECK = at('09:15:00')
 const LOST = { outcome: 'job-lost' }
 const SAVED = { outcome: 'saved' }
@@ -88,8 +89,8 @@ export const testJobs = (
       return personId
     }
 
-    const take = async (now = NOW, from = jobs): Promise<TakenJob> => {
-      const taken = await from.takeDueJob(now)
+    const take = async (now = NOW, from = jobs, lateSince = NOTHING_IS_LATE): Promise<TakenJob> => {
+      const taken = await from.takeDueJob({ now, lateSince })
       if (taken.outcome !== 'taken') throw new Error('No job was due')
       return taken.job
     }
@@ -115,11 +116,17 @@ export const testJobs = (
     }
 
     test('nobody gets a job before it is due, and the taker learns when the next one is', async () => {
-      expect(await jobs.takeDueJob(NOW)).toEqual({ outcome: 'nothing-due', nextDueAt: null })
+      expect(await jobs.takeDueJob({ now: NOW, lateSince: NOTHING_IS_LATE })).toEqual({
+        outcome: 'nothing-due',
+        nextDueAt: null,
+      })
       const personId = await planFor(NEXT_CHECK)
       await planFor(at('10:00:00'))
-      expect(await jobs.takeDueJob(NOW)).toEqual({ outcome: 'nothing-due', nextDueAt: NEXT_CHECK })
-      expect(await jobs.takeDueJob(NEXT_CHECK)).toEqual({
+      expect(await jobs.takeDueJob({ now: NOW, lateSince: NOTHING_IS_LATE })).toEqual({
+        outcome: 'nothing-due',
+        nextDueAt: NEXT_CHECK,
+      })
+      expect(await jobs.takeDueJob({ now: NEXT_CHECK, lateSince: NOTHING_IS_LATE })).toEqual({
         outcome: 'taken',
         job: {
           jobId: expect.stringMatching(/^[0-9a-f-]{36}$/),
@@ -139,11 +146,21 @@ export const testJobs = (
       expect(order.map(({ personId }) => personId)).toEqual([waiting, oldest, older])
     })
 
+    test('a planned job that is late counts like one that somebody waits for, so nobody is left behind', async () => {
+      const waiting = await planFor(at('08:50:00'), true)
+      const late = await planFor(at('08:45:00'))
+      const almostLate = await planFor(at('08:45:01'))
+      const order = [await take(NOW, jobs, at('08:45:00')), await take(NOW, jobs, at('08:45:00')), await take()]
+      expect(order.map(({ personId }) => personId)).toEqual([late, waiting, almostLate])
+    })
+
     test('of many takers each due job goes to exactly one', async () => {
       for (let round = 0; round < ROUNDS_OF_A_RACE; round += 1) {
         const owners = [await planFor(), await planFor()]
         const taken = await Promise.all(
-          Array.from({ length: TAKERS_AT_ONCE }, (_, index) => (index % 2 === 0 ? jobs : jobsOfOther).takeDueJob(NOW)),
+          Array.from({ length: TAKERS_AT_ONCE }, (_, index) =>
+            (index % 2 === 0 ? jobs : jobsOfOther).takeDueJob({ now: NOW, lateSince: NOTHING_IS_LATE }),
+          ),
         )
         const winners = taken.flatMap((one) => (one.outcome === 'taken' ? [one.job.personId] : []))
         expect(winners.toSorted()).toEqual(owners.toSorted())
@@ -185,7 +202,7 @@ export const testJobs = (
       const personId = await planFor()
       const first = await take()
       expect(first.lockedUntil).toBe(LOCK_END)
-      expect(await jobsOfOther.takeDueJob(SHORTLY_BEFORE_LOCK_END)).toEqual({
+      expect(await jobsOfOther.takeDueJob({ now: SHORTLY_BEFORE_LOCK_END, lateSince: NOTHING_IS_LATE })).toEqual({
         outcome: 'nothing-due',
         nextDueAt: LOCK_END,
       })
@@ -207,7 +224,10 @@ export const testJobs = (
     test('a job without a next time stays quiet until somebody plans it again', async () => {
       const personId = await planFor()
       await jobs.failJob(await take(), { problem: 'firm', tries: 1, nextDueAt: null })
-      expect(await jobs.takeDueJob(at('23:00:00'))).toEqual({ outcome: 'nothing-due', nextDueAt: null })
+      expect(await jobs.takeDueJob({ now: at('23:00:00'), lateSince: NOTHING_IS_LATE })).toEqual({
+        outcome: 'nothing-due',
+        nextDueAt: null,
+      })
       expect(await readJobs(personId)).toMatchObject([{ dueAt: null, lockedUntil: null, lastProblem: 'firm' }])
       await jobs.planJob(personId, { dueAt: NOW, isAskedByPerson: true })
       expect(await take()).toMatchObject({ personId, tries: 0 })
@@ -270,7 +290,9 @@ export const testJobs = (
       const personId = await planFor()
       const running = await take()
       await jobs.planJob(personId, { dueAt: at('09:00:30'), isAskedByPerson: true })
-      expect(await jobsOfOther.takeDueJob(at('09:01:00'))).toMatchObject({ outcome: 'nothing-due' })
+      expect(await jobsOfOther.takeDueJob({ now: at('09:01:00'), lateSince: NOTHING_IS_LATE })).toMatchObject({
+        outcome: 'nothing-due',
+      })
       await end(running)
       expect(await readState(personId)).toMatchObject({ dueAt: at('09:00:30'), isAskedByPerson: true })
     })

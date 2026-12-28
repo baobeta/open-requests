@@ -27,7 +27,10 @@ export type Jobs = {
   planJob: (personId: string, plan: { dueAt: string; isAskedByPerson: boolean }) => Promise<Saved | Failure>
   readJob: (personId: string) => Promise<{ outcome: 'read'; job: JobState } | { outcome: 'missing' } | Failure>
   readPeopleWithoutJob: (visitedSince: string) => Promise<{ outcome: 'read'; personIds: string[] } | Failure>
-  takeDueJob: (now: string) => Promise<{ outcome: 'taken'; job: TakenJob } | NothingDue | Failure>
+  takeDueJob: (time: {
+    now: string
+    lateSince: string
+  }) => Promise<{ outcome: 'taken'; job: TakenJob } | NothingDue | Failure>
   askForJob: (job: TakenJob) => Promise<{ outcome: 'held' } | JobLost | Failure>
   finishJob: (
     job: TakenJob,

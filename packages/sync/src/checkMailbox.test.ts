@@ -14,6 +14,7 @@ import {
 
 const GMAIL = '/gmail/v1/users/me'
 const CHECKED = { outcome: 'checked' }
+const LONG_AGO = '2026-01-01T00:00:00.000Z'
 const EXPIRED = { status: 400, body: { error: 'invalid_grant' } }
 const failed = { outcome: 'failed' as const, reason: 'The disk is full' }
 const problemOf = (problem: string) => ({ outcome: 'problem', problem })
@@ -40,7 +41,7 @@ const checkAgain = async (change: Partial<CheckParts> = {}, minutes = 15) => {
 }
 
 const readNextDueAt = async (): Promise<string | null> => {
-  const next = await world.jobs.takeDueJob('2026-01-01T00:00:00.000Z')
+  const next = await world.jobs.takeDueJob({ now: LONG_AGO, lateSince: LONG_AGO })
   if (next.outcome !== 'nothing-due') throw new Error('A job was due')
   return next.nextDueAt
 }
