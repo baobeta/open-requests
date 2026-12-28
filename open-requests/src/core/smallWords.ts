@@ -5,7 +5,7 @@ const wordsOf = (text: string): string[] => text.trim().split(/\s+/)
 export const SMALL_WORDS: Record<Language, string[]> = {
   english: wordsOf(`
     a about all also am an and any are as at be been but by can come could dear did do does door for from had has
-    have hello if in is it its kind know me met my no not of on only or our over per please regards should so some
+    have hello i if in is it its kind know me met my no not of on only or our over per please regards should so some
     still ten than thank thanks that the their them there these they this those to us was we were what when where
     which who will with would yes yet you your
   `),

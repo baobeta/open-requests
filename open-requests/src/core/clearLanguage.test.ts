@@ -66,6 +66,10 @@ describe('the languages in which a text may be written', () => {
     expect(findPossibleLanguages('Het vermogen? Bedankt')).toEqual([])
   })
 
+  test('the English word "I" is no sign of Polish', () => {
+    expect(findPossibleLanguages('Hello Mia, I would like to have the plan. Can I get it this week?')).toEqual(['english'])
+  })
+
   test('every language with a sign is possible, the strongest first', () => {
     const notice = 'This message is confidential. If you are not the person who should get it, please delete it.'
     expect(findPossibleLanguages(`Hallo Mia,\nwelcher Querschnitt ist geplant?\n\n${notice}`)).toEqual(['english', 'german'])
