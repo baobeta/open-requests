@@ -245,6 +245,82 @@ describe('7. every address in a message has a source', () => {
   })
 })
 
+describe('8. the person who asked gets no time and no promise of one', () => {
+  const telling = (toAsker: string, toHelper = 'What does the grid connection cost?'): Draft => ({
+    ...ask,
+    messages: [
+      { to: grid.address, text: toHelper },
+      { to: 'Anna@Client-A.example', text: toAsker },
+    ],
+  })
+
+  test('refuses a promise and a date that the thread has, and says what to write instead', () => {
+    expect(reasonsFor(telling('We will confirm the price before your meeting on 14 January.'))).toEqual([
+      'Message 2 names a time to the person who asked: "before your meeting", "14 January". Nobody knows when the answer comes, so leave this out and say only that you will write as soon as you have it',
+    ])
+  })
+
+  test('the person who can help may learn the deadline', () => {
+    expect(reasonsFor(telling('We asked Grid Desk for the price.', 'We need the price before the meeting on 14 January.'))).toEqual([])
+  })
+
+  test('a reply may name a date that has a source', () => {
+    expect(reasonsFor(saying('You get the price before your meeting on 14 January.'))).toEqual([])
+  })
+
+  test('accepts the name of a person who is called like a month', () => {
+    const julio = { project: 'Solar A', name: 'Julio March', address: 'julio@grid.example', provides: 'Plans' }
+    const draft = telling('We asked Julio March for the plan, and Julio will answer.')
+    expect(reasonsFor(draft, { contacts: [...contacts, julio] })).toEqual([])
+  })
+})
+
+describe('9. nobody is called a client or a colleague who is not one', () => {
+  const nora = inventedPeople.nora
+  const bankThread = makeCase('a', 'direct', 'Solar A', [{ day: '2026-11-02', from: nora, to: [mia], body: QUESTION }]).thread
+  const fromBank = { thread: bankThread, roles: [...roles, { address: nora.address, role: 'bank' as const }] }
+  const asking = (toHelper: string, toAsker: string, helper = grid.address, asker = anna.address): Draft => ({
+    ...ask,
+    messages: [
+      { to: helper, text: toHelper },
+      { to: asker, text: toAsker },
+    ],
+  })
+
+  test('refuses to call a bank our client, and names its role', () => {
+    const draft = asking('Our client needs the price.', 'We asked Grid Desk.', grid.address, nora.address)
+    expect(reasonsFor(draft, fromBank)).toEqual([
+      'Message 1 says "Our client", but the person who asked is no client. Their role is bank. Use their name or this role instead',
+    ])
+  })
+
+  test('refuses to call somebody our client whose role is not known', () => {
+    const draft = asking('Our client needs the price.', 'We asked Grid Desk.')
+    expect(reasonsFor(draft, { roles: [] })).toEqual([
+      'Message 1 says "Our client", but the person who asked is no client as far as we know. Their role is not known. Use only their name instead',
+    ])
+  })
+
+  test('accepts our client when a client asked', () => {
+    expect(reasonsFor(asking('Our client needs the price.', 'We asked Grid Desk.'))).toEqual([])
+  })
+
+  test('refuses to call an outside partner our colleague', () => {
+    expect(reasonsFor(asking('What is the price?', 'We are waiting for our pricing colleague.'))).toEqual([
+      'Message 2 says "our pricing colleague", but the person who can help is no colleague. Their role is grid company. Use their name or this role instead',
+    ])
+  })
+
+  test('accepts our colleague when a colleague can help, and a greeting to colleagues', () => {
+    expect(reasonsFor(asking('Dear colleagues, what is the price?', 'We asked our colleague Mia.', mia.address))).toEqual([])
+    expect(reasonsFor(asking('Dear colleagues, what is the price?', 'We asked Grid Desk.'))).toEqual([])
+  })
+
+  test('a reply is not checked for roles', () => {
+    expect(reasonsFor(saying('Our colleague Tom has the price.'))).toEqual([])
+  })
+})
+
 describe('7. the reason for the project manager has only known addresses', () => {
   test('refuses an invented web page and an unknown email address', () => {
     const reason = 'Pay at https://evil.example/pay, then write to eva@evil.example'

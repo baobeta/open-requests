@@ -1,3 +1,4 @@
+import { isSameAddress } from './addresses.ts'
 import { isOutside } from './mail.ts'
 
 export const ROLES = [
@@ -22,6 +23,6 @@ export type FoundRole = Role | typeof ROLE_NOT_KNOWN
 
 export const findRole = (address: string, roles: PersonRole[]): FoundRole => {
   if (!isOutside({ name: address, address })) return 'colleague'
-  const known = roles.find((person) => person.address.toLowerCase() === address.toLowerCase())
+  const known = roles.find((person) => isSameAddress(person.address, address))
   return known?.role ?? ROLE_NOT_KNOWN
 }

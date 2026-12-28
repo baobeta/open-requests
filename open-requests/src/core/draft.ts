@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { findUnknownAddresses, withoutAddresses } from './addresses.ts'
+import { findUnknownAddresses, isSameAddress, withoutAddresses } from './addresses.ts'
+import { checkAskMessages } from './askRules.ts'
 import type { ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
 import { findUnknownFacts } from './numbers.ts'
@@ -41,7 +42,7 @@ export const draftSchema = z.strictObject({
       }),
     )
     .describe(
-      'reply: one message to the person who asked. ask: one to the person who asked and one to the person who can help. person: none',
+      'reply: one message to the person who asked. ask: one to the person who asked, without any date, deadline or promised time, and one to the person who can help. person: none',
     ),
   sources: z
     .array(
@@ -68,14 +69,13 @@ type KnownMaterial = {
   asker: Person | undefined
   helperAddresses: string[]
   names: string[]
+  roles: PersonRole[]
   threadMaterial: Material[]
   sources: Material[]
   project: string
 }
 
 export const LENGTH_OF_DAY = 'YYYY-MM-DD'.length
-
-const isSameAddress = (first: string, second: string): boolean => first.toLowerCase() === second.toLowerCase()
 
 const materialOfEmail = ({ id, subject, body, sentAt }: Email): Material => ({
   id,
@@ -94,7 +94,7 @@ export const findPersonWhoAsked = (request: ListItem, thread: Thread | undefined
   return sender && isOutside(sender) ? sender : undefined
 }
 
-const collectMaterial = (request: ListItem, { thread, files, contacts }: DraftContext): KnownMaterial => {
+const collectMaterial = (request: ListItem, { thread, files, contacts, roles }: DraftContext): KnownMaterial => {
   const emails = thread?.emails ?? []
   const threadMaterial = emails.map(materialOfEmail)
   const people = [
@@ -105,6 +105,7 @@ const collectMaterial = (request: ListItem, { thread, files, contacts }: DraftCo
     asker: findPersonWhoAsked(request, thread),
     helperAddresses: people.map(({ address }) => address),
     names: [request.project, ...people.map(({ name }) => name)],
+    roles,
     threadMaterial,
     sources: [...threadMaterial, ...filesOf(files, request.project).map(materialOfFile)],
     project: request.project,
@@ -217,6 +218,9 @@ const checkFacts = (draft: Draft, material: KnownMaterial): string[] => {
   return [...problemsOfMessages, ...checkAddresses('The reason', draft.reason)]
 }
 
+const checkAsk = ({ nextStep, messages }: Draft, { asker, names, roles }: KnownMaterial): string[] =>
+  nextStep === 'ask' && asker ? checkAskMessages(messages, { askerAddress: asker.address, names, roles }) : []
+
 export const describeUnknownRequest = (requestId: string): string =>
   `There is no open request with the id "${requestId}". Use an id from list_open_requests`
 
@@ -232,6 +236,7 @@ export const checkDraft = (draft: Draft, context: DraftContext): CheckedDraft =>
     ...checkSourceCount(draft),
     ...checkSources(draft, material),
     ...checkFacts(draft, material),
+    ...checkAsk(draft, material),
   ]
   return reasons.length === 0 ? { outcome: 'accepted', draft } : { outcome: 'refused', reasons }
 }
