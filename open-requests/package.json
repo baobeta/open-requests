@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "start": "npm run -s build && node --env-file-if-exists=../.env src/shell/startCommand.ts",
-    "build": "vite build src/shell/page --logLevel warn",
+    "dev": "vite",
+    "build": "vite build --logLevel warn",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.page.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json && vue-tsc --noEmit -p tsconfig.page.json",
     "cases": "node src/shell/casesCommand.ts",
     "score": "node --env-file-if-exists=../.env src/shell/scoreCommand.ts",
     "list": "node --env-file-if-exists=../.env src/shell/listCommand.ts",

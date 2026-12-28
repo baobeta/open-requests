@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Schibsted Grotesk Variable', sans-serif;
+
+  --breakpoint-wide: 73.75rem;
+
+  --color-*: initial;
+  --color-surface: #ffffff;
+  --color-ground: #f3f6f5;
+  --color-line: #dbe3e1;
+  --color-ink: #16232b;
+  --color-quiet-ink: #55666d;
+  --color-pine: #12312c;
+  --color-pine-selected: #24564c;
+  --color-pine-ink: #cfe0db;
+  --color-pine-quiet-ink: #9dbab2;
+  --color-action: #0f6b5c;
+  --color-long-wait: #b3261e;
+  --color-highlighter: #ffe08a;
+  --color-reply: #dcf0e9;
+  --color-reply-ink: #0b5648;
+  --color-ask: #e4ecfa;
+  --color-ask-ground: #eef3fc;
+  --color-ask-ink: #24519c;
+  --color-decide: #fbecd0;
+  --color-decide-ink: #7a4a00;
+}
