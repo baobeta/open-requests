@@ -1,13 +1,18 @@
 import { defineConfig } from 'vite-plus'
 
 export default defineConfig({
-  check: { lint: false },
   fmt: {
     singleQuote: true,
     semi: false,
     printWidth: 120,
     sortPackageJson: false,
     ignorePatterns: ['dist/', 'pnpm-lock.yaml', 'apps/cli/results/', 'apps/cli/unseen/', '*.md'],
+  },
+  lint: {
+    ignorePatterns: ['dist/'],
+    options: { typeAware: true, typeCheck: false },
+    categories: { correctness: 'error' },
+    rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
   },
   run: {
     tasks: {
