@@ -30,6 +30,15 @@ export type ProjectFile = { id: string; project: string; title: string; updatedA
 export type Contact = { project: string; name: string; address: string; provides: string }
 ```
 
+`src/core/roles.ts`
+
+```ts
+export type Role = 'client' | 'bank' | 'authority' | 'grid company' | 'notary' | 'supplier' | 'outside partner' | 'neighbour' | 'colleague'
+export type PersonRole = { address: string; role: Role }
+```
+
+A role is data that the firm keeps, like the contacts. Everybody with an address of the firm is a `colleague`, whatever the data says. For an address without a role, the answer is "not known". Nobody guesses a role from an address.
+
 `src/core/draft.ts`
 
 ```ts
@@ -51,6 +60,23 @@ export type CheckedDraft = { outcome: 'accepted'; draft: Draft } | { outcome: 'r
 5. Every quote is really in its source. The source is an email of this thread or a file of the same project.
 6. Every number, date, month, weekday and period in a message is in a quoted source or in the thread, in digits or in words.
 7. Every web or email address in a message or in the reason is in a quoted source, in the thread or in the contacts.
+8. `ask`: the message to the person who asked names no time and promises none.
+9. `ask`: neither message calls somebody a client or a colleague who is not one.
+
+### What rule 8 refuses
+
+We wait for somebody else, so we cannot know when the answer comes. The date can be true and the promise still wrong: "we will confirm it before your meeting on 2 December" was refused by no rule, because 2 December is in the thread.
+
+- It refuses every date, month, weekday and period that rule 6 can read, also when the thread has it and also when it is past. The message can always be written without it.
+- It refuses a length of time, such as "in two weeks" or "within 3 days".
+- It refuses a promise that is tied to an event, such as "before your meeting", "in time for the committee" or "by your deadline", in the six languages of rule 6. "The deadline has passed" is no promise and stays allowed.
+- The message to the person who can help may name a time, because that person must know how urgent it is. Rule 6 still applies to it.
+
+### What rule 9 refuses
+
+- "our client", "my client" or "the client" when the person who asked is not a client.
+- "our colleague" or "my colleague", also with words between them such as "our pipe planning colleague", when the person who can help is not a colleague. The greeting "Dear colleagues" stays allowed.
+- It knows these words in the six languages of rule 6. It does not check other roles. The agent gets every role as data, and the reader checks the rest.
 
 ### What rule 6 compares
 
@@ -77,7 +103,7 @@ The rules show that a fact exists in the material. They cannot prove that the an
 | Tool | Input | Result |
 | --- | --- | --- |
 | `list_open_requests` | `project` (optional) | Id, project, who asked, the question, days waiting, and if a draft exists |
-| `read_request` | `requestId` | The request, its whole thread and the contacts of the project |
+| `read_request` | `requestId` | The request, its whole thread and the contacts of the project, with the role of every person |
 | `search_project_files` | `requestId`, `words` | Up to five files of that project, best match first. A file of another project is never returned |
 | `save_draft` | a `Draft` | Saved, or the reasons why it was refused |
 
