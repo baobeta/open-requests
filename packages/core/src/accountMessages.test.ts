@@ -1,5 +1,11 @@
 import { expect, test } from 'vite-plus/test'
-import { NO_SIGN_IN_NEEDED, readAccountAnswer, SIGN_IN_NEEDED } from './accountMessages.ts'
+import {
+  describeDeletion,
+  NO_SIGN_IN_NEEDED,
+  readAccountAnswer,
+  readDeletionAnswer,
+  SIGN_IN_NEEDED,
+} from './accountMessages.ts'
 
 const mailbox = { fetchedAt: null, hasMore: false, isFetching: true, needsSignIn: false, problem: null }
 const signedIn = { outcome: 'signed-in', address: 'mia@firm.example', mailbox }
@@ -14,3 +20,15 @@ test.each(['', '{ broken', '{}', '{"outcome":"signed-in"}', '{"outcome":"other"}
     expect(readAccountAnswer(text)).toBeNull()
   },
 )
+
+test('after deleting, the page tells the person about a permission that is still at Google', () => {
+  const withdrawn = describeDeletion({ outcome: 'withdrawn' })
+  expect(withdrawn).toEqual({ outcome: 'deleted', notice: null })
+  const stillThere = describeDeletion({ outcome: 'failed', cause: '503' })
+  expect(stillThere).toEqual({
+    outcome: 'deleted',
+    notice: expect.stringContaining('myaccount.google.com/permissions'),
+  })
+  for (const answer of [withdrawn, stillThere]) expect(readDeletionAnswer(JSON.stringify(answer))).toEqual(answer)
+  expect(readDeletionAnswer('Not found')).toBeNull()
+})

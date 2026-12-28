@@ -7,6 +7,7 @@ import fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { NO_SIGN_IN_NEEDED, SIGN_IN_NEEDED } from '@open-requests/core/accountMessages'
 import type { Failure } from '@open-requests/core/commandResult'
 import {
+  ACCOUNT_PATH,
   chooseRefusal,
   describeFailedAnswer,
   DRAFTS_PATH,
@@ -39,9 +40,11 @@ import type { Contact, ProjectFile } from '@open-requests/core/projectFiles'
 import type { PersonRole } from '@open-requests/core/roles'
 import type { SavedDrafts } from '@open-requests/core/savedDrafts'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
+import { SESSION_COOKIE } from '@open-requests/core/session'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import type { People } from '@open-requests/store/people'
 import type { Store } from '@open-requests/store/store'
+import { deletePerson } from './deletePerson.ts'
 import { nameError, type ServerError } from './errorNames.ts'
 import { createPersonFetches, type PersonFetchesParts } from './personFetches.ts'
 import { openPersonMailbox } from './personMailbox.ts'
@@ -238,6 +241,12 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
   server.post(FETCH_PATH, async (request, reply) => {
     const started = await fetches.start(readPerson(request).personId)
     return started.outcome === 'failed' ? refuseAfterFailure(request, reply, started, reportFailure) : started
+  })
+  server.delete(ACCOUNT_PATH, async (request, reply) => {
+    const deleted = await deletePerson(readPerson(request).personId, { ...parts, fetches })
+    if (deleted.outcome === 'failed') return refuseAfterFailure(request, reply, deleted, reportFailure)
+    reply.clearCookie(SESSION_COOKIE.name, SESSION_COOKIE.attributes)
+    return deleted
   })
   server.post(SIGN_OUT_PATH, async (request, reply) => {
     const ended = await sessions.end(request, reply)

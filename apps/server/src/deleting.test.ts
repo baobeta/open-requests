@@ -1,0 +1,116 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
+import { ACCOUNT_PATH, MARKS_PATH } from '@open-requests/core/localServer'
+import { writeMarkWish } from '@open-requests/core/markMessages'
+import type { TestBrowser } from './testBrowser.ts'
+import { mia, openTestWorld, readAccount, readList, SESSION, tom, waitForFetch, type TestWorld } from './testWorld.ts'
+
+const EVERYTHING_GONE = { outcome: 'deleted', notice: null }
+const PERMISSION_STILL_THERE = {
+  outcome: 'deleted',
+  notice: expect.stringContaining('myaccount.google.com/permissions'),
+}
+
+let world: TestWorld
+
+beforeEach(async () => {
+  world = await openTestWorld()
+})
+
+afterEach(() => world.close())
+
+const deleteAccount = (browser: TestBrowser) => browser.send(ACCOUNT_PATH, { method: 'DELETE' })
+
+const signInAndFetch = async (account = mia): Promise<TestBrowser> => {
+  const { browser } = await world.signInAs(account)
+  await waitForFetch(browser)
+  return browser
+}
+
+const listRevokedTokens = (): string[] =>
+  world.google.requests.filter(({ path }) => path === '/revoke').map(({ form }) => form.token ?? '')
+
+test('deleting removes everything of the person, the permission at Google and the session', async () => {
+  const browser = await signInAndFetch()
+  const other = await signInAndFetch(tom)
+  const personId = await world.personIdOf(browser)
+  const [question] = (await readList(browser)).items
+  const { body } = writeMarkWish({ questionId: question?.id ?? '', mark: { kind: 'answered' }, seenVersion: 0 })
+  await browser.send(MARKS_PATH, { method: 'PUT', body })
+
+  const answer = await deleteAccount(browser)
+  expect(answer).toMatchObject({ statusCode: 200 })
+  expect(answer.json()).toEqual(EVERYTHING_GONE)
+  expect(browser.cookies.has(SESSION)).toBe(false)
+  expect(listRevokedTokens()).toHaveLength(1)
+  expect(await world.people.readConnection(personId)).toEqual({ outcome: 'missing' })
+  expect(await world.people.storeOf(personId).readThreads()).toEqual({ outcome: 'read', threads: [] })
+  expect(await world.people.storeOf(personId).readMarks()).toEqual({ outcome: 'read', marks: {} })
+  expect((await readList(other)).items).toHaveLength(1)
+  expect(world.reported).toEqual([])
+})
+
+test('the next sign-in of the same account starts empty', async () => {
+  const browser = await signInAndFetch()
+  const earlierPersonId = await world.personIdOf(browser)
+  await deleteAccount(browser)
+  const next = await signInAndFetch({ ...mia, threads: [] })
+  expect(await world.personIdOf(next)).not.toBe(earlierPersonId)
+  expect(await readList(next)).toMatchObject({ threadCount: 0, items: [] })
+  expect((await next.open(MARKS_PATH)).json()).toEqual({ outcome: 'read', marks: {} })
+})
+
+test('deleting works also when Google cannot be reached, and says what is left to do', async () => {
+  const browser = await signInAndFetch()
+  const personId = await world.personIdOf(browser)
+  world.google.behavior.answers['/revoke'] = { status: 503, body: {} }
+  expect((await deleteAccount(browser)).json()).toEqual(PERMISSION_STILL_THERE)
+  expect(await world.people.readConnection(personId)).toEqual({ outcome: 'missing' })
+  expect(world.reported).toEqual(['The permission of a deleted person is still at Google (503)'])
+})
+
+test('deleting works also when the saved token cannot be opened', async () => {
+  const browser = await signInAndFetch()
+  await world.server.close()
+  world.server = world.createServer({ tokenKey: Buffer.alloc(32, 9).toString('base64') })
+  const answer = await world.server.inject({
+    url: ACCOUNT_PATH,
+    method: 'DELETE',
+    headers: {
+      host: '127.0.0.1:4310',
+      origin: 'http://127.0.0.1:4310',
+      'sec-fetch-site': 'same-origin',
+      'content-type': 'application/json',
+      cookie: `${SESSION}=${browser.cookies.get(SESSION)}`,
+    },
+    payload: '{}',
+  })
+  expect(answer.json()).toEqual(PERMISSION_STILL_THERE)
+  expect(listRevokedTokens()).toEqual([])
+})
+
+test('a fetch that is still running when its person is deleted writes nothing and reports nothing', async () => {
+  world.google.behavior.delayInMilliseconds = 30
+  const { browser } = await world.signInAs(mia)
+  const personId = await world.personIdOf(browser)
+  expect((await readAccount(browser)).mailbox.isFetching).toBe(true)
+  expect((await deleteAccount(browser)).json()).toEqual(EVERYTHING_GONE)
+  await world.server.close()
+  expect(await world.people.storeOf(personId).readThreads()).toEqual({ outcome: 'read', threads: [] })
+  expect(await world.people.readConnection(personId)).toEqual({ outcome: 'missing' })
+  expect(world.reported).toEqual([])
+})
+
+test('when the database refuses to delete, the person stays signed in and the permission stays', async () => {
+  const browser = await signInAndFetch()
+  vi.spyOn(world.people, 'deletePerson').mockResolvedValueOnce({ outcome: 'failed', reason: 'The disk is full' })
+  expect(await deleteAccount(browser)).toMatchObject({ statusCode: 500 })
+  expect(listRevokedTokens()).toEqual([])
+  expect((await readAccount(browser)).address).toBe(mia.address)
+  expect(world.reported).toEqual([expect.stringContaining('The disk is full')])
+})
+
+test('nobody can delete without a session', async () => {
+  const browser = await signInAndFetch()
+  browser.cookies.clear()
+  expect(await deleteAccount(browser)).toMatchObject({ statusCode: 401 })
+})

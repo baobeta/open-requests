@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { parseJson } from './json.ts'
+import type { Withdrawal } from './signIn.ts'
 
 const mailboxSchema = z.object({
   fetchedAt: z.string().nullable(),
@@ -24,3 +25,21 @@ export const SIGN_IN_NEEDED: AccountAnswer = { outcome: 'sign-in-needed' }
 
 export const readAccountAnswer = (text: string): AccountAnswer | null =>
   accountAnswerSchema.safeParse(parseJson(text)).data ?? null
+
+const deletionSchema = z.object({ outcome: z.literal('deleted'), notice: z.string().nullable() })
+
+export type DeletionAnswer = z.infer<typeof deletionSchema>
+
+const PERMISSION_STILL_THERE =
+  'Your emails were deleted, but Google did not confirm that the permission ended. Remove this tool at myaccount.google.com/permissions'
+
+export const describeDeletion = ({ outcome }: Withdrawal): DeletionAnswer => ({
+  outcome: 'deleted',
+  notice: outcome === 'withdrawn' ? null : PERMISSION_STILL_THERE,
+})
+
+export const reportPermissionLeft = (cause: string): string =>
+  `The permission of a deleted person is still at Google (${cause})`
+
+export const readDeletionAnswer = (text: string): DeletionAnswer | null =>
+  deletionSchema.safeParse(parseJson(text)).data ?? null
