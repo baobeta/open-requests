@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vite-plus/test'
@@ -9,17 +9,17 @@ const HTML_FROM_TEXT = /\bv-html\b|(?:inner|outer)-?html\b|insertAdjacentHTML|\b
 const IMPURE_CODE =
   /\basync\b|\bawait [\w.]+\(|\bPromise\b|\b(?:console|process|localStorage|window|document)\.|\b(?:fetch|setTimeout|setInterval)\(|Date\.now|new Date\(\)|Math\.random/g
 const IMPORT_PATH = /(?:from|import)\s*\(?\s*'([^']+)'/g
-const PURE_IMPORT = /^(?:zod|\.\/\w+\.ts|\.\.\/core\/\w+\.ts|@open-requests\/core\/\w+)$/
+const PURE_IMPORT = /^(?:zod|\.\/\w+\.ts|@open-requests\/core\/\w+)$/
 const FEWEST_SOURCE_FILES = 200
 const FEWEST_PURE_FILES = 80
 const FEWEST_PAGE_FILES = 30
 const WORKSPACE_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
-const SOURCE_FOLDERS = ['apps', 'packages', 'tooling', 'open-requests']
+const SOURCE_FOLDERS = ['apps', 'packages', 'tooling']
 const ROOT_CONFIG_FILES = ['vite.config.ts']
 const CHECKED_FILE = /\.(?:tsx?|css|vue|html)$/
 const FOLDER_NOT_WRITTEN_BY_US = /(?:^|\/)(?:node_modules|dist)\//
-const PURE_FOLDER = /^(?:packages\/(?:core|cases)\/src|open-requests\/src\/(?:core|cases))\//
-const PAGE_FOLDER = /^(?:apps\/web\/src|open-requests\/src\/shell\/page)\//
+const PURE_FOLDER = /^packages\/(?:core|cases)\/src\//
+const PAGE_FOLDER = /^apps\/web\/src\//
 
 const findComments = (source: string): string[] => source.match(COMMENT_START) ?? []
 const findCommentsInMarkup = (source: string): string[] => [
@@ -35,7 +35,7 @@ const listFilesBelow = (folder: string): string[] =>
   readdirSync(join(WORKSPACE_ROOT, folder), { recursive: true, encoding: 'utf8' }).map((path) => `${folder}/${path}`)
 
 const sourceFiles = [
-  ...SOURCE_FOLDERS.filter((folder) => existsSync(join(WORKSPACE_ROOT, folder))).flatMap(listFilesBelow),
+  ...SOURCE_FOLDERS.flatMap(listFilesBelow),
   ...ROOT_CONFIG_FILES,
 ]
   .filter((path) => CHECKED_FILE.test(path) && !FOLDER_NOT_WRITTEN_BY_US.test(path))
@@ -105,14 +105,14 @@ describe('the checks notice broken rules', () => {
     },
   )
 
-  test.each(['@open-requests/files/draftStore', '@open-requests/mailbox/finders', '@open-requests/core/../files/draftStore', 'fastify'])(
+  test.each(['@open-requests/files/draftStore', '@open-requests/mailbox/finders', '@open-requests/core/../files/draftStore', '../files/draftStore.ts', 'fastify'])(
     'an import from the shell in the core: %s',
     (path) => {
       expect(findForbiddenImports(`import { something } from '${path}'`)).not.toEqual([])
     },
   )
 
-  test.each(['zod', './mail.ts', '../core/mail.ts', '@open-requests/core/mail'])('an import that the core may use: %s', (path) => {
+  test.each(['zod', './mail.ts', '@open-requests/core/mail'])('an import that the core may use: %s', (path) => {
     expect(findForbiddenImports(`import { something } from '${path}'`)).toEqual([])
   })
 })

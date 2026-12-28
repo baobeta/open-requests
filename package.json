@@ -4,7 +4,18 @@
   "type": "module",
   "packageManager": "pnpm@12.31.0",
   "engines": {
-    "node": ">=24.11"
+    "node": "^24.11.0"
+  },
+  "scripts": {
+    "cases": "vp run @open-requests/cli#cases",
+    "score": "vp run @open-requests/cli#score",
+    "list": "vp run @open-requests/cli#list",
+    "gmail-connect": "vp run @open-requests/cli#gmail-connect",
+    "gmail-fetch": "vp run @open-requests/cli#gmail-fetch",
+    "agent": "vp run @open-requests/cli#agent",
+    "agent-score": "vp run @open-requests/cli#agent-score",
+    "mcp": "vp run @open-requests/mcp#start",
+    "dev": "vp run @open-requests/web#dev"
   },
   "devDependencies": {
     "typescript": "catalog:",

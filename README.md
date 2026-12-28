@@ -4,52 +4,51 @@ A project manager at a renewable energy consulting firm runs about 20 projects, 
 
 It is a prototype. **All people and emails in this repository are invented.** It can also read your own Gmail: see [Your own Gmail](#your-own-gmail). It never sends or changes an email.
 
-Why this problem: [docs/interview-answer.md](../docs/interview-answer.md). How it is tested: [the plan](../docs/plans/2026-12-27-open-requests-prototype.md).
+Why this problem: [docs/interview-answer.md](docs/interview-answer.md). How it is tested: [the plan](docs/plans/2026-12-27-open-requests-prototype.md).
 
 It can also prepare the next step for each question: a reply, a message to the person who has the missing input, or a note that you must decide. See [Prepare replies](#prepare-replies).
 
 ## Set up
 
-You need Node 24 or newer.
+You need Node 24 and [Vite+](https://viteplus.dev/guide/), which gives you the `vp` command. Run everything in the root of the repository.
 
 ```bash
-cd open-requests
-npm install
-npm start
+vp install
+vp run start
 ```
 
 Open the address that the terminal prints, normally http://127.0.0.1:4310. Press Control and C in the terminal to stop.
 
-`npm start` uses prepared answers, so it is free and needs no key. Three threads show a problem on purpose: one unclear question, one with words that are not in the email, and one thread that could not be checked.
+`vp run start` uses prepared answers, so it is free and needs no key. Three threads show a problem on purpose: one unclear question, one with words that are not in the email, and one thread that could not be checked.
 
-**To use Claude,** put `ANTHROPIC_API_KEY=...` in a `.env` file at the top of the repository, not in this folder. Git ignores that file. The key stays in the server and is never sent to the browser.
+**To use Claude,** put `ANTHROPIC_API_KEY=...` in a `.env` file in the root of the repository. Git ignores that file. The key stays in the server and is never sent to the browser.
 
 ## Commands
 
-Run them inside `open-requests/`.
+Run them in the root of the repository. Options follow the name of the command, without `--` in between.
 
 | Command | What it does | Cost |
 | --- | --- | --- |
-| `npm start` | Builds the page and shows it with prepared answers | Free |
-| `npm start -- --finder rules` | Shows the page with the word rules | Free |
-| `npm start -- --finder claude-haiku-5-5` | Shows the page with a Claude model. Checks every thread once at each start | **Paid** |
-| `npm start -- --mailbox fetched` | Shows the page with your own fetched emails and the word rules. See [Your own Gmail](#your-own-gmail) | Free |
-| `npm start -- --port 4311` | Uses another port | Free |
-| `npm run dev` | Shows the page with hot reload while you change it. Takes the data from a running `npm start`, normally at port 4310. For another port: `DATA_PORT=4311 npm run dev` | Free |
-| `npm run -s list` | Prints the list in the terminal, found by the word rules. Also with `-- --mailbox fetched` | Free |
-| `npm run gmail-connect` | Signs in to your Gmail once, with read access only | Free |
-| `npm run gmail-fetch -- --label "Clients"` | Fetches the emails with one label from your Gmail to this computer | Free |
-| `npm run -s score` | Compares the word rules with the known answers and saves the result in `results/` | Free |
-| `npm run -s score -- --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
-| `npm run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
-| `npm run agent-score` | Tests the agent on 25 invented requests and saves the result in `results/`. `-- --runs 3` costs three times as much | **Paid** |
-| `npm run -s agent-score -- --set checked` | Does the same with the 24 requests of the first unseen test (`u` and `v` in `unseen/`). They are known now, so use them to check a change to the agent | **Paid** |
-| `npm run -s agent-score -- --set unseen` | Does the same with the requests `w` and `x` in `unseen/`, which nobody used while building the agent. Without these files, the command says which one is missing and costs nothing. After a change to the agent because of them, they are no longer unseen | **Paid** |
-| `npm run -s mcp` | Starts the MCP server. Claude Code or Claude Desktop normally does this for you | Free |
-| `npm run -s cases` | Prints the invented emails and their known answers | Free |
-| `npm run typecheck && npm test` | Checks the code. Run it before every commit | Free |
+| `vp run start` | Builds the page and shows it with prepared answers | Free |
+| `vp run start --finder rules` | Shows the page with the word rules | Free |
+| `vp run start --finder claude-haiku-5-5` | Shows the page with a Claude model. Checks every thread once at each start | **Paid** |
+| `vp run start --mailbox fetched` | Shows the page with your own fetched emails and the word rules. See [Your own Gmail](#your-own-gmail) | Free |
+| `vp run start --port 4311` | Uses another port | Free |
+| `vp run dev` | Shows the page with hot reload while you change it. Takes the data from a running `vp run start`, normally at port 4310. For another port: `DATA_PORT=4311 vp run dev` | Free |
+| `vp run list` | Prints the list in the terminal, found by the word rules. Also with `--mailbox fetched` | Free |
+| `vp run gmail-connect` | Signs in to your Gmail once, with read access only | Free |
+| `vp run gmail-fetch --label "Clients"` | Fetches the emails with one label from your Gmail to this computer | Free |
+| `vp run score` | Compares the word rules with the known answers and saves the result in `apps/cli/results/` | Free |
+| `vp run score --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
+| `vp run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
+| `vp run agent-score` | Tests the agent on 25 invented requests and saves the result in `apps/cli/results/`. `--runs 3` costs three times as much | **Paid** |
+| `vp run agent-score --set checked` | Does the same with the 24 requests of the first unseen test (`u` and `v` in `apps/cli/unseen/`). They are known now, so use them to check a change to the agent | **Paid** |
+| `vp run agent-score --set unseen` | Does the same with the requests `w` and `x` in `apps/cli/unseen/`, which nobody used while building the agent. Without these files, the command says which one is missing and costs nothing. After a change to the agent because of them, they are no longer unseen | **Paid** |
+| `vp run mcp` | Starts the MCP server. Claude Code or Claude Desktop normally does this for you | Free |
+| `vp run cases` | Prints the invented emails and their known answers | Free |
+| `vp run -r typecheck && vp run -r test` | Checks the code. Run it before every commit | Free |
 
-`npm run agent` and `npm run agent-score` always cost money. In the other commands, only a finder name that starts with `claude-` does. One run over the first 28 short threads with Claude Haiku 5.5 cost about half a US cent. Reloading the page costs nothing, because the server keeps the result until you stop it.
+`vp run agent` and `vp run agent-score` always cost money. In the other commands, only a finder name that starts with `claude-` does. One run over the first 28 short threads with Claude Haiku 5.5 cost about half a US cent. Reloading the page costs nothing, because the server keeps the result until you stop it.
 
 ## The page
 
@@ -77,15 +76,23 @@ Your choices are saved only in this browser. They include the text of the questi
 
 | Folder | Job |
 | --- | --- |
-| `src/core/` | Decides: rules, scoring, what the page shows and what each click changes. No side effects |
-| `src/cases/` | The invented emails, project files, contacts and roles, and their known answers |
-| `src/shell/` | Does: commands, calls to Claude, the page server, the MCP server, the drafts file |
-| `src/shell/page/components/` | The parts of the page, in Vue. They only show values and report clicks |
-| `src/shell/page/composables/` | Connects the page with the browser: loading, saving, copying, screen size and focus |
+| `packages/core/` | Decides: rules, scoring, what the page shows and what each click changes. No side effects |
+| `packages/cases/` | The invented emails, project files, contacts and roles, and their known answers. No side effects |
+| `packages/files/` | Reads and writes the drafts, the fetched emails and the Gmail sign-in in `data/` |
+| `packages/gmail/` | Signs in to Google and fetches threads |
+| `packages/mailbox/` | Opens a mailbox and checks its threads with a finder: prepared answers, word rules or Claude |
+| `packages/agent/` | The agent that prepares replies, and the request tools it uses |
+| `apps/web/` | The page, in Vue. `src/components/` only show values and report clicks. `src/composables/` connect the page with the browser |
+| `apps/server/` | Serves the page and its data |
+| `apps/cli/` | The commands of the terminal, their saved `results/` and the `unseen/` test sets |
+| `apps/mcp/` | Starts the MCP server |
+| `tooling/code-rules/` | The test that checks the code rules |
 
-The page is built with Vue, Tailwind CSS, Reka UI and VueUse. Its colours, sizes and font are in `src/shell/page/theme.css`. The server is Fastify.
+The repository is one workspace. pnpm links the packages, and Vite+ runs their tasks. A package is used as `@open-requests/<name>/<file>`, and nothing is built except the page.
 
-The code rules are in [CLAUDE.md](../CLAUDE.md), and `src/codeRules.test.ts` checks three of them: no comments in TypeScript, Vue files and styles, a core without side effects, and no email text shown as HTML.
+The page is built with Vue, Tailwind CSS, Reka UI and VueUse. Its colours, sizes and font are in `apps/web/src/theme.css`. The server is Fastify.
+
+The code rules are in [CLAUDE.md](CLAUDE.md), and `tooling/code-rules` checks three of them: no comments in TypeScript, Vue files and styles, a core without side effects, and no email text shown as HTML.
 
 ## Your own Gmail
 
@@ -105,12 +112,12 @@ You can fetch your own emails and see which questions in them are still open. Re
    GOOGLE_CLIENT_SECRET=...
    ```
 
-**Then run these commands** inside `open-requests/`.
+**Then run these commands** in the root of the repository.
 
 ```bash
-npm run gmail-connect
-npm run gmail-fetch -- --label "Clients"
-npm start -- --mailbox fetched
+vp run gmail-connect
+vp run gmail-fetch --label "Clients"
+vp run start --mailbox fetched
 ```
 
 1. `gmail-connect` prints an address. Open it in a browser on this computer and allow the access. Google warns that it has not verified the app: it is your own app. The command waits for 5 minutes at most.
@@ -123,18 +130,18 @@ npm start -- --mailbox fetched
    | `--limit 100` | At most 100 threads. Without it: 50. The highest is 200 |
 
    Without `--label` and `--query` it looks in the whole mailbox of the last 30 days. Threads without an email in the last 30 days are not fetched. To go further back with a label, write `--query 'label:"Clients" newer_than:90d'`. Google allows about 50 threads per minute, so the command sometimes waits for a minute. Each run replaces the emails of the run before.
-3. `npm start -- --mailbox fetched` shows the page with these emails. The bottom of the page names the label. `npm run -s list -- --mailbox fetched` prints the list in the terminal.
+3. `vp run start --mailbox fetched` shows the page with these emails. The bottom of the page names the label. `vp run list --mailbox fetched` prints the list in the terminal.
 
 **What you should know**
 
 - **It only reads.** The sign-in does not allow this tool to send, change or delete an email.
-- **The emails and the sign-in are not encrypted.** They are in `open-requests/mail/` on this computer. Git ignores this folder, and only your user account on the computer can open it. To remove everything, delete the folder and remove the app in [your Google Account](https://myaccount.google.com/linkedapps).
-- **The sign-in ends after 7 days,** because the Google project is in Testing. It also ends when you change your Google password. Then run `npm run gmail-connect` again.
+- **The emails and the sign-in are not encrypted.** They are in `data/mail/` on this computer. Git ignores this folder, and only your user account on the computer can open it. To remove everything, delete the folder and remove the app in [your Google Account](https://myaccount.google.com/linkedapps).
+- **The sign-in ends after 7 days,** because the Google project is in Testing. It also ends when you change your Google password. Then run `vp run gmail-connect` again.
 - **The word rules are free and stay on this computer,** but they only notice question marks and count every later reply from you as an answer. With `--finder claude-haiku-5-5` the text of all fetched emails is sent to the Claude API, and it costs money. The MCP server with `--mailbox fetched` gives the emails to Claude Code or Claude Desktop.
 - **Only your own address counts as inside.** Emails from your colleagues count as coming from outside, so their questions are listed too, and their replies do not close a question.
 - **Earlier emails that are repeated in a reply are left out.** This works for English, German, Dutch, French and Spanish mail programs. Text that somebody writes below the start of such a repeated email is lost too.
 - **Attachments are not read.** An email without readable text is left out, also when it is your answer. Its question then stays open.
-- There are no projects, project files or prepared replies for fetched emails yet. `npm run agent` always works on the invented emails.
+- There are no projects, project files or prepared replies for fetched emails yet. `vp run agent` always works on the invented emails.
 
 ## Prepare replies
 
@@ -143,15 +150,15 @@ Claude reads one question at a time, looks in the project files and saves one dr
 **1. With the agent command.** It needs the key in `.env`, and **every run costs money**.
 
 ```bash
-npm run agent
-npm run agent -- --project "Solar A" --limit 2
+vp run agent
+vp run agent --project "Solar A" --limit 2
 ```
 
 | Option | What it does |
 | --- | --- |
 | `--limit 2` | Prepares at most 2 questions. Without it: 5 |
 | `--project "Solar A"` | Only this project |
-| `--request p01-1` | Only the questions in this email: the first email of thread p01. `npm run -s cases` shows the threads |
+| `--request p01-1` | Only the questions in this email: the first email of thread p01. `vp run cases` shows the threads |
 | `--again` | Also replaces drafts that exist |
 | `--model NAME` | Uses another Claude model. Without it: `claude-haiku-5-5` |
 
@@ -162,7 +169,7 @@ npm run agent -- --project "Solar A" --limit 2
 Claude Code, in a terminal:
 
 ```bash
-claude mcp add open-requests -- node /PATH/TO/REPOSITORY/open-requests/src/shell/mcpCommand.ts
+claude mcp add open-requests -- node /PATH/TO/REPOSITORY/apps/mcp/src/mcpCommand.ts
 ```
 
 This registers it for the folder you are in. Add `--scope user` before `open-requests` to have it everywhere.
@@ -174,7 +181,7 @@ Claude Desktop: open Settings, Developer, Edit Config, add this and restart Clau
   "mcpServers": {
     "open-requests": {
       "command": "/PATH/TO/NODE",
-      "args": ["/PATH/TO/REPOSITORY/open-requests/src/shell/mcpCommand.ts"]
+      "args": ["/PATH/TO/REPOSITORY/apps/mcp/src/mcpCommand.ts"]
     }
   }
 }
@@ -195,7 +202,7 @@ Fixed rules check each draft before it is saved: the receiver is known, each quo
 
 The agent command gives Claude only these tools. Claude Code and Claude Desktop may have other tools, for example for email or the internet. This project does not limit those.
 
-The drafts are in `drafts/drafts.json`, which Git ignores. A new draft replaces the old one for the same question. Delete the file to remove all drafts, or if the page says that the drafts could not be read. Two programs may save at the same time, for example the agent and Claude Code: one waits for the other, and no draft is lost.
+The drafts are in `data/drafts/drafts.json`, which Git ignores. A new draft replaces the old one for the same question. Delete the file to remove all drafts, or if the page says that the drafts could not be read. Two programs may save at the same time, for example the agent and Claude Code: one waits for the other, and no draft is lost.
 
 If the page says that some saved drafts are not shown, they belong to questions that its finder does not list. Start the page and the agent with the same `--finder`.
 
@@ -203,12 +210,12 @@ If the page says that some saved drafts are not shown, they belong to questions 
 
 Gmail is connected already: see [Your own Gmail](#your-own-gmail). For another mailbox, or for projects and prepared replies with real emails, first finish everything in the next section. Then:
 
-1. Write another `Mailbox`, as in `src/shell/fetchedMailbox.ts`. It needs a name, the list of projects, their files and contacts, the role of each outside person, the current time and `readThreads`, which returns threads in the format of `src/core/mail.ts`. Give it read-only access to the mailbox.
+1. Write another `Mailbox`, as in `packages/mailbox/src/fetchedMailbox.ts`. It needs a name, the list of projects, their files and contacts, the role of each outside person, the current time and `readThreads`, which returns threads in the format of `packages/core/src/mail.ts`. Give it read-only access to the mailbox.
 
-   A role is an address with one of the words in `src/core/roles.ts`, such as client, bank or outside partner. `src/cases/projectRoles.ts` is an example. Everybody with an address of the firm is a colleague without an entry. For an address without a role, Claude is told "not known" and may use only the name.
-2. Give it a name in `src/core/mailboxChoice.ts` and open it in `openMailbox` in `src/shell/fetchedMailbox.ts`. `agentCommand.ts` in the same folder still uses the invented emails.
-3. Set `FIRM_DOMAIN` in `src/core/mail.ts` to the firm's own domain. Everyone else counts as outside, except the owner of the mailbox when the person has `isOwn: true`.
-4. Bodies must be plain text. `src/core/htmlText.ts` turns HTML into text, and `src/core/quotedEmails.ts` removes repeated emails.
+   A role is an address with one of the words in `packages/core/src/roles.ts`, such as client, bank or outside partner. `packages/cases/src/projectRoles.ts` is an example. Everybody with an address of the firm is a colleague without an entry. For an address without a role, Claude is told "not known" and may use only the name.
+2. Give it a name in `packages/core/src/mailboxChoice.ts` and open it in `openMailbox` in `packages/mailbox/src/fetchedMailbox.ts`. `apps/cli/src/agentCommand.ts` still uses the invented emails.
+3. Set `FIRM_DOMAIN` in `packages/core/src/mail.ts` to the firm's own domain. Everyone else counts as outside, except the owner of the mailbox when the person has `isOwn: true`.
+4. Bodies must be plain text. `packages/core/src/htmlText.ts` turns HTML into text, and `packages/core/src/quotedEmails.ts` removes repeated emails.
 
 5. Decide what happens when a client asks again. Claude normally lists a repeated question once, from the first email, so it stays cleared even when a newer email repeats it. The word rules list it again.
 
@@ -219,9 +226,9 @@ Prepared answers only know the invented emails. For any other email they report 
 - [ ] The firm's IT and data protection contacts have approved it in writing.
 - [x] Claude passes the blind test in the plan: at least 95% of open questions caught, under 20% false alarms. Repeat it with a new hidden set after every change to the instructions or the model, and after a change to the answer check that could hide more questions.
 - [ ] Client emails are processed in the EU, under a contract that covers personal data. The direct Claude API used here is only for invented emails.
-- [ ] The same is agreed for the drafts: `npm run agent` sends whole emails and project files to Claude, and so does the MCP server through Claude Code or Claude Desktop.
-- [ ] The agent passes its test in [its plan](../docs/plans/2026-12-27-open-requests-agent.md). Repeat it after every change to its instructions or model.
-- [ ] It is agreed who may see the list and the drafts, and how long results, drafts and saved choices are kept. `drafts/drafts.json` and the files in `mail/` are not encrypted.
-- [ ] No real email, name, address or key is in this repository, in tests or in `results/`. `npm run score` and `npm run agent-score` write texts to `results/`, so never use them with real email.
-- [ ] `FIRM_DOMAIN` in `src/core/mail.ts` is the firm's real email domain. It is `firm.example` now, so with fetched email every colleague counts as outside.
+- [ ] The same is agreed for the drafts: `vp run agent` sends whole emails and project files to Claude, and so does the MCP server through Claude Code or Claude Desktop.
+- [ ] The agent passes its test in [its plan](docs/plans/2026-12-27-open-requests-agent.md). Repeat it after every change to its instructions or model.
+- [ ] It is agreed who may see the list and the drafts, and how long results, drafts and saved choices are kept. `data/drafts/drafts.json` and the files in `data/mail/` are not encrypted.
+- [ ] No real email, name, address or key is in this repository, in tests or in `apps/cli/results/`. `vp run score` and `vp run agent-score` write texts to `apps/cli/results/`, so never use them with real email.
+- [ ] `FIRM_DOMAIN` in `packages/core/src/mail.ts` is the firm's real email domain. It is `firm.example` now, so with fetched email every colleague counts as outside.
 - [ ] A few project managers have compared the list with their own mailboxes, because invented emails cannot show how it does on real ones.
