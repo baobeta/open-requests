@@ -601,6 +601,22 @@ describe('marks that everybody sees', () => {
     expect(shownText()).not.toContain('Somebody else')
   })
 
+  test('nothing is called unsaved after the person undid a choice while it could not be saved', async () => {
+    const answersMayArrive = Promise.withResolvers<void>()
+    vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
+      if (options?.method === 'GET') return answerRequest(path, options)
+      await answersMayArrive.promise
+      return new Response('', { status: 500 })
+    })
+    await openPage('computer')
+    await click('Mark as answered')
+    await click('Undo')
+    answersMayArrive.resolve()
+    await flushPromises()
+    expect(openQuestion()).toBe(PRICE)
+    expect(shownText()).not.toContain(NOT_SAVED)
+  })
+
   test('the page says when the saved marks could not be read, and shows them as soon as it can', async () => {
     markOnServer(PRICE, { kind: 'answered' })
     vi.stubGlobal('fetch', async (path: string, options?: RequestInit) =>

@@ -14,6 +14,7 @@ import { describeMarkConflict, NEVER_MARKED } from './markChange.ts'
 import { describeMark, readPersonName, type Mark } from './marks.ts'
 import { findDraft, findHelper, findRoleOnPage, type PageDraft, type PageDrafts } from './pageDrafts.ts'
 import type { PageList } from './pageList.ts'
+import { hasUnsavedChange } from './pageMarks.ts'
 import {
   questionsAt,
   type PageContext,
@@ -550,16 +551,14 @@ const viewConflict = ({ items }: PageList, { conflicts: [conflict], savedMarks }
   }
 }
 
-const viewNotes = (
-  { list, drafts }: PageMaterial,
-  { failedSave, marksProblem }: PageState,
-  isProjectSaved: boolean,
-): Note[] => {
+const viewNotes = ({ list, drafts }: PageMaterial, state: PageState, isProjectSaved: boolean): Note[] => {
+  const { failedSave, marksProblem } = state
+  const listedIds = list.items.map(({ id }) => id)
   const draftsNote = list.items.length > 0 && !list.isOwnMail ? viewDraftsNote(drafts) : null
   return [
     ...(draftsNote ? [draftsNote] : []),
     ...(marksProblem === null ? [] : [describeMissingMarks(marksProblem)]),
-    ...(failedSave ? [describeFailedSave(failedSave.reason)] : []),
+    ...(failedSave && hasUnsavedChange(state, listedIds) ? [describeFailedSave(failedSave.reason)] : []),
     ...(isProjectSaved ? [] : [PROJECT_NOT_SAVED]),
   ]
 }

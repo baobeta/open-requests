@@ -675,12 +675,18 @@ describe('the notes', () => {
 
   test('say why a choice could not be saved, and what happens to it', () => {
     const failedSave = { itemIds: [a], reason: 'The database could not be opened (EACCES)' }
-    expect(viewPage(prepared, { ...open(prepared), failedSave }).notes).toEqual([
+    expect(viewPage(prepared, { ...answer(open(prepared), a), failedSave }).notes).toEqual([
       {
         title: 'Your choices are not saved',
         text: 'The database could not be opened (EACCES). Your choices are lost when you close the page. The page tries again with your next choice.',
       },
     ])
+  })
+
+  test('say nothing about saving after a choice that could not be saved was undone', () => {
+    const failedSave = { itemIds: [a], reason: 'The database could not be opened (EACCES)' }
+    const undone = changeQuestion(prepared, answer(open(prepared), a), a, null)
+    expect(viewPage(prepared, { ...undone, failedSave }).notes).toEqual([])
   })
 
   test('say that answered questions can look open when the saved choices could not be read', () => {
