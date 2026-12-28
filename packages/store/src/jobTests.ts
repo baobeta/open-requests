@@ -138,6 +138,18 @@ export const testJobs = (
       })
     })
 
+    test('anybody can ask when the next job is due, and nobody loses a job by that', async () => {
+      expect(await jobs.readNextDue()).toEqual({ outcome: 'read', nextDueAt: null })
+      await planFor(NEXT_CHECK)
+      await planFor(NOW)
+      expect(await jobs.readNextDue()).toEqual({ outcome: 'read', nextDueAt: NOW })
+      const { lockedUntil } = await take()
+      expect(await jobs.readNextDue()).toEqual({
+        outcome: 'read',
+        nextDueAt: lockedUntil,
+      })
+    })
+
     test('the job of a person who waits in front of the page comes first, and then the oldest', async () => {
       const older = await planFor(at('08:00:00'))
       const oldest = await planFor(at('07:00:00'))

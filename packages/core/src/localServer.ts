@@ -1,4 +1,5 @@
 import type { ReadFailure } from './commandResult.ts'
+import { PATHS_OF_HEALTH } from './health.ts'
 
 export const DEFAULT_PORT = 4310
 export const LOCAL_ADDRESS = '127.0.0.1'
@@ -127,7 +128,11 @@ const chooseRefusalWithSignIn = (request: PageRequest, { publicAddress, hasSessi
   return hasSession || !needsSession(request.path) ? null : NO_SESSION
 }
 
+const asksForHealth = ({ method, path }: PageRequest): boolean =>
+  READING_METHODS.includes(method) && PATHS_OF_HEALTH.includes(readPath(path))
+
 export const chooseRefusal = (request: PageRequest, signIn: SignInState | null = null): Refusal | null => {
+  if (asksForHealth(request)) return null
   if (signIn !== null) return chooseRefusalWithSignIn(request, signIn)
   if (!LOCAL_HOST.test(request.host ?? '')) return { status: 403, text: 'This page only answers on this computer' }
   if (READING_METHODS.includes(request.method)) return null

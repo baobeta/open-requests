@@ -45,7 +45,7 @@ const openPage = (isFolder: boolean, aiFinder: AiFinder | null = null) => {
     settings: { ...testSettings, aiFinder },
     google: createGoogleSignIn(testSettings, google.addresses),
     createReader: parts.createReader,
-    opened: { isFolder, people: { ...people, close }, jobs },
+    opened: { isFolder, readState: async () => ({ outcome: 'current' }), people: { ...people, close }, jobs },
     longestPause: PAUSE_IN_MILLISECONDS,
     log,
   })

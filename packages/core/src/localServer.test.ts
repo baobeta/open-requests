@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
+import { HEALTH_PATH, READY_PATH } from './health.ts'
 import {
   ACCOUNT_PATH,
   chooseRefusal,
@@ -92,6 +93,20 @@ test.each([undefined, 'text/plain', 'application/x-www-form-urlencoded', 'applic
       status: 415,
       text: 'A change must be sent as JSON',
     })
+  },
+)
+
+test.each([HEALTH_PATH, READY_PATH])(
+  'everybody may ask %s without a session, under any name of the computer, but not change it',
+  (path) => {
+    const probe = { ...askLocally, path, host: '10.0.0.7:4310', fetchSite: undefined, origin: undefined }
+    const signIn = { publicAddress: 'https://requests.firm.example', hasSession: false }
+    for (const state of [null, signIn]) {
+      expect(chooseRefusal(probe, state)).toBeNull()
+      expect(chooseRefusal({ ...probe, method: 'HEAD', host: undefined }, state)).toBeNull()
+      expect(chooseRefusal({ ...probe, method: 'POST' }, state)).not.toBeNull()
+      expect(chooseRefusal({ ...probe, path: `${path}/other` }, state)).toMatchObject({ status: 403 })
+    }
   },
 )
 

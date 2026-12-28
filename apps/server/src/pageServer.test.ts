@@ -70,6 +70,7 @@ const build = (change: Partial<PageServerParts> = {}): FastifyInstance => {
     readDrafts: async () => noDrafts,
     marks: createStore(database, directory),
     readCurrentTime: () => new Date(NOW),
+    readState: database.readState,
     projectFiles: [],
     contacts: [],
     roles: [],

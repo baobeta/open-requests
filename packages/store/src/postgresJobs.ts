@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, gte, sql, type SQL } from 'drizzle-orm'
+import type { NextDue } from '@open-requests/core/health'
 import { lockJob, readStoredProblem } from '@open-requests/core/mailboxCheck'
 import { nameMailboxOf, NO_CONNECTION } from '@open-requests/core/people'
 import { createTableQueries } from './askTable.ts'
-import type { CheckedMail, Jobs, NothingDue, TakenJob } from './jobs.ts'
+import type { CheckedMail, Jobs, TakenJob } from './jobs.ts'
 import { keepOwner, removeOtherThreads, writeThreads } from './mailboxRows.ts'
 import type { Database, Queries } from './openDatabase.ts'
 import { gmailConnection, job, person } from './tables.ts'
@@ -13,7 +14,7 @@ const JOB_LOST = { outcome: 'job-lost' } as const
 const HELD = { outcome: 'held' } as const
 const KIND = 'check-mailbox'
 const MISSING = { outcome: 'missing' } as const
-const NOTHING_PLANNED: NothingDue = { outcome: 'nothing-due', nextDueAt: null }
+const NOTHING_PLANNED: NextDue = { outcome: 'read', nextDueAt: null }
 
 const isHeldBy = ({ jobId, lockedUntil }: TakenJob) =>
   and(eq(job.jobId, jobId), eq(job.lockedUntil, new Date(lockedUntil)))
@@ -82,14 +83,14 @@ const takeFirstDue = async (
   return taken ? { ...taken, lockedUntil } : null
 }
 
-const findNextDue = async (queries: Queries): Promise<NothingDue> => {
+const readNextDue = async (queries: Queries): Promise<NextDue> => {
   const [next] = await queries
     .select({ readyAt })
     .from(job)
     .where(sql`${readyAt} is not null`)
     .orderBy(readyAt)
     .limit(1)
-  return { outcome: 'nothing-due', nextDueAt: readTime(next?.readyAt ?? null) }
+  return { outcome: 'read', nextDueAt: readTime(next?.readyAt ?? null) }
 }
 
 const writeMail = async (
@@ -173,12 +174,19 @@ export const createJobs = (database: Database): Jobs => {
       ),
     takeDueJob: async (time) => {
       const exists = await database.exists()
-      if (exists === false) return NOTHING_PLANNED
+      if (exists === false) return { ...NOTHING_PLANNED, outcome: 'nothing-due' }
       if (exists !== true) return exists
       return ask('job', async (queries) => {
         const taken = await takeFirstDue(queries, time)
-        return taken === null ? findNextDue(queries) : { outcome: 'taken', job: taken }
+        return taken === null
+          ? { ...(await readNextDue(queries)), outcome: 'nothing-due' }
+          : { outcome: 'taken', job: taken }
       })
+    },
+    readNextDue: async () => {
+      const exists = await database.exists()
+      if (exists === false) return NOTHING_PLANNED
+      return exists === true ? ask('job', readNextDue) : exists
     },
     askForJob: (taken) =>
       ask('job', async (queries) => {

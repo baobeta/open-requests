@@ -131,6 +131,17 @@ The page and the worker write their log to the standard output, one line of JSON
 
 Every line also has a `level` and a `time`. **No line holds an address, a name, a subject, a text of an email, a cookie, a token or the part of an address after the question mark.** Everything that is written goes through one rule in `packages/core/src/logEntry.ts`, which lets only these parts pass. Tests send marked words in every part of a request, and through failures of the database and of Google, and look for them in every line.
 
+## Is it healthy?
+
+A program that watches the page can ask two addresses. They need no session and answer under any name of the computer. They tell nothing about who uses the tool.
+
+| Address | Answer |
+| --- | --- |
+| `/healthz` | `200` while the page runs, also without a database |
+| `/readyz` | `200` when the database answers and is up to date, for example `{"isReady":true,"oldestDueCheckInSeconds":120}`. Otherwise `503` with the problem `database` or `migrations`, and the log says more |
+
+`oldestDueCheckInSeconds` says how long the oldest check that is due has waited, or `null` when none is due. When it keeps growing past the seconds of `CHECK_EVERY_MINUTES`, the worker does not run or cannot keep up. This alone does not make the answer `503`, because the page still works without new checks.
+
 ## Your own Gmail
 
 People can sign in with Google and see which questions in their own emails are still open. Read [Before real email is used](#before-real-email-is-used) first, and ask your firm before you use work emails.

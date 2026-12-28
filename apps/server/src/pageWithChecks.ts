@@ -3,6 +3,7 @@ import { chooseCheckingProgram, CHECKS_NEED_WORKER } from '@open-requests/core/m
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import type { Jobs } from '@open-requests/store/jobs'
+import type { Database } from '@open-requests/store/openDatabase'
 import type { People } from '@open-requests/store/people'
 import type { MailboxChecksParts } from '@open-requests/sync/startMailboxChecks'
 import { createReport } from '@open-requests/sync/programLog'
@@ -15,7 +16,7 @@ export type PageWithChecksParts = Pick<MailboxChecksParts, 'createReader' | 'lon
   settings: ServerSettings
   google: GoogleSignIn
   log: FastifyBaseLogger
-  opened: { isFolder: boolean; people: People; jobs: Jobs }
+  opened: { isFolder: boolean; readState: Database['readState']; people: People; jobs: Jobs }
 }
 
 export type PageWithChecks = {
@@ -33,11 +34,12 @@ export const openPageWithChecks = ({
   longestPause,
   log,
 }: PageWithChecksParts): PageWithChecks => {
-  const { people, jobs } = opened
+  const { people, jobs, readState } = opened
   let checks = CHECKED_BY_ANOTHER_PROGRAM
   const server = createPageServerWithSignIn({
     pageDirectory,
     readCurrentTime: () => new Date(),
+    readState,
     log,
     settings,
     google,

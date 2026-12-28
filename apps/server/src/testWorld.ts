@@ -73,6 +73,7 @@ export type TestWorld = {
     change?: Partial<ServerSettings>,
     people?: People,
     makeFinder?: PageServerWithSignInParts['makeFinder'],
+    readState?: Database['readState'],
   ) => FastifyInstance
   signInAs: (account: FakeAccount) => Promise<{ browser: TestBrowser; answer: LightMyRequestResponse }>
   personIdOf: (browser: TestBrowser) => Promise<string>
@@ -123,12 +124,18 @@ export const openTestWorld = async (): Promise<TestWorld> => {
     return started
   }
 
-  const createServer: TestWorld['createServer'] = (change = {}, peopleOfServer = people, makeFinder) => {
+  const createServer: TestWorld['createServer'] = (
+    change = {},
+    peopleOfServer = people,
+    makeFinder,
+    readState = database.readState,
+  ) => {
     const settings = { ...testSettings, ...change }
     const checks = startChecksOf(settings, peopleOfServer)
     const server = createPageServerWithSignIn({
       pageDirectory,
       readCurrentTime,
+      readState,
       log,
       settings,
       google: createGoogleSignIn(settings, google.addresses),

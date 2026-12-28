@@ -83,7 +83,7 @@ const startWithoutSignIn = async (pageDirectory: string, port: number, finder: s
   const storage = openStore(process.env, 'invented')
   if (storage.outcome === 'failed') stop(storage.reason)
   await stopOnOldDatabase(storage)
-  const { store } = storage
+  const { store, readState } = storage
   const checkedMail = Promise.withResolvers<PageList>()
   const server = createPageServer({
     pageDirectory,
@@ -91,6 +91,7 @@ const startWithoutSignIn = async (pageDirectory: string, port: number, finder: s
     readDrafts: store.readDrafts,
     marks: store,
     readCurrentTime,
+    readState,
     projectFiles: inventedMailbox.files,
     contacts: inventedMailbox.contacts,
     roles: inventedMailbox.roles,

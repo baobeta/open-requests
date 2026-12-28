@@ -6,6 +6,7 @@ import fastifyStatic from '@fastify/static'
 import fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
 import { describeEmailUse, needSignIn, NO_SIGN_IN_NEEDED } from '@open-requests/core/accountMessages'
 import type { Failure, ReadFailure } from '@open-requests/core/commandResult'
+import type { NextDue } from '@open-requests/core/health'
 import {
   ACCOUNT_PATH,
   chooseRefusal,
@@ -54,6 +55,7 @@ import { createReport } from '@open-requests/sync/programLog'
 import type { Checks } from '@open-requests/sync/startChecks'
 import { deletePerson } from './deletePerson.ts'
 import { nameError, type ServerError } from './errorNames.ts'
+import { addHealthRoutes, type HealthParts } from './healthRoutes.ts'
 import { createPersonChecks } from './personChecks.ts'
 import { openPersonMailbox } from './personMailbox.ts'
 import { logAnswerWithoutRoute, makeRequestId, OneLinePerRequest, UNKNOWN_ADDRESS } from './requestLog.ts'
@@ -73,6 +75,7 @@ export type ShownMailbox = {
 type CommonParts = {
   pageDirectory: string
   readCurrentTime: () => Date
+  readState: HealthParts['readState']
   log: FastifyBaseLogger
 }
 
@@ -82,7 +85,7 @@ export type PageServerWithSignInParts = CommonParts & {
   settings: ServerSettings
   google: GoogleSignIn
   people: People
-  jobs: Pick<Jobs, 'planJob' | 'readJob'>
+  jobs: Pick<Jobs, 'planJob' | 'readJob' | 'readNextDue'>
   checks: Pick<Checks, 'wake' | 'stopCheckOf'>
   makeFinder?: typeof createFinder
 }
@@ -95,6 +98,7 @@ type Access = {
   openMailbox: (request: FastifyRequest) => ShownMailbox
 }
 
+const NO_CHECKS: NextDue = { outcome: 'read', nextDueAt: null }
 const NOBODY_KNOWN = 'A mailbox was asked for without a session'
 
 const describeRequest = ({
@@ -238,6 +242,7 @@ export const createPageServer = ({ list, ...parts }: PageServerParts): FastifyIn
     findVisitor: async () => ({ outcome: 'known' }),
     openMailbox: () => mailbox,
   })
+  addHealthRoutes(server, { ...parts, readNextDue: async () => NO_CHECKS })
   server.get(SESSION_PATH, async () => NO_SIGN_IN_NEEDED)
   return server
 }
@@ -272,6 +277,7 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
     openMailbox: (request) =>
       openPersonMailbox(readPerson(request), { ...parts, reportFailure: createReport(request.log), takeTurn }),
   })
+  addHealthRoutes(server, { ...parts, readNextDue: parts.jobs.readNextDue })
   addSignInRoutes(server, { ...parts, sessions, personChecks })
   server.get(SESSION_PATH, async (request, reply) => {
     const visitor = await sessions.findVisitor(request)
