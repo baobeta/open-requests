@@ -165,6 +165,13 @@ describe('when somebody else was first', () => {
     expect(changeMarkOnPage(page, 'b', notAQuestion).conflicts).toHaveLength(1)
   })
 
+  test('there is nothing to choose any more when they changed it to the same mark', () => {
+    const loaded = adoptLoadedMarks(page, { outcome: 'read', marks: { a: save(answered, 2) } })
+    expect(loaded).toMatchObject({ marks: { a: answered }, conflicts: [] })
+    const changedAgain = adoptLoadedMarks(page, { outcome: 'read', marks: { a: save(notAQuestion, 2) } })
+    expect(changedAgain).toMatchObject({ marks: { a: notAQuestion }, conflicts: [{ itemId: 'a', mine: answered }] })
+  })
+
   test('nobody is asked when both chose the same', () => {
     const same = sendAndGet(changeMarkOnPage(nothingMarked, 'a', waiting), { outcome: 'conflict', saved: theirs })
     expect(same).toMatchObject({ marks: { a: waiting }, conflicts: [] })

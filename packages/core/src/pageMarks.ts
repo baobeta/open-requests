@@ -57,10 +57,12 @@ export const adoptLoadedMarks = (page: MarksOnPage, loaded: LoadedMarks): MarksO
     ([itemId, { version }]) => version !== lastSeen(page, itemId).version && !isUnsent(page, itemId),
   )
   if (news.length === 0 && page.failedSave === null && page.marksProblem === null) return page
+  const marks = news.reduce((current, [itemId, { mark }]) => changeMark(current, itemId, mark), page.marks)
   return {
     ...page,
-    marks: news.reduce((marks, [itemId, { mark }]) => changeMark(marks, itemId, mark), page.marks),
+    marks,
     savedMarks: { ...page.savedMarks, ...Object.fromEntries(news) },
+    conflicts: page.conflicts.filter(({ itemId, mine }) => !isSameMark(mine, marks[itemId] ?? null)),
     failedSave: null,
     marksProblem: null,
   }
