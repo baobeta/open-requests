@@ -222,4 +222,5 @@ Prepared answers only know the invented emails. For any other email they report 
 - [ ] The agent passes its test in [its plan](../docs/plans/2026-12-27-open-requests-agent.md). Repeat it after every change to its instructions or model.
 - [ ] It is agreed who may see the list and the drafts, and how long results, drafts and saved choices are kept. `drafts/drafts.json` and the files in `mail/` are not encrypted.
 - [ ] No real email, name, address or key is in this repository, in tests or in `results/`. `npm run score` and `npm run agent-score` write texts to `results/`, so never use them with real email.
+- [ ] `FIRM_DOMAIN` in `src/core/mail.ts` is the firm's real email domain. It is `firm.example` now, so with fetched email every colleague counts as outside.
 - [ ] A few project managers have compared the list with their own mailboxes, because invented emails cannot show how it does on real ones.

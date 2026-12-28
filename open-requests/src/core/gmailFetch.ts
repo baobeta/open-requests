@@ -33,6 +33,7 @@ const readQuery = ({ query, label }: FetchOptions): { outcome: 'read'; query: st
   const name = label.trim()
   if (name === '') return failed('--label must not be empty')
   if (name.includes('"')) return failed('--label must not contain a double quotation mark')
+  if (name.includes('\\')) return failed('--label must not contain a backslash')
   return { outcome: 'read', query: buildLabelQuery(name), label: name }
 }
 

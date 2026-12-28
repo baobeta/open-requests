@@ -1,7 +1,8 @@
 import { once } from 'node:events'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { OAuth2Client } from 'google-auth-library'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { GMAIL_READ_ONLY_SCOPE } from '../core/gmailSignIn.ts'
 import { createGmailReader, createSignIn, decodeBody, readGoogleProblem } from './googleClient.ts'
 
@@ -59,6 +60,14 @@ test('the address for the sign-in asks only for read access, with a lasting sign
     scope: GMAIL_READ_ONLY_SCOPE,
     state: 'some-state',
   })
+})
+
+test('refuses to start a sign-in that would go without a proof', async () => {
+  const withoutProof = vi
+    .spyOn(OAuth2Client.prototype, 'generateCodeVerifierAsync')
+    .mockResolvedValue({ codeVerifier: 'some-verifier' })
+  await expect(createSignIn(client).start('http://127.0.0.1:5000', 'some-state')).rejects.toThrow('proof')
+  withoutProof.mockRestore()
 })
 
 test('exchanges the code together with the proof', async () => {

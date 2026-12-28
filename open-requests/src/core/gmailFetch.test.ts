@@ -32,6 +32,7 @@ describe('what to fetch', () => {
 
   test.each([
     [{ label: 'Clients" in:anywhere "' }, 'quotation mark'],
+    [{ label: 'Clients\\' }, 'backslash'],
     [{ label: ' ' }, '--label must not be empty'],
     [{ label: 'Clients', query: 'newer_than:90d' }, 'either --label or --query'],
   ])('a label that cannot be used is refused', (options, words) => {

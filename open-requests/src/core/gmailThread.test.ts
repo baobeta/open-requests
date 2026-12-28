@@ -3,6 +3,7 @@ import { convertGmailThreads, type GmailPart } from './gmailThread.ts'
 import { findWithWordRules } from './wordRules.ts'
 
 const OWNER = 'Mia@Mail.example'
+const OWNER_AS_SENDER = 'Mia Berg <MIA@mail.example>'
 const FIRST_DAY = Date.parse('2026-11-02T09:00:00Z')
 const ONE_DAY = 24 * 60 * 60 * 1000
 
@@ -111,11 +112,36 @@ test('sorts the emails with the oldest first', () => {
 
 test('an answer from the owner of the mailbox closes the question', () => {
   const question = message({})
-  const answer = message({ id: 'm2', day: 1, headers: { From: 'Mia Berg <MIA@mail.example>' }, part: plain('On Monday.') })
+  const answer = message({ id: 'm2', day: 1, labelIds: ['SENT'], headers: { From: OWNER_AS_SENDER }, part: plain('On Monday.') })
   const [openQuestion] = findWithWordRules({ id: 't1', emails: emailsOf(question) })
   const [answeredQuestion] = findWithWordRules({ id: 't1', emails: emailsOf(question, answer) })
   expect(openQuestion?.status).toBe('open')
   expect(answeredQuestion?.status).toBe('answered')
+})
+
+test('an email from outside that only carries the address of the owner does not close the question', () => {
+  const question = message({})
+  const forgedAnswer = message({ id: 'm2', day: 1, headers: { From: OWNER_AS_SENDER }, part: plain('On Monday.') })
+  const emails = emailsOf(question, forgedAnswer)
+  expect(emails[1]?.from).toEqual({ name: 'Mia Berg', address: 'MIA@mail.example' })
+  expect(findWithWordRules({ id: 't1', emails })[0]?.status).toBe('open')
+})
+
+const nestedParts = (levels: number, innermost: GmailPart): GmailPart =>
+  Array.from({ length: levels }).reduce<GmailPart>((part) => ({ mimeType: 'multipart/mixed', parts: [part] }), innermost)
+
+describe('an email with parts inside parts', () => {
+  test('is read when it is as deep as real emails are', () => {
+    expect(emailsOf(message({ part: nestedParts(8, plain('Is the roof strong enough?')) }))[0]?.body).toBe(
+      'Is the roof strong enough?',
+    )
+  })
+
+  test('does not stop the fetch when it is far deeper than any real email', () => {
+    const converted = convert(message({ part: nestedParts(50_000, plain('Is this read?')) }), message({ id: 'm2', day: 1 }))
+    expect(converted).toMatchObject({ outcome: 'converted', withoutTextCount: 1 })
+    expect(emailsOf(message({ part: nestedParts(50_000, plain('Is this read?')) }), message({ id: 'm2', day: 1 }))).toHaveLength(1)
+  })
 })
 
 test('an email that Gmail sent for the owner is their own, also from a second address', () => {

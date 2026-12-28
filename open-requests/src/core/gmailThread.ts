@@ -27,16 +27,20 @@ const ATTACHED_EMAIL_START = 'message/'
 const UNKNOWN_SENDER: Person = { name: 'Unknown sender', address: '' }
 const NO_SUBJECT = 'No subject'
 const MILLISECONDS = /^\d{1,15}$/
+const DEEPEST_PARTS_READ = 20
 
-const partSchema: z.ZodType<GmailPart> = z.lazy(() =>
+const partsTooDeepToRead = z.unknown().transform((): GmailPart[] => [])
+
+const buildPartSchema = (levelsBelow: number): z.ZodType<GmailPart> =>
   z.object({
     mimeType: z.string().nullish(),
     filename: z.string().nullish(),
     headers: z.array(z.object({ name: z.string().nullish(), value: z.string().nullish() })).nullish(),
     body: z.object({ data: z.string().nullish() }).nullish(),
-    parts: z.array(partSchema).nullish(),
-  }),
-)
+    parts: levelsBelow === 0 ? partsTooDeepToRead : z.array(buildPartSchema(levelsBelow - 1)).nullish(),
+  })
+
+const partSchema = buildPartSchema(DEEPEST_PARTS_READ)
 
 const messageSchema = z.object({
   id: z.string().min(1),
@@ -64,17 +68,18 @@ const readHeader = ({ payload }: GmailMessage, wantedName: string): string =>
   payload?.headers?.find(({ name }) => name?.toLowerCase() === wantedName.toLowerCase())?.value?.trim() ?? ''
 
 const convertMessage = (message: GmailMessage, { ownAddress, decodeBody }: ConversionSettings): Email => {
-  const readPeople = (header: string): Person[] =>
+  const readReceivers = (header: string): Person[] =>
     readAddressList(readHeader(message, header)).map((person) =>
       isSameAddress(person.address, ownAddress) ? { ...person, isOwn: true } : person,
     )
-  const [sender = UNKNOWN_SENDER] = readPeople('From')
+  const [sender = UNKNOWN_SENDER] = readAddressList(readHeader(message, 'From'))
+  const wasSentByGmailForOwner = message.labelIds?.includes(SENT_LABEL) ?? false
   return {
     id: message.id,
     sentAt: new Date(message.internalDate).toISOString(),
-    from: message.labelIds?.includes(SENT_LABEL) ? { ...sender, isOwn: true } : sender,
-    to: readPeople('To'),
-    cc: readPeople('Cc'),
+    from: wasSentByGmailForOwner ? { ...sender, isOwn: true } : sender,
+    to: readReceivers('To'),
+    cc: readReceivers('Cc'),
     subject: readHeader(message, 'Subject') || NO_SUBJECT,
     body: withoutQuotedEmails(readPart(message.payload ?? {}, decodeBody)),
   }

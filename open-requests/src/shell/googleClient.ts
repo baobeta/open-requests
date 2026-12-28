@@ -16,12 +16,14 @@ export type GmailReader = {
 type GoogleAddresses = Pick<OAuth2ClientOptions, 'endpoints'> & { rootUrl?: string }
 
 const SIGNED_IN_PERSON = 'me'
+const SIGN_IN_WITHOUT_PROOF = 'The sign-in was not started, because no proof could be made for it'
 const ENCODING_OF_OLD_EMAILS = 'windows-1252'
 
 export const createSignIn = (client: GoogleClient, { endpoints }: GoogleAddresses = {}): SignIn => ({
   start: async (redirectAddress, state) => {
     const google = new OAuth2Client({ ...client, redirectUri: redirectAddress, ...(endpoints && { endpoints }) })
     const { codeVerifier, codeChallenge } = await google.generateCodeVerifierAsync()
+    if (!codeChallenge) throw new Error(SIGN_IN_WITHOUT_PROOF)
     return {
       address: google.generateAuthUrl({
         access_type: 'offline',
@@ -29,7 +31,7 @@ export const createSignIn = (client: GoogleClient, { endpoints }: GoogleAddresse
         scope: GMAIL_READ_ONLY_SCOPE,
         state,
         code_challenge_method: CodeChallengeMethod.S256,
-        ...(codeChallenge && { code_challenge: codeChallenge }),
+        code_challenge: codeChallenge,
       }),
       exchangeCode: async (code) => (await google.getToken({ code, codeVerifier })).tokens,
     }
