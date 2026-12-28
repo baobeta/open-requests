@@ -1,8 +1,9 @@
 import type { MailboxState } from './accountMessages.ts'
 import { buildLabelQuery, HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
 import { findKindOfProblem, type GoogleProblem, type KindOfProblem } from './googleProblem.ts'
-import type { GmailConnection } from './people.ts'
+import type { FetchOfPerson, GmailConnection } from './people.ts'
 import type { ServerSettings } from './serverSettings.ts'
+import type { MergedList } from './gmailChanges.ts'
 import { countOf } from './wording.ts'
 
 export type FetchState = Pick<MailboxState, 'isFetching' | 'problem'> & { startedAt: string | null }
@@ -99,6 +100,22 @@ export const buildFetchWish = ({ label }: LabelSetting): { query: string; label:
   query: buildLabelQuery(label),
   label,
   limit: HIGHEST_THREAD_LIMIT,
+})
+
+export const describeFetch = (
+  { threadIds, hasMore, leftOutCount, withoutTextCount, leftOutIds, withoutTextOf }: MergedList,
+  { query, label }: Pick<FetchOfPerson, 'query' | 'label'>,
+  fetchedAt: string,
+): FetchOfPerson => ({
+  fetchedAt,
+  query,
+  label,
+  threadIds,
+  hasMore,
+  leftOutCount,
+  withoutTextCount,
+  leftOutIds,
+  withoutTextOf,
 })
 
 export const describeMailbox = (connection: DatedConnection | null, state: FetchState, now: Date): MailboxState => ({

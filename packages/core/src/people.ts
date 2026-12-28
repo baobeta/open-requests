@@ -5,6 +5,8 @@ export type GoogleIdentity = { subject: string; address: string; domain: string 
 
 export type SignedInPerson = { personId: string; address: string }
 
+export type KnownPerson = SignedInPerson & { lastSignedInAt: string }
+
 export type StoredSession = { createdAt: string; lastUsedAt: string }
 
 export type SignInAttempt = {

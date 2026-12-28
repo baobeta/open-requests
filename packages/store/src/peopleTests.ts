@@ -461,6 +461,18 @@ export const testPeople = (
       expect(await readSessionHashes()).toContain(valid)
     })
 
+    test('a person is read with the time of the last sign-in, because a session never lasts longer than a day', async () => {
+      const subject = randomUUID()
+      const personId = await signInAs(subject, 'mia@firm.example')
+      await people.signIn({ subject, address: 'mia.berg@firm.example' }, SAVED_TOKEN, LATER)
+      expect(await people.readPerson(personId)).toEqual({
+        outcome: 'read',
+        person: { personId, address: 'mia.berg@firm.example', lastSignedInAt: LATER },
+      })
+      await people.deletePerson(personId)
+      expect(await people.readPerson(personId)).toEqual({ outcome: 'missing' })
+    })
+
     test('nobody gets a session without being a person', async () => {
       expect(await people.startSession(randomUUID(), randomUUID(), EARLIER)).toEqual({
         outcome: 'failed',

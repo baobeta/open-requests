@@ -1,23 +1,32 @@
-import { buildLabelQuery } from './gmailFetch.ts'
-import type { KindOfProblem } from './googleProblem.ts'
+import type { Failure } from './commandResult.ts'
+import { buildLabelQuery, EVERY_THREAD_IS_GONE } from './gmailFetch.ts'
+import { findKindOfProblem, type GoogleProblem, type KindOfProblem } from './googleProblem.ts'
 import type { FetchOfPerson, GmailConnection } from './people.ts'
 import type { ServerSettings } from './serverSettings.ts'
 import { decideSignIn } from './signIn.ts'
 
-export type ProblemOfCheck = KindOfProblem | 'unknown-answer' | 'too-slow' | 'not-saved' | 'unexpected'
+export type ProblemOfCheck = KindOfProblem | 'unknown-answer' | 'emails-gone' | 'too-slow' | 'database' | 'unexpected'
+
+export type EndOfCheck =
+  | { outcome: 'checked' }
+  | { outcome: 'not-allowed' }
+  | { outcome: 'token-replaced' }
+  | { outcome: 'job-lost' }
+  | { outcome: 'problem'; problem: ProblemOfCheck }
+  | Failure
 
 export type CheckPlan = { outcome: 'planned'; dueAt: string } | { outcome: 'not-planned' }
 
 export type PlanAfterProblem = { tries: number; dueAt: string | null }
 
-export type KindOfFetch = 'full' | 'changes'
+export type KindOfFetch = { kind: 'full' } | { kind: 'changes'; historyId: string; lastFetch: FetchOfPerson }
 
 type IntervalSetting = Pick<ServerSettings, 'checkEveryMinutes'>
 
 type CheckedPerson = { address: string; lastOpenedAt: string } & Pick<GmailConnection, 'needsSignIn'>
 
 type KnownMailbox = {
-  lastFetch: Pick<FetchOfPerson, 'query' | 'threadIds'> | null
+  lastFetch: FetchOfPerson | null
   historyId: string | null
   fullFetchAt: string | null
   storedIds: string[]
@@ -34,6 +43,7 @@ const SHORTEST_PAUSE_OF_WORKER_IN_MILLISECONDS = 1_000
 const MILLISECONDS_PER_MINUTE = 60_000
 const MILLISECONDS_PER_DAY = 24 * 60 * MILLISECONDS_PER_MINUTE
 
+const FULL_FETCH: KindOfFetch = { kind: 'full' }
 const NOT_PLANNED: CheckPlan = { outcome: 'not-planned' }
 
 const addMinutes = (now: Date, minutes: number): string =>
@@ -101,13 +111,43 @@ export const chooseKindOfFetch = (
   { label }: Pick<ServerSettings, 'label'>,
   now: Date,
 ): KindOfFetch => {
-  if (lastFetch === null || historyId === null || fullFetchAt === null) return 'full'
+  if (lastFetch === null || historyId === null || fullFetchAt === null) return FULL_FETCH
   const isSameQuestion = lastFetch.query === buildLabelQuery(label)
   const hasEveryThread = lastFetch.threadIds.every((id) => storedIds.includes(id))
-  return isSameQuestion && hasEveryThread && isRecentFullFetch(fullFetchAt, now) ? 'changes' : 'full'
+  return isSameQuestion && hasEveryThread && isRecentFullFetch(fullFetchAt, now)
+    ? { kind: 'changes', historyId, lastFetch }
+    : FULL_FETCH
 }
 
 export const chooseWorkerPause = (nextDueAt: string | null, longestPause: number, now: Date): number => {
   const untilNextCheck = nextDueAt === null ? longestPause : Date.parse(nextDueAt) - now.getTime()
   return Math.max(SHORTEST_PAUSE_OF_WORKER_IN_MILLISECONDS, Math.min(longestPause, untilNextCheck))
+}
+
+export const nameProblemOfCheck = (
+  end: { outcome: 'refused'; problem: GoogleProblem } | { outcome: 'stopped' } | Failure,
+): ProblemOfCheck => {
+  switch (end.outcome) {
+    case 'refused':
+      return findKindOfProblem(end.problem)
+    case 'stopped':
+      return 'too-slow'
+    case 'failed':
+      return end.reason === EVERY_THREAD_IS_GONE.reason ? 'emails-gone' : 'unknown-answer'
+  }
+}
+
+export const reportEndOfCheck = (jobId: string, end: EndOfCheck): string | null => {
+  switch (end.outcome) {
+    case 'problem':
+      return `The check ${jobId} failed (${end.problem})`
+    case 'failed':
+      return `The check ${jobId} could not be saved (${end.reason})`
+    case 'job-lost':
+      return `The check ${jobId} saved nothing, because it took too long or the person is gone`
+    case 'checked':
+    case 'not-allowed':
+    case 'token-replaced':
+      return null
+  }
 }

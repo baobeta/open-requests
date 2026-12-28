@@ -24,6 +24,11 @@ const readSessionRow = ([found]: SessionRow[]) =>
       }
     : MISSING
 
+const readPersonRow = ([found]: Omit<typeof person.$inferSelect, 'googleSubject' | 'firstSignedInAt'>[]) =>
+  found
+    ? { outcome: 'read' as const, person: { ...found, lastSignedInAt: found.lastSignedInAt.toISOString() } }
+    : MISSING
+
 const readConnectionRow = ([found]: ConnectionRow[]) =>
   found
     ? {
@@ -137,6 +142,13 @@ export const createPeople = (database: Database): People => {
         await queries.delete(session).where(eq(session.tokenHash, tokenHash))
         return SAVED
       }),
+    readPerson: (personId) =>
+      readTable('person', readPersonRow, async (queries) =>
+        queries
+          .select({ personId: person.personId, address: person.address, lastSignedInAt: person.lastSignedInAt })
+          .from(person)
+          .where(eq(person.personId, personId)),
+      ),
     readConnection: (personId) =>
       readTable('gmail_connection', readConnectionRow, async (queries) =>
         queries.select().from(gmailConnection).where(eq(gmailConnection.personId, personId)),

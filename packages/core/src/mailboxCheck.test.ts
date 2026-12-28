@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'vite-plus/test'
+import { EVERY_THREAD_IS_GONE, UNKNOWN_GMAIL_ANSWER } from './gmailFetch.ts'
 import {
   chooseKindOfFetch,
   chooseWorkerPause,
   mayCheckMailbox,
+  nameProblemOfCheck,
   planAfterProblem,
   planFirstCheck,
   planNextCheck,
   planNextTry,
+  reportEndOfCheck,
   type ProblemOfCheck,
 } from './mailboxCheck.ts'
 
@@ -14,7 +17,15 @@ const at = (time: string, day = '12') => new Date(`2026-11-${day}T${time}.000Z`)
 const NOW = at('10:00:00')
 const settings = { checkEveryMinutes: 15, label: 'Clients', signInAddresses: ['mia@firm.example'] }
 const LASTING: ProblemOfCheck[] = ['sign-in', 'firm', 'client', 'disabled']
-const PASSING: ProblemOfCheck[] = ['too-fast', 'unreachable', 'unknown-answer', 'too-slow', 'not-saved', 'unexpected']
+const PASSING: ProblemOfCheck[] = [
+  'too-fast',
+  'unreachable',
+  'unknown-answer',
+  'too-slow',
+  'emails-gone',
+  'database',
+  'unexpected',
+]
 
 describe('a check that failed', () => {
   test.each([
@@ -113,7 +124,17 @@ describe('a mailbox may be checked', () => {
 })
 
 describe('what is read from Gmail', () => {
-  const lastFetch = { query: 'label:"Clients" newer_than:30d', threadIds: ['a', 'b'] }
+  const lastFetch = {
+    fetchedAt: at('09:45:00').toISOString(),
+    query: 'label:"Clients" newer_than:30d',
+    label: 'Clients',
+    threadIds: ['a', 'b'],
+    hasMore: false,
+    leftOutCount: 0,
+    withoutTextCount: 0,
+    leftOutIds: [],
+    withoutTextOf: {},
+  }
   const connection = {
     lastFetch,
     historyId: '1000',
@@ -123,7 +144,7 @@ describe('what is read from Gmail', () => {
   const oneMoment = 1
 
   test('is only what changed since the last check', () => {
-    expect(chooseKindOfFetch(connection, settings, NOW)).toBe('changes')
+    expect(chooseKindOfFetch(connection, settings, NOW)).toEqual({ kind: 'changes', historyId: '1000', lastFetch })
   })
 
   test.each([
@@ -135,7 +156,35 @@ describe('what is read from Gmail', () => {
     ['everything was read 7 days ago', { fullFetchAt: at('10:00:00', '05').toISOString() }],
     ['the clock was changed', { fullFetchAt: new Date(NOW.getTime() + oneMoment).toISOString() }],
   ])('is everything when %s', (_name, change) => {
-    expect(chooseKindOfFetch({ ...connection, ...change }, settings, NOW)).toBe('full')
+    expect(chooseKindOfFetch({ ...connection, ...change }, settings, NOW)).toEqual({ kind: 'full' })
+  })
+})
+
+describe('the problem of a check', () => {
+  test.each<[string, Parameters<typeof nameProblemOfCheck>[0], ProblemOfCheck]>([
+    ['Google refuses the sign-in', { outcome: 'refused', problem: { status: 401 } }, 'sign-in'],
+    ['Google does not answer', { outcome: 'refused', problem: { code: 'ECONNREFUSED' } }, 'unreachable'],
+    ['the time is over', { outcome: 'stopped' }, 'too-slow'],
+    ['every email is gone', EVERY_THREAD_IS_GONE, 'emails-gone'],
+    ['Gmail sends an unknown form', UNKNOWN_GMAIL_ANSWER, 'unknown-answer'],
+  ])('has a short name when %s', (_name, end, problem) => {
+    expect(nameProblemOfCheck(end)).toBe(problem)
+  })
+})
+
+describe('what a worker tells in the terminal', () => {
+  test('is the number of the job and the kind of the problem', () => {
+    expect(reportEndOfCheck('some-job', { outcome: 'problem', problem: 'too-fast' })).toBe(
+      'The check some-job failed (too-fast)',
+    )
+    expect(reportEndOfCheck('some-job', { outcome: 'failed', reason: 'The disk is full' })).toBe(
+      'The check some-job could not be saved (The disk is full)',
+    )
+    expect(reportEndOfCheck('some-job', { outcome: 'job-lost' })).toMatch(/^The check some-job .*saved nothing/)
+  })
+
+  test.each(['checked', 'not-allowed', 'token-replaced'] as const)('is nothing when all is well: %s', (outcome) => {
+    expect(reportEndOfCheck('some-job', { outcome })).toBeNull()
   })
 })
 

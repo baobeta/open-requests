@@ -3,6 +3,7 @@ import type {
   FetchOfPerson,
   GmailConnection,
   GoogleIdentity,
+  KnownPerson,
   SignedInPerson,
   SignInAttempt,
   StoredSession,
@@ -30,6 +31,7 @@ export type People = {
   ) => Promise<{ outcome: 'read'; session: StoredSession; person: SignedInPerson } | Missing | Failure>
   touchSession: (tokenHash: string, now: string) => Promise<Saved | Failure>
   endSession: (tokenHash: string) => Promise<Saved | Failure>
+  readPerson: (personId: string) => Promise<{ outcome: 'read'; person: KnownPerson } | Missing | Failure>
   readConnection: (personId: string) => Promise<{ outcome: 'read'; connection: GmailConnection } | Missing | Failure>
   saveLastFetch: (personId: string, lastFetch: FetchOfPerson) => Promise<Saved | Failure>
   changeToken: (

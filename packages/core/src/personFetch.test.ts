@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import { readAccountAnswer } from './accountMessages.ts'
 import {
   buildFetchWish,
+  describeFetch,
   describeMailbox,
   describeProblemOfFetch,
   forgetOtherLabel,
@@ -68,6 +69,12 @@ describe('a new fetch', () => {
       limit: 200,
     })
   })
+})
+
+test('a fetch is noted with its question and its list, and without any email', () => {
+  const { fetchedAt, query, label, ...list } = lastFetch
+  const read = { ...list, threads: [{ id: 'a', emails: [] }], historyId: '1000' }
+  expect(describeFetch(read, { query, label }, fetchedAt)).toEqual(lastFetch)
 })
 
 describe('a server that reads another label than before', () => {
