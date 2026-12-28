@@ -279,6 +279,45 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
       expect(await store.readThreads()).toMatchObject({ threads: [{ thread: visit, fetchedAt: EARLIER }] })
     })
 
+    test('a thread that cannot be read is left out, and is written again with the next fetch', async () => {
+      await store.saveThreads([visit, fence], EARLIER)
+      const breakThread = (threadId: string) =>
+        askDatabase((queries) =>
+          queries
+            .updateTable('thread')
+            .set({ content: '{"id":7}' })
+            .where('mailbox_id', '=', mailboxId)
+            .where('thread_id', '=', threadId)
+            .execute(),
+        )
+      await breakThread(visit.id)
+      expect(await store.readThreads()).toMatchObject({ outcome: 'read', threads: [{ thread: fence }] })
+      await store.saveThreads([visit, fence], LATER)
+      expect(await store.readThreads()).toMatchObject({
+        threads: [
+          { thread: visit, fetchedAt: LATER },
+          { thread: fence, fetchedAt: EARLIER },
+        ],
+      })
+    })
+
+    test('a result that cannot be read counts as missing, and the others are still used', async () => {
+      await store.saveThreads([visit, fence], EARLIER)
+      await store.saveCheck(check)
+      await store.saveCheck({ ...check, threadId: fence.id })
+      await askDatabase((queries) =>
+        queries
+          .updateTable('thread_check')
+          .set({ result: '{"outcome":"failed"}' })
+          .where('mailbox_id', '=', mailboxId)
+          .where('thread_id', '=', visit.id)
+          .execute(),
+      )
+      expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [{ ...check, threadId: fence.id }] })
+      await store.saveCheck(check)
+      expect(await store.readChecks(FINDER)).toMatchObject({ checks: [{}, {}] })
+    })
+
     test('a thread with a new email replaces the old one, and a thread that is gone keeps its row', async () => {
       await store.saveThreads([visit, fence], EARLIER)
       await store.saveThreads([answeredVisit], LATER)

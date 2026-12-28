@@ -3,6 +3,7 @@ import { inventedPeople, makeCase } from './case.ts'
 import type { Thread } from './mail.ts'
 import {
   chooseThreadsToCheck,
+  chooseThreadsToSave,
   describeReusedChecks,
   describeUnsavedChecks,
   listHashedText,
@@ -10,6 +11,7 @@ import {
   readCheckRows,
   readThreadRows,
   sortLikeThreads,
+  THREAD_FORMAT_VERSION,
   type StoredCheck,
 } from './threadChecks.ts'
 
@@ -103,21 +105,31 @@ test('says how many results are used again, and how many could not be saved', ()
 
 test('reads threads and results from the rows of the database', () => {
   const time = new Date(CHECKED_AT)
-  expect(readThreadRows([{ thread, contentHash: 'x', fetchedAt: time }])).toEqual({
-    outcome: 'read',
-    threads: [{ thread, contentHash: 'x', fetchedAt: CHECKED_AT }],
-  })
-  expect(readCheckRows([{ ...check, checkedAt: time }])).toEqual({ outcome: 'read', checks: [check] })
+  expect(readThreadRows([{ thread, contentHash: 'x', fetchedAt: time }])).toEqual([
+    { thread, contentHash: 'x', fetchedAt: CHECKED_AT },
+  ])
+  expect(readCheckRows([{ ...check, checkedAt: time }])).toEqual([check])
 })
 
-test('a broken row is a failure without its text', () => {
+test('a broken row counts as missing and does not hide the others', () => {
   const time = new Date(CHECKED_AT)
-  expect(readThreadRows([{ thread: { id: 'secret' }, contentHash: 'x', fetchedAt: time }])).toEqual({
-    outcome: 'failed',
-    reason: 'The table thread has 1 entry that cannot be read',
-  })
-  expect(readCheckRows([{ ...check, result: { outcome: 'failed', reason: 'secret' }, checkedAt: time }])).toEqual({
-    outcome: 'failed',
-    reason: 'The table thread_check has 1 entry that cannot be read',
-  })
+  const row = { thread, contentHash: 'x', fetchedAt: time }
+  expect(readThreadRows([{ ...row, thread: { id: 'b' } }, row])).toMatchObject([{ thread: { id: 'a' } }])
+  const checkRow = { ...check, checkedAt: time }
+  expect(readCheckRows([{ ...checkRow, threadId: 'b', result: { outcome: 'failed' } }, checkRow])).toEqual([check])
+})
+
+test('only new, changed and unreadable threads are saved again', () => {
+  const fetchedAt = new Date(CHECKED_AT)
+  const rows = [
+    { thread, contentHash: hashed(thread).contentHash, fetchedAt },
+    { thread: { id: 'b' }, contentHash: hashed(otherThread).contentHash, fetchedAt },
+  ]
+  expect(chooseThreadsToSave([hashed(thread), hashed(otherThread)], rows)).toEqual([hashed(otherThread)])
+  expect(chooseThreadsToSave([hashed(threadWithReply)], rows)).toEqual([hashed(threadWithReply)])
+  expect(chooseThreadsToSave([hashed(thread)], [])).toEqual([hashed(thread)])
+})
+
+test('a new form of the stored threads counts as a change, so every thread is written again', () => {
+  expect(listHashedText(thread)).toMatch(new RegExp(`^\\[${THREAD_FORMAT_VERSION},`))
 })

@@ -1,11 +1,10 @@
 import { z } from 'zod'
 import { CLAUDE_INSTRUCTIONS_VERSION } from './claudePrompt.ts'
-import type { Failure } from './commandResult.ts'
 import type { FinderChoice } from './finder.ts'
 import type { Person, Thread } from './mail.ts'
 import { threadSchema } from './pageList.ts'
 import type { FinderAnswer, ThreadResult } from './questions.ts'
-import { readRows, storedTimeSchema } from './storedRows.ts'
+import { readableRows, storedTimeSchema } from './storedRows.ts'
 import { countOf } from './wording.ts'
 
 export type HashedThread = { thread: Thread; contentHash: string }
@@ -26,8 +25,11 @@ export type ChosenThreads = { toCheck: Thread[]; known: ThreadResult[] }
 
 const listPerson = ({ name, address, isOwn = false }: Person) => [name, address, isOwn]
 
+export const THREAD_FORMAT_VERSION = 1
+
 export const listHashedText = ({ emails }: Thread): string =>
-  JSON.stringify(
+  JSON.stringify([
+    THREAD_FORMAT_VERSION,
     emails.map(({ id, sentAt, from, to, cc, subject, body }) => [
       id,
       sentAt,
@@ -37,7 +39,7 @@ export const listHashedText = ({ emails }: Thread): string =>
       subject,
       body,
     ]),
-  )
+  ])
 
 export const nameStoredFinder = (choice: FinderChoice): string | null =>
   choice.kind === 'claude' ? `${choice.model}@${CLAUDE_INSTRUCTIONS_VERSION}` : null
@@ -82,12 +84,14 @@ const storedCheckSchema = z.object({
   checkedAt: storedTimeSchema,
 })
 
-export const readThreadRows = (rows: unknown[]): { outcome: 'read'; threads: StoredThread[] } | Failure => {
-  const read = readRows('thread', storedThreadSchema, rows)
-  return read.outcome === 'failed' ? read : { outcome: 'read', threads: read.rows }
-}
+export const readThreadRows = (rows: unknown[]): StoredThread[] => readableRows(storedThreadSchema, rows)
 
-export const readCheckRows = (rows: unknown[]): { outcome: 'read'; checks: StoredCheck[] } | Failure => {
-  const read = readRows('thread_check', storedCheckSchema, rows)
-  return read.outcome === 'failed' ? read : { outcome: 'read', checks: read.rows }
+export const readCheckRows = (rows: unknown[]): StoredCheck[] => readableRows(storedCheckSchema, rows)
+
+export const chooseThreadsToSave = (threads: HashedThread[], storedRows: unknown[]): HashedThread[] => {
+  const stored = readThreadRows(storedRows)
+  return threads.filter(
+    ({ thread, contentHash }) =>
+      !stored.some((known) => known.thread.id === thread.id && known.contentHash === contentHash),
+  )
 }

@@ -13,7 +13,7 @@ import {
 } from '@open-requests/core/markChange'
 import { readDraftRows } from '@open-requests/core/savedDrafts'
 import { describeTableFailure, type TableName } from '@open-requests/core/storeFailure'
-import { readCheckRows, readThreadRows } from '@open-requests/core/threadChecks'
+import { chooseThreadsToSave, readCheckRows, readThreadRows } from '@open-requests/core/threadChecks'
 import { nameCause } from './errorCause.ts'
 import type { Database, OpenedDatabase } from './openDatabase.ts'
 import type { Store } from './store.ts'
@@ -99,53 +99,52 @@ export const createStore = (database: Database, mailboxId: string): Store => {
     return decision
   }
 
+  const selectThreads = (queries: Kysely<Tables>) =>
+    queries
+      .selectFrom('thread')
+      .select(['content as thread', 'content_hash as contentHash', 'fetched_at as fetchedAt'])
+      .where('mailbox_id', '=', mailboxId)
+
   return {
     saveThreads: (threads, fetchedAt) =>
       ask('thread', (queries) =>
         queries.transaction().execute(async (transaction) => {
-          for (const thread of threads.toSorted(byId)) {
-            const entry = {
-              content_hash: hashThread(thread),
-              content: JSON.stringify(thread),
-              fetched_at: fetchedAt,
-            }
+          const hashedThreads = threads.toSorted(byId).map((thread) => ({ thread, contentHash: hashThread(thread) }))
+          const storedRows = await selectThreads(transaction).execute()
+          for (const { thread, contentHash } of chooseThreadsToSave(hashedThreads, storedRows)) {
+            const entry = { content_hash: contentHash, content: JSON.stringify(thread), fetched_at: fetchedAt }
             await transaction
               .insertInto('thread')
               .values({ mailbox_id: mailboxId, thread_id: thread.id, ...entry })
-              .onConflict((conflict) =>
-                conflict
-                  .columns(['mailbox_id', 'thread_id'])
-                  .doUpdateSet(entry)
-                  .where('thread.content_hash', '<>', entry.content_hash),
-              )
+              .onConflict((conflict) => conflict.columns(['mailbox_id', 'thread_id']).doUpdateSet(entry))
               .execute()
           }
           return { outcome: 'saved' }
         }),
       ),
     readThreads: () =>
-      readTable('thread', readThreadRows, (queries) =>
-        queries
-          .selectFrom('thread')
-          .select(['content as thread', 'content_hash as contentHash', 'fetched_at as fetchedAt'])
-          .where('mailbox_id', '=', mailboxId)
-          .orderBy('thread_id')
-          .execute(),
+      readTable(
+        'thread',
+        (rows) => ({ outcome: 'read', threads: readThreadRows(rows) }),
+        (queries) => selectThreads(queries).orderBy('thread_id').execute(),
       ),
     readChecks: (finder) =>
-      readTable('thread_check', readCheckRows, (queries) =>
-        queries
-          .selectFrom('thread_check')
-          .select([
-            'thread_id as threadId',
-            'finder',
-            'content_hash as contentHash',
-            'result',
-            'checked_at as checkedAt',
-          ])
-          .where('mailbox_id', '=', mailboxId)
-          .where('finder', '=', finder)
-          .execute(),
+      readTable(
+        'thread_check',
+        (rows) => ({ outcome: 'read', checks: readCheckRows(rows) }),
+        (queries) =>
+          queries
+            .selectFrom('thread_check')
+            .select([
+              'thread_id as threadId',
+              'finder',
+              'content_hash as contentHash',
+              'result',
+              'checked_at as checkedAt',
+            ])
+            .where('mailbox_id', '=', mailboxId)
+            .where('finder', '=', finder)
+            .execute(),
       ),
     saveCheck: ({ threadId, finder, contentHash, result, checkedAt }) =>
       ask('thread_check', async (queries) => {
