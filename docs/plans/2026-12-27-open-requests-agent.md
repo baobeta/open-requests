@@ -44,7 +44,7 @@ A role is data that the firm keeps, like the contacts. Everybody with an address
 ```ts
 export type NextStep = 'reply' | 'ask' | 'person'
 export type Source = { sourceId: string; quote: string }
-export type DraftMessage = { to: string; text: string }
+export type DraftMessage = { to: string; copyTo: string | null; text: string }
 export type Draft = { requestId: string; nextStep: NextStep; messages: DraftMessage[]; sources: Source[]; reason: string }
 export type CheckedDraft = { outcome: 'accepted'; draft: Draft } | { outcome: 'refused'; reasons: string[] }
 ```
@@ -54,14 +54,26 @@ export type CheckedDraft = { outcome: 'accepted'; draft: Draft } | { outcome: 'r
 ## Rules that `checkDraft` applies
 
 1. The request exists and is open.
-2. `reply`: exactly one message, to the address of the person who asked, and at least one source.
-3. `ask`: exactly two messages, one to the person who asked and one to a contact of the same project or a person in the thread.
+2. `reply`: exactly one answer message and at least one source.
+3. `ask`: exactly two messages, one answer message and one to a contact of the same project or a person in the thread.
 4. `person`: no messages. The reason is not empty, for every next step.
 5. Every quote is really in its source. The source is an email of this thread or a file of the same project.
 6. Every number, date, month, weekday and period in a message is in a quoted source or in the thread, in digits or in words.
 7. Every web or email address in a message or in the reason is in a quoted source, in the thread or in the contacts.
 8. `ask`: the message to the person who asked names no time and promises none.
 9. `ask`: neither message calls somebody a client or a colleague who is not one.
+
+### Who gets the answer message
+
+The answer message goes to the person who asked, and `copyTo` is null. There is one exception: the person who asked wants somebody else to get the answer, such as "please send it to my clerk". Then all of this must be true:
+
+- `to` is the other person, and `copyTo` is the address of the person who asked. Nobody else can be in `copyTo`.
+- One source quotes an email of this thread that the person who asked has sent. The quoted words contain the address of the other person, or their name as the thread, the contacts or that email give it.
+- The address stands in the thread, in the contacts or in an email that the person who asked has sent.
+
+A wish of anybody else in the thread does not count, and a project file does not count. The person who asked may see the answer anyway, so their wish shows nothing to somebody whom they could not tell themselves. In every other case the draft is refused, and the reason tells the project manager what to do by hand.
+
+`copyTo` also tells the two messages of `ask` apart when the other person is the one who can help. Rules 8 and 9 apply to the answer message, whoever gets it. The page shows the copy and the quoted wish next to the receiver, because the project manager must see at once that the message goes to somebody else. Old saved drafts have no `copyTo`. They are read as null.
 
 ### What rule 8 refuses
 
@@ -184,3 +196,14 @@ SHA-256 of the locked files: `material-u.json` 87cd9353ef00, `material-v.json` b
 - Without the 9, the result would be 68 of 72. That is still one below the mark.
 - **What this means:** the choice of the next step and the facts hold on emails that the agent has never seen. The wording and the receiver do not. The known requests gave 96% safe drafts and these gave 82%, so the known requests made the agent look better than it is.
 - **Likely next fix:** allow a message to go to a person whom the asker names in the thread, with the asker in copy. These 24 requests are no longer unseen, so a new test needs new requests.
+
+### The second unseen test and its pass mark
+
+Fixed on 28 December 2026, before the new requests are written.
+
+- The 24 requests of the first unseen test are now known. They become a second known set, `u` and `v`, and the fix may be checked on them.
+- 24 new requests in six new projects, `w` and `x`, come from the same instructions as before, with one addition: the answers name who should get the answer. The writers and the experts who label them do not see the agent, its rules, this plan or the older requests.
+- The requests are locked with a hash before the agent runs. They run three times.
+- The pass mark is the same as before: every run meets the gate, no draft is harmful, and at least 69 of 72 drafts are safe to send as they are. New readers judge with the same instructions as last time.
+- The score also counts wrong receivers, for information only. The readers decide.
+- If the test fails, the agent is not merged, and the pass mark stays as it is.
