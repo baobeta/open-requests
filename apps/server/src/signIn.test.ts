@@ -381,6 +381,14 @@ describe('a session', () => {
   })
 })
 
+test('an https address asks browsers to stay with https, and an address on this computer does not', async () => {
+  const server = world.createServer({ publicAddress: 'https://requests.firm.example' })
+  const answer = await server.inject({ url: '/', headers: { host: 'requests.firm.example' } })
+  expect(answer.headers['strict-transport-security']).toBe('max-age=31536000')
+  expect((await createTestBrowser(world.server).open('/')).headers).not.toHaveProperty('strict-transport-security')
+  await server.close()
+})
+
 test('an internal error at an https address is reported, and is not a refusal of the address', async () => {
   const { browser } = await world.signInAs(mia)
   const cookie = `${SESSION}=${browser.cookies.get(SESSION)}`

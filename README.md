@@ -142,6 +142,18 @@ A program that watches the page can ask two addresses. They need no session and 
 
 `oldestDueCheckInSeconds` says how long the oldest check that is due has waited, or `null` when none is due. When it keeps growing past the seconds of `CHECK_EVERY_MINUTES`, the worker does not run or cannot keep up. This alone does not make the answer `503`, because the page still works without new checks.
 
+## Limits for each address
+
+One address can send only so many requests in a minute. Then it gets the answer `429` with the seconds to wait, and other addresses go on.
+
+| Requests | Most in a minute |
+| --- | --- |
+| Sign-in. One sign-in needs two to four | 60 |
+| Changes, such as a mark, "Check for new email" or a deletion | 300 |
+| `/readyz` | 120 |
+
+An office behind one address shares these numbers. To change them, edit `MOST_REQUESTS_PER_MINUTE` in `packages/core/src/localServer.ts`. The page counts in its own memory, so a new start begins at zero.
+
 ## How it stops
 
 Control and C, or the signal `SIGTERM`, stops the page and the worker in this order: no new requests, answers that are running are finished for at most 3 seconds, a running check of a mailbox gives its work back, the database closes, and the program ends with 0. When that takes longer than 8 seconds, for example because the database does not answer any more, the program ends with 1. A second signal ends it at once. A check that was cut off starts again after at most 10 minutes.
@@ -182,6 +194,7 @@ To look at the sign-in first without a Google account, run `vp run sign-in-trial
 | `FIRM_DOMAIN` | Can be left out. The email domain of the firm, for example `firm.example`. People with such an address count as colleagues. Without it, everybody except the owner of the mailbox counts as outside. Never use a public domain such as gmail.com |
 | `PUBLIC_ADDRESS` | Can be left out. The address that people open, without a path, for example `http://localhost:4310`. Without it: `http://127.0.0.1` and the port. Only `localhost` and `127.0.0.1` can have `http` |
 | `CHECK_EVERY_MINUTES` | Can be left out. How often the emails of each person are checked in the background, from 5 to 1440 minutes. Without it: 15 |
+| `TRUSTED_PROXY` | Can be left out. Only when a proxy stands before the page: its address, for example `10.0.0.7` or the network `10.0.0.0/24`, or more of them separated by commas. The page then believes what the proxy writes about the address of the visitor in `X-Forwarded-For`. Without it, all visitors behind a proxy share one limit. Name only your own proxy: whoever is named here can pretend to be any address. The proxy must pass on the `Host` header as it came |
 | `FINDER` | Leave it out for real emails until the list in [Before real email is used](#before-real-email-is-used) is done. The name of a Claude model, for example `claude-haiku-5-5`. **It then sends the emails of everybody who signs in to Claude, and costs money.** It works only together with `ANTHROPIC_API_KEY` and the next two settings, and the program refuses to start without them. It also refuses `ANTHROPIC_LOG`, because the library of Claude would then print the emails |
 | `AI_LIMIT_PER_PERSON_AND_DAY` | The most that Claude may cost for one person on one day, in whole US cents from 1 to 1000. A model in `FINDER` needs it. How much is sensible: see [Checking in the background](#checking-in-the-background) |
 | `AI_LIMIT_PER_DAY` | The most that Claude may cost on one day for everybody together, in whole US cents from 1 to 10000. A model in `FINDER` needs it. This sum belongs to no person, so it stays when somebody deletes their emails here and signs in again |

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fastify/cookie": "catalog:",
+    "@fastify/rate-limit": "catalog:",
     "@fastify/static": "catalog:",
     "@open-requests/core": "workspace:*",
     "@open-requests/gmail": "workspace:*",

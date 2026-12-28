@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { Failure } from './commandResult.ts'
 import { parseJson } from './json.ts'
-import { isFaultOfTheRequest, NOT_FOUND } from './localServer.ts'
+import { isFaultOfTheRequest, NOT_FOUND, TOO_MANY_REQUESTS } from './localServer.ts'
 import type { MarkChange, MarkOutcome, SavedMark, SavedMarks } from './markChange.ts'
 import { markSchema } from './marks.ts'
 import { TRY_AGAIN_OR_TELL } from './wording.ts'
@@ -35,6 +35,7 @@ const buildReasons = (doesNotFit: string, others: Pick<Reasons, 403 | 500 | 'noA
   405: doesNotFit,
   413: TOO_LONG,
   415: doesNotFit,
+  [TOO_MANY_REQUESTS.status]: TOO_MANY_REQUESTS.text,
   ...others,
 })
 
@@ -94,7 +95,8 @@ export const readMarkWish = (method: string, body: string): MarkWish | null =>
 export const readMarkAnswer = (answer: ServerAnswer, isSignedIn: boolean): MarkAnswer => {
   if (answer.status === NOT_FOUND.status) return { outcome: 'refused', reason: QUESTION_IS_GONE }
   const reason = describeMissingAnswer(answer, isSignedIn)
-  if (isFaultOfTheRequest(answer.status)) return { outcome: 'refused', reason }
+  if (answer.status !== TOO_MANY_REQUESTS.status && isFaultOfTheRequest(answer.status))
+    return { outcome: 'refused', reason }
   return markAnswerSchema.safeParse(parseJson(answer.text ?? '')).data ?? { outcome: 'failed', reason }
 }
 

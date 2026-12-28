@@ -9,6 +9,7 @@ import type { Failure, ReadFailure } from '@open-requests/core/commandResult'
 import type { NextDue } from '@open-requests/core/health'
 import {
   ACCOUNT_PATH,
+  buildSecurityHeaders,
   chooseRefusal,
   describeFailedAnswer,
   DRAFTS_PATH,
@@ -29,6 +30,7 @@ import {
   SESSION_PATH,
   SHOWN_PERSON_HEADER,
   SIGN_OUT_PATH,
+  TOO_MANY_REQUESTS,
   UNKNOWN_QUESTION,
   UNREADABLE_CHANGE,
   writeBrokenRequestAnswer,
@@ -53,6 +55,7 @@ import type { People } from '@open-requests/store/people'
 import type { Store } from '@open-requests/store/store'
 import { createReport } from '@open-requests/sync/programLog'
 import type { Checks } from '@open-requests/sync/startChecks'
+import { addAddressLimits } from './addressLimits.ts'
 import { deletePerson } from './deletePerson.ts'
 import { nameError, type ServerError } from './errorNames.ts'
 import { addHealthRoutes, type HealthParts } from './healthRoutes.ts'
@@ -94,6 +97,7 @@ type RefusedVisitor = { outcome: 'refused'; refusal: Refusal }
 
 type Access = {
   publicAddress: string | null
+  trustedProxies: string[]
   findVisitor: (request: FastifyRequest) => Promise<{ outcome: 'known' } | RefusedVisitor | Failure>
   openMailbox: (request: FastifyRequest) => ShownMailbox
 }
@@ -141,7 +145,7 @@ const refuseAfterFailure = async (
 
 const createServer = (
   { pageDirectory, readCurrentTime, log }: CommonParts,
-  { publicAddress, findVisitor, openMailbox }: Access,
+  { publicAddress, trustedProxies, findVisitor, openMailbox }: Access,
 ): FastifyInstance => {
   const describeSignIn = (hasSession: boolean): SignInState | null =>
     publicAddress === null ? null : { publicAddress, hasSession }
@@ -158,6 +162,7 @@ const createServer = (
     loggerInstance: log,
     logController: new OneLinePerRequest(),
     genReqId: makeRequestId,
+    trustProxy: trustedProxies.length > 0 && trustedProxies,
     return503OnClosing: false,
     http: { requireHostHeader: false },
     frameworkErrors: (error, request, reply) => refuse(reply, answerError(error, request, false)),
@@ -174,11 +179,15 @@ const createServer = (
     logAnswerWithoutRoute(log, request, status)
   })
   server.register(fastifyCookie)
+  const findSecondsToWait = addAddressLimits(server)
+  const securityHeaders = buildSecurityHeaders(publicAddress)
   server.addHook('onRequest', async (request, reply) => {
-    reply.headers(SECURITY_HEADERS)
+    reply.headers(securityHeaders)
     const asked = describeRequest(request.raw)
     const refusal = chooseRefusal(asked, describeSignIn(true))
     if (refusal) return refuse(reply, refusal)
+    const secondsToWait = await findSecondsToWait(request)
+    if (secondsToWait !== null) return refuse(reply.header('Retry-After', secondsToWait), TOO_MANY_REQUESTS)
     if (!needsSession(asked.path)) return
     const visitor = await findVisitor(request)
     if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, findVisitor)
@@ -241,6 +250,7 @@ export const createPageServer = ({ list, ...parts }: PageServerParts): FastifyIn
   const mailbox: ShownMailbox = { ...parts, readList: async () => ({ outcome: 'checked', list: await list }) }
   const server = createServer(parts, {
     publicAddress: null,
+    trustedProxies: [],
     findVisitor: async () => ({ outcome: 'known' }),
     openMailbox: () => mailbox,
   })
@@ -275,6 +285,7 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
 
   const server = createServer(parts, {
     publicAddress: settings.publicAddress,
+    trustedProxies: settings.trustedProxies,
     findVisitor,
     openMailbox: (request) =>
       openPersonMailbox(readPerson(request), { ...parts, reportFailure: createReport(request.log), takeTurn }),

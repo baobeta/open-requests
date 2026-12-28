@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
+import { TOO_MANY_REQUESTS } from './localServer.ts'
 import type { SavedMark } from './markChange.ts'
 import { readLoadedMarks, readMarkAnswer, readMarkWish, writeMarkWish } from './markMessages.ts'
 
@@ -79,6 +80,11 @@ test.each([
 ])('a change that the server refuses with %i has its own reason', (status, words) => {
   const refused = readMarkAnswer({ status, text: null }, false)
   expect(refused).toEqual({ outcome: 'refused', reason: expect.stringContaining(words) })
+})
+
+test.each([true, false])('a change that came too fast is not lost, but tried again later', (isSignedIn) => {
+  const answer = readMarkAnswer({ status: TOO_MANY_REQUESTS.status, text: TOO_MANY_REQUESTS.text }, isSignedIn)
+  expect(answer).toEqual({ outcome: 'failed', reason: expect.stringContaining('Too many') })
 })
 
 test('a server that failed may have saved the change, so this is not a refusal', () => {

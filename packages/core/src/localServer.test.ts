@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vite-plus/test'
 import { HEALTH_PATH, READY_PATH } from './health.ts'
 import {
   ACCOUNT_PATH,
+  buildSecurityHeaders,
+  chooseLimit,
   chooseRefusal,
   describeFailedAnswer,
   describeStartFailure,
@@ -9,6 +11,7 @@ import {
   FETCH_PATH,
   LIST_PATH,
   MARKS_PATH,
+  MOST_REQUESTS_PER_MINUTE,
   needsSession,
   readPort,
   refuseExpectation,
@@ -109,6 +112,43 @@ test.each([HEALTH_PATH, READY_PATH])(
     }
   },
 )
+
+describe('a limit for each address', () => {
+  test.each([
+    ['a sign-in', 'GET', SIGN_IN_PATH, 'sign-in'],
+    ['the way back from Google', 'GET', `${SIGN_IN_ANSWER_PATH}?code=some-code`, 'sign-in'],
+    ['a mark', 'PUT', MARKS_PATH, 'change'],
+    ['a deletion', 'DELETE', ACCOUNT_PATH, 'change'],
+    ['a new check', 'POST', FETCH_PATH, 'change'],
+    ['a question to the database about its health', 'GET', READY_PATH, 'health'],
+    ['the page', 'GET', '/', null],
+    ['the list', 'GET', LIST_PATH, null],
+    ['a question whether the page runs', 'GET', HEALTH_PATH, null],
+  ])('%s', (_name, method, path, limit) => {
+    expect(chooseLimit({ method, path })).toBe(limit)
+  })
+
+  test('lets a whole office behind one address work', () => {
+    expect(MOST_REQUESTS_PER_MINUTE['sign-in']).toBeGreaterThanOrEqual(60)
+    expect(MOST_REQUESTS_PER_MINUTE.change).toBeGreaterThanOrEqual(300)
+  })
+})
+
+test('only a page with its own https address asks browsers to stay with https', () => {
+  const HEADER = 'Strict-Transport-Security'
+  expect(buildSecurityHeaders('https://requests.firm.example')).toEqual({
+    ...SECURITY_HEADERS,
+    [HEADER]: 'max-age=31536000',
+  })
+  for (const address of [
+    null,
+    'http://127.0.0.1:4310',
+    'https://localhost',
+    'https://localhost:8443',
+    'https://127.0.0.1',
+  ])
+    expect(buildSecurityHeaders(address)).toEqual(SECURITY_HEADERS)
+})
 
 describe('a page that needs a sign-in', () => {
   const HOST = 'requests.firm.example'

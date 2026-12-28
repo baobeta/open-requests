@@ -1,5 +1,5 @@
 import type { ReadFailure } from './commandResult.ts'
-import { PATHS_OF_HEALTH } from './health.ts'
+import { PATHS_OF_HEALTH, READY_PATH } from './health.ts'
 
 export const DEFAULT_PORT = 4310
 export const LOCAL_ADDRESS = '127.0.0.1'
@@ -21,7 +21,8 @@ export const PAGE_NOT_BUILT = 'The page is not built yet. Start it with vp run s
 const READING_METHODS = ['GET', 'HEAD']
 const CHANGING_METHODS = ['PUT', 'DELETE']
 const JSON_CONTENT = /^application\/json\s*(?:;|$)/i
-const PATHS_WITHOUT_SESSION = [SESSION_PATH, SIGN_IN_PATH, SIGN_IN_ANSWER_PATH]
+const PATHS_OF_SIGN_IN = [SIGN_IN_PATH, SIGN_IN_ANSWER_PATH]
+const PATHS_WITHOUT_SESSION = [SESSION_PATH, ...PATHS_OF_SIGN_IN]
 const FILE_NAME = String.raw`[\w-][\w.-]*`
 const FILE_OF_THE_PAGE = new RegExp(`^/(?!api(?:/|$))(?:${FILE_NAME}(?:/${FILE_NAME})*)?$`, 'i')
 const CHANGES_WITH_SIGN_IN = [
@@ -54,7 +55,21 @@ export const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
   'Cache-Control': 'no-store',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'X-Frame-Options': 'DENY',
 }
+
+const ONE_YEAR_IN_SECONDS = 31_536_000
+const STAYS_WITH_HTTPS = { 'Strict-Transport-Security': `max-age=${ONE_YEAR_IN_SECONDS}` }
+
+export const buildSecurityHeaders = (publicAddress: string | null): Record<string, string> => {
+  const [scheme, host = ''] = publicAddress?.split('://') ?? []
+  return scheme === 'https' && !LOCAL_HOST.test(host) ? { ...SECURITY_HEADERS, ...STAYS_WITH_HTTPS } : SECURITY_HEADERS
+}
+
+export const MOST_REQUESTS_PER_MINUTE = { 'sign-in': 60, change: 300, health: 120 }
+
+export type LimitName = keyof typeof MOST_REQUESTS_PER_MINUTE
 
 export type PageRequest = {
   method: string
@@ -67,13 +82,18 @@ export type PageRequest = {
 
 export type SignInState = { publicAddress: string; hasSession: boolean }
 
-export type Refusal = { status: 400 | 401 | 403 | 404 | 405 | 409 | 410 | 413 | 415 | 417 | 500; text: string }
+export type Refusal = { status: 400 | 401 | 403 | 404 | 405 | 409 | 410 | 413 | 415 | 417 | 429 | 500; text: string }
 
 export const NOT_FOUND: Refusal = { status: 404, text: 'Not found' }
 
 export const NO_SESSION: Refusal = { status: 401, text: 'Sign in first' }
 
 export const OTHER_PERSON: Refusal = { status: 409, text: 'Somebody else signed in in this browser' }
+
+export const TOO_MANY_REQUESTS: Refusal = {
+  status: 429,
+  text: 'Too many requests came from this address. Wait a minute, then try again',
+}
 
 export const UNREADABLE_CHANGE: Refusal = { status: 400, text: 'This change of a mark is not complete or not known' }
 
@@ -105,6 +125,13 @@ const readPath = (address: string): string => address.split('?')[0] ?? ''
 export const needsSession = (address: string): boolean => {
   const path = readPath(address)
   return !PATHS_WITHOUT_SESSION.includes(path) && !FILE_OF_THE_PAGE.test(path)
+}
+
+export const chooseLimit = ({ method, path }: Pick<PageRequest, 'method' | 'path'>): LimitName | null => {
+  if (!READING_METHODS.includes(method)) return 'change'
+  const wanted = readPath(path)
+  if (PATHS_OF_SIGN_IN.includes(wanted)) return 'sign-in'
+  return wanted === READY_PATH ? 'health' : null
 }
 
 const isOpenToOtherPages = (address: string): boolean => {
