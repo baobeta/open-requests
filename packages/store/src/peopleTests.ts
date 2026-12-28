@@ -415,6 +415,7 @@ export const testPeople = (
       const everything = { person: 1, connection: 1, session: 1, thread: 1, check: 1, draft: 1, mark: 1 }
       expect(await countRowsOf(gone)).toEqual(everything)
       expect(await people.deletePerson(gone)).toEqual({ outcome: 'saved' })
+      expect(await people.removeTraces()).toEqual({ outcome: 'saved' })
       expect(await countRowsOf(gone)).toEqual({
         person: 0,
         connection: 0,

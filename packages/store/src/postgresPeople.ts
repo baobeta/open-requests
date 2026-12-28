@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, lt, lte, or } from 'drizzle-orm'
+import { and, eq, lt, lte, or, sql } from 'drizzle-orm'
 import { nameMailboxOf, NO_CONNECTION, readFetchOfPerson } from '@open-requests/core/people'
 import { findLimitsOfEnded } from '@open-requests/core/session'
 import { createTableQueries } from './askTable.ts'
@@ -160,6 +160,14 @@ export const createPeople = (database: Database): People => {
           return SAVED
         }),
       ),
+    removeTraces: async () =>
+      database.isFolder
+        ? ask('person', async (queries) => {
+            await queries.execute(sql`vacuum full`)
+            await queries.execute(sql`checkpoint`)
+            return SAVED
+          })
+        : SAVED,
     storeOf: (personId) => createStore(database, nameMailboxOf(personId), personId),
     close: () => database.close(),
   }

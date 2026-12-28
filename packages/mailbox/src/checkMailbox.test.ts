@@ -48,6 +48,7 @@ const prepareCheck = (store: Store, answer: QuestionFinder = findOneQuestion) =>
 }
 
 const databaseThatMustStayClosed: Database = {
+  isFolder: true,
   exists: async () => Promise.reject(new Error('The database was used')),
   open: async () => Promise.reject(new Error('The database was used')),
   close: async () => {},

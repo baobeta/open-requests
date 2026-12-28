@@ -109,6 +109,24 @@ test('when the database refuses to delete, the person stays signed in and the pe
   expect(world.reported).toEqual([expect.stringContaining('The disk is full')])
 })
 
+test('traces of a deleted person are removed from the files of the database', async () => {
+  const removeTraces = vi.spyOn(world.people, 'removeTraces')
+  const browser = await signInAndFetch()
+  expect(removeTraces).not.toHaveBeenCalled()
+  await deleteAccount(browser)
+  expect(removeTraces).toHaveBeenCalledTimes(1)
+})
+
+test('a person is deleted also when the traces could not be removed, and the terminal says so', async () => {
+  const browser = await signInAndFetch()
+  vi.spyOn(world.people, 'removeTraces').mockResolvedValueOnce({ outcome: 'failed', reason: 'The disk is full' })
+  expect((await deleteAccount(browser)).json()).toEqual(EVERYTHING_GONE)
+  expect(listRevokedTokens()).toHaveLength(1)
+  expect(world.reported).toEqual([
+    'Emails of a deleted person can still be in the files of the database (The disk is full)',
+  ])
+})
+
 test('nobody can delete without a session', async () => {
   const browser = await signInAndFetch()
   browser.cookies.clear()

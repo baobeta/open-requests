@@ -38,6 +38,7 @@ type Connections = {
 export type OpenedDatabase = LentConnection & { outcome: 'opened'; migrate: Connections['migrate'] }
 
 export type Database = {
+  isFolder: boolean
   exists: () => Promise<boolean | Failure>
   open: () => Promise<OpenedDatabase | Failure>
   close: () => Promise<void>
@@ -61,6 +62,7 @@ export const useAndRelease = async <Asked extends Queries, Answer>(
 const keepOpen = ({ borrow, migrate, close }: Connections): Database => {
   let migration: Promise<void> | null = null
   return {
+    isFolder: false,
     exists: async () => true,
     open: async () => {
       try {
@@ -163,6 +165,7 @@ const openFolder = (folder: string, longestWait: number): Database => {
     if (finished?.outcome === 'opened') await finished.release()
   }
   return {
+    isFolder: true,
     exists: async () => {
       try {
         await access(join(folder, FILE_OF_EVERY_DATABASE))

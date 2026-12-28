@@ -159,7 +159,7 @@ The menu with your address has three entries:
 | --- | --- |
 | Check for new email | Fetches again, at most every 5 minutes. Nothing is fetched while you are away |
 | Sign out | Ends the session in this browser. Your emails and the permission stay, so the next sign-in is quick |
-| Delete my emails and sign out | Deletes your fetched emails, results, choices and the saved permission from the database, ends all your sessions, and withdraws the permission at Google. Your emails in Gmail stay as they are |
+| Delete my emails and sign out | Deletes your fetched emails, results, choices and the saved permission from the database, ends all your sessions, and withdraws the permission at Google. Your emails in Gmail stay as they are. What can stay for some time is explained below |
 
 A session ends after 60 minutes without use, and after 8 hours at the latest.
 
@@ -173,6 +173,7 @@ A session ends after 60 minutes without use, and after 8 hours at the latest.
   2. In the Google Cloud console, open Clients in Google Auth platform, make a new client secret, put it into `GOOGLE_CLIENT_SECRET` and delete the old secret there. Without the old secret, a stolen permission cannot be used.
   3. Make a new `TOKEN_KEY`, leave out `TOKEN_KEY_BEFORE` and start the page again. Then everybody signs in again.
 - **To stop somebody's access,** remove the address from `SIGN_IN_ADDRESSES` and start the page again. This does not delete the emails of that person. Ask the person to choose "Delete my emails and sign out" first.
+- **Deleted text can stay in files for some time.** "Delete my emails and sign out" removes everything of you from the tables. Without a Postgres server, the tool also writes the table files again without your data, but the log of the database in `data/database/pg_wal` can keep parts of it until new data overwrites them. On a Postgres server, the server decides when it overwrites the files. Backups keep what they have. To remove everything at once, see [Delete everything](#delete-everything).
 - **Nothing deletes old emails by itself.** Threads that lost the label are no longer shown, but stay in the database until the person deletes everything.
 - **While the Google project is in Testing, Google ends the permission after 7 days.** Then the page asks the person to sign in again. The earlier emails stay on the list.
 - **The word rules are free and stay on this computer,** but they only notice question marks and count every later reply from inside as an answer. Real emails cannot be checked with Claude yet.

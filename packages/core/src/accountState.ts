@@ -7,11 +7,15 @@ import {
 } from './accountMessages.ts'
 import { describeSignInRefusal } from './accountView.ts'
 import type { Note } from './draftView.ts'
+import { endWithFullStop } from './wording.ts'
 
 export type AccountState = { answer: AccountAnswer | null; isAnswered: boolean; message: Note | null }
 
 const LIST_OF_INVENTED_EMAILS = 'invented emails'
 const TRY_AGAIN = 'The server did not answer. Try again in a moment'
+
+const EVERYTHING_ENDED = 'They are deleted from the database, and the permission of this tool at Google has ended'
+const TRACES_CAN_STAY = 'Traces can stay in the files of the database and in backups until they are overwritten'
 
 const SESSION_ENDED: Note = {
   title: 'You are signed out',
@@ -67,7 +71,7 @@ export const adoptDeletion = (state: AccountState, text: string | null): Account
     answer: SIGN_IN_NEEDED,
     message: {
       title: 'Your emails are deleted',
-      text: deleted.notice ?? 'This tool has nothing of you any more, and its permission at Google has ended',
+      text: `${endWithFullStop(deleted.notice ?? EVERYTHING_ENDED)} ${TRACES_CAN_STAY}`,
     },
   }
 }

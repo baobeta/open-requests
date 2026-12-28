@@ -36,6 +36,7 @@ export type People = {
     change: TokenChange,
   ) => Promise<Saved | { outcome: 'other-token-is-there' } | Failure>
   deletePerson: (personId: string) => Promise<Saved | Failure>
+  removeTraces: () => Promise<Saved | Failure>
   storeOf: (personId: string) => Store
   close: () => Promise<void>
 }

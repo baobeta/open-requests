@@ -41,7 +41,7 @@ const deletionSchema = z.object({ outcome: z.literal('deleted'), notice: z.strin
 export type DeletionAnswer = z.infer<typeof deletionSchema>
 
 const PERMISSION_STILL_THERE =
-  'Your emails were deleted, but Google did not confirm that the permission ended. Remove this tool at myaccount.google.com/permissions'
+  'They are deleted from the database, but Google did not confirm that the permission ended. Remove this tool at myaccount.google.com/permissions'
 
 export const describeDeletion = ({ outcome }: Withdrawal): DeletionAnswer => ({
   outcome: 'deleted',
@@ -50,6 +50,9 @@ export const describeDeletion = ({ outcome }: Withdrawal): DeletionAnswer => ({
 
 export const reportPermissionLeft = (cause: string): string =>
   `The permission of a deleted person is still at Google (${cause})`
+
+export const reportTracesLeft = (cause: string): string =>
+  `Emails of a deleted person can still be in the files of the database (${cause})`
 
 export const readDeletionAnswer = (text: string): DeletionAnswer | null =>
   deletionSchema.safeParse(parseJson(text)).data ?? null

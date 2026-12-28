@@ -88,8 +88,9 @@ test('signing out and deleting end on the sign-in screen, but not when the serve
 
   const deleted = adoptDeletion(before, JSON.stringify({ outcome: 'deleted', notice: null }))
   expect(deleted).toMatchObject({ answer: { outcome: 'sign-in-needed' }, message: { title: expect.any(String) } })
+  expect(deleted.message?.text).toMatch(/deleted from the database.* Google has ended\. Traces can stay.* backups/)
   const withNotice = adoptDeletion(before, JSON.stringify({ outcome: 'deleted', notice: 'Remove the permission' }))
-  expect(withNotice.message?.text).toBe('Remove the permission')
+  expect(withNotice.message?.text).toMatch(/^Remove the permission\. Traces can stay/)
   expect(adoptDeletion(before, null)).toMatchObject({ answer: before.answer, message: { text: expect.any(String) } })
 })
 
