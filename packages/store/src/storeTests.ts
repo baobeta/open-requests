@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { pgSchema, text } from 'drizzle-orm/pg-core'
 import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
@@ -103,6 +103,24 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
         'spending_of_everybody',
         'thread',
         'thread_check',
+      ])
+    })
+
+    test('keeps no column about Gmail that nobody uses', async () => {
+      const found = await askDatabase(async (queries) =>
+        queries.execute(
+          sql`select column_name as name from information_schema.columns where table_name = 'gmail_connection'`,
+        ),
+      )
+      const { rows } = found as unknown as { rows: { name: string }[] }
+      expect(rows.map(({ name: column }) => column).toSorted()).toEqual([
+        'full_fetch_at',
+        'granted_at',
+        'history_id',
+        'last_fetch',
+        'needs_sign_in',
+        'person_id',
+        'sealed_token',
       ])
     })
 

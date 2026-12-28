@@ -102,7 +102,6 @@ export const gmailConnection = pgTable('gmail_connection', {
   needsSignIn: boolean('needs_sign_in').notNull(),
   lastFetch: jsonb('last_fetch'),
   historyId: text('history_id'),
-  labelId: text('label_id'),
   fullFetchAt: optionalTime('full_fetch_at'),
 })
 
