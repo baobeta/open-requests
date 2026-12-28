@@ -68,7 +68,7 @@ Your choices are saved only in this browser. They include the text of the questi
 | Folder | Job |
 | --- | --- |
 | `src/core/` | Decides: rules, scoring, what the page shows and what each click changes. No side effects |
-| `src/cases/` | The invented emails, project files and contacts, and their known answers |
+| `src/cases/` | The invented emails, project files, contacts and roles, and their known answers |
 | `src/shell/` | Does: commands, calls to Claude, the page server, the MCP server, the drafts file |
 | `src/shell/page/` | Shows the page and saves your choices |
 
@@ -129,7 +129,7 @@ Then ask, for example: "List the open requests of Solar A and prepare a draft fo
 | Save one draft for each question | Mark a question as answered |
 | | Know what you cleared in the browser. Name the project or the question that you want |
 
-Fixed rules check each draft before it is saved: the receiver is known, each quote is really in its source, and each number and address comes from the emails or a quoted source. The rules cannot prove that an answer is right. **Read every draft before you send it.**
+Fixed rules check each draft before it is saved: the receiver is known, each quote is really in its source, and each number and address comes from the emails or a quoted source. When somebody else must give the missing input, two more rules apply. The person who asked gets no date and no promise such as "before your meeting", because nobody knows when the answer comes. And nobody is called "our client" or "our colleague" who is not one. The rules cannot prove that an answer is right. **Read every draft before you send it.**
 
 The agent command gives Claude only these tools. Claude Code and Claude Desktop may have other tools, for example for email or the internet. This project does not limit those.
 
@@ -141,7 +141,9 @@ If the page says that some saved drafts are not shown, they belong to questions 
 
 First finish everything in the next section. Then:
 
-1. In `src/shell/mailbox.ts`, write a second `Mailbox` next to `inventedMailbox`. It needs a name, the list of projects, their files and contacts, the current time and `readThreads`, which returns threads in the format of `src/core/mail.ts`. Give it read-only access to the mailbox.
+1. In `src/shell/mailbox.ts`, write a second `Mailbox` next to `inventedMailbox`. It needs a name, the list of projects, their files and contacts, the role of each outside person, the current time and `readThreads`, which returns threads in the format of `src/core/mail.ts`. Give it read-only access to the mailbox.
+
+   A role is an address with one of the words in `src/core/roles.ts`, such as client, bank or outside partner. `src/cases/projectRoles.ts` is an example. Everybody with an address of the firm is a colleague without an entry. For an address without a role, Claude is told "not known" and may use only the name.
 2. Use it in `startCommand.ts`, `agentCommand.ts` and `mcpCommand.ts` in `src/shell/`.
 3. Set `FIRM_DOMAIN` in `src/core/mail.ts` to the firm's own domain. Everyone else counts as outside.
 4. Bodies must be plain text. Turn HTML emails into text before they reach the core.
