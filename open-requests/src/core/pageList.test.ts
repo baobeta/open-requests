@@ -49,7 +49,8 @@ test('the page still knows which person owns the mailbox', () => {
   ])
   const answer: ThreadResult['answer'] = { outcome: 'failed', reason: 'refusal' }
   const settings = { finder: { kind: 'rules' }, mailboxName: 'Gmail', projects: [], now: new Date(0) } satisfies ListSettings
-  const sent = JSON.stringify(buildPageList([{ thread: ownThread, answer }], settings))
+  const sent = JSON.stringify(buildPageList([{ thread: ownThread, answer }], { ...settings, isOwnMail: true }))
+  expect(readPageList(sent)?.isOwnMail).toBe(true)
   expect(readPageList(sent)?.threads[0]?.emails[0]?.to).toEqual([owner])
 })
 

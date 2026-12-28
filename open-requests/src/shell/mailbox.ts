@@ -9,6 +9,7 @@ import { readCaseSet } from './caseSets.ts'
 
 export type Mailbox = {
   name: string
+  isOwnMail?: boolean
   projects: Project[]
   files: ProjectFile[]
   contacts: Contact[]

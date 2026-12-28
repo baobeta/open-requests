@@ -732,3 +732,8 @@ test('an email of the mailbox owner is not shown as coming from outside', () => 
     { from: 'Mia Berg', isOutside: false },
   ])
 })
+
+test('does not suggest the paid agent for the own emails of a person, because it only reads the invented ones', () => {
+  expect(viewPage(plain, fresh).notes).toMatchObject([{ text: expect.stringContaining('npm run agent') }])
+  expect(viewPage(materialOf({ ...list, isOwnMail: true }), fresh).notes).toEqual([])
+})

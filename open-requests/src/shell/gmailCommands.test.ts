@@ -18,3 +18,16 @@ test.each([
   expect(stderr).toContain(words)
   expect(stderr.trim().split('\n')).toHaveLength(1)
 })
+
+test.each([
+  ['the prepared finder', 'listCommand', ['--mailbox', 'fetched', '--finder', 'prepared'], 'only knows the invented emails'],
+  ['an unknown mailbox', 'listCommand', ['--mailbox', 'other'], 'Unknown mailbox: other'],
+  ['the prepared finder', 'startCommand', ['--mailbox', 'fetched', '--finder', 'prepared'], 'only knows the invented emails'],
+  ['the prepared finder', 'mcpCommand', ['--mailbox', 'fetched', '--finder', 'prepared'], 'only knows the invented emails'],
+])('fetched emails with %s end %s with one line', (_name, command, options, words) => {
+  const { status, stdout, stderr } = run(command, ...options)
+  expect(status).toBe(1)
+  expect(stdout).toBe('')
+  expect(stderr).toContain(words)
+  expect(stderr.trim().split('\n')).toHaveLength(1)
+})

@@ -5,7 +5,7 @@ import { createFinder, type TokensUsed } from './finders.ts'
 import type { Mailbox } from './mailbox.ts'
 
 export const checkMailbox = async (
-  { name: mailboxName, projects, readNow, readThreads }: Mailbox,
+  { name: mailboxName, isOwnMail, projects, readNow, readThreads }: Mailbox,
   finderName: string,
   log: (message: string) => void,
 ): Promise<PageList> => {
@@ -19,7 +19,7 @@ export const checkMailbox = async (
   const threads = await readThreads()
   log(`Checking ${threads.length} threads of ${mailboxName}`)
   const results = await checkThreads(threads, findQuestions)
-  const list = buildPageList(results, { finder, mailboxName, projects, now: readNow() })
+  const list = buildPageList(results, { finder, mailboxName, isOwnMail, projects, now: readNow() })
   log(`Finder: ${list.finder.name}\nOpen questions: ${list.items.length}\nThreads not checked: ${list.notChecked.length}`)
   if (finder.kind === 'claude') log(`Tokens: ${tokens.input} in, ${tokens.output} out`)
   return list
