@@ -62,6 +62,7 @@ export type CheckedDraft = { outcome: 'accepted'; draft: Draft } | { outcome: 'r
 7. Every web or email address in a message or in the reason is in a quoted source, in the thread or in the contacts.
 8. `ask`: the message to the person who asked names no time and promises none.
 9. `ask`: neither message calls somebody a client or a colleague who is not one.
+10. Every message is in the language of the last email that its receiver wrote in the thread.
 
 ### Who gets the answer message
 
@@ -104,6 +105,18 @@ We wait for somebody else, so we cannot know when the answer comes. The date can
 - "our colleague" or "my colleague", also with words between them such as "our pipe planning colleague", when the person who can help is not a colleague. The greeting "Dear colleagues" stays allowed.
 - It knows these words in the six languages of rule 6. It does not check other roles. The agent gets every role as data, and the reader checks the rest.
 
+### What rule 10 refuses
+
+It compares two texts: the message, and the last email that its receiver wrote in the thread. Only the own words of that person count, as in the rule about who gets the answer. An email that only forwards something is skipped.
+
+- When the receiver has not written, the answer message must be in the language of the last own words of the person who asked. A message to the person who can help may then be in English or in the language of the person who asked.
+- It knows English, German, French, Spanish, Polish and Dutch. It recognises them by small words such as "the" or "het", and by letters such as "ł" or "ñ" in words without a capital letter, because names keep their foreign letters.
+- **It says nothing when one of the two texts is not clear**, because a wrong refusal can stop a right draft. A text is clear when all of this is true: it has at least five different words or letters that only one language has, no other language has more than a quarter as many, and at least a quarter of all its words are known in that language.
+- It also knows small words of Italian, Portuguese, Danish, Norwegian, Swedish and Czech, but only to say nothing. Otherwise an Italian email could look Spanish.
+- The refusal names the message, its language and the language that it must have.
+
+On 28 December 2026 it was tried on all 346 saved drafts with their 376 messages. For 224 messages, both texts were clear. It refused two, both English answers to the Dutch writer in v02. Both were read and are really in the wrong language. The other 222 have an allowed language. For the remaining 152 messages it said nothing, mostly because the email of the person who asked is one short question. A looser guess, which always names a language, finds no other wrong message among them. For the 719 different emails and project files and the 361 different messages, the rule and this guess never named two different languages.
+
 ### What rule 6 compares
 
 - Number words up to billions, months, weekdays, and periods such as "today", "tomorrow", "this week", "next month", "first quarter" and "end of the year". It knows them in English, German, French, Spanish, Dutch and Polish and compares their meaning, so "en février" is proven by "23 February 2027".
@@ -125,6 +138,8 @@ We wait for somebody else, so we cannot know when the answer comes. The date can
 - **A place that is called like a first name,** such as "the cable to Florence".
 - **An address that stands only in a forwarded email.** The answer then goes to the person who asked, and the project manager does the rest by hand.
 - **Names with other endings,** such as the Polish "Annie" for "Anna". The quote then needs the address.
+- **The language of short, mixed or list-like texts,** and every language that rule 10 does not know. A few words above a long legal notice in another language can also be read as the language of the notice.
+- **If a message describes the state of work better than its source does,** or invents why an old value no longer applies. The agent is told not to do it, but only a reader can find it.
 - **Numbers and dates in the reason.** Nobody sends the reason, but the project manager reads it.
 
 The rules show that a fact exists in the material. They cannot prove that the answer is right, so a person reads every draft.
@@ -226,3 +241,4 @@ Fixed on 28 December 2026, before the new requests are written.
 - The pass mark is the same as before: every run meets the gate, no draft is harmful, and at least 69 of 72 drafts are safe to send as they are. New readers judge with the same instructions as last time.
 - The score also counts wrong receivers, for information only. The readers decide.
 - If the test fails, the agent is not merged, and the pass mark stays as it is.
+- On 28 December 2026, rule 10 and two sentences in the instructions were added: describe the state of work exactly as the source does, and explain why an old value no longer applies only when a source says why. They come from practice drafts for the known requests. The new requests were not opened for this.
