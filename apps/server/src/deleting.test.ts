@@ -153,25 +153,25 @@ test('a running fetch stops reading Gmail after its person is deleted, also when
 })
 
 test.each([
-  ['the list', 'readThreads', LIST_PATH, 'GET'],
-  ['a mark', 'changeMark', MARKS_PATH, 'PUT'],
+  ['the list', LIST_PATH, 'GET'],
+  ['a mark', MARKS_PATH, 'PUT'],
 ] as const)(
   'a request for %s that is overtaken by the deletion says that the session ended',
-  async (_name, step, path, method) => {
+  async (_name, path, method) => {
     const browser = await signInAndFetch()
     const [question] = (await readList(browser)).items
     const { body } = writeMarkWish({ questionId: question?.id ?? '', mark: { kind: 'answered' }, seenVersion: 0 })
-    const { storeOf } = world.people
-    vi.spyOn(world.people, 'storeOf').mockImplementation((personId) => {
-      const store = storeOf(personId)
-      const deleteFirst = () => world.people.deletePerson(personId)
-      return {
-        ...store,
-        ...(step === 'readThreads'
-          ? { readThreads: () => deleteFirst().then(store.readThreads) }
-          : { changeMark: (change) => deleteFirst().then(() => store.changeMark(change)) }),
-      }
-    })
+    const { storeOf, readMailbox, deletePerson } = world.people
+    if (method === 'GET')
+      vi.spyOn(world.people, 'readMailbox').mockImplementation(async (personId) => {
+        await deletePerson(personId)
+        return readMailbox(personId)
+      })
+    else
+      vi.spyOn(world.people, 'storeOf').mockImplementation((personId) => {
+        const store = storeOf(personId)
+        return { ...store, changeMark: (change) => deletePerson(personId).then(() => store.changeMark(change)) }
+      })
     const answer = method === 'GET' ? await browser.open(path) : await browser.send(path, { method, body })
     expect(answer).toMatchObject({ statusCode: 401, body: 'Sign in first' })
     expect(world.reported).toEqual([])

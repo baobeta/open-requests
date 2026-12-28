@@ -320,6 +320,19 @@ export const testPeople = (
       })
     })
 
+    test('a mailbox is read with its connection and only its own emails, and is missing for somebody unknown', async () => {
+      const [personId, otherId] = [await signInSomebody(), await signInSomebody()]
+      await fillMailbox(personId)
+      await people.saveLastFetch(personId, lastFetch)
+      expect(await people.readMailbox(personId)).toMatchObject({
+        outcome: 'read',
+        connection: { sealedToken: `token of ${personId}`, lastFetch },
+        threads: [{ thread, fetchedAt: EARLIER }],
+      })
+      expect(await people.readMailbox(otherId)).toMatchObject({ connection: { lastFetch: null }, threads: [] })
+      expect(await people.readMailbox(randomUUID())).toEqual({ outcome: 'missing' })
+    })
+
     test('a last fetch that cannot be read counts as missing', async () => {
       const personId = await signInSomebody()
       await askDatabase(async (queries) =>

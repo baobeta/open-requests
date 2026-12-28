@@ -9,6 +9,7 @@ import type {
   StoredSession,
   TokenChange,
 } from '@open-requests/core/people'
+import type { StoredThread } from '@open-requests/core/threadChecks'
 import type { Saved, Store } from './store.ts'
 
 type Missing = { outcome: 'missing' }
@@ -33,6 +34,9 @@ export type People = {
   endSession: (tokenHash: string) => Promise<Saved | Failure>
   readPerson: (personId: string) => Promise<{ outcome: 'read'; person: KnownPerson } | Missing | Failure>
   readConnection: (personId: string) => Promise<{ outcome: 'read'; connection: GmailConnection } | Missing | Failure>
+  readMailbox: (
+    personId: string,
+  ) => Promise<{ outcome: 'read'; connection: GmailConnection; threads: StoredThread[] } | Missing | Failure>
   saveLastFetch: (personId: string, lastFetch: FetchOfPerson) => Promise<Saved | Failure>
   changeToken: (
     personId: string,

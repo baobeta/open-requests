@@ -1,14 +1,14 @@
 import { markColleagues } from '@open-requests/core/colleagues'
 import { chooseFetchedThreads, nameGmailMailbox } from '@open-requests/core/fetchedMail'
 import { FREE_FINDER } from '@open-requests/core/mailboxChoice'
-import type { SignedInPerson } from '@open-requests/core/people'
+import { NO_CONNECTION, type SignedInPerson } from '@open-requests/core/people'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
 import type { People } from '@open-requests/store/people'
 import type { ShownMailbox } from './pageServer.ts'
 
 export type PersonMailboxParts = {
-  people: Pick<People, 'readConnection' | 'storeOf'>
+  people: Pick<People, 'readMailbox' | 'storeOf'>
   settings: Pick<ServerSettings, 'label' | 'firmDomain'>
   readCurrentTime: () => Date
 }
@@ -21,18 +21,17 @@ export const openPersonMailbox = (
   const material = { projects: [], files: [], contacts: [], roles: [] }
 
   const readThreads = async () => {
-    const read = await people.readConnection(personId)
+    const read = await people.readMailbox(personId)
     if (read.outcome === 'failed') return read
-    if (read.outcome === 'missing' || read.connection.lastFetch === null)
+    if (read.outcome === 'missing') return NO_CONNECTION
+    if (read.connection.lastFetch === null)
       return {
         outcome: 'read' as const,
         threads: [],
         ownMail: { label: settings.label, fetchedAt: null, leftOutCount: 0, withoutTextCount: 0 },
       }
     const { lastFetch } = read.connection
-    const stored = await store.readThreads()
-    if (stored.outcome === 'failed') return stored
-    const chosen = chooseFetchedThreads(lastFetch, stored.threads)
+    const chosen = chooseFetchedThreads(lastFetch, read.threads)
     return chosen.outcome === 'failed'
       ? chosen
       : {

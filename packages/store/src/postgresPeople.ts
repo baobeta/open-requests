@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, lt, lte, or, sql } from 'drizzle-orm'
-import { nameMailboxOf, NO_CONNECTION, readFetchOfPerson } from '@open-requests/core/people'
+import { nameMailboxOf, NO_CONNECTION, readFetchOfPerson, type GmailConnection } from '@open-requests/core/people'
 import { findLimitsOfEnded, MOST_STARTED_SIGN_INS } from '@open-requests/core/session'
+import { readThreadRows } from '@open-requests/core/threadChecks'
 import { createTableQueries } from './askTable.ts'
+import { selectThreads } from './mailboxRows.ts'
 import type { Database, Queries } from './openDatabase.ts'
 import type { People } from './people.ts'
 import { createStore } from './postgresStore.ts'
@@ -10,6 +12,7 @@ import { draft, gmailConnection, mark, person, session, signInAttempt, thread } 
 
 const SAVED = { outcome: 'saved' } as const
 const MISSING = { outcome: 'missing' } as const
+const SAME_MOMENT = { isolationLevel: 'repeatable read' } as const
 
 type ConnectionRow = typeof gmailConnection.$inferSelect
 type SessionRow = Pick<typeof session.$inferSelect, 'createdAt' | 'lastUsedAt'> &
@@ -29,18 +32,24 @@ const readPersonRow = ([found]: Omit<typeof person.$inferSelect, 'googleSubject'
     ? { outcome: 'read' as const, person: { ...found, lastSignedInAt: found.lastSignedInAt.toISOString() } }
     : MISSING
 
+const describeConnection = (found: ConnectionRow): GmailConnection => ({
+  sealedToken: found.sealedToken,
+  grantedAt: found.grantedAt.toISOString(),
+  needsSignIn: found.needsSignIn,
+  lastFetch: readFetchOfPerson(found.lastFetch),
+  historyId: found.historyId,
+  fullFetchAt: found.fullFetchAt?.toISOString() ?? null,
+})
+
 const readConnectionRow = ([found]: ConnectionRow[]) =>
+  found ? { outcome: 'read' as const, connection: describeConnection(found) } : MISSING
+
+const readMailboxRow = ([found]: { connection: ConnectionRow; threads: unknown[] }[]) =>
   found
     ? {
         outcome: 'read' as const,
-        connection: {
-          sealedToken: found.sealedToken,
-          grantedAt: found.grantedAt.toISOString(),
-          needsSignIn: found.needsSignIn,
-          lastFetch: readFetchOfPerson(found.lastFetch),
-          historyId: found.historyId,
-          fullFetchAt: found.fullFetchAt?.toISOString() ?? null,
-        },
+        connection: describeConnection(found.connection),
+        threads: readThreadRows(found.threads),
       }
     : MISSING
 
@@ -151,6 +160,17 @@ export const createPeople = (database: Database): People => {
     readConnection: (personId) =>
       readTable('gmail_connection', readConnectionRow, async (queries) =>
         queries.select().from(gmailConnection).where(eq(gmailConnection.personId, personId)),
+      ),
+    readMailbox: (personId) =>
+      readTable('gmail_connection', readMailboxRow, (queries) =>
+        queries.transaction(async (transaction) => {
+          const [connection] = await transaction
+            .select()
+            .from(gmailConnection)
+            .where(eq(gmailConnection.personId, personId))
+          if (connection === undefined) return []
+          return [{ connection, threads: await selectThreads(transaction, nameMailboxOf(personId)) }]
+        }, SAME_MOMENT),
       ),
     saveLastFetch: (personId, lastFetch) =>
       ask('gmail_connection', async (queries) => {

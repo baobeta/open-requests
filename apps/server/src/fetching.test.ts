@@ -300,10 +300,10 @@ describe('a fetch that fails', () => {
 
 test('emails that are missing in the database are named with what helps', async () => {
   const browser = await signInAndFetch()
-  const { storeOf } = world.people
-  const read = vi.spyOn(world.people, 'storeOf').mockImplementation((id) => ({
-    ...storeOf(id),
-    readThreads: async () => ({ outcome: 'read', threads: [] }),
+  const { readMailbox } = world.people
+  const read = vi.spyOn(world.people, 'readMailbox').mockImplementation(async (personId) => ({
+    ...(await readMailbox(personId)),
+    threads: [],
   }))
   const answer = await browser.open(LIST_PATH)
   expect(answer).toMatchObject({ statusCode: 410, body: expect.stringContaining('Check for new email') })
