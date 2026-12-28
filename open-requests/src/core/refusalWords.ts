@@ -86,9 +86,9 @@ export const REFUSAL_WORDS: Record<Language, RefusalWords> = {
     ].join('|'),
   },
   spanish: {
-    conjunctions: wordList(`
-      y e pero si porque o u que quien cual cuyo donde cuando como aunque pues ya mientras sino
-    `),
+    conjunctions: `${wordList(`
+      y e pero si porque o u que quien cual cuyo donde cuando aunque pues ya mientras sino
+    `)}|como(?!\\s+(?:muy\\s+tarde|máximo))`,
     beforeContent: 'que|si|cuándo|cuando',
     promises:
       '\\p{L}+(?:remos|rá|rán|ré)|recibe|llega|(?:le\\s+|lo\\s+)*(?:enviamos|confirmamos|garantizamos|prometemos|damos)|vamos\\s+a',

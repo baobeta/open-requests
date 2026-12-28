@@ -138,6 +138,53 @@ describe('a message that promises something for an event', () => {
   })
 })
 
+describe('a promise to have something for or at an event', () => {
+  test.each([
+    ['You get it for your meeting.', 'for your meeting'],
+    ['You will have the answer for your next meeting.', 'for your next meeting'],
+    ['For your next meeting you will have the answer.', 'For your next meeting'],
+    ['You can count on having the extract at your next meeting.', 'at your next meeting'],
+    ['We will send you the extract on the day of your meeting.', 'the day of your meeting'],
+    ['You will have it in due time for your meeting.', 'in due time for your meeting'],
+    ['You will have it by your committee.', 'by your committee'],
+    ['You will have it by the next credit committee.', 'by the next credit committee'],
+    ['We will make sure that you have it for your committee.', 'for your committee'],
+    ['We will make sure your committee has it when it meets.', 'when it meets'],
+    ['We guarantee that you will not miss your deadline.', 'not miss your deadline'],
+    ['Sie bekommen den Auszug zu Ihrer Sitzung.', 'zu Ihrer Sitzung'],
+    ['Sie bekommen den Auszug zur nächsten Sitzung.', 'zur nächsten Sitzung'],
+    ['Wir schicken Ihnen den Auszug für Ihre Sitzung.', 'für Ihre Sitzung'],
+    ['Vous aurez l’extrait pour votre réunion.', 'pour votre réunion'],
+    ['Vous aurez l’extrait au plus tard le jour de votre comité.', 'le jour de votre comité'],
+    ['Vous aurez l’extrait à votre prochaine réunion.', 'à votre prochaine réunion'],
+    ['Tendrá el extracto para su reunión.', 'para su reunión'],
+    ['Tendrá el extracto como muy tarde el día de la reunión.', 'el día de la reunión'],
+    ['U krijgt het uittreksel bij uw volgende vergadering.', 'bij uw volgende vergadering'],
+    ['Otrzymają Państwo wyciąg na Państwa posiedzenie.', 'na Państwa posiedzenie'],
+  ])('refuses "%s"', (text, promise) => {
+    expect(timesIn(text)).toEqual([promise])
+  })
+
+  test.each([
+    'We know how important this is for your deadline.',
+    'It is urgent for your credit committee.',
+    'We cannot promise that you will have it for your meeting.',
+    'We have asked Eva Keller for the extract for your committee.',
+    'We will write to you as soon as we have the answer for your committee.',
+    'We will ask the notary for the delivery date.',
+    'We will wait for the decision of the council.',
+    'The plan was approved by the council.',
+    'Ihre Frage zur Frist haben wir weitergegeben.',
+    'Zum Liefertermin werden wir Ihnen schreiben.',
+    'Vous avez une question pour votre comité, et nous avons demandé la réponse.',
+    'Hemos preguntado por el extracto para su reunión.',
+    'We begrijpen hoe belangrijk dit is voor uw vergadering.',
+    'Hasta la fecha seguimos esperando el extracto.',
+  ])('accepts "%s"', (text) => {
+    expect(timesIn(text)).toEqual([])
+  })
+})
+
 describe('a promise for an event with a negation that belongs to something else', () => {
   test.each([
     ['The extract that we do not have yet will reach you before your meeting.', 'before your meeting'],

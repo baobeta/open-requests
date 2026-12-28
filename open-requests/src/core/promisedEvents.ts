@@ -6,8 +6,9 @@ import { REFUSAL_WORDS } from './refusalWords.ts'
 export type Place = { start: number; end: number }
 
 type LanguageRules = {
-  language: Language
   events: RegExp[]
+  eventsOnlyWithPromise: RegExp
+  promiseToReader: RegExp
   sentenceEnd: RegExp
   conjunction: RegExp
   promise: RegExp
@@ -56,8 +57,11 @@ const rulesOf = (language: Language): LanguageRules => {
   const refusal = `${frame}(?:${words.cannot})(?:\\s+${EVENT})?\\s+${smallWords}(?:${words.verbsOfPromising})`
   const content = `${smallWords}(?:${words.beforeContent})(?:\\s+|')(?:${wordsInContent}?(?:${words.promises})\\s+)?${wordsInContent}`
   return {
-    language,
     events: eventsOf(language),
+    eventsOnlyWithPromise: wholeWords(
+      `(?:${EVENTS[language].onlyWithPromise})\\s+${wordsBeforeEvent}(?:${EVENTS[language].meetings}|${EVENTS[language].otherEvents})`,
+    ),
+    promiseToReader: new RegExp(`(?<!\\p{L})(?:${EVENTS[language].promisesToReader})(?!\\p{L})`, 'iu'),
     sentenceEnd: new RegExp(`[.;:!?()\\n]|\\s[-–—]\\s|,(?!\\s+(?:${words.beforeContent})(?!\\p{L}))`, 'u'),
     conjunction: wholeWords(words.conjunctions),
     promise: new RegExp(`(?<!\\p{L})(?:${words.promises})(?!\\p{L})`, 'iu'),
@@ -91,10 +95,20 @@ const isRefused = (text: string, { start, end }: Place, rules: LanguageRules): b
   })
 }
 
+const placesOf = (text: string, pattern: RegExp): Place[] =>
+  [...text.matchAll(pattern)].map(({ 0: found, index }) => ({ start: index, end: index + found.length }))
+
+const isInPromise = (text: string, { start, end }: Place, rules: LanguageRules): boolean => {
+  const clausesIn = (part: string): string[] => part.split(rules.sentenceEnd).flatMap((rest) => rest.split(rules.conjunction))
+  const clauseBefore = clausesIn(text.slice(Math.max(0, start - LONGEST_PART), start)).at(-1) ?? ''
+  const [clauseAfter = ''] = clausesIn(text.slice(end, end + LONGEST_PART))
+  return rules.promiseToReader.test(`${clauseBefore}${EVENT}${clauseAfter}`)
+}
+
 export const findPromisedEvents = (text: string): Place[] =>
   RULES.flatMap((rules) =>
-    rules.events
-      .flatMap((event) => [...text.matchAll(event)])
-      .map(({ 0: found, index }) => ({ start: index, end: index + found.length }))
-      .filter((place) => !isRefused(text, place, rules)),
+    [
+      ...rules.events.flatMap((event) => placesOf(text, event)),
+      ...placesOf(text, rules.eventsOnlyWithPromise).filter((place) => isInPromise(text, place, rules)),
+    ].filter((place) => !isRefused(text, place, rules)),
   )
