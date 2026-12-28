@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import type { FastifyInstance } from 'fastify'
 import { INVENTED_FIRM_DOMAIN, inventedPeople } from '@open-requests/core/case'
@@ -10,7 +11,7 @@ import { LOCAL_ADDRESS } from '@open-requests/core/localServer'
 import type { Person, Thread } from '@open-requests/core/mail'
 import { readServerSettings, type ServerSettings } from '@open-requests/core/serverSettings'
 import { startFakeGoogle, type FakeAccount, type FakeBehavior } from '@open-requests/gmail/fakeGoogle'
-import { createGoogleSignIn } from '@open-requests/gmail/googleClient'
+import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/googleClient'
 import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 import { openPeople } from '@open-requests/store/openStore'
 import type { People } from '@open-requests/store/people'
@@ -25,6 +26,7 @@ export type Trial = {
 
 export const TRIAL_PORT = 4312
 
+const DELAY_OF_INVENTED_GOOGLE_IN_MILLISECONDS = 50
 const KEY_LENGTH_IN_BYTES = 32
 const INVENTED_CLIENT = { clientId: 'invented-client', clientSecret: 'invented-secret' }
 const { mia, tom, anna } = inventedPeople
@@ -84,6 +86,7 @@ export const openTrial = async (
   const settings = readInventedSettings()
   const google = await startFakeGoogle(INVENTED_CLIENT, makeAccount(mia, threads))
   google.behavior.choices = listChoices(threads)
+  google.behavior.delayInMilliseconds = DELAY_OF_INVENTED_GOOGLE_IN_MILLISECONDS
   const folder = await mkdtemp(join(tmpdir(), 'open-requests-sign-in-trial-'))
   const databaseFolder = join(folder, 'database')
   const people = openPeopleIn(databaseFolder)
@@ -94,6 +97,8 @@ export const openTrial = async (
     settings,
     google: createGoogleSignIn(settings, google.addresses),
     people,
+    createReader: (refreshToken) => createGmailReader(settings.client, refreshToken, google.addresses),
+    pause,
   })
   return {
     server,

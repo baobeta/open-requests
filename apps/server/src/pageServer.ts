@@ -10,6 +10,7 @@ import {
   chooseRefusal,
   describeFailedAnswer,
   DRAFTS_PATH,
+  FETCH_PATH,
   LARGEST_CHANGE_IN_BYTES,
   LIST_PATH,
   LOCAL_ADDRESS,
@@ -41,6 +42,8 @@ import type { ServerSettings } from '@open-requests/core/serverSettings'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import type { People } from '@open-requests/store/people'
 import type { Store } from '@open-requests/store/store'
+import { nameError, type ServerError } from './errorNames.ts'
+import { createPersonFetches, type PersonFetchesParts } from './personFetches.ts'
 import { openPersonMailbox } from './personMailbox.ts'
 import { createSessions } from './sessions.ts'
 import { addSignInRoutes } from './signInRoutes.ts'
@@ -62,11 +65,12 @@ type CommonParts = {
 
 export type PageServerParts = CommonParts & Omit<ShownMailbox, 'readList'> & { list: Promise<PageList> }
 
-export type PageServerWithSignInParts = CommonParts & {
-  settings: ServerSettings
-  google: GoogleSignIn
-  people: People
-}
+export type PageServerWithSignInParts = CommonParts &
+  Pick<PersonFetchesParts, 'createReader' | 'pause'> & {
+    settings: ServerSettings
+    google: GoogleSignIn
+    people: People
+  }
 
 type Access = {
   publicAddress: string | null
@@ -76,11 +80,6 @@ type Access = {
 
 const UNKNOWN_ADDRESS = 'An unknown address'
 const NOBODY_KNOWN = 'A mailbox was asked for without a session'
-
-type ServerError = { code?: string; statusCode?: number }
-
-const nameError = (error: unknown): string =>
-  error instanceof Error ? ((error as ServerError).code ?? error.name) : 'unknown error'
 
 const describeRequest = ({
   method = '',
@@ -207,6 +206,7 @@ export const createPageServer = ({ list, ...parts }: PageServerParts): FastifyIn
 export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): FastifyInstance => {
   const { settings, reportFailure } = parts
   const sessions = createSessions(parts)
+  const fetches = createPersonFetches(parts)
   const people = new WeakMap<FastifyRequest, SignedInPerson>()
 
   const readPerson = (request: FastifyRequest): SignedInPerson => {
@@ -224,11 +224,20 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
     },
     openMailbox: (request) => openPersonMailbox(readPerson(request), parts),
   })
-  addSignInRoutes(server, { ...parts, sessions })
+  server.addHook('onClose', fetches.waitForAll)
+  addSignInRoutes(server, { ...parts, sessions, fetches })
   server.get(SESSION_PATH, async (request, reply) => {
     const visitor = await sessions.findVisitor(request)
     if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, reportFailure)
-    return visitor.outcome === 'known' ? { outcome: 'signed-in', address: visitor.person.address } : SIGN_IN_NEEDED
+    if (visitor.outcome === 'no-session') return SIGN_IN_NEEDED
+    const { personId, address } = visitor.person
+    const described = await fetches.describe(personId)
+    if (described.outcome === 'failed') return refuseAfterFailure(request, reply, described, reportFailure)
+    return { outcome: 'signed-in', address, mailbox: described.mailbox }
+  })
+  server.post(FETCH_PATH, async (request, reply) => {
+    const started = await fetches.start(readPerson(request).personId)
+    return started.outcome === 'failed' ? refuseAfterFailure(request, reply, started, reportFailure) : started
   })
   server.post(SIGN_OUT_PATH, async (request, reply) => {
     const ended = await sessions.end(request, reply)

@@ -2,12 +2,15 @@ import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vite-plus/test'
-import { LIST_PATH, SIGN_IN_PATH } from '@open-requests/core/localServer'
+import { SIGN_IN_PATH } from '@open-requests/core/localServer'
 import { openTrial, TRIAL_PORT, type Trial } from './signInTrial.ts'
 import { createTestBrowser } from './testBrowser.ts'
+import { readList, waitForFetch } from './testWorld.ts'
 
 const pageDirectory = await mkdtemp(join(tmpdir(), 'open-requests-trial-page-'))
 await writeFile(join(pageDirectory, 'index.html'), '<h1>Page</h1>')
+
+const LONGEST_TRIAL_IN_MILLISECONDS = 30_000
 
 let trial: Trial
 
@@ -18,7 +21,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await trial.close()
   await rm(pageDirectory, { recursive: true })
-})
+}, LONGEST_TRIAL_IN_MILLISECONDS)
 
 const chooseAtGoogle = async (label: string) => {
   const browser = createTestBrowser(trial.server, trial.address)
@@ -37,15 +40,20 @@ test('has its own address, and its own database in the folder for temporary file
   expect(trial.databaseFolder.startsWith(tmpdir())).toBe(true)
 })
 
-test('lets everybody who is on the list in, and nobody else', async () => {
-  const { browser, location } = await chooseAtGoogle('Mia Berg')
-  expect(location).toBe('/')
-  expect(await browser.open(LIST_PATH)).toMatchObject({ statusCode: 200 })
-  expect((await chooseAtGoogle('Tom Falk')).location).toBe('/')
-  expect((await chooseAtGoogle('not on the list')).location).toBe('/?sign-in=not-on-the-list')
-  expect((await chooseAtGoogle('does not allow Gmail')).location).toBe('/?sign-in=no-gmail-permission')
-  expect((await chooseAtGoogle('Refuse')).location).toBe('/?sign-in=refused-by-person')
-})
+test(
+  'lets everybody who is on the list in, and nobody else',
+  async () => {
+    const { browser, location } = await chooseAtGoogle('Mia Berg')
+    expect(location).toBe('/')
+    expect((await waitForFetch(browser)).mailbox).toMatchObject({ problem: null, needsSignIn: false })
+    expect((await readList(browser)).items.length).toBeGreaterThan(0)
+    expect((await chooseAtGoogle('Tom Falk')).location).toBe('/')
+    expect((await chooseAtGoogle('not on the list')).location).toBe('/?sign-in=not-on-the-list')
+    expect((await chooseAtGoogle('does not allow Gmail')).location).toBe('/?sign-in=no-gmail-permission')
+    expect((await chooseAtGoogle('Refuse')).location).toBe('/?sign-in=refused-by-person')
+  },
+  LONGEST_TRIAL_IN_MILLISECONDS,
+)
 
 test('leaves nothing behind', async () => {
   const other = await openTrial(pageDirectory, () => {})

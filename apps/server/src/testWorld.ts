@@ -1,0 +1,135 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
+import { vi } from 'vite-plus/test'
+import { readAccountAnswer, type AccountAnswer } from '@open-requests/core/accountMessages'
+import { inventedPeople, makeCase } from '@open-requests/core/case'
+import { LIST_PATH, SESSION_PATH } from '@open-requests/core/localServer'
+import { readPageList, type PageList } from '@open-requests/core/pageList'
+import type { ServerSettings } from '@open-requests/core/serverSettings'
+import { startFakeGoogle, type FakeAccount, type FakeGoogle } from '@open-requests/gmail/fakeGoogle'
+import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/googleClient'
+import { hashSecret } from '@open-requests/store/hashes'
+import { openInMemoryDatabase } from '@open-requests/store/openDatabase'
+import type { People } from '@open-requests/store/people'
+import { createPeople } from '@open-requests/store/postgresPeople'
+import { createPageServerWithSignIn } from './pageServer.ts'
+import { createTestBrowser, PUBLIC_ADDRESS, type TestBrowser } from './testBrowser.ts'
+
+export const SESSION = '__Host-session'
+export const ATTEMPT = '__Host-sign-in'
+export const STARTED_AT = '2026-11-20T09:00:00.000Z'
+export const PAGE = '<h1>Page</h1>'
+
+const MILLISECONDS_PER_MINUTE = 60_000
+
+export const testSettings: ServerSettings = {
+  client: { clientId: 'some-id', clientSecret: 'some-secret' },
+  publicAddress: PUBLIC_ADDRESS,
+  tokenKey: Buffer.alloc(32, 1).toString('base64'),
+  tokenKeyBefore: null,
+  signInAddresses: ['mia@mail.example', 'tom@mail.example'],
+  label: 'Clients',
+  firmDomain: null,
+}
+
+const makeAccount = (name: string): FakeAccount => {
+  const own = { name, address: `${name}@mail.example` }
+  const { thread } = makeCase(`visit-of-${name}`, 'direct', 'Visit', [
+    { day: '2026-11-02', from: inventedPeople.anna, to: [own], body: `When is the visit of ${name}?` },
+  ])
+  return { subject: `subject-of-${name}`, address: own.address, threads: [thread] }
+}
+
+export const mia = makeAccount('mia')
+export const tom = makeAccount('tom')
+export const eve = makeAccount('eve')
+
+export type TestWorld = {
+  people: People
+  google: FakeGoogle
+  reported: string[]
+  server: FastifyInstance
+  passMinutes: (minutes: number) => void
+  createServer: (change?: Partial<ServerSettings>, people?: People) => FastifyInstance
+  signInAs: (account: FakeAccount) => Promise<{ browser: TestBrowser; answer: LightMyRequestResponse }>
+  personIdOf: (browser: TestBrowser) => Promise<string>
+  close: () => Promise<void>
+}
+
+export const openTestWorld = async (): Promise<TestWorld> => {
+  const pageDirectory = await mkdtemp(join(tmpdir(), 'open-requests-sign-in-'))
+  await writeFile(join(pageDirectory, 'index.html'), PAGE)
+  const database = openInMemoryDatabase()
+  const people = createPeople(database)
+  const google = await startFakeGoogle(testSettings.client, mia)
+  const reported: string[] = []
+  let now = new Date(STARTED_AT)
+
+  const createServer: TestWorld['createServer'] = (change = {}, peopleOfServer = people) => {
+    const settings = { ...testSettings, ...change }
+    return createPageServerWithSignIn({
+      pageDirectory,
+      readCurrentTime: () => now,
+      reportFailure: (description) => reported.push(description),
+      settings,
+      google: createGoogleSignIn(settings, google.addresses),
+      people: peopleOfServer,
+      createReader: (refreshToken) => createGmailReader(settings.client, refreshToken, google.addresses),
+      pause: async () => {},
+    })
+  }
+
+  const world: TestWorld = {
+    people,
+    google,
+    reported,
+    server: createServer(),
+    passMinutes: (minutes) => {
+      now = new Date(now.getTime() + minutes * MILLISECONDS_PER_MINUTE)
+    },
+    createServer,
+    signInAs: async (account) => {
+      google.behavior.account = account
+      const browser = createTestBrowser(world.server)
+      return { browser, answer: await browser.signIn() }
+    },
+    personIdOf: async ({ cookies }) => {
+      const read = await people.readSession(hashSecret(cookies.get(SESSION) ?? ''))
+      if (read.outcome !== 'read') throw new Error('No session')
+      return read.person.personId
+    },
+    close: async () => {
+      await world.server.close()
+      await google.close()
+      await database.close()
+      await rm(pageDirectory, { recursive: true })
+    },
+  }
+  return world
+}
+
+export type SignedInAccount = Extract<AccountAnswer, { outcome: 'signed-in' }>
+
+export const readAccount = async ({ open }: TestBrowser): Promise<SignedInAccount> => {
+  const answer = readAccountAnswer((await open(SESSION_PATH)).body)
+  if (answer?.outcome !== 'signed-in') throw new Error('Not signed in')
+  return answer
+}
+
+export const waitForFetch = (browser: TestBrowser): Promise<SignedInAccount> =>
+  vi.waitFor(
+    async () => {
+      const account = await readAccount(browser)
+      if (account.mailbox.isFetching) throw new Error('Still fetching')
+      return account
+    },
+    { timeout: 5_000 },
+  )
+
+export const readList = async ({ open }: TestBrowser): Promise<PageList> => {
+  const list = readPageList((await open(LIST_PATH)).body)
+  if (list === null) throw new Error('No list')
+  return list
+}

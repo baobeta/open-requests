@@ -1,11 +1,21 @@
 import { z } from 'zod'
 import { parseJson } from './json.ts'
 
+const mailboxSchema = z.object({
+  fetchedAt: z.string().nullable(),
+  hasMore: z.boolean(),
+  isFetching: z.boolean(),
+  needsSignIn: z.boolean(),
+  problem: z.string().nullable(),
+})
+
 const accountAnswerSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('no-sign-in-needed') }),
   z.object({ outcome: z.literal('sign-in-needed') }),
-  z.object({ outcome: z.literal('signed-in'), address: z.string() }),
+  z.object({ outcome: z.literal('signed-in'), address: z.string(), mailbox: mailboxSchema }),
 ])
+
+export type MailboxState = z.infer<typeof mailboxSchema>
 
 export type AccountAnswer = z.infer<typeof accountAnswerSchema>
 

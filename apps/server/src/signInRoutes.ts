@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { SIGN_IN_ANSWER_PATH, SIGN_IN_PATH } from '@open-requests/core/localServer'
+import { reportProblemOfFetch } from '@open-requests/core/personFetch'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { ATTEMPT_COOKIE } from '@open-requests/core/session'
 import {
@@ -15,6 +16,7 @@ import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import { hashSecret } from '@open-requests/store/hashes'
 import type { People } from '@open-requests/store/people'
 import { sealToken } from '@open-requests/store/sealedToken'
+import type { PersonFetches } from './personFetches.ts'
 import type { Sessions } from './sessions.ts'
 
 export type SignInParts = {
@@ -22,6 +24,7 @@ export type SignInParts = {
   people: Pick<People, 'saveAttempt' | 'takeAttempt' | 'signIn'>
   settings: Pick<ServerSettings, 'tokenKey'>
   sessions: Sessions
+  fetches: Pick<PersonFetches, 'start'>
   readCurrentTime: () => Date
   reportFailure: (description: string) => void
 }
@@ -33,7 +36,7 @@ const refuseAfterFailure = (cause: string): Refused => ({ outcome: 'refused', re
 
 export const addSignInRoutes = (
   server: FastifyInstance,
-  { google, people, settings, sessions, readCurrentTime, reportFailure }: SignInParts,
+  { google, people, settings, sessions, fetches, readCurrentTime, reportFailure }: SignInParts,
 ): void => {
   const refuseSignIn = (reply: FastifyReply, refused: Refused): FastifyReply => {
     reportFailure(reportRefusal(refused))
@@ -81,6 +84,8 @@ export const addSignInRoutes = (
     if (ended.outcome === 'failed') return refuseSignIn(reply, refuseAfterFailure(ended.reason))
     const started = await sessions.start(reply, signedIn.person.personId)
     if (started.outcome === 'failed') return refuseSignIn(reply, refuseAfterFailure(started.reason))
+    const fetching = await fetches.start(signedIn.person.personId)
+    if (fetching.outcome === 'failed') reportFailure(reportProblemOfFetch(fetching.reason))
     return reply.redirect(PAGE)
   })
 }

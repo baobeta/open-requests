@@ -1,0 +1,237 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
+import { makeCase, inventedPeople } from '@open-requests/core/case'
+import { FETCH_PATH } from '@open-requests/core/localServer'
+import { openToken, sealToken } from '@open-requests/store/sealedToken'
+import { createTestBrowser, type TestBrowser } from './testBrowser.ts'
+import {
+  mia,
+  openTestWorld,
+  readAccount,
+  readList,
+  STARTED_AT,
+  testSettings,
+  waitForFetch,
+  type TestWorld,
+} from './testWorld.ts'
+
+const THREADS = '/gmail/v1/users/me/threads'
+const PROFILE = '/gmail/v1/users/me/profile'
+const EXPIRED = { status: 400, body: { error: 'invalid_grant' } }
+const TOO_FAST = { status: 403, body: { error: { errors: [{ reason: 'rateLimitExceeded' }] } } }
+
+let world: TestWorld
+
+beforeEach(async () => {
+  world = await openTestWorld()
+})
+
+afterEach(() => world.close())
+
+const startFetch = async (browser: TestBrowser): Promise<unknown> =>
+  JSON.parse((await browser.send(FETCH_PATH, { method: 'POST' })).body)
+
+const notStarted = (words: string) => ({ outcome: 'not-started', reason: expect.stringContaining(words) })
+
+const signInAndFetch = async (): Promise<TestBrowser> => {
+  const { browser } = await world.signInAs(mia)
+  await waitForFetch(browser)
+  return browser
+}
+
+const readConnectionOf = async (browser: TestBrowser) => {
+  const read = await world.people.readConnection(await world.personIdOf(browser))
+  if (read.outcome !== 'read') throw new Error('No connection')
+  return read.connection
+}
+
+const { thread: newThread } = makeCase('fence', 'direct', 'Fence', [
+  {
+    day: '2026-11-20',
+    from: inventedPeople.paul,
+    to: [{ name: 'mia', address: mia.address }],
+    body: 'How high is the fence?',
+  },
+])
+
+describe('the emails of a person', () => {
+  test('are fetched after the first sign-in, and the page can see when', async () => {
+    world.google.behavior.delayInMilliseconds = 20
+    const { browser } = await world.signInAs(mia)
+    expect((await readAccount(browser)).mailbox).toMatchObject({ isFetching: true, fetchedAt: null, problem: null })
+    expect(await readList(browser)).toMatchObject({ threadCount: 0, items: [] })
+    const { mailbox } = await waitForFetch(browser)
+    expect(mailbox).toEqual({
+      isFetching: false,
+      fetchedAt: STARTED_AT,
+      hasMore: false,
+      needsSignIn: false,
+      problem: null,
+    })
+    expect(await readList(browser)).toMatchObject({ threadCount: 1, items: [{ quote: 'When is the visit of mia?' }] })
+    expect(world.reported).toEqual([])
+  })
+
+  test('are only those with the label of the server', async () => {
+    await signInAndFetch()
+    const asked = world.google.requests.filter(({ path }) => path === THREADS)
+    expect(asked.map(({ query }) => query.q)).toEqual(['label:"Clients" newer_than:30d'])
+  })
+
+  test('are fetched again when the person asks for it, and the list is made again', async () => {
+    const browser = await signInAndFetch()
+    mia.threads.push(newThread)
+    world.passMinutes(5)
+    expect(await startFetch(browser)).toEqual({ outcome: 'started' })
+    expect((await waitForFetch(browser)).mailbox.fetchedAt).toBe('2026-11-20T09:05:00.000Z')
+    expect((await readList(browser)).items.map(({ quote }) => quote)).toEqual(
+      expect.arrayContaining(['When is the visit of mia?', 'How high is the fence?']),
+    )
+    mia.threads.pop()
+  })
+
+  test('are not fetched twice at once, or again within 5 minutes', async () => {
+    world.google.behavior.delayInMilliseconds = 20
+    const { browser } = await world.signInAs(mia)
+    expect(await Promise.all([startFetch(browser), startFetch(browser)])).toEqual([
+      notStarted('already'),
+      notStarted('already'),
+    ])
+    await waitForFetch(browser)
+    world.passMinutes(4.9)
+    expect(await startFetch(browser)).toEqual(notStarted('5 minutes'))
+    expect(world.google.requests.filter(({ path }) => path === THREADS)).toHaveLength(1)
+    world.passMinutes(0.1)
+    const together = await Promise.all([startFetch(browser), startFetch(browser)])
+    expect(together).toEqual(expect.arrayContaining([{ outcome: 'started' }, notStarted('already')]))
+    await waitForFetch(browser)
+  })
+})
+
+test('a server that stops lets a running fetch finish first, so nothing opens the database afterwards', async () => {
+  world.google.behavior.delayInMilliseconds = 20
+  const { browser } = await world.signInAs(mia)
+  expect((await readAccount(browser)).mailbox.isFetching).toBe(true)
+  await world.server.close()
+  expect((await readConnectionOf(browser)).lastFetch?.fetchedAt).toBe(STARTED_AT)
+})
+
+describe('a fetch that fails', () => {
+  test('because Google refuses the sign-in, asks for a new one and keeps the earlier emails', async () => {
+    const browser = await signInAndFetch()
+    world.passMinutes(6)
+    world.google.behavior.answers['/token'] = EXPIRED
+    await startFetch(browser)
+    const { mailbox } = await waitForFetch(browser)
+    expect(mailbox).toMatchObject({
+      needsSignIn: true,
+      fetchedAt: STARTED_AT,
+      problem: expect.stringContaining('Sign in again'),
+    })
+    expect(await readList(browser)).toMatchObject({ threadCount: 1 })
+    expect(world.reported).toEqual(['A fetch failed (400 invalid_grant)'])
+    expect(await startFetch(browser)).toEqual(notStarted('Sign in again'))
+
+    world.google.behavior.answers = {}
+    world.passMinutes(1)
+    await browser.signIn()
+    expect((await waitForFetch(browser)).mailbox).toMatchObject({ needsSignIn: false, problem: null })
+  })
+
+  test.each([
+    ['Google has a problem', { status: 404, body: {} }, 'could not be reached', '404'],
+    ['Google asks for a pause again and again', TOO_FAST, 'limits', '403 rateLimitExceeded'],
+    ['Google sends something unknown', { status: 200, body: { threads: 'none' } }, 'does not know', null],
+  ])('because %s, keeps the sign-in and the earlier emails', async (_name, answer, words, cause) => {
+    const browser = await signInAndFetch()
+    world.passMinutes(6)
+    world.google.behavior.answers[THREADS] = answer
+    await startFetch(browser)
+    const { mailbox } = await waitForFetch(browser)
+    expect(mailbox).toMatchObject({
+      needsSignIn: false,
+      fetchedAt: STARTED_AT,
+      problem: expect.stringContaining(words),
+    })
+    expect(await readList(browser)).toMatchObject({ threadCount: 1 })
+    expect(world.reported).toEqual([cause === null ? expect.stringContaining(words) : `A fetch failed (${cause})`])
+    world.google.behavior.answers = {}
+    expect(await startFetch(browser)).toEqual({ outcome: 'started' })
+    expect((await waitForFetch(browser)).mailbox.problem).toBeNull()
+  })
+
+  test('without a known reason, is told and does not block the next one', async () => {
+    const storeOf = vi.spyOn(world.people, 'storeOf').mockImplementationOnce(() => {
+      throw Object.assign(new Error('When is the visit?'), { code: 'EACCES' })
+    })
+    const { browser } = await world.signInAs(mia)
+    const { mailbox } = await waitForFetch(browser)
+    storeOf.mockRestore()
+    expect(mailbox.problem).toContain('Try again')
+    expect(world.reported).toEqual(['A fetch failed (EACCES)'])
+    expect(await startFetch(browser)).toEqual({ outcome: 'started' })
+    await waitForFetch(browser)
+  })
+
+  test('with an old token while the person signs in again, runs once more with the new one', async () => {
+    const browser = await signInAndFetch()
+    world.passMinutes(6)
+    const { sealedToken } = await readConnectionOf(browser)
+    const changeToken = world.people.changeToken
+    vi.spyOn(world.people, 'changeToken').mockImplementationOnce(async (...change) => {
+      world.google.behavior.answers = {}
+      const sealAgain = (personId: string): string => {
+        const opened = openToken(sealedToken, personId, testSettings)
+        return opened.outcome === 'opened' ? sealToken(opened.token, personId, testSettings.tokenKey) : ''
+      }
+      await world.people.signIn(mia, sealAgain, STARTED_AT)
+      return changeToken(...change)
+    })
+    world.google.behavior.answers['/token'] = EXPIRED
+    await startFetch(browser)
+    expect((await waitForFetch(browser)).mailbox).toMatchObject({ needsSignIn: false, problem: null })
+    expect((await readConnectionOf(browser)).lastFetch?.fetchedAt).toBe('2026-11-20T09:06:00.000Z')
+  })
+})
+
+describe('the key of the sealed token', () => {
+  const NEW_KEY = Buffer.alloc(32, 2).toString('base64')
+
+  const useServerWith = async (change: { tokenKey: string; tokenKeyBefore: string | null }) => {
+    await world.server.close()
+    world.server = world.createServer(change)
+  }
+
+  const comeBack = (old: TestBrowser): TestBrowser => {
+    const browser = createTestBrowser(world.server)
+    for (const [name, value] of old.cookies) browser.cookies.set(name, value)
+    return browser
+  }
+
+  test('can be changed: the token is sealed again at the next fetch', async () => {
+    const old = await signInAndFetch()
+    await useServerWith({ tokenKey: NEW_KEY, tokenKeyBefore: testSettings.tokenKey })
+    const browser = comeBack(old)
+    world.passMinutes(6)
+    expect(await startFetch(browser)).toEqual({ outcome: 'started' })
+    expect((await waitForFetch(browser)).mailbox).toMatchObject({ problem: null, needsSignIn: false })
+    const { sealedToken } = await readConnectionOf(browser)
+    const keys = { tokenKey: NEW_KEY, tokenKeyBefore: null }
+    expect(openToken(sealedToken, await world.personIdOf(browser), keys)).toMatchObject({
+      outcome: 'opened',
+      mustBeSealedAgain: false,
+    })
+  })
+
+  test('that is lost asks for a new sign-in', async () => {
+    const old = await signInAndFetch()
+    await useServerWith({ tokenKey: NEW_KEY, tokenKeyBefore: null })
+    const browser = comeBack(old)
+    world.passMinutes(6)
+    await startFetch(browser)
+    expect((await waitForFetch(browser)).mailbox).toMatchObject({
+      needsSignIn: true,
+      problem: expect.stringContaining('Sign in again'),
+    })
+    expect(world.google.requests.filter(({ path }) => path === PROFILE)).toHaveLength(1)
+  })
+})

@@ -1,3 +1,4 @@
+import { setTimeout as pause } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import type { FastifyInstance } from 'fastify'
 import {
@@ -10,7 +11,7 @@ import {
 import { chooseMailbox, DEFAULT_MAILBOX, type MailboxKind } from '@open-requests/core/mailboxChoice'
 import type { PageList } from '@open-requests/core/pageList'
 import { readServerSettings, type ServerSettings } from '@open-requests/core/serverSettings'
-import { createGoogleSignIn } from '@open-requests/gmail/googleClient'
+import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/googleClient'
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
 import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
 import { openPeople, openStore } from '@open-requests/store/openStore'
@@ -57,6 +58,8 @@ const startWithSignIn = async (settings: ServerSettings): Promise<void> => {
     settings,
     google: createGoogleSignIn(settings),
     people: opened.people,
+    createReader: (refreshToken) => createGmailReader(settings.client, refreshToken),
+    pause,
   })
   await startOrStop(server, settings.publicAddress)
 }

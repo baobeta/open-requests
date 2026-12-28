@@ -6,6 +6,7 @@ const lastFetch = {
   query: 'label:"Clients" newer_than:30d',
   label: 'Clients',
   threadIds: ['b', 'a'],
+  hasMore: true,
 }
 
 test('the last fetch of a person is read as it was saved', () => {

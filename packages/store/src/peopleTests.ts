@@ -50,6 +50,7 @@ const lastFetch: FetchOfPerson = {
   query: 'label:"Clients" newer_than:30d',
   label: 'Clients',
   threadIds: ['b', 'a'],
+  hasMore: true,
 }
 
 const sealFor = (token: string) => (personId: string) => `${token} of ${personId}`

@@ -12,7 +12,7 @@ export type FetchedCounts = { threadCount: number; emailCount: number; withoutTe
 
 const LAST_30_DAYS = 'newer_than:30d'
 const DEFAULT_THREAD_LIMIT = 50
-const HIGHEST_THREAD_LIMIT = 200
+export const HIGHEST_THREAD_LIMIT = 200
 
 export const UNKNOWN_GMAIL_ANSWER: Failure = {
   outcome: 'failed',
@@ -21,7 +21,7 @@ export const UNKNOWN_GMAIL_ANSWER: Failure = {
 
 const failed = (reason: string): Failure => ({ outcome: 'failed', reason })
 
-const buildLabelQuery = (label: string): string => `label:"${label}" ${LAST_30_DAYS}`
+export const buildLabelQuery = (label: string): string => `label:"${label}" ${LAST_30_DAYS}`
 
 export const findLabelProblem = (setting: string, label: string): string | null => {
   if (label === '') return `${setting} must not be empty`

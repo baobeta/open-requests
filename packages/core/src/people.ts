@@ -15,7 +15,13 @@ export type SignInAttempt = {
   createdAt: string
 }
 
-export type FetchOfPerson = { fetchedAt: string; query: string; label: string; threadIds: string[] }
+export type FetchOfPerson = {
+  fetchedAt: string
+  query: string
+  label: string
+  threadIds: string[]
+  hasMore: boolean
+}
 
 export type GmailConnection = {
   sealedToken: string
@@ -40,6 +46,7 @@ const fetchOfPersonSchema: z.ZodType<FetchOfPerson> = z.object({
   query: z.string(),
   label: z.string(),
   threadIds: z.array(z.string()),
+  hasMore: z.boolean(),
 })
 
 export const readFetchOfPerson = (stored: unknown): FetchOfPerson | null =>
