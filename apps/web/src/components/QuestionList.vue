@@ -28,6 +28,7 @@ const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?
         <p v-if="view.detail" class="mt-1 text-detail text-quiet-ink">{{ view.detail }}</p>
       </div>
       <StepFilterGroup v-if="view.steps.length > 0" :steps="view.steps" @choose="(step) => emit('chooseStep', step)" />
+      <slot />
       <NoteBox v-for="note in view.notes" :key="note.title" :note="note" class="max-w-xl" />
     </div>
     <EmptyMessage v-if="view.empty" :empty="view.empty" :view-name="viewName" @go-to="(place) => emit('goTo', place)" />

@@ -26,6 +26,16 @@ export const SIGN_IN_NEEDED: AccountAnswer = { outcome: 'sign-in-needed' }
 export const readAccountAnswer = (text: string): AccountAnswer | null =>
   accountAnswerSchema.safeParse(parseJson(text)).data ?? null
 
+const fetchStartSchema = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('started') }),
+  z.object({ outcome: z.literal('not-started'), reason: z.string() }),
+])
+
+export type FetchStart = z.infer<typeof fetchStartSchema>
+
+export const readFetchStart = (text: string): FetchStart | null =>
+  fetchStartSchema.safeParse(parseJson(text)).data ?? null
+
 const deletionSchema = z.object({ outcome: z.literal('deleted'), notice: z.string().nullable() })
 
 export type DeletionAnswer = z.infer<typeof deletionSchema>

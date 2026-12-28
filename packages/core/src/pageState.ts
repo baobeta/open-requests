@@ -5,6 +5,7 @@ import { isSameMark, readMarks, readPersonName, writeMarks, type Mark, type Mark
 import { findDraft, type PageDrafts } from './pageDrafts.ts'
 import {
   addBrowserMarks,
+  adoptLoadedMarks,
   changeMarkOnPage,
   dropSentBrowserMarks,
   replaceTheirs,
@@ -200,6 +201,14 @@ export const adoptMarks = (context: PageContext, state: PageState, adopted: Mark
     isChangedByOthers: state.isChangedByOthers || isOpenQuestionChanged,
     lastChange: lastChange && isChanged(lastChange.itemId) ? null : lastChange,
   })
+}
+
+export const adoptList = (context: PageContext, state: PageState, loaded: LoadedMarks): PageState => {
+  const isStillListed =
+    findSelectedQuestion(context, state) !== undefined ||
+    context.list.notChecked.some(({ threadId }) => threadId === state.selectedId)
+  const kept = isStillListed ? state : { ...state, isChangedByOthers: false }
+  return fitToScreen(context, adoptMarks(context, kept, adoptLoadedMarks(kept, loaded)))
 }
 
 export const chooseMine = (context: PageContext, state: PageState): PageState => {

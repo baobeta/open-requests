@@ -1,4 +1,4 @@
-import { useFetch, useWindowFocus } from '@vueuse/core'
+import { useWindowFocus } from '@vueuse/core'
 import { watch, type Ref } from 'vue'
 import { MARKS_PATH } from '@open-requests/core/localServer'
 import { readLoadedMarks, readMarkAnswer, writeMarkWish } from '@open-requests/core/markMessages'
@@ -9,20 +9,12 @@ import {
   type MarksOnPage,
   type MarkToSend,
 } from '@open-requests/core/pageMarks'
+import { askServer, sendChange } from './useServer.ts'
 
-const sendMark = async ({ itemId, ...wish }: MarkToSend) => {
-  const { data, statusCode } = await useFetch(MARKS_PATH, {
-    ...writeMarkWish({ questionId: itemId, ...wish }),
-    headers: { 'Content-Type': 'application/json' },
-    keepalive: true,
-  }).text()
-  return readMarkAnswer({ status: statusCode.value, text: data.value })
-}
+const sendMark = async ({ itemId, ...wish }: MarkToSend) =>
+  readMarkAnswer(await sendChange(MARKS_PATH, writeMarkWish({ questionId: itemId, ...wish })))
 
-const loadMarks = async () => {
-  const { data, statusCode } = await useFetch(MARKS_PATH).text()
-  return readLoadedMarks({ status: statusCode.value, text: data.value })
-}
+const loadMarks = async () => readLoadedMarks(await askServer(MARKS_PATH))
 
 export const useMarksOnServer = (
   page: Readonly<Ref<MarksOnPage>>,

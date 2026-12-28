@@ -36,6 +36,7 @@ const emit = defineEmits<{ chooseView: [view: ViewName]; chooseProject: [project
         @choose="(project) => emit('chooseProject', project)"
       />
     </div>
+    <slot />
     <OriginNotes :notes="view.origin" class="px-5.5 pt-3" />
   </header>
 </template>

@@ -1,24 +1,42 @@
-import { useFetch } from '@vueuse/core'
-import { computed } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { DRAFTS_PATH, LIST_PATH, MARKS_PATH } from '@open-requests/core/localServer'
-import { readLoadedMarks } from '@open-requests/core/markMessages'
-import { readPageDrafts } from '@open-requests/core/pageDrafts'
-import { readPageList } from '@open-requests/core/pageList'
+import { readLoadedMarks, type LoadedMarks } from '@open-requests/core/markMessages'
+import { readPageDrafts, type PageDrafts } from '@open-requests/core/pageDrafts'
+import { readPageList, type PageList } from '@open-requests/core/pageList'
+import { askServer } from './useServer.ts'
+
+export type PageData = { list: PageList; drafts: PageDrafts; savedMarks: LoadedMarks }
+
+const loadPageData = async (): Promise<PageData | null> => {
+  const [listAnswer, draftsAnswer, marksAnswer] = await Promise.all([
+    askServer(LIST_PATH),
+    askServer(DRAFTS_PATH),
+    askServer(MARKS_PATH),
+  ])
+  const list = readPageList(listAnswer.text ?? '')
+  return list && { list, drafts: readPageDrafts(draftsAnswer.text ?? ''), savedMarks: readLoadedMarks(marksAnswer) }
+}
 
 export const usePageData = () => {
-  const listAnswer = useFetch(LIST_PATH).text()
-  const draftsAnswer = useFetch(DRAFTS_PATH).text()
+  const isLoading = ref(false)
+  const data = shallowRef<PageData | null>(null)
+  let latestLoad = 0
 
-  const marksAnswer = useFetch(MARKS_PATH).text()
+  const load = async () => {
+    latestLoad += 1
+    const thisLoad = latestLoad
+    isLoading.value = true
+    const loaded = await loadPageData()
+    if (thisLoad !== latestLoad) return
+    data.value = loaded
+    isLoading.value = false
+  }
 
-  const answers = [listAnswer, draftsAnswer, marksAnswer]
-  const isLoading = computed(() => answers.some(({ isFinished }) => !isFinished.value))
-  const list = computed(() => (isLoading.value ? null : readPageList(listAnswer.data.value ?? '')))
-  const drafts = computed(() => readPageDrafts(draftsAnswer.data.value ?? ''))
-  const savedMarks = computed(() =>
-    readLoadedMarks({ status: marksAnswer.statusCode.value, text: marksAnswer.data.value }),
-  )
-  const loadAgain = () => Promise.all(answers.map(({ execute }) => execute()))
+  const clear = async () => {
+    latestLoad += 1
+    data.value = null
+    isLoading.value = false
+  }
 
-  return { isLoading, list, drafts, savedMarks, loadAgain }
+  return { isLoading, data, load, clear }
 }

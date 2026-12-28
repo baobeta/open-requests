@@ -1,11 +1,9 @@
 import { useTitle } from '@vueuse/core'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch, type Ref } from 'vue'
 import type { DraftMessageView } from '@open-requests/core/draftView'
-import type { LoadedMarks } from '@open-requests/core/markMessages'
-import type { PageDrafts } from '@open-requests/core/pageDrafts'
-import type { PageList } from '@open-requests/core/pageList'
 import { keepTheirs } from '@open-requests/core/pageMarks'
 import {
+  adoptList,
   adoptMarks,
   chooseMarksForBrowser,
   chooseMine,
@@ -31,20 +29,25 @@ import {
 } from '@open-requests/core/pageState'
 import { viewPage, type PageMaterial } from '@open-requests/core/pageView'
 import { useCopy } from './useCopy.ts'
+import type { PageData } from './usePageData.ts'
 import { useMarksOnServer } from './useMarksOnServer.ts'
 import { useSavedChoices } from './useSavedChoices.ts'
 import { useScreenSize } from './useScreenSize.ts'
 import { useSteadyFocus } from './useSteadyFocus.ts'
 
-export const useQuestionList = (list: PageList, drafts: PageDrafts, savedMarks: LoadedMarks) => {
+export const useQuestionList = (data: Readonly<Ref<PageData>>) => {
   const { isWide, hasRail } = useScreenSize()
   const { marksInBrowser, project: savedProject, isProjectSaved } = useSavedChoices()
   const copyText = useCopy()
 
-  const material = computed((): PageMaterial => ({ list, drafts, isWide: isWide.value }))
+  const material = computed((): PageMaterial => ({
+    list: data.value.list,
+    drafts: data.value.drafts,
+    isWide: isWide.value,
+  }))
   const state = shallowRef(
     openPage(material.value, {
-      marks: savedMarks,
+      marks: data.value.savedMarks,
       marksInBrowser: marksInBrowser.value,
       project: savedProject.value,
     }),
@@ -56,6 +59,7 @@ export const useQuestionList = (list: PageList, drafts: PageDrafts, savedMarks: 
   }
 
   watch(isWide, () => change(fitToScreen))
+  watch(data, ({ savedMarks }) => change((now, current) => adoptList(now, current, savedMarks)))
   watch(
     state,
     (current) => {

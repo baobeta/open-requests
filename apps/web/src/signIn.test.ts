@@ -1,0 +1,339 @@
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import type { Window as BrowserWindow } from 'happy-dom'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
+import { SIGN_IN_NEEDED, type AccountAnswer, type MailboxState } from '@open-requests/core/accountMessages'
+import { inventedPeople, makeCase } from '@open-requests/core/case'
+import {
+  ACCOUNT_PATH,
+  DRAFTS_PATH,
+  FETCH_PATH,
+  LIST_PATH,
+  MARKS_PATH,
+  SESSION_PATH,
+  SIGN_IN_PATH,
+  SIGN_OUT_PATH,
+} from '@open-requests/core/localServer'
+import { buildPageList, type PageList } from '@open-requests/core/pageList'
+import App from './App.vue'
+
+const { mia, anna } = inventedPeople
+const { happyDOM: browser } = window as unknown as Pick<BrowserWindow, 'happyDOM'>
+
+const NOW = new Date('2026-11-20T09:10:00.000Z')
+const LONGEST_PAUSE_BETWEEN_QUESTIONS = 5_000
+const SCREENS = { computer: 1440, tablet: 1024, phone: 390 }
+const VISIT = 'When is the visit?'
+const FENCE = 'How high is the fence?'
+
+const listOf = (...quotes: string[]): PageList =>
+  buildPageList(
+    quotes.map((quote, index) => {
+      const id = `question-${index}`
+      const { thread } = makeCase(id, 'direct', 'Solar A', [
+        { day: `2026-11-0${index + 2}`, from: anna, to: [mia], body: quote },
+      ])
+      return { thread, answer: { outcome: 'checked', found: [{ emailId: `${id}-1`, quote, status: 'open' }] } }
+    }),
+    {
+      finder: { kind: 'rules' },
+      mailboxName: 'Gmail of mia@firm.example, label Clients',
+      projects: [],
+      now: NOW,
+      isOwnMail: true,
+    },
+  )
+
+const signedIn = (mailbox: Partial<MailboxState> = {}): AccountAnswer => ({
+  outcome: 'signed-in',
+  address: 'mia@firm.example',
+  mailbox: {
+    fetchedAt: '2026-11-20T09:00:00.000Z',
+    hasMore: false,
+    isFetching: false,
+    needsSignIn: false,
+    problem: null,
+    ...mailbox,
+  },
+})
+
+let page: VueWrapper
+let answers: Record<string, unknown>
+let asked: string[]
+
+const answerRequest = async (path: string, { method = 'GET', headers }: RequestInit = {}): Promise<Response> => {
+  const request = method === 'GET' ? path : `${method} ${path}`
+  asked.push(request)
+  if (method !== 'GET' && new Headers(headers).get('Content-Type') !== 'application/json')
+    return new Response('', { status: 415 })
+  const answer = answers[request]
+  if (answer instanceof Response) return answer.clone()
+  return answer === undefined ? new Response('', { status: 500 }) : new Response(JSON.stringify(answer))
+}
+
+const openPage = async (screen: keyof typeof SCREENS = 'computer') => {
+  browser.setViewport({ width: SCREENS[screen], height: 900 })
+  page = mount(App, { attachTo: document.body })
+  await flushPromises()
+}
+
+const waitForThePage = async () => {
+  await vi.advanceTimersByTimeAsync(LONGEST_PAUSE_BETWEEN_QUESTIONS)
+  await flushPromises()
+}
+
+const text = (): string => document.body.textContent ?? ''
+const countAsked = (request: string): number => asked.filter((one) => one === request).length
+
+const findByName = (name: string): HTMLElement => {
+  const elements = [...document.querySelectorAll<HTMLElement>('button, a, [role="menuitem"]')]
+  const element = elements.find((one) => (one.getAttribute('aria-label') ?? one.textContent ?? '').includes(name))
+  if (!element) throw new Error(`Nothing called “${name}”`)
+  return element
+}
+
+const press = async (element: HTMLElement, key: string) => {
+  element.focus()
+  element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  await flushPromises()
+}
+
+const openMenu = () => press(findByName('mia@firm.example'), 'Enter')
+
+const choose = async (name: string) => {
+  findByName(name).click()
+  await flushPromises()
+}
+
+const findSignIn = (): HTMLAnchorElement | null => document.querySelector(`a[href="${SIGN_IN_PATH}"]`)
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  localStorage.clear()
+  history.replaceState(null, '', '/')
+  asked = []
+  answers = {
+    [SESSION_PATH]: signedIn(),
+    [LIST_PATH]: listOf(VISIT),
+    [DRAFTS_PATH]: { outcome: 'read', drafts: [], unlistedCount: 0 },
+    [MARKS_PATH]: { outcome: 'read', marks: {} },
+  }
+  vi.stubGlobal('fetch', answerRequest)
+})
+
+afterEach(() => {
+  page.unmount()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('a person who is signed out', () => {
+  beforeEach(() => {
+    answers[SESSION_PATH] = SIGN_IN_NEEDED
+  })
+
+  test('sees one way to sign in, and that the tool only reads the emails with one label', async () => {
+    await openPage()
+    expect(document.querySelectorAll('a, button')).toHaveLength(1)
+    expect(findSignIn()?.querySelector('img')?.getAttribute('alt')).toBe('Sign in with Google')
+    expect(document.querySelector('h1')?.textContent).toContain('Open requests')
+    expect(text()).toMatch(/only reads.*one label/)
+    expect(asked).toEqual([SESSION_PATH])
+    expect(document.title).toBe('Open requests')
+  })
+
+  test('sees why the sign-in did not work, once, and never the words of the address', async () => {
+    history.replaceState(null, '', '/?sign-in=not-on-the-list')
+    await openPage()
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('not on the list')
+    await flushPromises()
+    expect(location.search).toBe('')
+    page.unmount()
+    history.replaceState(null, '', '/?sign-in=<img src=x>')
+    await openPage()
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+    expect(text()).not.toContain('<img')
+  })
+})
+
+describe('a person who signed in', () => {
+  test.each(['computer', 'tablet', 'phone'] as const)(
+    'sees the own list, the address and the age of the emails on a %s',
+    async (screen) => {
+      await openPage(screen)
+      expect(text()).toContain(VISIT)
+      expect(findByName('mia@firm.example')).toBeTruthy()
+      await openMenu()
+      expect(document.querySelector('[role="menu"]')?.textContent).toContain('Emails fetched 10 minutes ago')
+      expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())).toEqual([
+        'Check for new email',
+        'Sign out',
+        'Delete my emails and sign out',
+      ])
+      expect(findSignIn()).toBeNull()
+    },
+  )
+
+  test('waits for the first emails without an empty list, and then sees the list by itself', async () => {
+    answers[SESSION_PATH] = signedIn({ fetchedAt: null, isFetching: true })
+    await openPage()
+    expect(document.querySelector('[role="status"]')?.textContent).toContain('Your emails are being fetched')
+    expect(countAsked(LIST_PATH)).toBe(0)
+    await waitForThePage()
+    expect(text()).not.toContain(VISIT)
+    answers[SESSION_PATH] = signedIn()
+    await waitForThePage()
+    expect(text()).toContain(VISIT)
+    const questions = countAsked(SESSION_PATH)
+    await waitForThePage()
+    expect(countAsked(SESSION_PATH)).toBe(questions)
+  })
+
+  test('can check for new email, goes on working, and sees the new list by itself', async () => {
+    await openPage()
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'started' }
+    answers[SESSION_PATH] = signedIn({ isFetching: true })
+    await openMenu()
+    await choose('Check for new email')
+    expect(text()).toContain(VISIT)
+    answers[SESSION_PATH] = signedIn({ fetchedAt: '2026-11-20T09:10:02.000Z' })
+    answers[LIST_PATH] = listOf(VISIT, FENCE)
+    await waitForThePage()
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
+    expect(document.querySelector('#question-title')?.textContent).toContain(VISIT)
+  })
+
+  test('sees why no new fetch was started', async () => {
+    await openPage()
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Fetched less than 5 minutes ago' }
+    await openMenu()
+    await choose('Check for new email')
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('Fetched less than 5 minutes ago')
+  })
+
+  test('can sign in again when Google does not accept the sign-in any more, and keeps the earlier list', async () => {
+    answers[SESSION_PATH] = signedIn({ needsSignIn: true })
+    await openPage()
+    expect(text()).toContain('Sign in again')
+    expect(text()).toContain(VISIT)
+    expect(findSignIn()).not.toBeNull()
+    await openMenu()
+    expect(findByName('Check for new email').getAttribute('aria-disabled')).toBe('true')
+  })
+
+  test('can try again when the first fetch failed', async () => {
+    answers[SESSION_PATH] = signedIn({ fetchedAt: null, problem: 'Google could not be reached' })
+    await openPage()
+    expect(text()).toContain('Google could not be reached')
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'started' }
+    answers[SESSION_PATH] = signedIn({ fetchedAt: null, isFetching: true })
+    await choose('Check for new email')
+    expect(document.querySelector('[role="status"]')?.textContent).toContain('Your emails are being fetched')
+  })
+
+  test('can sign out, and nothing of the list stays on the page', async () => {
+    await openPage()
+    answers[`POST ${SIGN_OUT_PATH}`] = SIGN_IN_NEEDED
+    await openMenu()
+    await choose('Sign out')
+    expect(findSignIn()).not.toBeNull()
+    expect(document.documentElement.outerHTML).not.toContain(VISIT)
+    expect(document.title).toBe('Open requests')
+  })
+
+  test('stays signed in when the server did not sign out', async () => {
+    await openPage()
+    await openMenu()
+    await choose('Sign out')
+    expect(text()).toContain('You are still signed in')
+    expect(text()).toContain(VISIT)
+  })
+})
+
+describe('deleting the emails', () => {
+  const askToDelete = async () => {
+    await openPage()
+    answers[`DELETE ${ACCOUNT_PATH}`] = { outcome: 'deleted', notice: null }
+    await openMenu()
+    await choose('Delete my emails and sign out')
+  }
+
+  test('asks once, and does nothing when the person changes their mind', async () => {
+    await askToDelete()
+    const question = document.querySelector('[role="alertdialog"]')
+    expect(question?.textContent).toContain('Your emails in Gmail stay')
+    expect(countAsked(`DELETE ${ACCOUNT_PATH}`)).toBe(0)
+    await choose('Keep everything')
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(countAsked(`DELETE ${ACCOUNT_PATH}`)).toBe(0)
+    expect(text()).toContain(VISIT)
+  })
+
+  test('ends on the sign-in screen, which says what was done', async () => {
+    await askToDelete()
+    await choose('Delete and sign out')
+    expect(countAsked(`DELETE ${ACCOUNT_PATH}`)).toBe(1)
+    expect(findSignIn()).not.toBeNull()
+    expect(text()).toContain('Your emails are deleted')
+    expect(document.documentElement.outerHTML).not.toContain(VISIT)
+  })
+
+  test('says when the permission at Google must be removed by hand', async () => {
+    await askToDelete()
+    answers[`DELETE ${ACCOUNT_PATH}`] = { outcome: 'deleted', notice: 'Remove it at myaccount.google.com/permissions' }
+    await choose('Delete and sign out')
+    expect(text()).toContain('myaccount.google.com/permissions')
+  })
+})
+
+describe('a session that ended', () => {
+  const noSession = () => new Response('Sign in first', { status: 401 })
+
+  test.each([
+    ['the list', LIST_PATH],
+    ['the drafts', DRAFTS_PATH],
+    ['the marks', MARKS_PATH],
+  ])('shows the sign-in screen when %s cannot be read', async (_name, path) => {
+    answers[path] = noSession()
+    await openPage()
+    expect(findSignIn()).not.toBeNull()
+    expect(text()).toContain('You are signed out')
+    expect(document.documentElement.outerHTML).not.toContain(VISIT)
+  })
+
+  test('shows the sign-in screen when a mark cannot be saved', async () => {
+    await openPage()
+    answers[`PUT ${MARKS_PATH}`] = noSession()
+    await choose('Mark as answered')
+    expect(findSignIn()).not.toBeNull()
+    expect(document.documentElement.outerHTML).not.toContain(VISIT)
+  })
+
+  test('shows the sign-in screen when the person checks for new email', async () => {
+    await openPage()
+    answers[`POST ${FETCH_PATH}`] = noSession()
+    await openMenu()
+    await choose('Check for new email')
+    expect(findSignIn()).not.toBeNull()
+  })
+})
+
+describe('the invented emails', () => {
+  test('need no sign-in and show nothing about one, also with a refusal in the address', async () => {
+    history.replaceState(null, '', '/?sign-in=too-late')
+    answers[SESSION_PATH] = { outcome: 'no-sign-in-needed' }
+    await openPage()
+    expect(text()).toContain(VISIT)
+    expect(findSignIn()).toBeNull()
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+    expect(document.querySelector('[aria-haspopup="menu"]')).toBeNull()
+  })
+})
+
+test('a page without an answer about the sign-in can try again', async () => {
+  delete answers[SESSION_PATH]
+  await openPage()
+  expect(text()).toContain('The list did not load')
+  answers[SESSION_PATH] = signedIn()
+  await choose('Try again')
+  expect(text()).toContain(VISIT)
+})

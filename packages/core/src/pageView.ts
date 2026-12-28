@@ -128,7 +128,7 @@ const NO_REPLY_PREPARED: Note = {
   text: 'Read the emails and answer it yourself.',
 }
 
-const PAGE_NAME = 'Open requests'
+export const PAGE_NAME = 'Open requests'
 const LONG_WAIT_DAYS = 14
 const CHECK_THIS = 'Check this'
 const COULD_NOT_BE_CHECKED = 'Could not be checked'

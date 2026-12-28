@@ -6,6 +6,7 @@ import type { Mark } from './marks.ts'
 import { adoptAnswer, adoptLoadedMarks, chooseMarkToSend } from './pageMarks.ts'
 import type { PageDraft } from './pageDrafts.ts'
 import {
+  adoptList,
   adoptMarks,
   changeQuestion,
   chooseMarksForBrowser,
@@ -425,5 +426,32 @@ describe('copying a draft', () => {
     expect(selectRow(state, 'b1')).toEqual(state)
     expect(selectRow(state, 'a1').copyResults).toEqual([])
     expect(mark(state, 'b1').copyResults).toEqual([])
+  })
+})
+
+describe('a new list while the page is open', () => {
+  const withNewQuestion: PageContext = {
+    ...wide,
+    list: { ...wide.list, items: [...wide.list.items.filter(({ id }) => id !== 'b1'), item('c1', 'Solar A', 30)] },
+  }
+  const noMarks = { outcome: 'read', marks: {} } as const
+
+  test('keeps the open question, the chosen place and the choices of the person', () => {
+    const before = chooseProject(wide, mark(selectRow(fresh, 'a2'), 'a1'), 'Solar A')
+    const after = adoptList(withNewQuestion, before, noMarks)
+    expect(after).toMatchObject({ selectedId: before.selectedId, project: 'Solar A', marks: { a1: answered } })
+    expect(visibleRowIds(withNewQuestion, after)).toEqual(['c1', 'a2'])
+  })
+
+  test('closes a question that is not in it any more, also when somebody else changed it', () => {
+    const open = selectRow(fresh, 'b1')
+    expect(adoptList(withNewQuestion, open, noMarks).selectedId).toBe('c1')
+    expect(adoptList(withNewQuestion, { ...open, isChangedByOthers: true }, noMarks).selectedId).toBe('c1')
+    expect(adoptList({ ...withNewQuestion, isWide: false }, open, noMarks).selectedId).toBeNull()
+  })
+
+  test('brings the saved choices with it', () => {
+    const after = adoptList(withNewQuestion, fresh, { outcome: 'read', marks: { c1: save(waiting) } })
+    expect(after.marks).toEqual({ c1: waiting })
   })
 })

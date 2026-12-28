@@ -1,0 +1,87 @@
+import {
+  readAccountAnswer,
+  readDeletionAnswer,
+  readFetchStart,
+  SIGN_IN_NEEDED,
+  type AccountAnswer,
+} from './accountMessages.ts'
+import { describeSignInRefusal } from './accountView.ts'
+import type { Note } from './draftView.ts'
+
+export type AccountState = { answer: AccountAnswer | null; isAnswered: boolean; message: Note | null }
+
+const LIST_OF_INVENTED_EMAILS = 'invented emails'
+const TRY_AGAIN = 'The server did not answer. Try again in a moment'
+
+const SESSION_ENDED: Note = {
+  title: 'You are signed out',
+  text: 'A sign-in ends after some time without use. Sign in again to see your list',
+}
+
+const describeFailedAction = (title: string): Note => ({ title, text: TRY_AGAIN })
+
+const describeRefusalAtStart = (code: string | null): Note | null => {
+  const text = describeSignInRefusal(code ?? '')
+  return text === null ? null : { title: 'The sign-in did not work', text }
+}
+
+export const startAccount = (refusalCode: string | null): AccountState => ({
+  answer: null,
+  isAnswered: false,
+  message: describeRefusalAtStart(refusalCode),
+})
+
+export const adoptAccount = (state: AccountState, text: string | null): AccountState => ({
+  ...state,
+  answer: readAccountAnswer(text ?? '') ?? state.answer,
+  isAnswered: true,
+})
+
+export const endSession = (state: AccountState): AccountState =>
+  state.answer?.outcome === 'signed-in' ? { ...state, answer: SIGN_IN_NEEDED, message: SESSION_ENDED } : state
+
+export const adoptFetchStart = (state: AccountState, text: string | null): AccountState => {
+  const { answer } = state
+  const started = readFetchStart(text ?? '')
+  if (started === null || answer?.outcome !== 'signed-in')
+    return { ...state, message: describeFailedAction('No new email was fetched') }
+  return started.outcome === 'started'
+    ? {
+        ...state,
+        answer: { ...answer, mailbox: { ...answer.mailbox, isFetching: true, problem: null } },
+        message: null,
+      }
+    : { ...state, message: { title: 'No new email was fetched', text: started.reason } }
+}
+
+export const adoptSignOut = (state: AccountState, text: string | null): AccountState =>
+  readAccountAnswer(text ?? '')?.outcome === 'sign-in-needed'
+    ? { ...state, answer: SIGN_IN_NEEDED, message: null }
+    : { ...state, message: describeFailedAction('You are still signed in') }
+
+export const adoptDeletion = (state: AccountState, text: string | null): AccountState => {
+  const deleted = readDeletionAnswer(text ?? '')
+  if (deleted === null) return { ...state, message: describeFailedAction('Your emails were not deleted') }
+  return {
+    ...state,
+    answer: SIGN_IN_NEEDED,
+    message: {
+      title: 'Your emails are deleted',
+      text: deleted.notice ?? 'This tool has nothing of you any more, and its permission at Google has ended',
+    },
+  }
+}
+
+export const chooseListToLoad = ({ answer }: AccountState): string | null => {
+  switch (answer?.outcome) {
+    case 'no-sign-in-needed':
+      return LIST_OF_INVENTED_EMAILS
+    case 'signed-in':
+      return answer.mailbox.fetchedAt === null ? null : `${answer.address} ${answer.mailbox.fetchedAt}`
+    default:
+      return null
+  }
+}
+
+export const mustAskAgain = ({ answer }: AccountState): boolean =>
+  answer?.outcome === 'signed-in' && answer.mailbox.isFetching

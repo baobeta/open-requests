@@ -2,8 +2,9 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { Window as BrowserWindow } from 'happy-dom'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
+import { NO_SIGN_IN_NEEDED } from '@open-requests/core/accountMessages'
 import { inventedPeople, makeCase, type Case } from '@open-requests/core/case'
-import { DRAFTS_PATH, LIST_PATH, MARKS_PATH } from '@open-requests/core/localServer'
+import { DRAFTS_PATH, LIST_PATH, MARKS_PATH, SESSION_PATH } from '@open-requests/core/localServer'
 import { decideMarkChange, NEVER_MARKED, type SavedMarks } from '@open-requests/core/markChange'
 import { readMarkWish } from '@open-requests/core/markMessages'
 import type { Mark } from '@open-requests/core/marks'
@@ -194,7 +195,7 @@ const press = async (key: string) => {
 
 beforeEach(() => {
   localStorage.clear()
-  answers = { [LIST_PATH]: list, [DRAFTS_PATH]: drafts }
+  answers = { [SESSION_PATH]: NO_SIGN_IN_NEEDED, [LIST_PATH]: list, [DRAFTS_PATH]: drafts }
   marksOnServer = {}
   canServerSave = true
   vi.stubGlobal('fetch', answerRequest)
@@ -260,7 +261,7 @@ describe('opening the page', () => {
     answers = {}
     await openPage('computer')
     expect(textOf('h1')).toBe('The list did not load')
-    answers = { [LIST_PATH]: list, [DRAFTS_PATH]: drafts }
+    answers = { [SESSION_PATH]: NO_SIGN_IN_NEEDED, [LIST_PATH]: list, [DRAFTS_PATH]: drafts }
     await click('Try again')
     await vi.waitFor(() => expect(openQuestion()).toBe(PRICE))
     expect(document.activeElement?.id).toBe('list-title')

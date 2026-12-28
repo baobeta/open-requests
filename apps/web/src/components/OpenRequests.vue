@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'
 import { DialogTitle } from 'reka-ui'
-import type { Component } from 'vue'
-import type { LoadedMarks } from '@open-requests/core/markMessages'
-import type { PageDrafts } from '@open-requests/core/pageDrafts'
-import type { PageList } from '@open-requests/core/pageList'
+import { toRef, type Component } from 'vue'
+import type { PageData } from '../composables/usePageData.ts'
 import { useQuestionList } from '../composables/useQuestionList.ts'
 import ConflictToast from './ConflictToast.vue'
 import OriginNotes from './OriginNotes.vue'
@@ -15,11 +13,7 @@ import QuestionDialog from './QuestionDialog.vue'
 import QuestionList from './QuestionList.vue'
 import UndoToast from './UndoToast.vue'
 
-const { list, drafts, savedMarks } = defineProps<{
-  list: PageList
-  drafts: PageDrafts
-  savedMarks: LoadedMarks
-}>()
+const props = defineProps<{ data: PageData }>()
 
 const {
   view,
@@ -40,7 +34,7 @@ const {
   keepTheirs,
   chooseMine,
   dismissNotice,
-} = useQuestionList(list, drafts, savedMarks)
+} = useQuestionList(toRef(props, 'data'))
 
 const [DefineLastChange, LastChange] = createReusableTemplate()
 const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component }>()
@@ -64,8 +58,12 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
     />
   </DefineDetail>
   <div class="flex min-h-dvh flex-col md:h-dvh wide:grid wide:grid-cols-[15.25rem_minmax(0,1fr)]">
-    <PageRail v-if="hasRail" :view="view" @choose-view="chooseView" @choose-project="chooseProject" />
-    <PageBar v-else :view="view" :is-wide="isWide" @choose-view="chooseView" @choose-project="chooseProject" />
+    <PageRail v-if="hasRail" :view="view" @choose-view="chooseView" @choose-project="chooseProject">
+      <slot name="account" />
+    </PageRail>
+    <PageBar v-else :view="view" :is-wide="isWide" @choose-view="chooseView" @choose-project="chooseProject">
+      <slot name="account" />
+    </PageBar>
     <main
       class="flex flex-1 flex-col md:min-h-0"
       :class="{
@@ -77,7 +75,9 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
         class="flex min-w-0 flex-1 flex-col bg-ground md:min-h-0"
         :class="{ 'md:border-r md:border-line': view.question }"
       >
-        <QuestionList :view="view" :is-wide="isWide" @choose-step="chooseStep" @select="select" @go-to="goTo" />
+        <QuestionList :view="view" :is-wide="isWide" @choose-step="chooseStep" @select="select" @go-to="goTo">
+          <slot name="account-notes" />
+        </QuestionList>
         <div
           v-if="(view.notice || view.conflict) && (isWide || !view.question)"
           class="sticky bottom-0 grid gap-2 p-3 md:max-w-106"

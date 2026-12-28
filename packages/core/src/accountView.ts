@@ -1,4 +1,25 @@
+import type { MailboxState } from './accountMessages.ts'
+import type { AccountState } from './accountState.ts'
+import type { Note } from './draftView.ts'
+import { HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
 import { LONGEST_SIGN_IN_IN_MINUTES } from './gmailSignIn.ts'
+import { SIGN_IN_AGAIN } from './personFetch.ts'
+import { countOf, endWithFullStop } from './wording.ts'
+
+export type AccountView = {
+  address: string
+  status: string
+  isFetching: boolean
+  canFetch: boolean
+  mustSignIn: boolean
+  notes: Note[]
+}
+
+export type ScreenView =
+  | { screen: 'loading' | 'failed' }
+  | { screen: 'sign-in'; notes: Note[] }
+  | { screen: 'before-first-fetch'; message: Note; account: AccountView }
+  | { screen: 'list'; account: AccountView | null }
 
 export const REFUSAL_IN_ADDRESS = 'sign-in'
 
@@ -24,3 +45,81 @@ const isSignInRefusal = (code: string): code is SignInRefusal => Object.hasOwn(S
 
 export const describeSignInRefusal = (code: string): string | null =>
   isSignInRefusal(code) ? SIGN_IN_REFUSALS[code] : null
+
+const MINUTES_PER_HOUR = 60
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
+const MILLISECONDS_PER_MINUTE = 60_000
+const EARLIER_EMAILS = 'The list shows the emails from before.'
+
+export const CHECK_FOR_NEW_EMAIL = 'Check for new email'
+export const DELETE_AND_SIGN_OUT = 'Delete my emails and sign out'
+
+const FIRST_FETCH_RUNS: Note = {
+  title: 'Your emails are being fetched',
+  text: 'This can take a few minutes. The list opens by itself.',
+}
+
+const describeAge = (time: string, now: Date): string => {
+  const minutes = Math.floor((now.getTime() - Date.parse(time)) / MILLISECONDS_PER_MINUTE)
+  if (minutes < 1) return 'just now'
+  if (minutes < MINUTES_PER_HOUR) return `${countOf(minutes, 'minute')} ago`
+  return minutes < MINUTES_PER_DAY
+    ? `${countOf(Math.floor(minutes / MINUTES_PER_HOUR), 'hour')} ago`
+    : `${countOf(Math.floor(minutes / MINUTES_PER_DAY), 'day')} ago`
+}
+
+const describeStatus = ({ isFetching, fetchedAt }: MailboxState, now: Date): string => {
+  if (isFetching) return 'Fetching your emails'
+  return fetchedAt === null ? 'No emails fetched yet' : `Emails fetched ${describeAge(fetchedAt, now)}`
+}
+
+const describeMissingFirstFetch = ({ isFetching, needsSignIn, problem }: MailboxState): Note => {
+  if (isFetching) return FIRST_FETCH_RUNS
+  const reason = needsSignIn ? SIGN_IN_AGAIN : `Choose “${CHECK_FOR_NEW_EMAIL}” to fetch them`
+  return { title: 'Your emails were not fetched', text: problem ?? reason }
+}
+
+const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore }: MailboxState): Note[] => {
+  if (fetchedAt === null) return []
+  const reason = problem ?? (needsSignIn ? SIGN_IN_AGAIN : null)
+  return [
+    ...(reason === null
+      ? []
+      : [{ title: 'New emails cannot be fetched', text: `${endWithFullStop(reason)} ${EARLIER_EMAILS}` }]),
+    ...(hasMore
+      ? [
+          {
+            title: 'Some emails are missing',
+            text: `Your label has more than ${HIGHEST_THREAD_LIMIT} threads of the last 30 days. Only ${HIGHEST_THREAD_LIMIT} were fetched.`,
+          },
+        ]
+      : []),
+  ]
+}
+
+export const buildAccountView = ({ answer, isAnswered, message }: AccountState, now: Date): ScreenView => {
+  if (answer === null) return { screen: isAnswered ? 'failed' : 'loading' }
+  if (answer.outcome === 'no-sign-in-needed') return { screen: 'list', account: null }
+  const messages = message === null ? [] : [message]
+  if (answer.outcome === 'sign-in-needed') return { screen: 'sign-in', notes: messages }
+  const { address, mailbox } = answer
+  const account: AccountView = {
+    address,
+    status: describeStatus(mailbox, now),
+    isFetching: mailbox.isFetching,
+    canFetch: !mailbox.isFetching && !mailbox.needsSignIn,
+    mustSignIn: mailbox.needsSignIn,
+    notes: [...messages, ...describeMailboxNotes(mailbox)],
+  }
+  return mailbox.fetchedAt === null
+    ? { screen: 'before-first-fetch', message: describeMissingFirstFetch(mailbox), account }
+    : { screen: 'list', account }
+}
+
+export const ABOUT_SIGN_IN =
+  'Sign in to see who is waiting for your answer. This tool only reads your Gmail, and only the emails with one label.'
+
+export const DELETE_QUESTION: Note = {
+  title: 'Delete everything and sign out?',
+  text: 'This removes your fetched emails, your choices and the saved sign-in from this tool, and ends its permission at Google. Your emails in Gmail stay as they are.',
+}
