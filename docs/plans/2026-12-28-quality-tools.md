@@ -242,3 +242,25 @@ git commit -m "build: check staged files before each commit"
 | A lint fix changes how text is split into characters | A failing test with an emoji and an accented letter comes first |
 | The hook blocks a commit for a reason nobody understands | The hook runs one command, `vp check --fix --deny-warnings`, which can be run by hand to see the same message |
 | A later change switches the check off | The new test in `tooling/code-rules` fails |
+
+## Results
+
+Done on 2026-12-28 on `master`, from `build: set the formatter to the style the code already has` on.
+
+| Check | Result |
+| --- | --- |
+| Formatting commit | 127 files, formatter output only. Markdown, the lockfile and the saved test data are untouched |
+| After formatting | All tests pass, the page builds, and `vp run cases`, `vp run list` and `vp run list --finder rules` print the same as before |
+| Linter | No errors and no warnings in 230 files. A mistake planted in a `.vue` file was reported |
+| `vp run verify` | Runs `vp check --deny-warnings` first. 4,092 tests pass. A second run replays 24 of 25 tasks |
+| Commit hook | A staged file with a wrong format was formatted. A staged lint error stopped the commit |
+
+### What was done differently from this plan
+
+- **The `suspicious` rules stay off.** Switched on, they report 82 places: shadowed names, where a helper function stands, type assertions and missing `return` values. Almost all are opinions on style, and none was a mistake. `correctness` is an error, and the type-aware rules that warn by default fail through `--deny-warnings`.
+- **The two "spread on a string" findings changed no behaviour.** Both places need code points, so they now use `Array.from`. A new test shows that a quote after an emoji and an accented letter is marked at the right place.
+- **The server start returns a value with two shapes,** `{ outcome: 'started' }` or `{ outcome: 'failed', reason }`. The old type could not tell the two apart.
+- **`vp hooks` exists only in the repository's own Vite+.** An older `vp` installed on the computer does not know the command. Use `./node_modules/.bin/vp hooks status`, or update the installed `vp`. The hook itself works with both.
+- **The test that keeps the checks on is wider than planned.** It also fails when the `staged` block is missing or when `vp check` leaves the `verify` command.
+- **Help texts named `npm` commands** that no longer exist. They were corrected in a commit before this phase.
+
