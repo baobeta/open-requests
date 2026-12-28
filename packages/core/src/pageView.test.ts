@@ -251,7 +251,7 @@ describe('the top of the list', () => {
     })
     expect(viewPage(plain, chooseView(plain, state, 'cleared'))).toMatchObject({
       title: '1 question is cleared',
-      detail: 'You can put a question back on the open list.',
+      detail: 'You can put it back.',
     })
     expect(viewPage(plain, chooseView(plain, state, 'not-checked'))).toMatchObject({
       title: '1 conversation could not be checked',

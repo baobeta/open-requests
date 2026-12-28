@@ -24,11 +24,11 @@ const copyStatuses = computed(() => [
     </span>
     <div class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 wrap-anywhere">
       <h4 class="font-semibold">{{ message.heading }}</h4>
-      <p class="text-caption text-quiet-ink">
-        {{ message.details }}
+      <p class="flex max-w-full items-center text-caption text-quiet-ink">
+        <span class="min-w-0">{{ message.details }}</span>
         <button
           type="button"
-          class="-my-3 inline-grid size-11 place-items-center rounded-lg align-middle text-action hover:bg-ground md:-my-2 md:size-8"
+          class="-my-3 grid size-11 shrink-0 place-items-center rounded-lg text-action hover:bg-ground md:-my-2 md:size-8"
           :aria-label="message.addressCopy.label"
           :title="message.addressCopy.label"
           @click="emit('copy', 'address', message.addressCopy.address)"

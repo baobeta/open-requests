@@ -11,7 +11,7 @@ const LAYOUTS = {
 </script>
 
 <template>
-  <div class="gap-x-5 text-caption text-pine-quiet-ink wrap-anywhere" :class="LAYOUTS[look]">
+  <div class="gap-x-4 text-caption text-pine-quiet-ink wrap-anywhere" :class="LAYOUTS[look]">
     <p
       v-for="{ title, text } in notes"
       :key="title"

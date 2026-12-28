@@ -427,7 +427,7 @@ const describeHeading = ({ list, drafts }: PageMaterial, entries: ListEntry[], s
         ? { title: addPlace('No question is cleared', project), detail: '' }
         : {
             title: addPlace(describeCleared(items.length, amount - items.length), project),
-            detail: 'You can put a question back on the open list.',
+            detail: `You can put ${amount === 1 ? 'it' : 'them'} back.`,
           }
     case 'not-checked':
       return amount === 0
