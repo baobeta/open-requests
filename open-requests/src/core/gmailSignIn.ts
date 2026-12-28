@@ -32,9 +32,9 @@ export const CONNECT_AGAIN = `Run ${CONNECT_COMMAND} to sign in again`
 
 const failed = (reason: string): Failure => ({ outcome: 'failed', reason })
 
-export const readGoogleClient = (environment: Environment): ({ outcome: 'read' } & GoogleClient) | Failure => {
+export const readGoogleClient = (environment: Environment): { outcome: 'read'; client: GoogleClient } | Failure => {
   const [clientId = '', clientSecret = ''] = CLIENT_SETTINGS.map((name) => environment[name]?.trim())
-  if (clientId && clientSecret) return { outcome: 'read', clientId, clientSecret }
+  if (clientId && clientSecret) return { outcome: 'read', client: { clientId, clientSecret } }
   const missing = CLIENT_SETTINGS.filter((name) => !environment[name]?.trim())
   return failed(
     `${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} missing. Put the values of your Google client into the .env file, as the README explains`,

@@ -12,6 +12,8 @@
     "cases": "node src/shell/casesCommand.ts",
     "score": "node --env-file-if-exists=../.env src/shell/scoreCommand.ts",
     "list": "node --env-file-if-exists=../.env src/shell/listCommand.ts",
+    "gmail-connect": "node --env-file-if-exists=../.env src/shell/gmailConnectCommand.ts",
+    "gmail-fetch": "node --env-file-if-exists=../.env src/shell/gmailFetchCommand.ts",
     "mcp": "node src/shell/mcpCommand.ts",
     "agent": "node --env-file-if-exists=../.env src/shell/agentCommand.ts",
     "agent-score": "node --env-file-if-exists=../.env src/shell/agentScoreCommand.ts"
@@ -32,10 +34,12 @@
     "@anthropic-ai/sdk": "^1.25.0",
     "@fastify/static": "11.0.0",
     "@fontsource-variable/schibsted-grotesk": "6.0.1",
+    "@googleapis/gmail": "22.2.0",
     "@lucide/vue": "1.96.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@vueuse/core": "15.1.0",
     "fastify": "5.12.10",
+    "google-auth-library": "11.4.1",
     "reka-ui": "2.13.1",
     "vue": "3.5.48",
     "zod": "^4.6.7"

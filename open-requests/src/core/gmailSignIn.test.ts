@@ -10,8 +10,7 @@ describe('the Google client', () => {
   test('comes from the two settings', () => {
     expect(readGoogleClient({ GOOGLE_CLIENT_ID: ' some-id ', GOOGLE_CLIENT_SECRET: 'some-secret' })).toEqual({
       outcome: 'read',
-      clientId: 'some-id',
-      clientSecret: 'some-secret',
+      client: { clientId: 'some-id', clientSecret: 'some-secret' },
     })
   })
 

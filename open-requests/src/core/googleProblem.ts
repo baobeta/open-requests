@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CONNECT_AGAIN } from './gmailSignIn.ts'
+import { countOf } from './wording.ts'
 
 export type GoogleProblem = { status?: number | undefined; code?: string | undefined; answer?: unknown }
 
@@ -56,5 +57,4 @@ export const describeGoogleProblem = (problem: GoogleProblem): string => {
     : `Google could not be reached or did not answer as expected (${nameProblem(problem)}). Try again later`
 }
 
-export const describePause = (readCount: number, threadCount: number): string =>
-  `Google limits how many emails can be read per minute. ${readCount} of ${threadCount} threads are read. Waiting ${PAUSE_IN_MINUTES} minute`
+export const PAUSE_NOTICE = `Google limits how many emails can be read per minute. Waiting ${countOf(PAUSE_IN_MINUTES, 'minute')}`
