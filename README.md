@@ -33,7 +33,7 @@ Open the address that the terminal prints, normally http://127.0.0.1:4310. Press
 
 A server on another computer must use `sslmode=verify-full`, or the tool refuses the address. A server on this computer needs no `sslmode`. The tool creates its tables itself, so the Postgres user needs the right to create a schema and tables in that database. The simplest is a user who owns the database.
 
-**If you used this tool before it had a database,** run `vp run import-files` once. It copies your old drafts and emails into the database.
+**If you used this tool before it had a database,** run `vp run import-files` once. It copies your old drafts into the database. Emails that an earlier version fetched are not used any more: see [Your own Gmail](#your-own-gmail).
 
 ## Commands
 
@@ -44,13 +44,12 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run start` | Builds the page and shows it with prepared answers | Free |
 | `vp run start --finder rules` | Shows the page with the word rules | Free |
 | `vp run start --finder claude-haiku-5-5` | Shows the page with a Claude model. Checks only threads that are new or changed since the last check | **Paid** |
-| `vp run start --mailbox fetched` | Shows the page with your own fetched emails and the word rules. See [Your own Gmail](#your-own-gmail) | Free |
+| `vp run start --mailbox gmail` | Shows the page with a sign-in. Each person sees their own Gmail, checked with the word rules. See [Your own Gmail](#your-own-gmail) | Free |
 | `vp run start --port 4311` | Uses another port | Free |
 | `vp run dev` | Shows the page with hot reload while you change it. Takes the data from a running `vp run start`, normally at port 4310. For another port: `DATA_PORT=4311 vp run dev` | Free |
-| `vp run list` | Prints the list in the terminal, found by the word rules. Also with `--mailbox fetched` | Free |
-| `vp run gmail-connect` | Signs in to your Gmail once, with read access only | Free |
-| `vp run gmail-fetch --label "Clients"` | Fetches the emails with one label from your Gmail into the database | Free |
-| `vp run import-files` | Copies `data/drafts/drafts.json` and `data/mail/threads.json` into the database. It never replaces newer data and never deletes a file, so you can run it again | Free |
+| `vp run list` | Prints the list in the terminal, found by the word rules. Reads the invented emails only | Free |
+| `vp run sign-in-trial` | Shows the page with a sign-in at an invented Google, at port 4312. It needs no settings, and nothing in it is real. Everything is deleted when you stop it | Free |
+| `vp run import-files` | Copies the drafts of an older version from `data/drafts/drafts.json` into the database. It never replaces newer drafts and never deletes the file, so you can run it again | Free |
 | `vp run score` | Compares the word rules with the known answers and saves the result in `apps/cli/results/` | Free |
 | `vp run score --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
 | `vp run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
@@ -80,7 +79,7 @@ On a smaller screen the left side becomes a bar at the top. On a phone the open 
 
 "Check this" means that a person must decide: it is unclear if the question was answered, or the quoted words are not in the email.
 
-**Your choices are shared.** The server saves them in the database, so everybody who uses the same database sees them, also in another browser. They include the text of the question. The page loads the choices of others when it opens and when you come back to its window. When somebody else was faster, the page tells you and lets you choose: **Keep theirs** or **Use mine**. The browser itself remembers only the chosen project. There are no names yet, so the page says "Somebody else".
+**Your choices are shared,** except with a sign-in: then they belong to your own mailbox, and nobody else sees them. The server saves them in the database, so everybody who uses the same database sees them, also in another browser. They include the text of the question. The page loads the choices of others when it opens and when you come back to its window. When somebody else was faster, the page tells you and lets you choose: **Keep theirs** or **Use mine**. The browser itself remembers only the chosen project. There are no names yet, so the page says "Somebody else".
 
 If the page says "Your choices are not saved", it also says why. They stay on the screen, and the page tries again with your next choice. If a finder quotes a question with other words after a restart, the question counts as new and appears again.
 
@@ -89,19 +88,18 @@ If the page says "Your choices are not saved", it also says why. They stay on th
 1. The mailbox hands over threads in one fixed format.
 2. A finder lists the questions in each thread: prepared answers, word rules or Claude.
 3. Fixed rules check that each quote is really in an email from outside the firm, find the project and count the days.
-4. The server keeps the list in memory and gives it to the page. It reads the saved drafts again each time the page loads. It only answers on this computer. The only thing that the page can change is the mark of a listed question, such as "answered".
+4. The server keeps the list in memory and gives it to the page. It reads the saved drafts again each time the page loads. It only answers on this computer. Without a sign-in, the only thing that the page can change is the mark of a listed question, such as "answered". With a sign-in, it can also ask for new emails, sign out and delete the data of the person who is signed in.
 
 | Folder | Job |
 | --- | --- |
 | `packages/core/` | Decides: rules, scoring, what the page shows and what each click changes. No side effects |
 | `packages/cases/` | The invented emails, project files, contacts and roles, and their known answers. No side effects |
-| `packages/store/` | Keeps emails, results, drafts and marks in the database. How to change a table: [its README](packages/store/README.md) |
-| `packages/files/` | Reads and writes the Gmail sign-in and the note about the last fetch in `data/mail/` |
-| `packages/gmail/` | Signs in to Google and fetches threads |
+| `packages/store/` | Keeps emails, results, drafts, marks, people, sessions and the sealed Gmail permissions in the database. How to change a table: [its README](packages/store/README.md) |
+| `packages/gmail/` | Signs people in at Google, reads their threads and withdraws the permission. Also has the invented Google for the trial and the tests |
 | `packages/mailbox/` | Opens a mailbox and checks its threads with a finder: prepared answers, word rules or Claude |
 | `packages/agent/` | The agent that prepares replies, and the request tools it uses |
 | `apps/web/` | The page, in Vue. `src/components/` only show values and report clicks. `src/composables/` connect the page with the browser |
-| `apps/server/` | Serves the page and its data |
+| `apps/server/` | Serves the page and its data, signs people in and fetches their emails |
 | `apps/cli/` | The commands of the terminal, their saved `results/` and the `unseen/` test sets |
 | `apps/mcp/` | Starts the MCP server |
 | `tooling/code-rules/` | The test that checks the code rules |
@@ -114,65 +112,84 @@ The code rules are in [CLAUDE.md](CLAUDE.md), and `tooling/code-rules` checks th
 
 ## Your own Gmail
 
-You can fetch your own emails and see which questions in them are still open. Read [Before real email is used](#before-real-email-is-used) first, and ask your firm before you fetch work emails.
+People can sign in with Google and see which questions in their own emails are still open. Read [Before real email is used](#before-real-email-is-used) first, and ask your firm before you use work emails.
+
+There are two ways to start the page:
+
+| Command | Who sees what |
+| --- | --- |
+| `vp run start` | No sign-in. Everybody sees the invented emails |
+| `vp run start --mailbox gmail` | Everybody signs in with Google and sees only their own emails, choices and results |
+
+To look at the sign-in first without a Google account, run `vp run sign-in-trial`.
 
 **Set up once.** You need a Google account and the [Google Cloud console](https://console.cloud.google.com/).
 
 1. Create a project: open the menu, IAM & Admin, Create a Project.
 2. Enable the Gmail API: open the menu, APIs & Services, Library, search for "Gmail API" and click Enable.
-3. Set up the consent screen: open the menu, Google Auth platform, Branding, and click Get started. Enter a name and your email address. Under Audience, choose External.
-4. Add yourself as a test user: in Google Auth platform, open Audience. The publishing status must be Testing. Click Add users under Test users and enter the address of your Gmail.
-5. Create the client: in Google Auth platform, open Clients, click Create client, choose the application type "Desktop app" and click Create. Copy the client ID and the client secret now, because Google shows the whole secret only once.
-6. Put both values into the `.env` file at the top of the repository, next to the Anthropic key:
+3. Set up the consent screen: open the menu, Google Auth platform, Branding, and click Get started. Enter a name and your email address. Under Audience, choose External. A firm with its own Google Workspace chooses Internal, and then skips step 5.
+4. Name what the tool asks for: in Google Auth platform, open Data Access, click Add or remove scopes and add `openid`, `email` (shown as `.../auth/userinfo.email`) and `https://www.googleapis.com/auth/gmail.readonly`.
+5. Add the people who may test: in Google Auth platform, open Audience. The publishing status must be Testing. Click Add users under Test users and enter the Gmail address of each person.
+6. Create the client: in Google Auth platform, open Clients, click Create client and choose the application type **"Web application"**. Under Authorized redirect URIs, add `<PUBLIC_ADDRESS>/api/sign-in/answer`. Without the setting `PUBLIC_ADDRESS` this is `http://127.0.0.1:4310/api/sign-in/answer`. Click Create, and copy the client ID and the client secret now, because Google shows the whole secret only once.
 
-   ```bash
-   GOOGLE_CLIENT_ID=...
-   GOOGLE_CLIENT_SECRET=...
-   ```
+   A "Desktop app" client of an earlier version does not work here. Create a new one.
+7. Put the settings into the `.env` file in the root of the repository.
 
-**Then run these commands** in the root of the repository.
+| Setting | What it is |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | The client ID of step 6 |
+| `GOOGLE_CLIENT_SECRET` | The client secret of step 6 |
+| `TOKEN_KEY` | The key that seals the Gmail permission of each person in the database. Make one with `openssl rand -base64 32` |
+| `SIGN_IN_ADDRESSES` | The Google addresses of the people who may sign in, separated by commas. Nobody else can |
+| `GMAIL_LABEL` | The name of the Gmail label. Only threads with this label are read, for everybody |
+| `FIRM_DOMAIN` | Can be left out. The email domain of the firm, for example `firm.example`. People with such an address count as colleagues. Without it, everybody except the owner of the mailbox counts as outside. Never use a public domain such as gmail.com |
+| `PUBLIC_ADDRESS` | Can be left out. The address that people open, without a path, for example `http://localhost:4310`. Without it: `http://127.0.0.1` and the port. Only `localhost` and `127.0.0.1` can have `http` |
+| `TOKEN_KEY_BEFORE` | Only while you change the key: see below |
 
-```bash
-vp run gmail-connect
-vp run gmail-fetch --label "Clients"
-vp run start --mailbox fetched
-```
+**Then use it.**
 
-1. `gmail-connect` prints an address. Open it in a browser on this computer and allow the access. Google warns that it has not verified the app: it is your own app. The command waits for 5 minutes at most.
-2. `gmail-fetch` saves threads in the database. **Fetch one label, not the whole mailbox.** Then private emails and newsletters stay in Gmail, and the list is shorter. In Gmail, give the label to the emails that you want to check, and write its name after `--label`. If the result is 0 threads, check the name.
+1. In Gmail, each person makes the label and gives it to the emails that should be checked. Private emails and newsletters without the label stay in Gmail.
+2. Run `vp run start --mailbox gmail` and open exactly the address that the terminal prints.
+3. Click "Sign in with Google" and allow the access to Gmail. In Testing, Google warns that it has not verified the app.
+4. The tool fetches the threads with the label that have an email in the last 30 days, at most 200. The list opens by itself. Google allows about 50 threads per minute, so the first time can take a few minutes.
 
-   | Option | What it does |
-   | --- | --- |
-   | `--label "Clients"` | Only threads of the last 30 days with this label |
-   | `--query "from:client.example newer_than:90d"` | A free query, as in the search box of Gmail. Not together with `--label` |
-   | `--limit 100` | At most 100 threads. Without it: 50. The highest is 200 |
+The menu with your address has three entries:
 
-   Without `--label` and `--query` it looks in the whole mailbox of the last 30 days. Threads without an email in the last 30 days are not fetched. To go further back with a label, write `--query 'label:"Clients" newer_than:90d'`. Google allows about 50 threads per minute, so the command sometimes waits for a minute. The page shows only the emails of the last run. The emails of earlier runs stay in the database.
-3. `vp run start --mailbox fetched` shows the page with these emails. The page names the label above the number of threads. `vp run list --mailbox fetched` prints the list in the terminal.
+| Entry | What it does |
+| --- | --- |
+| Check for new email | Fetches again, at most every 5 minutes. Nothing is fetched while you are away |
+| Sign out | Ends the session in this browser. Your emails and the permission stay, so the next sign-in is quick |
+| Delete my emails and sign out | Deletes your fetched emails, results, choices and the saved permission from the database, ends all your sessions, and withdraws the permission at Google. Your emails in Gmail stay as they are |
+
+A session ends after 60 minutes without use, and after 8 hours at the latest.
 
 **What you should know**
 
-- **It only reads.** The sign-in does not allow this tool to send, change or delete an email.
-- **The emails and the sign-in are not encrypted.** The emails are in the database, normally in `data/database/`, and the sign-in is in `data/mail/`. Git ignores both, and only your user account on the computer can open them. On a Postgres server, everybody who can open that database can read the emails.
-- **Nothing deletes old emails yet.** Every fetch adds to the database. To delete everything, see [Delete everything](#delete-everything).
-- **The sign-in ends after 7 days,** because the Google project is in Testing. It also ends when you change your Google password. Then run `vp run gmail-connect` again.
-- **The word rules are free and stay on this computer,** but they only notice question marks and count every later reply from you as an answer. With `--finder claude-haiku-5-5` the text of all fetched emails is sent to the Claude API, and it costs money. The MCP server with `--mailbox fetched` gives the emails to Claude Code or Claude Desktop.
-- **Only your own address counts as inside.** Emails from your colleagues count as coming from outside, so their questions are listed too, and their replies do not close a question.
+- **It only reads.** The permission does not allow this tool to send, change or delete an email.
+- **The Gmail permission is sealed with `TOKEN_KEY`, but the emails are not encrypted.** They are readable text in the database. Everybody who can open the database can read the emails of all people. Everybody who has the database and the `.env` file can also read their Gmail.
+- **To change the key,** make a new one for `TOKEN_KEY`, put the old one into `TOKEN_KEY_BEFORE` and start the page again. The permission of a person is sealed with the new key when their emails are fetched the next time. Remove `TOKEN_KEY_BEFORE` when everybody has done that. A person who has not must sign in again. If somebody else may have seen the old key, do not use `TOKEN_KEY_BEFORE`: then everybody signs in again.
+- **To stop somebody's access,** remove the address from `SIGN_IN_ADDRESSES` and start the page again. This does not delete the emails of that person. Ask the person to choose "Delete my emails and sign out" first.
+- **Nothing deletes old emails by itself.** Threads that lost the label are no longer shown, but stay in the database until the person deletes everything.
+- **While the Google project is in Testing, Google ends the permission after 7 days.** Then the page asks the person to sign in again. The earlier emails stay on the list.
+- **The word rules are free and stay on this computer,** but they only notice question marks and count every later reply from inside as an answer. Real emails cannot be checked with Claude yet.
 - **Earlier emails that are repeated in a reply are left out.** This works for English, German, Dutch, French and Spanish mail programs. Text that somebody writes below the start of such a repeated email is lost too.
 - **Attachments are not read.** An email without readable text is left out, also when it is your answer. Its question then stays open.
-- There are no projects, project files or prepared replies for fetched emails yet. `vp run agent` always works on the invented emails.
+- **There are no projects, project files or prepared replies for real emails yet.** `vp run list`, `vp run agent` and the MCP server read the invented emails only.
+- **The page answers only on this computer,** so everybody must open it there.
+
+**If you used the commands `gmail-connect` and `gmail-fetch` of an earlier version,** delete the folder `data/mail` by hand. It can hold a Gmail permission that is not encrypted, and emails. The tool does not read it any more. Also remove the old app in [your Google Account](https://myaccount.google.com/linkedapps). The emails that were fetched then stay in the database, and the page does not show them. To remove them too, see [Delete everything](#delete-everything).
 
 ### Delete everything
 
-This also deletes all drafts and choices. Stop the page and all other commands first.
+This deletes the data of all people, and all drafts and choices. To delete only your own data, use the menu in the page. Stop the page and all other commands first.
 
 1. Delete the folders `data/database`, `data/mail` and `data/drafts`. If `DATABASE_URL` names another folder, delete that one too.
 2. If you use a Postgres server, run this in its database. It empties the tables of this tool:
 
    ```sql
-   truncate table thread, thread_check, draft, mark;
+   truncate table thread, thread_check, draft, mark, person, gmail_connection, session, sign_in_attempt;
    ```
-3. Remove the app in [your Google Account](https://myaccount.google.com/linkedapps).
+3. Everybody who signed in removes the app in [their Google Account](https://myaccount.google.com/linkedapps), because this way does not withdraw the permission at Google.
 4. Backups of `data/` or of the server still have the emails. Delete them too.
 
 ## Prepare replies
@@ -248,11 +265,11 @@ If the page says that some saved drafts are not shown, they belong to questions 
 
 Gmail is connected already: see [Your own Gmail](#your-own-gmail). For another mailbox, or for projects and prepared replies with real emails, first finish everything in the next section. Then:
 
-1. Write another `Mailbox`, as in `packages/mailbox/src/fetchedMailbox.ts`. It needs a name, the list of projects, their files and contacts, the role of each outside person, the current time and `readThreads`, which returns threads in the format of `packages/core/src/mail.ts`. Give it read-only access to the mailbox.
+1. Write another `Mailbox`, as in `apps/server/src/personMailbox.ts`, which makes one for each person who is signed in. It needs a name, the list of projects, their files and contacts, the role of each outside person, the current time and `readThreads`, which returns threads in the format of `packages/core/src/mail.ts`. Give it read-only access to the mailbox.
 
    A role is an address with one of the words in `packages/core/src/roles.ts`, such as client, bank or outside partner. `packages/cases/src/projectRoles.ts` is an example. Everybody with an address of the firm is a colleague without an entry. For an address without a role, Claude is told "not known" and may use only the name.
-2. Give it a name in `packages/core/src/mailboxChoice.ts` and open it in `openMailbox` in `packages/mailbox/src/fetchedMailbox.ts`. `apps/cli/src/agentCommand.ts` still uses the invented emails.
-3. Set `FIRM_DOMAIN` in `packages/core/src/mail.ts` to the firm's own domain. Everyone else counts as outside, except the owner of the mailbox when the person has `isOwn: true`.
+2. Give it a name in `packages/core/src/mailboxChoice.ts` and open it in `openMailbox` in `packages/mailbox/src/mailbox.ts` and in `apps/server/src/startCommand.ts`. `apps/cli/src/agentCommand.ts` still uses the invented emails.
+3. Mark who belongs to the firm: the owner of the mailbox has `isOwn: true`, and `markColleagues` in `packages/core/src/colleagues.ts` marks everybody with an address of the firm. Everyone else counts as outside.
 4. Bodies must be plain text. `packages/core/src/htmlText.ts` turns HTML into text, and `packages/core/src/quotedEmails.ts` removes repeated emails.
 
 5. Decide what happens when a client asks again. Claude normally lists a repeated question once, from the first email, so it stays cleared even when a newer email repeats it. The word rules list it again.
@@ -267,10 +284,12 @@ Prepared answers only know the invented emails. For any other email they report 
 - [ ] The same is agreed for the drafts: `vp run agent` sends whole emails and project files to Claude, and so does the MCP server through Claude Code or Claude Desktop.
 - [ ] The agent passes its test in [its plan](docs/plans/2026-12-27-open-requests-agent.md). Repeat it after every change to its instructions or model.
 - [ ] It is agreed who may see the list and the drafts, and how long emails, results, drafts and saved choices are kept. Nothing deletes old emails yet: see [Delete everything](#delete-everything).
-- [ ] The disk of every computer with `data/` is encrypted, and so is the disk of the Postgres server. This tool encrypts nothing: emails, drafts, choices and results are readable text in `data/database` or on the server, and the Gmail sign-in is in `data/mail`.
+- [ ] The disk of every computer with `data/` is encrypted, and so is the disk of the Postgres server. This tool only seals the Gmail permissions. Emails, addresses, drafts, choices and results are readable text in `data/database` or on the server. The folder `data/mail` of an earlier version is deleted.
 - [ ] Backups of `data/` and of the server are encrypted too, and the same people may open them.
-- [ ] It is known who can read the database. In `data/database` it is your user account and the administrators of the computer. On a server it is everybody who can open that database. While the page runs, every user of the same computer can open it, because it asks for no sign-in.
+- [ ] `TOKEN_KEY` is kept apart from the database and from its backups. Whoever has the database and the `.env` file can read the Gmail of everybody who signed in.
+- [ ] Google has verified the project, or the firm runs it as an internal app of its own Google Workspace. In Testing, only the test users can sign in, and the permission ends after 7 days.
+- [ ] It is known who can read the database. In `data/database` it is your user account and the administrators of the computer. On a server it is everybody who can open that database. While the page runs, every user of the same computer can open it. With `--mailbox gmail` it asks for a sign-in and shows only the mailbox of that person. Without it, there is no sign-in, and it shows only invented emails.
 - [ ] The folder of the database is not in a shared or synchronized folder, such as a network drive or a cloud folder.
 - [ ] No real email, name, address or key is in this repository, in tests or in `apps/cli/results/`. `vp run score` and `vp run agent-score` write texts to `apps/cli/results/`, so never use them with real email.
-- [ ] `FIRM_DOMAIN` in `packages/core/src/mail.ts` is the firm's real email domain. It is `firm.example` now, so with fetched email every colleague counts as outside.
+- [ ] The setting `FIRM_DOMAIN` is the firm's real email domain. Without it, every colleague counts as outside.
 - [ ] A few project managers have compared the list with their own mailboxes, because invented emails cannot show how it does on real ones.
