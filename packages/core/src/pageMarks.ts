@@ -15,7 +15,7 @@ export type MarksOnPage = {
   marksProblem: string | null
 }
 
-export type MarkToSend = MarkWish & { itemId: string }
+export type MarkToSend = Omit<MarkWish, 'questionId'> & { itemId: string }
 
 const NO_MARKS: MarksOnPage = { marks: {}, savedMarks: {}, conflicts: [], failedSave: null, marksProblem: null }
 

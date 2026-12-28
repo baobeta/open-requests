@@ -3,8 +3,7 @@ export const LOCAL_ADDRESS = '127.0.0.1'
 export const LIST_PATH = '/api/list'
 export const DRAFTS_PATH = '/api/drafts'
 export const MARKS_PATH = '/api/marks'
-export const LARGEST_CHANGE_IN_BYTES = 1024
-export const LONGEST_QUESTION_IN_ADDRESS = 8000
+export const LARGEST_CHANGE_IN_BYTES = 65_536
 
 export const PLAIN_TEXT = 'text/plain; charset=utf-8'
 export const PAGE_NOT_BUILT = 'The page is not built yet. Start it with vp run start, which also builds it'
@@ -48,8 +47,7 @@ export const NOT_FOUND: Refusal = { status: 404, text: 'Not found' }
 
 export const UNREADABLE_CHANGE: Refusal = { status: 400, text: 'This change of a mark is not complete or not known' }
 
-const changesMark = ({ method, path }: PageRequest): boolean =>
-  CHANGING_METHODS.includes(method) && path.startsWith(`${MARKS_PATH}/`)
+const changesMark = ({ method, path }: PageRequest): boolean => CHANGING_METHODS.includes(method) && path === MARKS_PATH
 
 const refuseChange = ({ host, origin, contentType }: PageRequest): Refusal | null => {
   if (origin !== `http://${host}`) return { status: 403, text: 'Only the page itself can change a mark' }

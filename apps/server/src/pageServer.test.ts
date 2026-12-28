@@ -13,13 +13,7 @@ import {
   MARKS_PATH,
   SECURITY_HEADERS,
 } from '@open-requests/core/localServer'
-import {
-  buildMarkPath,
-  readLoadedMarks,
-  readMarkAnswer,
-  writeMarkWish,
-  type MarkWish,
-} from '@open-requests/core/markMessages'
+import { readLoadedMarks, readMarkAnswer, writeMarkWish, type MarkWish } from '@open-requests/core/markMessages'
 import { readPageDrafts } from '@open-requests/core/pageDrafts'
 import { buildPageList, readPageList, type PageList } from '@open-requests/core/pageList'
 import type { SavedDrafts } from '@open-requests/core/savedDrafts'
@@ -178,7 +172,7 @@ test('shows the page at once, and the list as soon as the mail is checked', asyn
   expect(readPageList((await waiting).body)).toEqual(list)
 })
 
-test.each(['/', LIST_PATH, DRAFTS_PATH, MARKS_PATH, buildMarkPath('some-question'), '/unknown', '/%zz'])(
+test.each(['/', LIST_PATH, DRAFTS_PATH, MARKS_PATH, '/unknown', '/%zz'])(
   'gives nothing at %s to a web address that only pretends to be this computer',
   async (url) => {
     const answer = await visit(build(), url, { headers: { host: 'attacker.example' } })
@@ -190,7 +184,7 @@ test.each(['/', LIST_PATH, DRAFTS_PATH, MARKS_PATH, buildMarkPath('some-question
 test.each(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'PROPFIND'] as InjectOptions['method'][])(
   'refuses to change anything with %s',
   async (method) => {
-    for (const url of ['/', LIST_PATH, DRAFTS_PATH, MARKS_PATH, '/unknown']) {
+    for (const url of ['/', LIST_PATH, DRAFTS_PATH, `${MARKS_PATH}/some-question`, '/unknown']) {
       const answer = await visit(build(), url, { method })
       expect(answer).toMatchObject({ statusCode: 405, body: 'This page is read-only' })
       expectSecurityHeaders(answer.headers)
@@ -208,13 +202,22 @@ test('refuses a change before it reads what was sent', async () => {
 })
 
 describe('marks', () => {
-  const answered: MarkWish = { mark: { kind: 'answered' }, seenVersion: 0 }
-  const waiting: MarkWish = { mark: { kind: 'waiting', on: 'Tom Falk' }, seenVersion: 0 }
+  const LONG_QUESTION = `a-1 ${'wie hoch ist der zaun für die anlage? '.repeat(500)}`
+  const QUESTIONS = ['a-1 costs 50% / für 20 €?', 'late', LONG_QUESTION, 'refused', 'large', 'broken', 'a']
+  const listWithAllQuestions: PageList = {
+    ...listWithQuestion,
+    items: QUESTIONS.flatMap((id) => listWithQuestion.items.map((item) => ({ ...item, id }))),
+  }
+  const buildWithQuestions = (change: Partial<PageServerParts> = {}) =>
+    build({ list: Promise.resolve(listWithAllQuestions), ...change })
+  type Choice = Omit<MarkWish, 'questionId'>
+  const answered: Choice = { mark: { kind: 'answered' }, seenVersion: 0 }
+  const waiting: Choice = { mark: { kind: 'waiting', on: 'Tom Falk' }, seenVersion: 0 }
   const fromThePage = { ...local, origin: 'http://127.0.0.1:4310', 'content-type': 'application/json' }
 
-  const send = (server: FastifyInstance, questionId: string, wish: MarkWish, headers: object = {}) => {
-    const { method, body } = writeMarkWish(wish)
-    return visit(server, buildMarkPath(questionId), {
+  const send = (server: FastifyInstance, questionId: string, choice: Choice, headers: object = {}) => {
+    const { method, body } = writeMarkWish({ questionId, ...choice })
+    return visit(server, MARKS_PATH, {
       method,
       headers: { ...fromThePage, ...headers },
       payload: body,
@@ -228,17 +231,17 @@ describe('marks', () => {
 
   test('a mark is saved for everybody, with the time of the server, and can be put back', async () => {
     const questionId = 'a-1 costs 50% / für 20 €?'
-    const marked = await send(build(), questionId, waiting)
+    const marked = await send(buildWithQuestions(), questionId, waiting)
     expectSecurityHeaders(marked.headers)
     const saved = { mark: waiting.mark, version: 1, changedAt: NOW }
     expect(readMarkAnswer(marked.body)).toEqual({ outcome: 'saved', saved })
     expect(await readMarks(build())).toMatchObject({ [questionId]: saved })
-    const putBack = await send(build(), questionId, { mark: null, seenVersion: 1 })
+    const putBack = await send(buildWithQuestions(), questionId, { mark: null, seenVersion: 1 })
     expect(readMarkAnswer(putBack.body)).toMatchObject({ outcome: 'saved', saved: { mark: null, version: 2 } })
   })
 
   test('somebody with an old page gets the mark that was saved first, and changes nothing', async () => {
-    const server = build()
+    const server = buildWithQuestions()
     await send(server, 'late', answered)
     const saved = { mark: answered.mark, version: 1, changedAt: NOW }
     for (const wish of [waiting, { mark: null, seenVersion: 0 }])
@@ -247,17 +250,16 @@ describe('marks', () => {
   })
 
   test('a long question can be marked', async () => {
-    const questionId = `a-1 ${'wie hoch ist der zaun für die anlage? '.repeat(40)}`
-    const server = build()
-    expect(readMarkAnswer((await send(server, questionId, answered)).body)).toMatchObject({ outcome: 'saved' })
-    expect(await readMarks(server)).toHaveProperty([questionId])
+    const server = buildWithQuestions()
+    expect(readMarkAnswer((await send(server, LONG_QUESTION, answered)).body)).toMatchObject({ outcome: 'saved' })
+    expect(await readMarks(server)).toHaveProperty([LONG_QUESTION])
   })
 
   test.each([
     ['another origin', { origin: 'https://attacker.example' }, 403],
     ['another content type', { 'content-type': 'text/plain' }, 415],
   ])('a change with %s is refused', async (_name, headers, status) => {
-    const server = build()
+    const server = buildWithQuestions()
     const answer = await send(server, 'refused', answered, headers)
     expect(answer.statusCode).toBe(status)
     expectSecurityHeaders(answer.headers)
@@ -265,7 +267,7 @@ describe('marks', () => {
   })
 
   test('a change that is too large is refused', async () => {
-    const server = build()
+    const server = buildWithQuestions()
     const mark = { kind: 'waiting' as const, on: 'x'.repeat(LARGEST_CHANGE_IN_BYTES) }
     const answer = await send(server, 'large', { mark, seenVersion: 0 })
     expect(answer).toMatchObject({ statusCode: 413, body: 'This change is too large' })
@@ -273,11 +275,11 @@ describe('marks', () => {
     expect(await readMarks(server)).not.toHaveProperty('large')
   })
 
-  test.each(['', '{ broken', '{"mark":{"kind":"deleted"},"seenVersion":0}'])(
+  test.each(['', '{ broken', '{"questionId":"broken","mark":{"kind":"deleted"},"seenVersion":0}'])(
     'a change that cannot be read is refused: %s',
     async (payload) => {
-      const server = build()
-      const answer = await visit(server, buildMarkPath('broken'), { method: 'PUT', headers: fromThePage, payload })
+      const server = buildWithQuestions()
+      const answer = await visit(server, MARKS_PATH, { method: 'PUT', headers: fromThePage, payload })
       expect(answer).toMatchObject({ statusCode: 400, body: 'This change of a mark is not complete or not known' })
       expect(await readMarks(server)).not.toHaveProperty('broken')
     },
@@ -285,7 +287,7 @@ describe('marks', () => {
 
   test('the page learns why the database did not save or read a mark', async () => {
     const failed = { outcome: 'failed' as const, reason: 'The database could not be opened (ECONNREFUSED)' }
-    const server = build({ marks: { readMarks: async () => failed, changeMark: async () => failed } })
+    const server = buildWithQuestions({ marks: { readMarks: async () => failed, changeMark: async () => failed } })
     expect(readMarkAnswer((await send(server, 'a', answered)).body)).toEqual(failed)
     expect(readLoadedMarks((await visit(server, MARKS_PATH)).body)).toEqual(failed)
   })
@@ -293,9 +295,13 @@ describe('marks', () => {
   test('the terminal never shows the question when a change fails', async () => {
     const reportFailure = vi.fn()
     const changeMark = () => Promise.reject(Object.assign(new Error('When is the visit?'), { code: 'EACCES' }))
-    const server = build({ marks: { ...createStore(database, directory), changeMark }, reportFailure })
-    expect(await send(server, 'a-1 when is the visit?', answered)).toMatchObject({ statusCode: 500 })
-    expect(reportFailure.mock.calls).toEqual([[`${MARKS_PATH}/:questionId could not be answered (EACCES)`]])
+    const server = build({
+      marks: { ...createStore(database, directory), changeMark },
+      reportFailure,
+      list: Promise.resolve(listWithQuestion),
+    })
+    expect(await send(server, requestId, answered)).toMatchObject({ statusCode: 500 })
+    expect(reportFailure.mock.calls).toEqual([[`${MARKS_PATH} could not be answered (EACCES)`]])
   })
 })
 

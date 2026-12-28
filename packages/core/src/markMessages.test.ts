@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import type { SavedMark } from './markChange.ts'
-import { buildMarkPath, readLoadedMarks, readMarkAnswer, readMarkWish, writeMarkWish } from './markMessages.ts'
+import { readLoadedMarks, readMarkAnswer, readMarkWish, writeMarkWish } from './markMessages.ts'
 
 const saved: SavedMark = {
   mark: { kind: 'waiting', on: 'Tom Falk' },
@@ -8,41 +8,40 @@ const saved: SavedMark = {
   changedAt: '2026-11-12T09:00:00.000Z',
 }
 
-test('the address of a mark keeps every character of the question', () => {
-  const questionId = 'a-1 50% / costs? für 20 €'
-  const path = buildMarkPath(questionId)
-  expect(path).toMatch(/^\/api\/marks\/[^/?#\s]+$/)
-  expect(decodeURIComponent(path.slice('/api/marks/'.length))).toBe(questionId)
-})
+const questionId = 'a-1 "50%" / costs? für 20 €\n'
 
-test('a question with a broken character still has an address', () => {
-  expect(buildMarkPath('a-1 when\ud800?')).toBe(buildMarkPath('a-1 when\ufffd?'))
-})
-
-test('the server reads a new mark as the page sent it', () => {
-  const { method, body } = writeMarkWish({ mark: { kind: 'answered' }, seenVersion: 3 })
+test('the server reads a new mark as the page sent it, with every character of the question', () => {
+  const wish = { questionId, mark: { kind: 'answered' as const }, seenVersion: 3 }
+  const { method, body } = writeMarkWish(wish)
   expect(method).toBe('PUT')
-  expect(readMarkWish(method, body)).toEqual({ mark: { kind: 'answered' }, seenVersion: 3 })
+  expect(readMarkWish(method, body)).toEqual(wish)
+})
+
+test('a question with a broken character is sent in the form that the database keeps', () => {
+  const { method, body } = writeMarkWish({ questionId: 'a-1 when\ud800?', mark: null, seenVersion: 1 })
+  expect(readMarkWish(method, body)).toMatchObject({ questionId: 'a-1 when\ufffd?' })
 })
 
 test('putting a question back to open is sent without a mark', () => {
-  const { method, body } = writeMarkWish({ mark: null, seenVersion: 1 })
+  const { method, body } = writeMarkWish({ questionId, mark: null, seenVersion: 1 })
   expect(method).toBe('DELETE')
-  expect(readMarkWish(method, body)).toEqual({ mark: null, seenVersion: 1 })
+  expect(readMarkWish(method, body)).toEqual({ questionId, mark: null, seenVersion: 1 })
 })
 
 test.each([
   ['PUT', ''],
   ['PUT', '{ broken'],
-  ['PUT', '{"seenVersion":0}'],
-  ['PUT', '{"mark":null,"seenVersion":0}'],
-  ['PUT', '{"mark":{"kind":"deleted"},"seenVersion":0}'],
-  ['PUT', '{"mark":{"kind":"waiting","on":" "},"seenVersion":0}'],
-  ['PUT', '{"mark":{"kind":"answered"}}'],
-  ['PUT', '{"mark":{"kind":"answered"},"seenVersion":-1}'],
-  ['PUT', '{"mark":{"kind":"answered"},"seenVersion":0.5}'],
+  ['PUT', '{"questionId":"a","seenVersion":0}'],
+  ['PUT', '{"questionId":"a","mark":null,"seenVersion":0}'],
+  ['PUT', '{"questionId":"a","mark":{"kind":"deleted"},"seenVersion":0}'],
+  ['PUT', '{"questionId":"a","mark":{"kind":"waiting","on":" "},"seenVersion":0}'],
+  ['PUT', '{"questionId":"a","mark":{"kind":"answered"}}'],
+  ['PUT', '{"questionId":"a","mark":{"kind":"answered"},"seenVersion":-1}'],
+  ['PUT', '{"questionId":"a","mark":{"kind":"answered"},"seenVersion":0.5}'],
+  ['PUT', '{"mark":{"kind":"answered"},"seenVersion":0}'],
   ['DELETE', ''],
-  ['DELETE', '{}'],
+  ['DELETE', '{"questionId":"a"}'],
+  ['DELETE', '{"seenVersion":0}'],
 ])('a change that is not complete is not read: %s %s', (method, body) => {
   expect(readMarkWish(method, body)).toBeNull()
 })

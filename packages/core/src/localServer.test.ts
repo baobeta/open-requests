@@ -21,7 +21,7 @@ const askLocally = {
 const changeMark = {
   ...askLocally,
   method: 'PUT',
-  path: `${MARKS_PATH}/some-question`,
+  path: MARKS_PATH,
   origin: 'http://127.0.0.1:4310',
   contentType: 'application/json',
 }
@@ -50,7 +50,7 @@ test.each(['PUT', 'DELETE'])('lets the page itself change a mark with %s', (meth
 
 test('nothing else can be changed', () => {
   expect(chooseRefusal({ ...changeMark, method: 'POST' })).toMatchObject({ status: 405 })
-  for (const path of ['/', LIST_PATH, MARKS_PATH, `${MARKS_PATH}-other/some-question`])
+  for (const path of ['/', LIST_PATH, `${MARKS_PATH}/some-question`, `${MARKS_PATH}-other`])
     expect(chooseRefusal({ ...changeMark, path })).toMatchObject({ status: 405 })
 })
 

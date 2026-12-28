@@ -10,7 +10,6 @@ import {
   LARGEST_CHANGE_IN_BYTES,
   LIST_PATH,
   LOCAL_ADDRESS,
-  LONGEST_QUESTION_IN_ADDRESS,
   MARKS_PATH,
   NOT_FOUND,
   PLAIN_TEXT,
@@ -41,10 +40,6 @@ export type PageServerParts = {
   roles: PersonRole[]
   reportFailure: (description: string) => void
 }
-
-const MARK_ROUTE = `${MARKS_PATH}/:questionId`
-
-type MarkRequest = { Params: { questionId: string }; Body: string }
 
 type ServerError = { code?: string; statusCode?: number }
 
@@ -88,7 +83,6 @@ export const createPageServer = ({
     logger: false,
     return503OnClosing: false,
     http: { requireHostHeader: false },
-    routerOptions: { maxParamLength: LONGEST_QUESTION_IN_ADDRESS },
     frameworkErrors: (error, request, reply) => refuse(reply, answerError(error, request)),
     clientErrorHandler: (_error, socket) => {
       if (socket.writable) socket.end(writeBrokenRequestAnswer())
@@ -125,15 +119,14 @@ export const createPageServer = ({
     async (_request: FastifyRequest, body: string) => body,
   )
   server.get(MARKS_PATH, () => marks.readMarks())
-  server.route<MarkRequest>({
+  server.route<{ Body: string }>({
     method: ['PUT', 'DELETE'],
-    url: MARK_ROUTE,
+    url: MARKS_PATH,
     bodyLimit: LARGEST_CHANGE_IN_BYTES,
-    handler: async ({ method, params, body }, reply) => {
+    handler: async ({ method, body }, reply) => {
       const wish = readMarkWish(method, body)
       if (wish === null) return refuse(reply, UNREADABLE_CHANGE)
-      const { questionId } = params
-      return marks.changeMark({ ...wish, questionId, changedAt: readCurrentTime().toISOString() })
+      return marks.changeMark({ ...wish, changedAt: readCurrentTime().toISOString() })
     },
   })
   return server

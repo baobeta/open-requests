@@ -1,11 +1,10 @@
 import { z } from 'zod'
 import type { Failure } from './commandResult.ts'
 import { parseJson } from './json.ts'
-import { MARKS_PATH } from './localServer.ts'
 import type { MarkChange, MarkOutcome, SavedMark, SavedMarks } from './markChange.ts'
 import { markSchema } from './marks.ts'
 
-export type MarkWish = Pick<MarkChange, 'mark' | 'seenVersion'>
+export type MarkWish = Omit<MarkChange, 'changedAt'>
 
 export type LoadedMarks = { outcome: 'read'; marks: SavedMarks } | Failure
 
@@ -16,9 +15,11 @@ const NO_ANSWER: Failure = {
 
 const versionSchema = z.int().nonnegative()
 
-const newMarkSchema = z.object({ mark: markSchema, seenVersion: versionSchema })
+const newMarkSchema = z.object({ questionId: z.string(), mark: markSchema, seenVersion: versionSchema })
 
-const putBackSchema = z.object({ seenVersion: versionSchema }).transform((wish) => ({ ...wish, mark: null }))
+const putBackSchema = z
+  .object({ questionId: z.string(), seenVersion: versionSchema })
+  .transform((wish) => ({ ...wish, mark: null }))
 
 const savedMarkSchema: z.ZodType<SavedMark> = z.object({
   mark: markSchema.nullable(),
@@ -38,13 +39,12 @@ const loadedMarksSchema: z.ZodType<LoadedMarks> = z.union([
   failureSchema,
 ])
 
-export const buildMarkPath = (questionId: string): string =>
-  `${MARKS_PATH}/${encodeURIComponent(questionId.toWellFormed())}`
-
-export const writeMarkWish = ({ mark, seenVersion }: MarkWish): { method: 'PUT' | 'DELETE'; body: string } =>
-  mark
-    ? { method: 'PUT', body: JSON.stringify({ mark, seenVersion }) }
-    : { method: 'DELETE', body: JSON.stringify({ seenVersion }) }
+export const writeMarkWish = ({ mark, ...wish }: MarkWish): { method: 'PUT' | 'DELETE'; body: string } => {
+  const question = { ...wish, questionId: wish.questionId.toWellFormed() }
+  return mark
+    ? { method: 'PUT', body: JSON.stringify({ ...question, mark }) }
+    : { method: 'DELETE', body: JSON.stringify(question) }
+}
 
 export const readMarkWish = (method: string, body: string): MarkWish | null =>
   (method === 'DELETE' ? putBackSchema : newMarkSchema).safeParse(parseJson(body)).data ?? null

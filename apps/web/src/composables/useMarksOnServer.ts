@@ -1,7 +1,7 @@
 import { useFetch, useWindowFocus } from '@vueuse/core'
 import { watch, type Ref } from 'vue'
 import { MARKS_PATH } from '@open-requests/core/localServer'
-import { buildMarkPath, readLoadedMarks, readMarkAnswer, writeMarkWish } from '@open-requests/core/markMessages'
+import { readLoadedMarks, readMarkAnswer, writeMarkWish } from '@open-requests/core/markMessages'
 import {
   adoptAnswer,
   adoptLoadedMarks,
@@ -11,8 +11,8 @@ import {
 } from '@open-requests/core/pageMarks'
 
 const sendMark = async ({ itemId, ...wish }: MarkToSend) => {
-  const { data } = await useFetch(buildMarkPath(itemId), {
-    ...writeMarkWish(wish),
+  const { data } = await useFetch(MARKS_PATH, {
+    ...writeMarkWish({ questionId: itemId, ...wish }),
     headers: { 'Content-Type': 'application/json' },
     keepalive: true,
   }).text()

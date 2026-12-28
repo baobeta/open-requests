@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/tes
 import { inventedPeople, makeCase, type Case } from '@open-requests/core/case'
 import { DRAFTS_PATH, LIST_PATH, MARKS_PATH } from '@open-requests/core/localServer'
 import { decideMarkChange, NEVER_MARKED, type SavedMarks } from '@open-requests/core/markChange'
-import { buildMarkPath, readMarkWish } from '@open-requests/core/markMessages'
+import { readMarkWish } from '@open-requests/core/markMessages'
 import type { Mark } from '@open-requests/core/marks'
 import type { PageDrafts } from '@open-requests/core/pageDrafts'
 import { buildPageList, type PageList } from '@open-requests/core/pageList'
@@ -114,18 +114,18 @@ let answers: Record<string, unknown>
 let marksOnServer: SavedMarks
 let canServerSave: boolean
 
-const changeMarkOnServer = (path: string, method: string, body: string): Response => {
+const changeMarkOnServer = (method: string, body: string): Response => {
   const wish = readMarkWish(method, body)
   if (!canServerSave || !wish) return new Response('', { status: 500 })
-  const questionId = decodeURIComponent(path.slice(buildMarkPath('').length))
-  const change = { ...wish, questionId, changedAt: '2026-11-20T09:00:00.000Z' }
+  const { questionId } = wish
+  const change = { ...wish, changedAt: '2026-11-20T09:00:00.000Z' }
   const decision = decideMarkChange(marksOnServer[questionId] ?? NEVER_MARKED, change)
   marksOnServer = { ...marksOnServer, [questionId]: decision.saved }
   return new Response(JSON.stringify(decision))
 }
 
 const answerRequest = async (path: string, { method = 'GET', body }: RequestInit = {}): Promise<Response> => {
-  if (method !== 'GET') return changeMarkOnServer(path, method, typeof body === 'string' ? body : '')
+  if (method !== 'GET') return changeMarkOnServer(method, typeof body === 'string' ? body : '')
   const answer = path === MARKS_PATH ? { outcome: 'read', marks: marksOnServer } : answers[path]
   return answer === undefined ? new Response('', { status: 500 }) : new Response(JSON.stringify(answer))
 }
