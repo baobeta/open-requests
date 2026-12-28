@@ -31,7 +31,8 @@ const WORDS_BEFORE_A_RECEIVER = wordList(`
   aan naar collega assistente medewerker medewerkster
   do
 `)
-const SPANISH_TO = '(?:enviar|envi\\p{L}+|mand\\p{L}+|respond\\p{L}+|contest\\p{L}+|escrib\\p{L}+|directamente|copia)\\s+a'
+const WORDS_BEFORE_A_WITHOUT_ACCENT =
+  '(?:[eE]nviar|[eE]nvi\\p{L}+|[mM]and\\p{L}+|[rR]espond\\p{L}+|[cC]ontest\\p{L}+|[eE]scrib\\p{L}+|[dD]irectamente|[cC]opia|respuesta|informacion|[rR]epondre|[eE]nvoyer|[eE]crire|[tT]ransmettre|reponse)\\s+a'
 
 const WORDS_BEFORE_A_TIME = wordList(`
   by on in until till before after from since
@@ -56,7 +57,7 @@ const PERSON_BEFORE_ADDRESS = new RegExp(
 
 const BETWEEN_NAME_WORDS = `${SPACES}(?:\\p{Lu}\\.?${SPACES})?`
 const AFTER_TITLE = `(?<=${NOT_INSIDE_WORD_BEFORE}(?:${inAnyCase(TITLES)})\\.?${SPACES})`
-const AFTER_WORD_BEFORE_RECEIVER = `(?<=${NOT_INSIDE_WORD_BEFORE}(?:${inAnyCase(WORDS_BEFORE_A_RECEIVER)}|${SPANISH_TO})${SPACES})`
+const AFTER_WORD_BEFORE_RECEIVER = `(?<=${NOT_INSIDE_WORD_BEFORE}(?:${inAnyCase(WORDS_BEFORE_A_RECEIVER)}|${WORDS_BEFORE_A_WITHOUT_ACCENT})${SPACES})`
 const NO_MONTH = `(?!(?:${inAnyCase(ANY_MONTH)})${NOT_INSIDE_WORD_AFTER})`
 const WORD_THAT_IS_NO_FIRST_NAME = `(?:${inAnyCase(TITLES)}|${inAnyCase(WORDS_BEFORE_A_RECEIVER)})${NOT_INSIDE_WORD_AFTER}`
 

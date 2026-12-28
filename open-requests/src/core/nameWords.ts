@@ -28,7 +28,10 @@ const inOneSpelling = (letter: string): string => {
   return withoutAccent.length === letter.length ? withoutAccent : letter
 }
 
-export const withSimpleLetters = (text: string): string => text.replace(/[^\p{ASCII}]/gu, inOneSpelling)
+const FRENCH_TO_OR_OTHER_LETTER = /(?<!\p{L})[àÀ](?!\p{L})|([^\p{ASCII}])/gu
+
+export const withSimpleLetters = (text: string): string =>
+  text.replace(FRENCH_TO_OR_OTHER_LETTER, (written, letter?: string) => (letter === undefined ? written : inOneSpelling(letter)))
 
 const anyOfLetters = (letters: string[]): string => `[${letters.join('')}]`
 
