@@ -37,7 +37,7 @@ import { useScreenSize } from './useScreenSize.ts'
 import { useSteadyFocus } from './useSteadyFocus.ts'
 
 export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageData>>) => {
-  const { isWide, hasRail } = useScreenSize()
+  const { isWide } = useScreenSize()
   const { marksInBrowser, project: savedProject, isProjectSaved } = useSavedChoices()
   const copyText = useCopy()
 
@@ -86,7 +86,6 @@ export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageDa
   return {
     view,
     isWide,
-    hasRail,
     copy,
     returnToList,
     chooseView: (name: ViewName) => change((now, current) => chooseView(now, current, name)),

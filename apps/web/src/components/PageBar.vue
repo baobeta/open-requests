@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { ViewName } from '@open-requests/core/pageState'
-import type { PageView } from '@open-requests/core/pageView'
+import { PAGE_NAME, type PageView } from '@open-requests/core/pageView'
 import OriginNotes from './OriginNotes.vue'
 import ProjectSelect from './ProjectSelect.vue'
 
-defineProps<{ view: PageView; isWide: boolean }>()
+defineProps<{ view: PageView | null; isWide: boolean }>()
 const emit = defineEmits<{ chooseView: [view: ViewName]; chooseProject: [project: string | null] }>()
 </script>
 
@@ -12,16 +12,16 @@ const emit = defineEmits<{ chooseView: [view: ViewName]; chooseProject: [project
   <header
     class="on-pine flex flex-wrap items-center gap-x-5 gap-y-1.5 bg-pine px-4 pt-2.5 text-pine-ink md:px-5 md:py-2"
   >
-    <p class="text-lead font-bold text-surface">Open requests</p>
+    <p class="text-lead font-bold text-surface">{{ PAGE_NAME }}</p>
     <ProjectSelect
-      v-if="view.projects.length > 0"
+      v-if="view && view.projects.length > 0"
       :projects="view.projects"
       class="max-lg:ml-auto"
       @choose="(project) => emit('chooseProject', project)"
     />
     <div class="min-w-0 empty:hidden max-lg:ml-auto"><slot /></div>
-    <OriginNotes v-if="!isWide" :notes="view.origin" is-short class="w-full" />
-    <nav aria-label="Views" class="max-lg:w-full lg:ml-auto">
+    <OriginNotes v-if="view && !isWide" :notes="view.origin" is-short class="w-full" />
+    <nav v-if="view" aria-label="Views" class="max-lg:w-full lg:ml-auto">
       <ul class="flex gap-1">
         <li v-for="choice in view.views" :key="choice.view" class="flex-1 md:flex-none">
           <button

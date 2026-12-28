@@ -64,12 +64,12 @@ export const describeSignInRefusal = (code: string, permission = ''): string | n
 const MINUTES_PER_HOUR = 60
 const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
 const MILLISECONDS_PER_MINUTE = 60_000
-const EARLIER_EMAILS = 'The list shows the emails from before.'
+export const EARLIER_EMAILS = 'The list shows the emails from before.'
 
 export const CHECK_FOR_NEW_EMAIL = 'Check for new email'
 export const DELETE_AND_SIGN_OUT = 'Delete my emails and sign out'
 
-const FIRST_FETCH_RUNS: Note = {
+export const FIRST_FETCH_RUNS: Note = {
   title: 'Your emails are being fetched',
   text: 'This can take a few minutes. The list opens by itself.',
 }

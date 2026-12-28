@@ -18,7 +18,7 @@ import {
   type PageState,
   type SavedChoices,
 } from './pageState.ts'
-import { viewPage, type PageMaterial } from './pageView.ts'
+import { describeListProblem, viewPage, type PageMaterial } from './pageView.ts'
 import type { FinderAnswer, FoundQuestion, ThreadResult } from './questions.ts'
 
 const { mia, tom, anna, paul } = inventedPeople
@@ -774,5 +774,39 @@ describe('the own emails of a person', () => {
     const shown = materialOf({ ...list, ownMail })
     expect(viewPage(shown, fresh).origin[0]?.text).toMatch(/threads?, fetched on 9 November\.$/)
     expect(viewPage(plain, fresh).origin[0]?.text).toMatch(/threads?, as of \d+ \w+\.$/)
+  })
+})
+
+describe('a list that did not load', () => {
+  const account = { canFetch: true, isFetching: false }
+  const missing = { status: 410, text: 'Some emails are missing' }
+
+  test('tells a person who signed in what helps, without a command of the terminal', () => {
+    for (const status of [null, 500, 404]) {
+      const { title, text, action } = describeListProblem({ status, text: null }, { account, hasList: false })
+      expect(action).toBe('try-again')
+      expect(title).toBe('The list did not load')
+      expect(text).toMatch(/[Tt]ry again.*tell the person who runs this tool\.$/)
+      expect(text).not.toMatch(/vp run|terminal/)
+    }
+  })
+
+  test('offers to fetch emails that are missing, unless that runs already or needs a sign-in', () => {
+    const problemFor = (canFetch: boolean, isFetching: boolean) =>
+      describeListProblem(missing, { account: { canFetch, isFetching }, hasList: false })
+    expect(problemFor(true, false)).toMatchObject({ text: 'Some emails are missing.', action: 'fetch-emails' })
+    expect(problemFor(false, false)).toMatchObject({ text: 'Some emails are missing.', action: null })
+    expect(problemFor(false, true)).toMatchObject({ title: 'Your emails are being fetched', action: null })
+  })
+
+  test('says that the list on the page is the one from before', () => {
+    const { title, text } = describeListProblem(missing, { account, hasList: true })
+    expect(title).toBe('The new list did not load')
+    expect(text).toBe('Some emails are missing. The list shows the emails from before.')
+  })
+
+  test('names the command when nobody signs in', () => {
+    const { text } = describeListProblem({ status: null, text: null }, { account: null, hasList: false })
+    expect(text).toContain('vp run start')
   })
 })

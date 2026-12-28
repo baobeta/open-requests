@@ -6,9 +6,7 @@ import type { PageData } from '../composables/usePageData.ts'
 import type { ShownPerson } from '../composables/useServer.ts'
 import { useQuestionList } from '../composables/useQuestionList.ts'
 import ConflictToast from './ConflictToast.vue'
-import OriginNotes from './OriginNotes.vue'
-import PageBar from './PageBar.vue'
-import PageRail from './PageRail.vue'
+import PageFrame from './PageFrame.vue'
 import QuestionDetail from './QuestionDetail.vue'
 import QuestionDialog from './QuestionDialog.vue'
 import QuestionList from './QuestionList.vue'
@@ -20,7 +18,6 @@ const emit = defineEmits<{ fetchEmails: [] }>()
 const {
   view,
   isWide,
-  hasRail,
   copy,
   returnToList,
   chooseView,
@@ -59,13 +56,8 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
       @copy="(message) => view.question && copy(view.question.id, message)"
     />
   </DefineDetail>
-  <div class="flex min-h-dvh flex-col md:h-dvh wide:grid wide:grid-cols-[15.25rem_minmax(0,1fr)]">
-    <PageRail v-if="hasRail" :view="view" @choose-view="chooseView" @choose-project="chooseProject">
-      <slot name="account" />
-    </PageRail>
-    <PageBar v-else :view="view" :is-wide="isWide" @choose-view="chooseView" @choose-project="chooseProject">
-      <slot name="account" />
-    </PageBar>
+  <PageFrame :view="view" @choose-view="chooseView" @choose-project="chooseProject">
+    <template #account><slot name="account" /></template>
     <main
       class="flex flex-1 flex-col md:min-h-0"
       :class="{
@@ -96,14 +88,11 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
       </div>
       <OpenDetail v-if="isWide" />
     </main>
-    <footer v-if="!hasRail" class="on-pine bg-pine px-4 py-2.5 md:px-5">
-      <OriginNotes :notes="view.origin" class="md:grid-cols-2" />
-    </footer>
     <QuestionDialog v-if="!isWide" :question-id="view.question?.id ?? null" @close="close" @closed="returnToList">
       <template #notice>
         <div v-if="view.notice || view.conflict" class="grid gap-2 px-3 pb-3"><LastChange /></div>
       </template>
       <OpenDetail :title-tag="DialogTitle" />
     </QuestionDialog>
-  </div>
+  </PageFrame>
 </template>

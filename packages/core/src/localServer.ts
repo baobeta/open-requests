@@ -1,3 +1,5 @@
+import type { ReadFailure } from './commandResult.ts'
+
 export const DEFAULT_PORT = 4310
 export const LOCAL_ADDRESS = '127.0.0.1'
 export const LIST_PATH = '/api/list'
@@ -29,6 +31,7 @@ const CHANGES_WITH_SIGN_IN = [
   `DELETE ${ACCOUNT_PATH}`,
 ]
 const TOO_LARGE = 413
+export const EMAILS_MISSING = 410
 const HIGHEST_PORT = 65535
 const SAME_ORIGIN = 'same-origin'
 const PAGES_OF_SOMEBODY_ELSE = ['cross-site', 'same-site']
@@ -63,7 +66,7 @@ export type PageRequest = {
 
 export type SignInState = { publicAddress: string; hasSession: boolean }
 
-export type Refusal = { status: 400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 417 | 500; text: string }
+export type Refusal = { status: 400 | 401 | 403 | 404 | 405 | 409 | 410 | 413 | 415 | 417 | 500; text: string }
 
 export const NOT_FOUND: Refusal = { status: 404, text: 'Not found' }
 
@@ -155,6 +158,9 @@ export const refuseFailedAnswer = (status: number | undefined): Refusal => {
     ? NOT_FOUND
     : { status: 500, text: 'The page could not answer. The terminal shows the reason' }
 }
+
+export const refuseFailure = ({ reason, mustFetchAgain }: ReadFailure): Refusal =>
+  mustFetchAgain ? { status: EMAILS_MISSING, text: reason } : refuseFailedAnswer(undefined)
 
 export const describeFailedAnswer = (path: string, errorCode: string): string =>
   `${path} could not be answered (${errorCode})`

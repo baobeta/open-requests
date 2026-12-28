@@ -1,4 +1,4 @@
-import { CHECK_FOR_NEW_EMAIL } from './accountView.ts'
+import { CHECK_FOR_NEW_EMAIL, EARLIER_EMAILS, FIRST_FETCH_RUNS, type AccountView } from './accountView.ts'
 import { NEXT_STEPS, type NextStep } from './draft.ts'
 import {
   describeNextStep,
@@ -15,6 +15,8 @@ import { isOutside, type Email, type Person, type Thread } from './mail.ts'
 import { describeChangeOfOthers, describeMarkConflict, NEVER_MARKED } from './markChange.ts'
 import { describeMark, readPersonName, type Mark } from './marks.ts'
 import { findDraft, findHelper, findRoleOnPage, type PageDraft, type PageDrafts } from './pageDrafts.ts'
+import { EMAILS_MISSING } from './localServer.ts'
+import type { ServerAnswer } from './markMessages.ts'
 import type { PageList } from './pageList.ts'
 import { hasUnsavedChange } from './pageMarks.ts'
 import {
@@ -107,9 +109,37 @@ export const LOADING: Note = {
   text: 'This can take a minute. The list opens by itself.',
 }
 
-export const LOADING_FAILED: Note = {
-  title: 'The list did not load',
-  text: 'Make sure that “vp run start” is still running in the terminal, then try again.',
+const LIST_NOT_LOADED = 'The list did not load'
+const NEW_LIST_NOT_LOADED = 'The new list did not load'
+const TRY_AGAIN_OR_TELL = 'Try again in a moment. If this stays, tell the person who runs this tool.'
+
+export const SERVER_NOT_REACHED: Note = {
+  title: LIST_NOT_LOADED,
+  text: `The page cannot reach its server. ${TRY_AGAIN_OR_TELL}`,
+}
+
+const HELP_WITHOUT_SIGN_IN = 'Make sure that “vp run start” is still running in the terminal, then try again.'
+
+export type ListProblemView = Note & { action: 'try-again' | 'fetch-emails' | null }
+
+const describeWhyNotLoaded = ({ status, text }: ServerAnswer, isSignedIn: boolean): string => {
+  if (status === EMAILS_MISSING && text) return endWithFullStop(text)
+  if (!isSignedIn) return HELP_WITHOUT_SIGN_IN
+  return status === null ? SERVER_NOT_REACHED.text : `The server could not answer. ${TRY_AGAIN_OR_TELL}`
+}
+
+export const describeListProblem = (
+  answer: ServerAnswer,
+  { account, hasList }: { account: Pick<AccountView, 'canFetch' | 'isFetching'> | null; hasList: boolean },
+): ListProblemView => {
+  const isMissingEmails = answer.status === EMAILS_MISSING
+  if (isMissingEmails && account?.isFetching && !hasList) return { ...FIRST_FETCH_RUNS, action: null }
+  const reason = describeWhyNotLoaded(answer, account !== null)
+  return {
+    title: hasList ? NEW_LIST_NOT_LOADED : LIST_NOT_LOADED,
+    text: hasList ? `${reason} ${EARLIER_EMAILS}` : reason,
+    action: isMissingEmails ? (account?.canFetch ? 'fetch-emails' : null) : 'try-again',
+  }
 }
 
 const PROJECT_NOT_SAVED: Note = {

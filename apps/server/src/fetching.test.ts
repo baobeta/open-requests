@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { makeCase, inventedPeople } from '@open-requests/core/case'
-import { FETCH_PATH } from '@open-requests/core/localServer'
+import { FETCH_PATH, LIST_PATH } from '@open-requests/core/localServer'
 import { openToken, sealToken } from '@open-requests/store/sealedToken'
 import { createTestBrowser, type TestBrowser } from './testBrowser.ts'
 import {
@@ -206,6 +206,20 @@ describe('a fetch that fails', () => {
     expect((await waitForFetch(browser)).mailbox).toMatchObject({ needsSignIn: false, problem: null })
     expect((await readConnectionOf(browser)).lastFetch?.fetchedAt).toBe('2026-11-20T09:06:00.000Z')
   })
+})
+
+test('emails that are missing in the database are named with what helps', async () => {
+  const browser = await signInAndFetch()
+  const { storeOf } = world.people
+  const read = vi.spyOn(world.people, 'storeOf').mockImplementation((id) => ({
+    ...storeOf(id),
+    readThreads: async () => ({ outcome: 'read', threads: [] }),
+  }))
+  const answer = await browser.open(LIST_PATH)
+  expect(answer).toMatchObject({ statusCode: 410, body: expect.stringContaining('Check for new email') })
+  expect(world.reported).toEqual([expect.stringContaining('are missing in the database')])
+  read.mockRestore()
+  expect(await readList(browser)).toMatchObject({ threadCount: 1 })
 })
 
 describe('a label that was changed in the settings', () => {

@@ -24,6 +24,7 @@ test('shows only the threads of the last fetch, in the order of Gmail', () => {
 test('asks to fetch again when the database does not have the fetched threads', () => {
   expect(chooseFetchedThreads(lastFetch, [])).toEqual({
     outcome: 'failed',
+    mustFetchAgain: true,
     reason: expect.stringContaining('Check for new email'),
   })
 })

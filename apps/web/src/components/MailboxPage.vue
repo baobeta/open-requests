@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { nextTick, watch } from 'vue'
-import type { ScreenView } from '@open-requests/core/accountView'
-import { LOADING, LOADING_FAILED } from '@open-requests/core/pageView'
+import { createReusableTemplate } from '@vueuse/core'
+import { computed, nextTick, watch } from 'vue'
+import { CHECK_FOR_NEW_EMAIL, type ScreenView } from '@open-requests/core/accountView'
+import { describeListProblem, LOADING } from '@open-requests/core/pageView'
 import { usePageData } from '../composables/usePageData.ts'
 import { focusListTitle } from '../composables/useSteadyFocus.ts'
 import AccountMenu from './AccountMenu.vue'
 import AccountNotes from './AccountNotes.vue'
 import BeforeFirstFetch from './BeforeFirstFetch.vue'
 import LoadingMessage from './LoadingMessage.vue'
+import NoteBox from './NoteBox.vue'
 import OpenRequests from './OpenRequests.vue'
+import PageButton from './PageButton.vue'
+import PageFrame from './PageFrame.vue'
 
 const { view, listToLoad, mustFocusList } = defineProps<{
   view: Extract<ScreenView, { screen: 'before-first-fetch' | 'list' }>
@@ -18,7 +22,16 @@ const { view, listToLoad, mustFocusList } = defineProps<{
 const emit = defineEmits<{ fetchEmails: []; signOut: []; deleteEverything: [] }>()
 
 const personId = view.account?.personId ?? null
-const { isLoading, data, load } = usePageData(personId)
+const { isLoading, data, failedAnswer, load } = usePageData(personId)
+
+const problem = computed(
+  () =>
+    failedAnswer.value &&
+    describeListProblem(failedAnswer.value, { account: view.account, hasList: data.value !== null }),
+)
+
+const [DefineAccount, Account] = createReusableTemplate()
+const [DefineProblemAction, ProblemAction] = createReusableTemplate()
 
 const loadAndFocus = async () => {
   await load()
@@ -36,30 +49,50 @@ watch(
 </script>
 
 <template>
-  <BeforeFirstFetch
-    v-if="view.screen === 'before-first-fetch'"
-    :message="view.message"
-    :account="view.account"
-    @fetch-emails="emit('fetchEmails')"
-  >
+  <DefineAccount>
     <AccountMenu
+      v-if="view.account"
       :account="view.account"
       @fetch-emails="emit('fetchEmails')"
       @sign-out="emit('signOut')"
       @delete-everything="emit('deleteEverything')"
     />
-  </BeforeFirstFetch>
-  <OpenRequests v-else-if="data" :person-id="personId" :data="data" @fetch-emails="emit('fetchEmails')">
-    <template v-if="view.account" #account>
-      <AccountMenu
-        :account="view.account"
-        @fetch-emails="emit('fetchEmails')"
-        @sign-out="emit('signOut')"
-        @delete-everything="emit('deleteEverything')"
-      />
+  </DefineAccount>
+  <DefineProblemAction>
+    <PageButton v-if="problem?.action === 'fetch-emails'" kind="main" class="w-fit" @click="emit('fetchEmails')">
+      {{ CHECK_FOR_NEW_EMAIL }}
+    </PageButton>
+    <PageButton v-else-if="problem?.action === 'try-again'" kind="main" class="w-fit" @click="loadAndFocus">
+      Try again
+    </PageButton>
+  </DefineProblemAction>
+  <OpenRequests
+    v-if="view.screen === 'list' && data"
+    :person-id="personId"
+    :data="data"
+    @fetch-emails="emit('fetchEmails')"
+  >
+    <template #account><Account /></template>
+    <template #account-notes>
+      <template v-if="problem">
+        <NoteBox :note="problem" class="max-w-xl" role="alert" is-warning />
+        <ProblemAction />
+      </template>
+      <AccountNotes v-if="view.account" :account="view.account" />
     </template>
-    <template v-if="view.account" #account-notes><AccountNotes :account="view.account" /></template>
   </OpenRequests>
-  <LoadingMessage v-else-if="isLoading" :message="LOADING" is-loading />
-  <LoadingMessage v-else :message="LOADING_FAILED" @try-again="loadAndFocus" />
+  <PageFrame v-else :view="null">
+    <template #account><Account /></template>
+    <BeforeFirstFetch
+      v-if="view.screen === 'before-first-fetch'"
+      :message="view.message"
+      :account="view.account"
+      @fetch-emails="emit('fetchEmails')"
+    />
+    <LoadingMessage v-else-if="isLoading || !problem" :message="LOADING" is-loading />
+    <LoadingMessage v-else :message="problem" :is-loading="view.account?.isFetching" @try-again="loadAndFocus">
+      <AccountNotes v-if="view.account" :account="view.account" />
+      <ProblemAction />
+    </LoadingMessage>
+  </PageFrame>
 </template>

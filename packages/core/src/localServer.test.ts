@@ -12,6 +12,7 @@ import {
   readPort,
   refuseExpectation,
   refuseFailedAnswer,
+  refuseFailure,
   refuseOtherPerson,
   SECURITY_HEADERS,
   SESSION_PATH,
@@ -267,6 +268,17 @@ describe('a request of a window that shows another person than the one who is si
 test('without a sign-in the page does not look at the header that says where a request comes from', () => {
   for (const fetchSite of ['cross-site', 'same-origin', undefined])
     expect(chooseRefusal({ ...changeMark, fetchSite })).toBeNull()
+})
+
+test('emails that are missing in the database have their own answer, because the person can fetch them again', () => {
+  expect(refuseFailure({ outcome: 'failed', reason: 'The disk is full' })).toEqual({
+    status: 500,
+    text: 'The page could not answer. The terminal shows the reason',
+  })
+  expect(refuseFailure({ outcome: 'failed', reason: 'Fetch again', mustFetchAgain: true })).toEqual({
+    status: 410,
+    text: 'Fetch again',
+  })
 })
 
 test('says when a change is too large', () => {

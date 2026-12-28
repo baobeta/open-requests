@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { LOADING, LOADING_FAILED } from '@open-requests/core/pageView'
+import { LOADING, SERVER_NOT_REACHED } from '@open-requests/core/pageView'
 import LoadingMessage from './components/LoadingMessage.vue'
 import MailboxPage from './components/MailboxPage.vue'
 import SignInScreen from './components/SignInScreen.vue'
@@ -18,8 +18,13 @@ void load()
 </script>
 
 <template>
-  <LoadingMessage v-if="view.screen === 'loading'" :message="LOADING" is-loading />
-  <LoadingMessage v-else-if="view.screen === 'failed'" :message="LOADING_FAILED" @try-again="tryAgain" />
+  <LoadingMessage v-if="view.screen === 'loading'" :message="LOADING" is-loading class="min-h-dvh" />
+  <LoadingMessage
+    v-else-if="view.screen === 'failed'"
+    :message="SERVER_NOT_REACHED"
+    class="min-h-dvh"
+    @try-again="tryAgain"
+  />
   <SignInScreen v-else-if="view.screen === 'sign-in'" :notes="view.notes" />
   <MailboxPage
     v-else-if="view.screen === 'before-first-fetch' || view.screen === 'list'"

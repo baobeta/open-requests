@@ -5,7 +5,7 @@ import fastifyCookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
 import fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
 import { NO_SIGN_IN_NEEDED, SIGN_IN_NEEDED } from '@open-requests/core/accountMessages'
-import type { Failure } from '@open-requests/core/commandResult'
+import type { Failure, ReadFailure } from '@open-requests/core/commandResult'
 import {
   ACCOUNT_PATH,
   chooseRefusal,
@@ -22,6 +22,7 @@ import {
   PLAIN_TEXT,
   refuseExpectation,
   refuseFailedAnswer,
+  refuseFailure,
   refuseOtherPerson,
   SECURITY_HEADERS,
   SESSION_PATH,
@@ -54,7 +55,7 @@ import { createSessions } from './sessions.ts'
 import { addSignInRoutes } from './signInRoutes.ts'
 
 export type ShownMailbox = {
-  readList: () => Promise<{ outcome: 'checked'; list: PageList } | Failure>
+  readList: () => Promise<{ outcome: 'checked'; list: PageList } | ReadFailure>
   readDrafts: () => Promise<SavedDrafts>
   marks: Pick<Store, 'readMarks' | 'changeMark'>
   projectFiles: ProjectFile[]
@@ -114,13 +115,13 @@ type FailureParts = Pick<CommonParts, 'reportFailure'> & Pick<Access, 'findVisit
 const refuseAfterFailure = async (
   request: FastifyRequest,
   reply: FastifyReply,
-  { reason }: Failure,
+  failure: ReadFailure,
   { reportFailure, findVisitor }: FailureParts,
 ): Promise<FastifyReply> => {
   const visitor = await findVisitor(request)
   if (visitor.outcome === 'refused') return refuse(reply, visitor.refusal)
-  reportFailure(describeFailedAnswer(request.routeOptions.url ?? UNKNOWN_ADDRESS, reason))
-  return refuse(reply, refuseFailedAnswer(undefined))
+  reportFailure(describeFailedAnswer(request.routeOptions.url ?? UNKNOWN_ADDRESS, failure.reason))
+  return refuse(reply, refuseFailure(failure))
 }
 
 const createServer = (

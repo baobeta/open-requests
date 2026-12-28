@@ -10,6 +10,7 @@ export type ShownPerson = string | null
 
 const useServerFetch = createFetch({
   options: {
+    updateDataOnError: true,
     onFetchError: (context) => {
       if (context.response?.status === NO_SESSION.status) void endSession()
       if (context.response?.status === OTHER_PERSON.status) void meetOtherPerson()

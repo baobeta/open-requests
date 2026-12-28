@@ -273,6 +273,76 @@ describe('a person who signed in', () => {
   })
 })
 
+describe('a list that cannot be loaded', () => {
+  const MISSING = 'Some of your fetched emails are missing. Check for new email to fetch them again'
+
+  test('leaves the menu with the address, and can be tried again', async () => {
+    delete answers[LIST_PATH]
+    await openPage()
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('The list did not load')
+    expect(text()).not.toMatch(/vp run|terminal/)
+    await openMenu()
+    expect(findByName('Sign out')).toBeTruthy()
+    expect(findByName('Delete my emails and sign out')).toBeTruthy()
+    await press(findByName('Sign out'), 'Escape')
+    answers[LIST_PATH] = listOf(VISIT)
+    await choose('Try again')
+    expect(text()).toContain(VISIT)
+    expect(document.activeElement?.id).toBe('list-title')
+  })
+
+  test('says how missing emails come back, with a button for it', async () => {
+    answers[LIST_PATH] = new Response(MISSING, { status: 410 })
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'started' }
+    await openPage()
+    expect(text()).toContain(MISSING)
+    await choose('Check for new email')
+    expect(countAsked(`POST ${FETCH_PATH}`)).toBe(1)
+    answers[SESSION_PATH] = signedIn({ fetchedAt: '2026-11-20T09:10:02.000Z' })
+    answers[LIST_PATH] = listOf(VISIT)
+    await waitForThePage()
+    expect(text()).toContain(VISIT)
+    expect(text()).not.toContain('did not load')
+  })
+
+  test('keeps the list from before, and says so', async () => {
+    await openPage()
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'started' }
+    await openMenu()
+    await choose('Check for new email')
+    answers[SESSION_PATH] = signedIn({ fetchedAt: '2026-11-20T09:10:02.000Z' })
+    delete answers[LIST_PATH]
+    await waitForThePage()
+    expect(text()).toContain(VISIT)
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('The new list did not load')
+    answers[LIST_PATH] = listOf(VISIT, FENCE)
+    await choose('Try again')
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
+    expect(text()).not.toContain('did not load')
+  })
+})
+
+describe('every page without a list', () => {
+  test.each([
+    ['while the first emails are fetched', () => signedIn({ fetchedAt: null, isFetching: true })],
+    ['after the first fetch failed', () => signedIn({ fetchedAt: null, problem: 'Google could not be reached' })],
+    ['when a new sign-in is needed', () => signedIn({ fetchedAt: null, needsSignIn: true })],
+    ['when the list did not load', () => signedIn()],
+  ])('has the same header as the list, %s', async (_name, answer) => {
+    await openPage()
+    const headerOfTheList = document.querySelector('header')?.className
+    page.unmount()
+    answers[SESSION_PATH] = answer()
+    delete answers[LIST_PATH]
+    await openPage()
+    const header = document.querySelector('header')
+    expect(header?.className).toBe(headerOfTheList)
+    expect(header?.textContent).toContain('Open requests')
+    expect(header?.contains(findByName('mia@firm.example'))).toBe(true)
+    expect(document.querySelectorAll('main, h1')).toHaveLength(2)
+  })
+})
+
 describe('deleting the emails', () => {
   const askToDelete = async () => {
     await openPage()
