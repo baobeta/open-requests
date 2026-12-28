@@ -27,11 +27,13 @@ export type FakeBehavior = {
   answers: Record<string, FakeAnswer>
   silentPaths: string[]
   choices: { label: string; change: Partial<FakeBehavior> }[]
+  arrivals: { label: string; arrive: () => void }[]
   delayInMilliseconds: number
 }
 
 export type FakeGoogle = {
   addresses: GoogleAddresses
+  arrivalsAddress: string
   requests: FakeRequest[]
   behavior: FakeBehavior
   openMailbox: (account: FakeAccount) => FakeMailbox
@@ -45,7 +47,10 @@ const ISSUER = 'https://accounts.google.com'
 const LIFETIME_OF_TOKENS_IN_SECONDS = 3600
 const KEY_LENGTH_IN_BITS = 2048
 const GMAIL_PATH = '/gmail/v1/users/me'
-const TITLE_OF_CHOICES = 'This is not Google. Nothing here is real'
+const ARRIVALS_PATH = '/arrivals'
+const TITLE_OF_PAGES = 'This is not Google. Nothing here is real'
+const EMAIL_ARRIVED = '<p role="status">An email arrived in the invented mailbox. The next check finds it.</p>'
+const HEADERS_OF_PAGES = { 'Content-Type': 'text/html; charset=utf-8' }
 const EVERY_SCOPE = ['openid', 'https://www.googleapis.com/auth/userinfo.email', GMAIL_READ_ONLY_SCOPE]
 
 const encodePart = (part: unknown): string => Buffer.from(JSON.stringify(part)).toString('base64url')
@@ -68,6 +73,9 @@ const createIdentityKey = () => {
   }
 }
 
+const writePage = (content: string): string =>
+  `<!doctype html><title>${TITLE_OF_PAGES}</title><h1>${TITLE_OF_PAGES}</h1>${content}`
+
 export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount): Promise<FakeGoogle> => {
   const { certificates, signIdentity } = createIdentityKey()
   const requests: FakeRequest[] = []
@@ -80,6 +88,7 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
     answers: {},
     silentPaths: [],
     choices: [],
+    arrivals: [],
     delayInMilliseconds: 0,
   }
   const permissions = new Map<string, Permission>()
@@ -108,7 +117,15 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
       const choice = new URLSearchParams({ ...query, choice: String(index) }).toString()
       return `<li><a href="/permission?${choice.replaceAll('&', '&amp;')}">${label}</a></li>`
     })
-    return `<!doctype html><title>${TITLE_OF_CHOICES}</title><h1>${TITLE_OF_CHOICES}</h1><ul>${links.join('')}</ul>`
+    return writePage(`<ul>${links.join('')}</ul>`)
+  }
+
+  const listArrivals = ({ arrived }: Record<string, string>): string => {
+    const forms = behavior.arrivals.map(
+      ({ label }, index) =>
+        `<form method="post" action="${ARRIVALS_PATH}?arrival=${index}"><button>${label}</button></form>`,
+    )
+    return writePage(`${arrived === undefined ? '' : EMAIL_ARRIVED}${forms.join('')}`)
   }
 
   const givePermission = (query: Record<string, string>): string => {
@@ -211,10 +228,20 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
     await wait(behavior.delayInMilliseconds)
     if (asked.method === 'GET' && path === '/permission') {
       if (behavior.choices.length > 0 && asked.query.choice === undefined) {
-        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(listChoices(asked.query))
+        response.writeHead(200, HEADERS_OF_PAGES).end(listChoices(asked.query))
         return
       }
       response.writeHead(302, { Location: givePermission(asked.query) }).end()
+      return
+    }
+    if (asked.method === 'GET' && path === ARRIVALS_PATH) {
+      response.writeHead(200, HEADERS_OF_PAGES).end(listArrivals(asked.query))
+      return
+    }
+    const arrival = path === ARRIVALS_PATH ? behavior.arrivals[Number(asked.query.arrival)] : undefined
+    if (asked.method === 'POST' && arrival) {
+      arrival.arrive()
+      response.writeHead(303, { Location: `${ARRIVALS_PATH}?arrived=${asked.query.arrival}` }).end()
       return
     }
     const { status, body } = chooseAnswer(asked, request.headers.authorization)
@@ -238,6 +265,7 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
       },
       rootUrl: `${address}/`,
     },
+    arrivalsAddress: `${address}${ARRIVALS_PATH}`,
     requests,
     behavior,
     openMailbox,

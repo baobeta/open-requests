@@ -1,21 +1,22 @@
 import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, expect, test } from 'vite-plus/test'
+import { afterAll, beforeAll, expect, test, vi } from 'vite-plus/test'
 import { SIGN_IN_PATH } from '@open-requests/core/localServer'
 import { openTrial, TRIAL_PORT, type Trial } from './signInTrial.ts'
 import { createTestBrowser } from './testBrowser.ts'
-import { readList, waitForFetch } from './testWorld.ts'
+import { readAccount, readList, waitForFetch } from './testWorld.ts'
 
 const pageDirectory = await mkdtemp(join(tmpdir(), 'open-requests-trial-page-'))
 await writeFile(join(pageDirectory, 'index.html'), '<h1>Page</h1>')
 
 const LONGEST_TRIAL_IN_MILLISECONDS = 30_000
+const LONGEST_WAIT_IN_MILLISECONDS = 20_000
 
 let trial: Trial
 
 beforeAll(async () => {
-  trial = await openTrial(pageDirectory, () => {})
+  trial = await openTrial(pageDirectory, () => {}, { checkEveryMinutes: 0.02 })
 })
 
 afterAll(async () => {
@@ -52,6 +53,25 @@ test(
     const withoutGmail = await chooseAtGoogle('does not allow Gmail')
     expect(withoutGmail.location).toBe('/?sign-in=no-gmail-permission&permission=ended')
     expect((await chooseAtGoogle('Refuse')).location).toBe('/?sign-in=refused-by-person')
+  },
+  LONGEST_TRIAL_IN_MILLISECONDS,
+)
+
+test(
+  'shows a new email that arrives at the invented Google without a click in the page',
+  async () => {
+    const { browser } = await chooseAtGoogle('Mia Berg')
+    const { mailbox } = await waitForFetch(browser)
+    const before = await readList(browser)
+    await fetch(new URL('?arrival=0', trial.newEmailsAddress), { method: 'POST' })
+    await vi.waitFor(async () => expect((await readAccount(browser)).mailbox.fetchedAt).not.toBe(mailbox.fetchedAt), {
+      timeout: LONGEST_WAIT_IN_MILLISECONDS,
+      interval: 200,
+    })
+    const after = await readList(browser)
+    const newItems = after.items.filter(({ id }) => !before.items.some((known) => known.id === id))
+    expect(after.items).toHaveLength(before.items.length + 1)
+    expect(newItems).toMatchObject([{ quote: 'When does the crane arrive?', daysWaiting: 0 }])
   },
   LONGEST_TRIAL_IN_MILLISECONDS,
 )

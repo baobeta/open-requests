@@ -379,3 +379,20 @@ test('the access token only goes to Google, whatever the environment says', asyn
   vi.unstubAllEnvs()
   expect(hosts).toEqual(Array.from({ length: 4 }, () => 'gmail.googleapis.com'))
 })
+
+test('the invented Google has a page with a button for each email that can arrive', async () => {
+  const arrived: string[] = []
+  google.behavior.arrivals = [
+    { label: 'An email for Mia', arrive: () => arrived.push('mia') },
+    { label: 'An email for Tom', arrive: () => arrived.push('tom') },
+  ]
+  const page = await (await fetch(google.arrivalsAddress)).text()
+  const buttons = [...page.matchAll(/action="([^"]+)"><button>([^<]+)</g)]
+  expect(buttons.map(([, , label]) => label)).toEqual(['An email for Mia', 'An email for Tom'])
+  expect(page).toContain('This is not Google')
+  expect(arrived).toEqual([])
+  const pressed = await fetch(new URL(buttons[1]?.[1] ?? '', google.arrivalsAddress), { method: 'POST' })
+  expect(arrived).toEqual(['tom'])
+  expect(pressed.url).toMatch(/^[^?]+\/arrivals\?arrived=1$/)
+  expect(await pressed.text()).toContain('arrived in the invented mailbox')
+})
