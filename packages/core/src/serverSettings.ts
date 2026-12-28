@@ -66,24 +66,56 @@ const readMinutesBetweenChecks = (text: string): number | null =>
   readWholeNumber(text, SHORTEST_TIME_BETWEEN_CHECKS_IN_MINUTES, LONGEST_TIME_BETWEEN_CHECKS_IN_MINUTES)
 
 const LOWEST_AI_LIMIT_IN_CENTS = 1
-const HIGHEST_AI_LIMIT_IN_CENTS = 1000
+const HIGHEST_AI_LIMIT_FOR_A_PERSON_IN_CENTS = 1_000
+const HIGHEST_AI_LIMIT_FOR_EVERYBODY_IN_CENTS = 10_000
 
-const PROBLEM_OF_AI_LIMIT = `AI_LIMIT_PER_PERSON_AND_DAY must be a whole number of US cents from ${LOWEST_AI_LIMIT_IN_CENTS} to ${HIGHEST_AI_LIMIT_IN_CENTS}`
+const describeWrongAiLimit = (name: string, highest: number): string =>
+  `${name} must be a whole number of US cents from ${LOWEST_AI_LIMIT_IN_CENTS} to ${highest}`
+
+const PROBLEM_OF_AI_LIMIT_FOR_A_PERSON = describeWrongAiLimit(
+  'AI_LIMIT_PER_PERSON_AND_DAY',
+  HIGHEST_AI_LIMIT_FOR_A_PERSON_IN_CENTS,
+)
+
+const PROBLEM_OF_AI_LIMIT_FOR_EVERYBODY = describeWrongAiLimit(
+  'AI_LIMIT_PER_DAY',
+  HIGHEST_AI_LIMIT_FOR_EVERYBODY_IN_CENTS,
+)
+
+const PROBLEM_OF_MISSING_AI_LIMIT =
+  'A Claude model in FINDER costs money, so it needs AI_LIMIT_PER_PERSON_AND_DAY and AI_LIMIT_PER_DAY'
 
 const PROBLEM_OF_PRICE = `The price of the model in FINDER is not known, so no limit could work. Use ${MODELS_WITH_PRICE.join(', ')}`
 
 const PROBLEM_OF_FINDER = 'FINDER must be rules or the name of a Claude model'
 
-const readAiFinder = (finder: string, limit: string): { aiFinder: AiFinder | null } | { problem: string } => {
+type AiSettings = { finder: string; limitForPerson: string; limitForEverybody: string }
+
+const readAiFinder = ({
+  finder,
+  limitForPerson,
+  limitForEverybody,
+}: AiSettings): { aiFinder: AiFinder | null } | { problem: string } => {
   const { kind } = readFinderChoice(finder)
   if (finder !== '' && kind !== 'rules' && kind !== 'claude') return { problem: PROBLEM_OF_FINDER }
-  if (kind !== 'claude' || limit === '') return { aiFinder: null }
+  const centsPerPersonAndDay = readWholeNumber(
+    limitForPerson,
+    LOWEST_AI_LIMIT_IN_CENTS,
+    HIGHEST_AI_LIMIT_FOR_A_PERSON_IN_CENTS,
+  )
+  const centsPerDay = readWholeNumber(
+    limitForEverybody,
+    LOWEST_AI_LIMIT_IN_CENTS,
+    HIGHEST_AI_LIMIT_FOR_EVERYBODY_IN_CENTS,
+  )
+  if (limitForPerson !== '' && centsPerPersonAndDay === null) return { problem: PROBLEM_OF_AI_LIMIT_FOR_A_PERSON }
+  if (limitForEverybody !== '' && centsPerDay === null) return { problem: PROBLEM_OF_AI_LIMIT_FOR_EVERYBODY }
+  if (kind !== 'claude') return { aiFinder: null }
   const price = findPriceOfModel(finder)
   if (price === null) return { problem: PROBLEM_OF_PRICE }
-  const centsPerPersonAndDay = readWholeNumber(limit, LOWEST_AI_LIMIT_IN_CENTS, HIGHEST_AI_LIMIT_IN_CENTS)
-  return centsPerPersonAndDay === null
-    ? { problem: PROBLEM_OF_AI_LIMIT }
-    : { aiFinder: { finder, price, centsPerPersonAndDay } }
+  return centsPerPersonAndDay === null || centsPerDay === null
+    ? { problem: PROBLEM_OF_MISSING_AI_LIMIT }
+    : { aiFinder: { finder, price, centsPerPersonAndDay, centsPerDay } }
 }
 
 const readList = (text: string): string[] =>
@@ -125,7 +157,11 @@ export const readServerSettings = (
   const label = read('GMAIL_LABEL')
   const firmDomain = read('FIRM_DOMAIN').toLowerCase() || null
   const checkEveryMinutes = readMinutesBetweenChecks(read('CHECK_EVERY_MINUTES') || String(DEFAULT_CHECK_EVERY_MINUTES))
-  const chosenFinder = readAiFinder(read('FINDER'), read('AI_LIMIT_PER_PERSON_AND_DAY'))
+  const chosenFinder = readAiFinder({
+    finder: read('FINDER'),
+    limitForPerson: read('AI_LIMIT_PER_PERSON_AND_DAY'),
+    limitForEverybody: read('AI_LIMIT_PER_DAY'),
+  })
   const problems = [
     read(LOGGING_OF_GOOGLE) === '' ? null : PROBLEM_OF_LOGGING,
     publicAddress === null ? PROBLEM_OF_PUBLIC_ADDRESS : null,

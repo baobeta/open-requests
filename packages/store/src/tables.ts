@@ -135,6 +135,11 @@ export const spending = pgTable(
   (table) => [primaryKey({ columns: [table.personId, table.day, table.finder] })],
 )
 
+export const spendingOfEverybody = pgTable('spending_of_everybody', {
+  day: date('day', { mode: 'string' }).primaryKey(),
+  cents: doublePrecision('cents').notNull(),
+})
+
 export const session = pgTable('session', {
   tokenHash: text('token_hash').primaryKey(),
   personId: personWhoOwnsTheRow(),

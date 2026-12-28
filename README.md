@@ -44,7 +44,7 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run start` | Builds the page and shows it with prepared answers | Free |
 | `vp run start --finder rules` | Shows the page with the word rules | Free |
 | `vp run start --finder claude-haiku-5-5` | Shows the page with a Claude model. Checks only threads that are new or changed since the last check | **Paid** |
-| `vp run start --mailbox gmail` | Shows the page with a sign-in. Each person sees their own Gmail, checked with the word rules. See [Your own Gmail](#your-own-gmail) | Free, unless you set `FINDER` and its limit |
+| `vp run start --mailbox gmail` | Shows the page with a sign-in. Each person sees their own Gmail, checked with the word rules. See [Your own Gmail](#your-own-gmail) | Free, unless you set `FINDER` and its limits. With `--finder rules` it is always free |
 | `vp run worker` | Checks the emails of everybody who signed in, in the background. Needed only with a Postgres server: see [Checking in the background](#checking-in-the-background) | Free |
 | `vp run start --port 4311` | Uses another port | Free |
 | `vp run dev` | Shows the page with hot reload while you change it. Takes the data from a running `vp run start`, normally at port 4310. For another port: `DATA_PORT=4311 vp run dev` | Free |
@@ -152,8 +152,9 @@ To look at the sign-in first without a Google account, run `vp run sign-in-trial
 | `FIRM_DOMAIN` | Can be left out. The email domain of the firm, for example `firm.example`. People with such an address count as colleagues. Without it, everybody except the owner of the mailbox counts as outside. Never use a public domain such as gmail.com |
 | `PUBLIC_ADDRESS` | Can be left out. The address that people open, without a path, for example `http://localhost:4310`. Without it: `http://127.0.0.1` and the port. Only `localhost` and `127.0.0.1` can have `http` |
 | `CHECK_EVERY_MINUTES` | Can be left out. How often the emails of each person are checked in the background, from 5 to 1440 minutes. Without it: 15 |
-| `FINDER` | Leave it out for real emails until the list in [Before real email is used](#before-real-email-is-used) is done. The name of a Claude model, for example `claude-haiku-5-5`. **It then sends the emails of everybody who signs in to Claude, and costs money.** It works only together with the next setting |
-| `AI_LIMIT_PER_PERSON_AND_DAY` | The most that Claude may cost for one person on one day, in whole US cents from 1 to 1000. Without it, or without `FINDER`, the word rules check the emails |
+| `FINDER` | Leave it out for real emails until the list in [Before real email is used](#before-real-email-is-used) is done. The name of a Claude model, for example `claude-haiku-5-5`. **It then sends the emails of everybody who signs in to Claude, and costs money.** It works only together with the next two settings, and the program refuses to start without them |
+| `AI_LIMIT_PER_PERSON_AND_DAY` | The most that Claude may cost for one person on one day, in whole US cents from 1 to 1000. A model in `FINDER` needs it |
+| `AI_LIMIT_PER_DAY` | The most that Claude may cost on one day for everybody together, in whole US cents from 1 to 10000. A model in `FINDER` needs it. This sum belongs to no person, so it stays when somebody deletes their emails here and signs in again |
 | `TOKEN_KEY_BEFORE` | Only while you change the key: see below |
 
 **Then use it.**
@@ -188,7 +189,7 @@ The emails of each person are checked every 15 minutes, or as often as `CHECK_EV
 - **When a check fails,** the tool tries again after 1, 2, 4, 8 and 16 minutes, and then at the usual time. The page keeps the earlier list and shows a quiet note with "Try again". When only a person can solve the problem, for example because Google ended the permission, the checks stop until that person signs in again or a try with the button works.
 - **After you change a setting,** start the page and the worker again.
 
-**With Claude instead of the word rules,** each conversation is checked once, when a person opens the list, and again only after it changed. So the first list can take some minutes. The limit counts for each person and each day in UTC. When it is reached, the other conversations are listed as not checked until the next day. Up to 5 conversations are checked at the same time, so the cost can go over the limit by the price of those. The prices are in `packages/core/src/aiSpending.ts`. Compare them with the current prices of Anthropic before you use this.
+**With Claude instead of the word rules,** each conversation is checked once, when a person opens the list, and again only after it changed. So the first list can take some minutes. One limit counts for each person and one for everybody together, on each day in UTC. When one of them is reached, the other conversations are listed as not checked until the next day. An answer of Claude that cannot be used costs money too, so that conversation is not checked again on the same day. Up to 5 conversations of a person are checked at the same time, so the cost can go over the limit by the price of those. The prices are in `packages/core/src/aiSpending.ts`. Compare them with the current prices of Anthropic before you use this.
 
 **What you should know**
 
@@ -203,7 +204,7 @@ The emails of each person are checked every 15 minutes, or as often as `CHECK_EV
 - **Deleted text can stay in files for some time.** "Delete my emails and sign out" removes everything of you from the tables. Without a Postgres server, the tool also writes the table files again without your data, but the log of the database in `data/database/pg_wal` can keep parts of it until new data overwrites them. On a Postgres server, the server decides when it overwrites the files. Backups keep what they have. To remove everything at once, see [Delete everything](#delete-everything).
 - **Old emails leave the database only as long as the checks run.** Each check removes the threads that are not on the list any more. When the checks have stopped, for example 14 days after the last sign-in, everything from the last check stays until the person deletes it. Your choices stay too, with the text of the question.
 - **While the Google project is in Testing, Google ends the permission after 7 days.** Then the page asks the person to sign in again. The earlier emails stay on the list.
-- **The word rules are free and stay on this computer,** but they only notice question marks and count every later reply from inside as an answer. Claude can check real emails only when `FINDER` and `AI_LIMIT_PER_PERSON_AND_DAY` are both set. This was tested with an invented finder only, never with real emails or a paid run.
+- **The word rules are free and stay on this computer,** but they only notice question marks and count every later reply from inside as an answer. Claude can check real emails only when `FINDER`, `AI_LIMIT_PER_PERSON_AND_DAY` and `AI_LIMIT_PER_DAY` are all set. This was tested with an invented finder only, never with real emails or a paid run.
 - **Earlier emails that are repeated in a reply are left out.** This works for English, German, Dutch, French and Spanish mail programs. Text that somebody writes below the start of such a repeated email is lost too.
 - **Attachments are not read.** An email without readable text is left out, also when it is your answer. Its question then stays open.
 - **There are no projects, project files or prepared replies for real emails yet.** `vp run list`, `vp run agent` and the MCP server read the invented emails only.
@@ -220,7 +221,7 @@ This deletes the data of all people, and all drafts and choices. To delete only 
 2. If you use a Postgres server, run this in its database. It empties the tables of this tool:
 
    ```sql
-   truncate table thread, thread_check, draft, mark, person, gmail_connection, session, sign_in_attempt, job, spending;
+   truncate table thread, thread_check, draft, mark, person, gmail_connection, session, sign_in_attempt, job, spending, spending_of_everybody;
    ```
 3. Everybody who signed in removes the app in [their Google Account](https://myaccount.google.com/linkedapps), because this way does not withdraw the permission at Google.
 4. Backups of `data/` or of the server still have the emails. Delete them too.

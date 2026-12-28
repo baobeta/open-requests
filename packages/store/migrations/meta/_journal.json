@@ -29,6 +29,13 @@
       "when": 1798480181491,
       "tag": "0003_spending_and_last_try",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798496220365,
+      "tag": "0004_spending_of_everybody",
+      "breakpoints": true
     }
   ]
 }

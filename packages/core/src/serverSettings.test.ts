@@ -197,37 +197,58 @@ describe('the finder for the emails of people', () => {
     return read.outcome === 'read' ? read.settings.aiFinder : read.reason
   }
 
+  const limits = { AI_LIMIT_PER_PERSON_AND_DAY: '20', AI_LIMIT_PER_DAY: '100' }
+
   test.each<Record<string, string>>([
-    { FINDER: 'claude-haiku-5-5' },
-    { AI_LIMIT_PER_PERSON_AND_DAY: '20' },
-    { FINDER: 'rules', AI_LIMIT_PER_PERSON_AND_DAY: '20' },
-    { FINDER: ' ', AI_LIMIT_PER_PERSON_AND_DAY: ' ' },
-  ])('stays the free one when a paid one and its limit are not both set: %o', (change) => {
+    limits,
+    { FINDER: 'rules', ...limits },
+    { FINDER: 'rules' },
+    { FINDER: ' ', AI_LIMIT_PER_PERSON_AND_DAY: ' ', AI_LIMIT_PER_DAY: ' ' },
+  ])('stays the free one when no paid one is named: %o', (change) => {
     expect(readFinder(change)).toBeNull()
   })
 
-  test('is a paid one only with a limit in US cents', () => {
-    expect(readFinder({ FINDER: ' claude-haiku-5-5 ', AI_LIMIT_PER_PERSON_AND_DAY: ' 20 ' })).toMatchObject({
+  test('is a paid one only with both limits in US cents', () => {
+    const paid = { FINDER: ' claude-haiku-5-5 ', AI_LIMIT_PER_PERSON_AND_DAY: ' 20 ', AI_LIMIT_PER_DAY: ' 100 ' }
+    expect(readFinder(paid)).toMatchObject({
       finder: 'claude-haiku-5-5',
       centsPerPersonAndDay: 20,
+      centsPerDay: 100,
       price: { inputCentsPerMillion: 10 },
     })
   })
 
-  test.each(['0', '-1', '1.5', '20 cents', '1001'])('is refused with the limit %s', (limit) => {
-    expect(readFinder({ FINDER: 'claude-haiku-5-5', AI_LIMIT_PER_PERSON_AND_DAY: limit })).toMatch(
-      /^AI_LIMIT_PER_PERSON_AND_DAY must be a whole number of US cents from 1 to 1000/,
-    )
+  test.each<Record<string, string>>([{}, { AI_LIMIT_PER_PERSON_AND_DAY: '20' }, { AI_LIMIT_PER_DAY: '100' }])(
+    'is refused when a limit is missing, and never quietly replaced by the free one: %o',
+    (change) => {
+      expect(readFinder({ FINDER: 'claude-haiku-5-5', ...change })).toMatch(
+        /^A Claude model in FINDER costs money, so it needs AI_LIMIT_PER_PERSON_AND_DAY and AI_LIMIT_PER_DAY/,
+      )
+    },
+  )
+
+  test.each(['0', '-1', '1.5', '20 cents', '1001'])('is refused with the limit %s for one person', (limit) => {
+    const wrong = { ...limits, AI_LIMIT_PER_PERSON_AND_DAY: limit }
+    const words = /^AI_LIMIT_PER_PERSON_AND_DAY must be a whole number of US cents from 1 to 1000$/
+    expect(readFinder({ ...wrong, FINDER: 'claude-haiku-5-5' })).toMatch(words)
+    expect(readFinder(wrong)).toMatch(words)
+  })
+
+  test.each(['0', '1.5', '10001'])('is refused with the limit %s for everybody together', (limit) => {
+    const wrong = { ...limits, AI_LIMIT_PER_DAY: limit }
+    const words = /^AI_LIMIT_PER_DAY must be a whole number of US cents from 1 to 10000$/
+    expect(readFinder({ ...wrong, FINDER: 'claude-haiku-5-5' })).toMatch(words)
+    expect(readFinder(wrong)).toMatch(words)
   })
 
   test('is refused when its price is not known, because then no limit could work', () => {
-    expect(readFinder({ FINDER: 'claude-invented', AI_LIMIT_PER_PERSON_AND_DAY: '20' })).toMatch(
-      /^The price of the model in FINDER is not known.*claude-haiku-5-5/,
-    )
+    const words = /^The price of the model in FINDER is not known.*claude-haiku-5-5/
+    expect(readFinder({ FINDER: 'claude-invented', ...limits })).toMatch(words)
+    expect(readFinder({ FINDER: 'claude-invented' })).toMatch(words)
   })
 
   test('is the free one when the command asks for the word rules, whatever the settings say', () => {
-    const paid = { ...complete, FINDER: 'claude-haiku-5-5', AI_LIMIT_PER_PERSON_AND_DAY: '20' }
+    const paid = { ...complete, FINDER: 'claude-haiku-5-5', ...limits }
     const chosen = { outcome: 'read', settings: { aiFinder: { finder: 'claude-haiku-5-5' } } }
     expect(readServerSettings(paid, PORT, 'rules')).toMatchObject({ outcome: 'read', settings: { aiFinder: null } })
     expect(readServerSettings(paid, PORT, undefined)).toMatchObject(chosen)

@@ -13,18 +13,24 @@ const price = {
   outputCentsPerMillion: 500,
   largeRequest: { aboveInputTokens: 1_000, inputCentsPerMillion: 200, outputCentsPerMillion: 1_000 },
 }
-const aiFinder: AiFinder = { finder: 'claude-invented', price, centsPerPersonAndDay: 20 }
+const aiFinder: AiFinder = { finder: 'claude-invented', price, centsPerPersonAndDay: 20, centsPerDay: 50 }
 
 describe('the limit of a paid finder', () => {
   test('lets a thread be checked until the money of the day is spent', () => {
-    expect(mayCheckWithAi(0, aiFinder)).toBe(true)
-    expect(mayCheckWithAi(19.99, aiFinder)).toBe(true)
-    expect(mayCheckWithAi(20, aiFinder)).toBe(false)
-    expect(mayCheckWithAi(20.01, aiFinder)).toBe(false)
+    expect(mayCheckWithAi({ cents: 0, centsOfEverybody: 0 }, aiFinder)).toBe(true)
+    expect(mayCheckWithAi({ cents: 19.99, centsOfEverybody: 19.99 }, aiFinder)).toBe(true)
+    expect(mayCheckWithAi({ cents: 20, centsOfEverybody: 20 }, aiFinder)).toBe(false)
+    expect(mayCheckWithAi({ cents: 20.01, centsOfEverybody: 20.01 }, aiFinder)).toBe(false)
+  })
+
+  test('stops everybody when the money for all people together is spent', () => {
+    expect(mayCheckWithAi({ cents: 0, centsOfEverybody: 49.99 }, aiFinder)).toBe(true)
+    expect(mayCheckWithAi({ cents: 0, centsOfEverybody: 50 }, aiFinder)).toBe(false)
   })
 
   test('stops everything when it is not known what was spent', () => {
-    expect(mayCheckWithAi(Number.NaN, aiFinder)).toBe(false)
+    expect(mayCheckWithAi({ cents: Number.NaN, centsOfEverybody: 0 }, aiFinder)).toBe(false)
+    expect(mayCheckWithAi({ cents: 0, centsOfEverybody: Number.NaN }, aiFinder)).toBe(false)
   })
 
   test('starts again on the next day', () => {
@@ -52,5 +58,7 @@ describe('the price of a check', () => {
 
 test('the person who starts the page reads whether emails leave this computer, and what it can cost', () => {
   expect(describeFinderOfPeople(null)).toContain('free')
-  expect(describeFinderOfPeople(aiFinder)).toMatch(/sent to Claude \(claude-invented\).*at most about 20 US cents/)
+  expect(describeFinderOfPeople(aiFinder)).toMatch(
+    /sent to Claude \(claude-invented\).*at most about 20 US cents per person and day.*50 US cents per day/,
+  )
 })

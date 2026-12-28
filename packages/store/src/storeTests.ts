@@ -100,6 +100,7 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
         'session',
         'sign_in_attempt',
         'spending',
+        'spending_of_everybody',
         'thread',
         'thread_check',
       ])

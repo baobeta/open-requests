@@ -35,7 +35,7 @@ test('the page learns what happens with the emails, and nothing about the price'
   const settings = { label: 'Clients', checkEveryMinutes: 15, aiFinder: null }
   expect(describeEmailUse(settings)).toEqual(emailUse)
   const price = { inputCentsPerMillion: 10, outputCentsPerMillion: 50, largeRequest: null }
-  const aiFinder = { finder: 'claude-haiku-5-5', price, centsPerPersonAndDay: 20 }
+  const aiFinder = { finder: 'claude-haiku-5-5', price, centsPerPersonAndDay: 20, centsPerDay: 50 }
   expect(describeEmailUse({ ...settings, aiFinder })).toEqual({ ...emailUse, isSentToClaude: true })
 })
 

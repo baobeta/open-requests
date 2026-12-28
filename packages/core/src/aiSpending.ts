@@ -6,7 +6,9 @@ type PricePerMillion = { inputCentsPerMillion: number; outputCentsPerMillion: nu
 
 export type AiPrice = PricePerMillion & { largeRequest: (PricePerMillion & { aboveInputTokens: number }) | null }
 
-export type AiFinder = { finder: string; price: AiPrice; centsPerPersonAndDay: number }
+export type AiFinder = { finder: string; price: AiPrice; centsPerPersonAndDay: number; centsPerDay: number }
+
+export type SpentCents = { cents: number; centsOfEverybody: number }
 
 const TOKENS_PER_PRICE = 1_000_000
 const LENGTH_OF_A_DAY = 'YYYY-MM-DD'.length
@@ -46,13 +48,13 @@ export const calculateCents = ({ input, output }: TokensUsed, price: AiPrice): n
 }
 
 export const mayCheckWithAi = (
-  spentCents: number,
-  { centsPerPersonAndDay }: Pick<AiFinder, 'centsPerPersonAndDay'>,
-): boolean => spentCents < centsPerPersonAndDay
+  { cents, centsOfEverybody }: SpentCents,
+  { centsPerPersonAndDay, centsPerDay }: Pick<AiFinder, 'centsPerPersonAndDay' | 'centsPerDay'>,
+): boolean => cents < centsPerPersonAndDay && centsOfEverybody < centsPerDay
 
 export const nameDayOfSpending = (now: Date): string => now.toISOString().slice(0, LENGTH_OF_A_DAY)
 
 export const describeFinderOfPeople = (aiFinder: AiFinder | null): string =>
   aiFinder === null
     ? 'The emails are checked with the word rules, which are free and stay on this computer'
-    : `The emails of everybody who signs in are sent to Claude (${aiFinder.finder}). This costs money, at most about ${aiFinder.centsPerPersonAndDay} US cents per person and day`
+    : `The emails of everybody who signs in are sent to Claude (${aiFinder.finder}). This costs money, at most about ${aiFinder.centsPerPersonAndDay} US cents per person and day, and at most about ${aiFinder.centsPerDay} US cents per day for everybody together`

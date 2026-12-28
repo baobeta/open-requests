@@ -29,7 +29,7 @@ export const createLimitedFinder =
       const day = nameDayOfSpending(readCurrentTime())
       const spent = await spending.readCents(day)
       if (spent.outcome === 'failed') return spent
-      if (!mayCheckWithAi(spent.cents, aiFinder)) return AI_LIMIT_REACHED
+      if (!mayCheckWithAi(spent, aiFinder)) return AI_LIMIT_REACHED
       const used: TokensUsed[] = []
       const findQuestions = makeFinder(finderName, (tokens) => used.push(tokens))
       try {

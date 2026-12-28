@@ -1,4 +1,4 @@
-import type { TokensUsed } from '@open-requests/core/aiSpending'
+import type { SpentCents, TokensUsed } from '@open-requests/core/aiSpending'
 import type { Failure } from '@open-requests/core/commandResult'
 import type {
   GmailConnection,
@@ -21,7 +21,7 @@ export type SavedToken = { canOpen: (sealedToken: string, personId: string) => b
 export type CostOfCheck = { day: string; finder: string; tokens: TokensUsed; cents: number }
 
 export type Spending = {
-  readCents: (day: string) => Promise<{ outcome: 'read'; cents: number } | Failure>
+  readCents: (day: string) => Promise<({ outcome: 'read' } & SpentCents) | Failure>
   add: (cost: CostOfCheck) => Promise<Saved | Failure>
 }
 

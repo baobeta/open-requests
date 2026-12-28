@@ -21,6 +21,7 @@ import {
   session as sessionTable,
   signInAttempt as attemptTable,
   spending as spendingTable,
+  spendingOfEverybody,
   thread as threadTable,
   threadCheck as checkTable,
 } from './tables.ts'
@@ -611,13 +612,38 @@ export const testPeople = (
     test('what a paid finder costs is added up for each person, each day and all finders', async () => {
       const [personId, otherId] = [await signInSomebody(), await signInSomebody()]
       const spending = people.spendingOf(personId)
-      expect(await spending.readCents(TODAY)).toEqual({ outcome: 'read', cents: 0 })
+      expect(await spending.readCents(TODAY)).toMatchObject({ outcome: 'read', cents: 0 })
       await spending.add(cost)
       await spending.add({ ...cost, finder: 'another-finder', cents: 1 })
       await spending.add({ ...cost, day: '2026-11-13', cents: 8 })
-      expect(await spending.readCents(TODAY)).toEqual({ outcome: 'read', cents: 1.25 })
-      expect(await spending.readCents('2026-11-13')).toEqual({ outcome: 'read', cents: 8 })
-      expect(await people.spendingOf(otherId).readCents(TODAY)).toEqual({ outcome: 'read', cents: 0 })
+      expect(await spending.readCents(TODAY)).toMatchObject({ outcome: 'read', cents: 1.25 })
+      expect(await spending.readCents('2026-11-13')).toMatchObject({ outcome: 'read', cents: 8 })
+      expect(await people.spendingOf(otherId).readCents(TODAY)).toMatchObject({ outcome: 'read', cents: 0 })
+    })
+
+    test('what everybody spent on a day stays when a person is deleted, and holds nothing about them', async () => {
+      const day = '2026-11-20'
+      const costOfDay = { ...cost, day }
+      const [first, second] = [await signInSomebody(), await signInSomebody()]
+      await people.spendingOf(first).add(costOfDay)
+      await people.spendingOf(second).add({ ...costOfDay, cents: 1 })
+      expect(await people.spendingOf(second).readCents(day)).toEqual({
+        outcome: 'read',
+        cents: 1,
+        centsOfEverybody: 1.25,
+      })
+      await people.deletePerson(first)
+      await people.spendingOf(first).add(costOfDay)
+      const another = await signInSomebody()
+      expect(await people.spendingOf(another).readCents(day)).toEqual({
+        outcome: 'read',
+        cents: 0,
+        centsOfEverybody: 1.5,
+      })
+      const rows = await askDatabase(async (queries) =>
+        queries.select().from(spendingOfEverybody).where(eq(spendingOfEverybody.day, day)),
+      )
+      expect(rows).toEqual([{ day, cents: 1.5 }])
     })
 
     test('of costs that are saved at the same moment, none is lost', async () => {

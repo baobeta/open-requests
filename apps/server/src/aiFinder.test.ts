@@ -12,6 +12,7 @@ const aiFinder: AiFinder = {
   finder: 'claude-haiku-5-5',
   price: { inputCentsPerMillion: 1_000_000, outputCentsPerMillion: 0, largeRequest: null },
   centsPerPersonAndDay: 10,
+  centsPerDay: 25,
 }
 const TODAY = nameDayOfSpending(new Date(STARTED_AT))
 
@@ -41,7 +42,7 @@ test('Claude checks each conversation once, also when the page asks for everythi
   expect(list.finder.name).toBe('Claude (claude-haiku-5-5)')
   expect(list.notChecked).toEqual([])
   expect(askClaude).toHaveBeenCalledTimes(1)
-  expect(await world.people.spendingOf(personId).readCents(TODAY)).toEqual({ outcome: 'read', cents: 4 })
+  expect(await world.people.spendingOf(personId).readCents(TODAY)).toMatchObject({ outcome: 'read', cents: 4 })
   await server.close()
 })
 
@@ -51,6 +52,20 @@ test('when the limit of the day is reached the page names the conversation that 
   await world.people.spendingOf(personId).add(cost)
   const list = await readList(browser)
   expect(list.notChecked).toMatchObject([{ reason: AI_LIMIT_REACHED.reason }])
+  expect(askClaude).not.toHaveBeenCalled()
+  await server.close()
+})
+
+test('who deletes everything and signs in again cannot spend more than the limit for everybody together', async () => {
+  const paid = await signInWith(world.people, { aiFinder })
+  const cost = { day: TODAY, finder: aiFinder.finder, tokens: { input: 10, output: 0 }, cents: 10 }
+  await world.people.spendingOf(paid.personId).add(cost)
+  await world.people.spendingOf(paid.personId).add({ ...cost, cents: 15 })
+  await world.people.deletePerson(paid.personId)
+  await paid.server.close()
+  const { browser, askClaude, server, personId } = await signInWith(world.people, { aiFinder })
+  expect(personId).not.toBe(paid.personId)
+  expect((await readList(browser)).notChecked).toMatchObject([{ reason: AI_LIMIT_REACHED.reason }])
   expect(askClaude).not.toHaveBeenCalled()
   await server.close()
 })
@@ -68,6 +83,6 @@ test('a check with Claude never writes emails that it read from the database', a
 test('without the settings for Claude the emails are checked with the free word rules', async () => {
   const { browser, server, personId } = await signInWith(world.people, { aiFinder: null })
   expect((await readList(browser)).finder.name).toBe('Word rules')
-  expect(await world.people.spendingOf(personId).readCents(TODAY)).toEqual({ outcome: 'read', cents: 0 })
+  expect(await world.people.spendingOf(personId).readCents(TODAY)).toMatchObject({ outcome: 'read', cents: 0 })
   await server.close()
 })

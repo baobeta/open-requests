@@ -12,6 +12,7 @@ export type TableName =
   | 'sign_in_attempt'
   | 'job'
   | 'spending'
+  | 'spending_of_everybody'
 
 const failed = (reason: string): Failure => ({ outcome: 'failed', reason })
 

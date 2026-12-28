@@ -15,6 +15,7 @@ const aiFinder: AiFinder = {
   finder: 'claude-invented',
   price: { inputCentsPerMillion: 1_000_000, outputCentsPerMillion: 2_000_000, largeRequest: null },
   centsPerPersonAndDay: 10,
+  centsPerDay: 100,
 }
 const TOKENS_FOR_FOUR_CENTS = { input: 2, output: 1 }
 
@@ -28,10 +29,10 @@ const prepare = (change: Partial<Spending> = {}, answer = async (): Promise<Find
     return askClaude()
   }
   const spending: Spending = {
-    readCents: async (day) => ({
-      outcome: 'read',
-      cents: costs.filter((cost) => cost.day === day).reduce((sum, { cents }) => sum + cents, 0),
-    }),
+    readCents: async (day) => {
+      const cents = costs.filter((cost) => cost.day === day).reduce((sum, cost) => sum + cost.cents, 0)
+      return { outcome: 'read', cents, centsOfEverybody: cents }
+    },
     add: async (cost) => {
       costs.push(cost)
       return { outcome: 'saved' }
@@ -67,6 +68,14 @@ test('Claude is not asked any more when the limit of the day is reached, and aga
   expect(askClaude).toHaveBeenCalledTimes(3)
   startNextDay()
   expect(await check('d')).toEqual(CHECKED)
+})
+
+test('Claude is not asked any more when all people together reached the limit of the day', async () => {
+  const { check, askClaude } = prepare({
+    readCents: async () => ({ outcome: 'read', cents: 0, centsOfEverybody: aiFinder.centsPerDay }),
+  })
+  expect(await check('a')).toEqual(AI_LIMIT_REACHED)
+  expect(askClaude).not.toHaveBeenCalled()
 })
 
 test('a check that failed after Claude answered is paid and noted too', async () => {
