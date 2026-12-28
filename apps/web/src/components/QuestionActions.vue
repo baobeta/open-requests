@@ -38,7 +38,12 @@ const isOnOneLine = computed(() => actions.others.length <= FITS_ON_ONE_LINE)
     <p class="text-detail text-quiet-ink max-md:sr-only" :class="{ 'wide:order-first wide:mr-auto': isOnOneLine }">
       {{ actions.hint }}
     </p>
-    <PageButton kind="main" class="max-md:w-full md:ml-auto" @click="emit('act', actions.main.action)">
+    <PageButton
+      :key="actions.main.label"
+      kind="main"
+      class="max-md:w-full md:ml-auto"
+      @click="emit('act', actions.main.action)"
+    >
       {{ actions.main.label }}
     </PageButton>
   </div>

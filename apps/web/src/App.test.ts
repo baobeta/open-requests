@@ -492,6 +492,21 @@ describe('marks that everybody sees', () => {
     expect(textOf('article header [role="status"]')).toBe('')
   })
 
+  test('a press on “Mark as answered” never puts back what somebody else answered in the meantime', async () => {
+    await openPage('computer')
+    const pressed = findButton('Mark as answered')
+    pressed.focus()
+    markOnServer(PRICE, { kind: 'answered' })
+    await comeBackToTheWindow()
+    if (pressed.isConnected) pressed.click()
+    await flushPromises()
+    expect(readServer(PRICE)).toEqual({ kind: 'answered' })
+    expect(openQuestion()).toBe(PRICE)
+    expect(document.activeElement?.id).toBe('question-title')
+    await click('Put back')
+    expect(readServer(PRICE)).toBeNull()
+  })
+
   test.each(['computer', 'phone'] as const)(
     'on a %s a half-written name stays when somebody else marks the question',
     async (screen) => {
