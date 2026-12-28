@@ -1,21 +1,146 @@
-import { afterAll, describe, expect, test } from 'vite-plus/test'
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
+import type { MarkChange } from '@open-requests/core/markChange'
+import type { Mark } from '@open-requests/core/marks'
 import { migrate } from './migrate.ts'
-import type { Database } from './openDatabase.ts'
+import type { Database, OpenedDatabase } from './openDatabase.ts'
+import { createStore } from './postgresStore.ts'
+import type { Store } from './store.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
+const EARLIER = '2026-11-12T09:00:00.000Z'
+const LATER = '2026-11-12T09:05:00.000Z'
+const REFUSED_BY_A_CHECK = '23514'
+
+const answer = (change: Partial<MarkChange> = {}): MarkChange => ({
+  questionId: 'a-1 when is the visit?',
+  mark: { kind: 'answered' },
+  seenVersion: 0,
+  changedAt: EARLIER,
+  ...change,
+})
 
 export const testStore = (name: string, openDatabase: () => Database): void => {
   describe(name, { timeout: LONGEST_TEST_IN_MILLISECONDS }, () => {
     const database = openDatabase()
+    let mailboxId = ''
+    let store: Store
+    beforeEach(() => {
+      mailboxId = randomUUID()
+      store = createStore(database, mailboxId)
+    })
     afterAll(() => database.close())
 
-    test('has every table once, also after the migrations ran twice', async () => {
+    const askDatabase = async <Answer>(
+      ask: (queries: OpenedDatabase['queries']) => Promise<Answer>,
+    ): Promise<Answer> => {
       const opened = await database.open()
       if (opened.outcome === 'failed') throw new Error(opened.reason)
-      await migrate(opened.queries)
-      const tables = await opened.queries.introspection.getTables()
-      await opened.release()
+      try {
+        return await ask(opened.queries)
+      } finally {
+        await opened.release()
+      }
+    }
+
+    test('has every table once, also after the migrations ran twice', async () => {
+      const tables = await askDatabase(async (queries) => {
+        await migrate(queries)
+        return queries.introspection.getTables()
+      })
       expect(tables.map((table) => table.name).toSorted()).toEqual(['draft', 'mark', 'thread', 'thread_check'])
+    })
+
+    test('a new mailbox has no marks', async () => {
+      expect(await store.readMarks()).toEqual({ outcome: 'read', marks: {} })
+    })
+
+    test.each<Mark>([
+      { kind: 'answered' },
+      { kind: 'waiting', on: 'Tom Falk' },
+      { kind: 'not-a-question' },
+      { kind: 'no-reply-needed' },
+    ])('a mark is read back as it was saved: %o', async (mark) => {
+      const change = answer({ mark })
+      const saved = { mark, version: 1, changedAt: EARLIER }
+      expect(await store.changeMark(change)).toEqual({ outcome: 'saved', saved })
+      expect(await store.readMarks()).toEqual({ outcome: 'read', marks: { [change.questionId]: saved } })
+    })
+
+    test('a mark can be changed and taken back by somebody who saw the latest one', async () => {
+      const { questionId } = answer()
+      await store.changeMark(answer())
+      await store.changeMark(answer({ mark: { kind: 'waiting', on: 'Tom Falk' }, seenVersion: 1, changedAt: LATER }))
+      const putBack = { mark: null, version: 3, changedAt: LATER }
+      expect(await store.changeMark(answer({ mark: null, seenVersion: 2, changedAt: LATER }))).toEqual({
+        outcome: 'saved',
+        saved: putBack,
+      })
+      expect(await store.readMarks()).toEqual({ outcome: 'read', marks: { [questionId]: putBack } })
+    })
+
+    test('somebody who saw an old mark gets the saved one, and changes nothing', async () => {
+      const saved = { mark: { kind: 'answered' }, version: 1, changedAt: EARLIER }
+      await store.changeMark(answer())
+      const late = answer({ mark: { kind: 'not-a-question' }, changedAt: LATER })
+      expect(await store.changeMark(late)).toEqual({ outcome: 'conflict', saved })
+      expect(await store.changeMark({ ...late, mark: null })).toEqual({ outcome: 'conflict', saved })
+      expect(await store.readMarks()).toEqual({ outcome: 'read', marks: { [late.questionId]: saved } })
+    })
+
+    test.each([0, 1])(
+      'of two people who saw version %i at the same time, only the first one wins',
+      async (seenVersion) => {
+        if (seenVersion === 1) await store.changeMark(answer({ mark: { kind: 'no-reply-needed' } }))
+        const outcomes = await Promise.all([
+          store.changeMark(answer({ seenVersion })),
+          createStore(database, mailboxId).changeMark(answer({ mark: { kind: 'not-a-question' }, seenVersion })),
+        ])
+        expect(outcomes.map(({ outcome }) => outcome).toSorted()).toEqual(['conflict', 'saved'])
+        const [first, second] = outcomes
+        if (first.outcome === 'failed' || second.outcome === 'failed') throw new Error('A mark was not saved')
+        expect(first.saved).toEqual(second.saved)
+        expect(await store.readMarks()).toEqual({ outcome: 'read', marks: { [answer().questionId]: first.saved } })
+      },
+    )
+
+    test('a question that nobody marked is not listed after a refused change', async () => {
+      expect(await store.changeMark(answer({ seenVersion: 4 }))).toMatchObject({ outcome: 'conflict' })
+      expect(await store.readMarks()).toEqual({ outcome: 'read', marks: {} })
+    })
+
+    test('waiting on nobody is refused', async () => {
+      expect(await store.changeMark(answer({ mark: { kind: 'waiting', on: '' } }))).toMatchObject({ outcome: 'failed' })
+      expect(await store.readMarks()).toEqual({ outcome: 'read', marks: {} })
+    })
+
+    test.each([
+      ['an unknown kind', 'deleted', null],
+      ['waiting without a name', 'waiting', null],
+      ['a name without waiting', 'answered', 'Tom Falk'],
+    ])('the database itself refuses %s', async (_name, kind, waitingOn) => {
+      const row = {
+        mailbox_id: mailboxId,
+        question_id: 'a',
+        kind,
+        waiting_on: waitingOn,
+        version: 1,
+        changed_at: EARLIER,
+      }
+      await expect(askDatabase((queries) => queries.insertInto('mark').values(row).execute())).rejects.toMatchObject({
+        code: REFUSED_BY_A_CHECK,
+      })
+    })
+
+    test('a text that the database cannot keep is a failure that does not repeat it', async () => {
+      const refused = await store.changeMark(answer({ questionId: 'When is\u0000 the visit?' }))
+      expect(refused).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table mark') })
+      expect(JSON.stringify(refused)).not.toContain('visit')
+    })
+
+    test('one mailbox does not see the marks of another one', async () => {
+      await store.changeMark(answer())
+      expect(await createStore(database, randomUUID()).readMarks()).toEqual({ outcome: 'read', marks: {} })
     })
   })
 }

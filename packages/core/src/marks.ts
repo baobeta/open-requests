@@ -3,7 +3,7 @@ import { parseJson } from './json.ts'
 
 export const LONGEST_PERSON_NAME = 80
 
-const markSchema = z.discriminatedUnion('kind', [
+export const markSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('answered') }),
   z.object({ kind: z.literal('waiting'), on: z.string().trim().min(1).max(LONGEST_PERSON_NAME) }),
   z.object({ kind: z.literal('not-a-question') }),

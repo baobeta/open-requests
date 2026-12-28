@@ -1,4 +1,5 @@
 import type { Failure } from './commandResult.ts'
+import { countOf } from './wording.ts'
 
 export type TableName = 'thread' | 'thread_check' | 'draft' | 'mark'
 
@@ -6,6 +7,9 @@ const failed = (reason: string): Failure => ({ outcome: 'failed', reason })
 
 export const describeTableFailure = (table: TableName, cause: string): Failure =>
   failed(`The database refused to read or write the table ${table} (${cause})`)
+
+export const describeBrokenRows = (table: TableName, count: number): Failure =>
+  failed(`The table ${table} has ${countOf(count, 'entry', 'entries')} that cannot be read`)
 
 export const describeUnopenedDatabase = (cause: string): Failure =>
   failed(`The database could not be opened (${cause})`)
