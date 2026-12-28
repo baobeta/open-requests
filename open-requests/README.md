@@ -48,14 +48,16 @@ Run them inside `open-requests/`.
 
 ## The page
 
-1. The top says how many people wait for you and how long. It also names the finder, so you always know where the list comes from.
-2. Each line under a question shows how long it has waited. All lines end at today. The project with the longest open wait comes first, and projects keep their place until you reload the page.
-3. Select a question to read its whole thread, with the question highlighted.
-4. Choose **Answered**, **Waiting on someone** or **Not a question**. The next question opens by itself. **Undo** takes back the last step, and **Put back** under "Cleared" returns any older one.
+1. **On the left** you choose what to see: open questions, questions waiting on someone, cleared questions, and threads that could not be checked. Below are the projects with their open questions. The bottom says where the emails come from and which finder made the list.
+2. **In the middle** is the list, with the longest wait first. The colour and the words under a question show the next step: "Reply is ready", "Ask Clara Voss first" or "You decide". The buttons above the list show only one of these.
+3. **On the right** is the open question: who asked, the prepared next step, and the emails with the question highlighted.
+4. The buttons at the bottom clear the question. The next one opens by itself. **Undo** stays until you use it, close it or clear another question. **Put back** returns an older question to the open list.
 
-If a question has a draft, the list says so under the question, for example "Reply is ready". The draft is below the emails. Its sources show the whole line around each quote, and the heading of the list if the quote is in one. The quoted words are highlighted, so you can see if the line says something else. **Copy** puts one message on your clipboard. It sends nothing, and the question stays on the list until you clear it.
+On a smaller screen the left side becomes a bar at the top. On a phone the open question covers the list, and **Back to the list** closes it. With the keyboard, Tab goes from part to part, Up and Down move in the list, and Escape closes the question on a phone.
 
-"Check this" means that a person must decide: it is unclear if the question was answered, or the quoted words are not in the email. Threads that failed are listed under "Could not be checked".
+**Copy** puts one message on your clipboard. It sends nothing, and the question stays on the list until you clear it. "Show the sources" opens the lines that the draft is based on, with the quoted words marked, so you can see if a line says something else.
+
+"Check this" means that a person must decide: it is unclear if the question was answered, or the quoted words are not in the email.
 
 Your choices are saved only in this browser. They include the text of the question, so clearing the browser data deletes them. If a finder quotes a question with other words after a restart, the question counts as new and appears again.
 
@@ -71,7 +73,10 @@ Your choices are saved only in this browser. They include the text of the questi
 | `src/core/` | Decides: rules, scoring, what the page shows and what each click changes. No side effects |
 | `src/cases/` | The invented emails, project files and contacts, and their known answers |
 | `src/shell/` | Does: commands, calls to Claude, the page server, the MCP server, the drafts file |
-| `src/shell/page/` | Shows the page and saves your choices |
+| `src/shell/page/components/` | The parts of the page, in Vue. They only show values and report clicks |
+| `src/shell/page/composables/` | Connects the page with the browser: loading, saving, copying, screen size and focus |
+
+The page is built with Vue, Tailwind CSS, Reka UI and VueUse. Its colours, sizes and font are in `src/shell/page/theme.css`. The server is Fastify.
 
 The code rules are in [CLAUDE.md](../CLAUDE.md), and `src/codeRules.test.ts` checks three of them: no comments in TypeScript, Vue files and styles, a core without side effects, and no email text shown as HTML.
 
