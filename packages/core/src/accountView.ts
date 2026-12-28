@@ -88,8 +88,20 @@ const describeAge = (time: string, now: Date): string => {
 }
 
 const NOT_CHECKED_IN_BACKGROUND = 'Your emails are not checked until you sign in again.'
+const CHECKS_STOPPED = 'The checks in the background have stopped.'
+const AFTER_THE_PROBLEM = `After that, choose “${CHECK_FOR_NEW_EMAIL}”, and the checks go on.`
+const AFTER_A_SIGN_IN = 'Sign out and sign in again, and they go on.'
+const EMAILS_STAY = 'Fetched emails stay stored here until you delete them.'
 const SENT_TO_CLAUDE =
   'These emails are sent to Claude, an AI service of the company Anthropic, to find the open questions.'
+
+const describeChecks = ({ needsSignIn, isPlanned, problem }: MailboxState, emailUse: EmailUse): string => {
+  if (needsSignIn) return NOT_CHECKED_IN_BACKGROUND
+  if (isPlanned) return describeBackgroundChecks(emailUse)
+  return problem === null
+    ? `${CHECKS_STOPPED} ${AFTER_A_SIGN_IN}`
+    : `${CHECKS_STOPPED} ${endWithFullStop(problem)} ${AFTER_THE_PROBLEM}`
+}
 
 const describeStatus = ({ isFetching, fetchedAt }: MailboxState, now: Date): string => {
   if (isFetching) return 'Checking now'
@@ -142,7 +154,7 @@ const describeMailboxNotes = (mailbox: MailboxState): AccountNote[] => {
 
 const describeSignIn = ({ label, isSentToClaude, ...setting }: EmailUse): string[] => [
   `Sign in to see who is waiting for your answer. This tool only reads your Gmail, and only the emails with the label ${quoted(label)}.`,
-  describeBackgroundChecks(setting),
+  `${describeBackgroundChecks(setting)} ${EMAILS_STAY}`,
   ...(isSentToClaude ? [SENT_TO_CLAUDE] : []),
 ]
 
@@ -157,7 +169,7 @@ export const buildAccountView = ({ answer, isAnswered, isDeleting, message }: Ac
     personId,
     address,
     status: describeStatus(mailbox, now),
-    background: mailbox.needsSignIn ? NOT_CHECKED_IN_BACKGROUND : describeBackgroundChecks(emailUse),
+    background: `${describeChecks(mailbox, emailUse)} ${EMAILS_STAY}`,
     isFetching: mailbox.isFetching,
     isDeleting,
     canFetch: !mailbox.isFetching && !mailbox.needsSignIn,

@@ -16,6 +16,7 @@ const mailbox = {
   needsSignIn: false,
   problem: null,
   nextFetchAt: null,
+  isPlanned: true,
 }
 const emailUse = { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false }
 const signedIn = { outcome: 'signed-in', personId: 'id-of-mia', address: 'mia@firm.example', emailUse, mailbox }

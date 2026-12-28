@@ -12,6 +12,7 @@ const mailboxSchema = z.object({
   needsSignIn: z.boolean(),
   problem: z.string().nullable(),
   nextFetchAt: z.string().nullable(),
+  isPlanned: z.boolean(),
 })
 
 const emailUseSchema = z.object({ label: z.string(), checkEveryMinutes: z.number(), isSentToClaude: z.boolean() })

@@ -29,6 +29,7 @@ const signedIn = (change: object = {}) => ({
     needsSignIn: false,
     problem: null,
     nextFetchAt: null,
+    isPlanned: true,
     ...change,
   },
 })

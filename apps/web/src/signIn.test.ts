@@ -60,6 +60,7 @@ const signedIn = (mailbox: Partial<MailboxState> = {}): AccountAnswer => ({
     needsSignIn: false,
     problem: null,
     nextFetchAt: null,
+    isPlanned: true,
     ...mailbox,
   },
 })
@@ -160,6 +161,7 @@ describe('a person who is signed out', () => {
     expect(document.querySelector('h1')?.textContent).toContain('Open requests')
     expect(text()).toMatch(/only reads.*label “Clients”/)
     expect(text()).toContain('checked every 15 minutes in the background, also after you sign out')
+    expect(text()).toContain('Fetched emails stay stored here until you delete them.')
     expect(asked).toEqual([SESSION_PATH])
     expect(document.activeElement).toBe(document.body)
     expect(document.title).toBe('Open requests')

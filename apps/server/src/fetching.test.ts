@@ -69,6 +69,7 @@ describe('the emails of a person', () => {
       hasMore: false,
       leftOutCount: 0,
       nextFetchAt: '2026-11-20T09:05:00.000Z',
+      isPlanned: true,
       needsSignIn: false,
       problem: null,
     })
@@ -168,12 +169,19 @@ describe('a new sign-in', () => {
     world.google.behavior.answers[PROFILE] = FORBIDDEN
     const browser = await signInAndFetch()
     const personId = await world.personIdOf(browser)
-    expect((await readAccount(browser)).mailbox.problem).toContain('administrator')
+    expect((await readAccount(browser)).mailbox).toMatchObject({
+      problem: expect.stringContaining('administrator'),
+      isPlanned: false,
+    })
     expect(await world.jobs.readJob(personId)).toMatchObject({ job: { dueAt: null } })
     world.google.behavior.answers = {}
     world.passMinutes(1)
     await browser.signIn()
-    expect((await waitForFetch(browser)).mailbox).toMatchObject({ problem: null, fetchedAt: world.readNow() })
+    expect((await waitForFetch(browser)).mailbox).toMatchObject({
+      problem: null,
+      isPlanned: true,
+      fetchedAt: world.readNow(),
+    })
   })
 
   test('shortly after a check leaves the next check at its time', async () => {

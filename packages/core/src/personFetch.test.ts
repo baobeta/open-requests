@@ -27,6 +27,7 @@ const lastFetch = {
 const connection = { needsSignIn: false, grantedAt: '2026-11-12T08:00:00.000Z', lastFetch }
 const failedAt = (time: string) => ({
   isFetching: false,
+  isPlanned: true,
   problem: 'Try again later',
   lastFailedTryAt: at(time).toISOString(),
 })
@@ -99,7 +100,11 @@ describe('a server that reads another label than before', () => {
 })
 
 test('a check that was just started is shown as running, without the problem from before', () => {
-  expect(showStartedCheck(failedAt('10:00:00'))).toEqual({ ...failedAt('10:00:00'), isFetching: true, problem: null })
+  expect(showStartedCheck({ ...failedAt('10:00:00'), isPlanned: false })).toEqual({
+    ...failedAt('10:00:00'),
+    isFetching: true,
+    problem: null,
+  })
 })
 
 describe('what the page learns about the mailbox', () => {
@@ -112,6 +117,7 @@ describe('what the page learns about the mailbox', () => {
       needsSignIn: false,
       problem: null,
       nextFetchAt: null,
+      isPlanned: true,
     })
     expect(
       describeMailbox({ ...connection, lastFetch: null }, { ...NOT_FETCHING, isFetching: true }, at('10:00:00')),
@@ -168,6 +174,7 @@ describe('a check in the background', () => {
     const failedBefore: JobState = { ...running, lastProblem: 'unreachable' }
     expect(describeCheck(failedBefore, at('10:09:59'))).toEqual({
       isFetching: true,
+      isPlanned: true,
       problem: null,
       lastFailedTryAt: at('10:00:00').toISOString(),
     })
@@ -203,6 +210,14 @@ describe('a check in the background', () => {
   test('that a worker took late still counts as running', () => {
     const lateStart: JobState = { ...wanted, lockedUntil: at('10:20:00').toISOString() }
     expect(describeCheck(lateStart, at('10:12:00'))).toMatchObject({ isFetching: true, problem: null })
+  })
+
+  test('that has no next time is not planned, so the page does not promise one', () => {
+    const forbidden: JobState = { ...checkedJob, dueAt: null, lastProblem: 'firm' }
+    expect(describeCheck(checkedJob, at('10:01:00')).isPlanned).toBe(true)
+    expect(describeCheck(running, at('10:01:00')).isPlanned).toBe(true)
+    expect(describeCheck(forbidden, at('10:01:00')).isPlanned).toBe(false)
+    expect(describeMailbox(connection, describeCheck(forbidden, at('10:01:00')), at('10:01:00')).isPlanned).toBe(false)
   })
 
   test('that nobody planned yet is quiet', () => {

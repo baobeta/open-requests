@@ -6,7 +6,7 @@ import type { ServerSettings } from './serverSettings.ts'
 import type { MergedList } from './gmailChanges.ts'
 import { countOf } from './wording.ts'
 
-export type FetchState = Pick<MailboxState, 'isFetching' | 'problem'> & { lastFailedTryAt: string | null }
+export type FetchState = Pick<MailboxState, 'isFetching' | 'isPlanned' | 'problem'> & { lastFailedTryAt: string | null }
 
 export type FetchNotStarted = { outcome: 'not-started'; reason: string }
 
@@ -20,7 +20,7 @@ type FetchWait = { until: string; reason: string }
 
 export const SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES = 5
 export const SHORTEST_TIME_BETWEEN_STARTS_IN_MINUTES = 1
-export const NOT_FETCHING: FetchState = { isFetching: false, problem: null, lastFailedTryAt: null }
+export const NOT_FETCHING: FetchState = { isFetching: false, isPlanned: true, problem: null, lastFailedTryAt: null }
 
 export const SIGN_IN_AGAIN = 'Google no longer accepts the saved sign-in. Sign in again'
 const MAIL_NOT_SAVED = 'The emails could not be fetched and saved. Try again later'
@@ -59,12 +59,14 @@ export const describeCheck = (job: JobState | null, now: Date): FetchState => {
   const lastFailedTryAt = lastProblem === null ? null : lastTriedAt
   const isRunning = lockedUntil !== null && minutesSince(lockedUntil, now) < 0
   const readyAt = lockedUntil ?? dueAt
+  const isPlanned = readyAt !== null
   const minutesWaited = isRunning || readyAt === null ? NOT_WAITING : minutesSince(readyAt, now)
   if (minutesWaited >= LONGEST_WAIT_FOR_START_IN_MINUTES)
-    return { isFetching: false, problem: CHECK_NOT_STARTED, lastFailedTryAt }
+    return { isFetching: false, isPlanned, problem: CHECK_NOT_STARTED, lastFailedTryAt }
   const isFetching = isRunning || (isAskedByPerson && minutesWaited >= 0)
   return {
     isFetching,
+    isPlanned,
     problem: isFetching || lastProblem === null ? null : WORDS_OF_PROBLEMS[lastProblem],
     lastFailedTryAt,
   }
@@ -129,7 +131,12 @@ export const mustStartForOtherLabel = (
   connection.lastFetch.label !== label &&
   mayFetchNow(connection, state, now).outcome === 'allowed'
 
-export const showStartedCheck = (state: FetchState): FetchState => ({ ...state, isFetching: true, problem: null })
+export const showStartedCheck = (state: FetchState): FetchState => ({
+  ...state,
+  isFetching: true,
+  isPlanned: true,
+  problem: null,
+})
 
 export const planAfterSignIn = (
   connection: DatedConnection,
@@ -165,6 +172,7 @@ export const describeFetch = (
 
 export const describeMailbox = (connection: DatedConnection | null, state: FetchState, now: Date): MailboxState => ({
   isFetching: state.isFetching,
+  isPlanned: state.isPlanned,
   problem: state.problem,
   fetchedAt: connection?.lastFetch?.fetchedAt ?? null,
   hasMore: connection?.lastFetch?.hasMore ?? false,

@@ -23,7 +23,7 @@ test.each(['', 'something-else', 'constructor', '__proto__', '<b>refused</b>'])(
 const emailUse = { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false }
 const SIGN_IN_NEEDED = { outcome: 'sign-in-needed', emailUse }
 const BACKGROUND =
-  'Your emails are checked every 15 minutes in the background, also after you sign out. This stops when you delete your emails here, or after 14 days without a sign-in.'
+  'Your emails are checked every 15 minutes in the background, also after you sign out. This stops when you delete your emails here, or after 14 days without a sign-in. Fetched emails stay stored here until you delete them.'
 const NOW = new Date('2026-11-20T09:10:00.000Z')
 const mailbox = {
   fetchedAt: '2026-11-20T09:00:00.000Z',
@@ -33,6 +33,7 @@ const mailbox = {
   needsSignIn: false,
   problem: null,
   nextFetchAt: null,
+  isPlanned: true,
 }
 const see = (answer: object | null, refusalCode: string | null = null, permissionCode: string | null = null) =>
   buildAccountView(
@@ -191,7 +192,27 @@ describe('what the page shows about the sign-in', () => {
 
   test('is that nothing is checked in the background until the person signs in again', () => {
     expect(seeMailbox({ needsSignIn: true })).toMatchObject({
-      account: { background: 'Your emails are not checked until you sign in again.' },
+      account: {
+        background:
+          'Your emails are not checked until you sign in again. Fetched emails stay stored here until you delete them.',
+      },
+    })
+  })
+
+  test('is why the checks in the background have stopped, and what to do, and not that they go on', () => {
+    expect(
+      seeMailbox({ isPlanned: false, problem: 'Your firm does not allow this. Ask the administrator' }),
+    ).toMatchObject({
+      account: {
+        background:
+          'The checks in the background have stopped. Your firm does not allow this. Ask the administrator. After that, choose “Check for new email”, and the checks go on. Fetched emails stay stored here until you delete them.',
+      },
+    })
+    expect(seeMailbox({ isPlanned: false })).toMatchObject({
+      account: {
+        background:
+          'The checks in the background have stopped. Sign out and sign in again, and they go on. Fetched emails stay stored here until you delete them.',
+      },
     })
   })
 

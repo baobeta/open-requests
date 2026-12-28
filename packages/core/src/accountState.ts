@@ -121,7 +121,7 @@ export const adoptFetchStart = (state: AccountState, text: string | null): Accou
   if (started?.outcome === 'started')
     return {
       ...state,
-      answer: { ...answer, mailbox: { ...answer.mailbox, isFetching: true, problem: null } },
+      answer: { ...answer, mailbox: { ...answer.mailbox, isFetching: true, isPlanned: true, problem: null } },
       message: null,
     }
   if (answer.mailbox.isFetching) return state
