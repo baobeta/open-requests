@@ -1,3 +1,4 @@
+import { NOTHING_KNOWN } from '@open-requests/core/gmailChanges'
 import {
   chooseKindOfFetch,
   findNextCheck,
@@ -78,7 +79,10 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
       fetching.kind === 'changes'
         ? await readChanges(gmail, { ...fetching.lastFetch, ...wish, historyId: fetching.historyId }, waiting)
         : TOO_OLD
-    const read = changes.outcome === 'too-old' ? await readGmail(gmail, wish, waiting) : changes
+    const isFullFetch = changes.outcome === 'too-old'
+    const read = isFullFetch
+      ? await readGmail(gmail, wish, waiting, { ...NOTHING_KNOWN, threadIds: storedIds })
+      : changes
     if (read.outcome !== 'read') {
       const problem = nameProblemOfCheck(read)
       return problem === 'sign-in' ? askForSignIn(prepared.sealedToken) : problemOf(problem)
@@ -87,7 +91,7 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
     const lastFetch = describeFetch(read, wish, readCurrentTime().toISOString())
     return {
       outcome: 'read',
-      mail: { threads, lastFetch, historyId, isFullFetch: changes.outcome === 'too-old' },
+      mail: { threads, lastFetch, historyId, isFullFetch },
     }
   }
 

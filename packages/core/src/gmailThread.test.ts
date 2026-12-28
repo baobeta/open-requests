@@ -248,6 +248,7 @@ test('converts threads one by one, so each one that could not be read keeps its 
       { id: 'fence', emails: [expect.objectContaining({ id: 'm3' })] },
     ],
     readIds: ['visit', 'fence', 'no-text', 'gone', 'odd'],
+    goneIds: ['gone'],
     leftOutIds: ['gone', 'odd'],
     withoutTextOf: { visit: 1, 'no-text': 1 },
   })

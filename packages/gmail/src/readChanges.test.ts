@@ -256,6 +256,20 @@ describe('a thread that cannot be read', () => {
   })
 })
 
+test('a changed thread in an unknown form keeps its saved emails until Gmail sends it in a known one', async () => {
+  const wanted = wishAfter(await readEverything())
+  mailbox.addEmail('fence', makeEmail('fence-2', 'Is it still planned?'), [])
+  google.behavior.answers[`${GMAIL}/threads/fence`] = { status: 200, body: 'thread' }
+  const read = await readChanges(gmail, wanted, waiting)
+  expect(read).toMatchObject({ threads: [], threadIds: ['fence', 'visit', 'roof'], leftOutIds: ['fence'] })
+  google.behavior.answers = {}
+  expect(await readChanges(gmail, { ...wanted, ...read }, waiting)).toMatchObject({
+    threads: [{ id: 'fence', emails: [{ id: 'fence-1' }, { id: 'fence-2' }] }],
+    threadIds: ['fence', 'visit', 'roof'],
+    leftOutCount: 0,
+  })
+})
+
 describe('a check of the changes that fails', () => {
   test.each(['history', 'threads', 'profile'])('because Google has a problem with %s', async (path) => {
     const wanted = wishAfter(await readEverything())

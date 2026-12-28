@@ -121,6 +121,7 @@ export const readGmail = async (
   gmail: GmailReader,
   wish: FetchWish,
   waiting: Waiting,
+  known: KnownThreads = NOTHING_KNOWN,
 ): Promise<GmailRead | NoAnswer | Failure> => {
   const profile = await askPatiently(() => gmail.readProfile(), waiting)
   if (profile.outcome !== 'answered') return profile
@@ -137,7 +138,7 @@ export const readGmail = async (
       ownAddress,
       threads: read.threads,
       historyId: readHistoryId(profile.answer),
-      ...mergeWithLastFetch(listed, NOTHING_KNOWN, { ...read, threadIds: listIds(read.threads) }),
+      ...mergeWithLastFetch(listed, known, { ...read, threadIds: listIds(read.threads) }),
     }
   )
 }

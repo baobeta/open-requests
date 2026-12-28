@@ -24,6 +24,7 @@ export type AskedThread = { id: string; answer: unknown; isGone: boolean }
 export type ReadThreads = {
   threads: Thread[]
   readIds: string[]
+  goneIds: string[]
   leftOutIds: string[]
   withoutTextOf: Record<string, number>
 }
@@ -134,6 +135,7 @@ export const convertEachThread = (asked: AskedThread[], settings: ConversionSett
   return {
     threads: converted.flatMap((one) => (one.outcome === 'converted' ? one.threads : [])),
     readIds: asked.map(({ id }) => id),
+    goneIds: asked.flatMap(({ id, isGone }) => (isGone ? [id] : [])),
     leftOutIds: converted.flatMap(({ id, outcome }) => (outcome === 'failed' ? [id] : [])),
     withoutTextOf: Object.fromEntries(
       converted.flatMap((one) =>

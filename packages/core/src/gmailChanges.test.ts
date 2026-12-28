@@ -84,6 +84,7 @@ describe('what a check has to read', () => {
     const withOdd = { ...known, leftOutIds: ['odd'] }
     expect(chooseThreadsToRead(listed, ['b', 'private'], withOdd)).toEqual(['new', 'b', 'odd'])
     expect(chooseThreadsToRead(listed, ['c'], withOdd)).toEqual(['new', 'c', 'odd'])
+    expect(chooseThreadsToRead(listed, [], { ...known, leftOutIds: ['b'] })).toEqual(['new', 'b', 'odd'])
   })
 })
 
@@ -91,7 +92,13 @@ describe('the list after a check', () => {
   const known = { threadIds: ['a', 'b', 'gone'], leftOutIds: ['odd'], withoutTextOf: { b: 2, c: 1, gone: 1 } }
 
   test('has the order of Gmail, the new content, and no thread that Gmail does not list any more', () => {
-    const read = { threadIds: ['new', 'b'], leftOutIds: [], withoutTextOf: { new: 1 }, readIds: ['new', 'b', 'odd'] }
+    const read = {
+      threadIds: ['new', 'b'],
+      leftOutIds: [],
+      withoutTextOf: { new: 1 },
+      readIds: ['new', 'b', 'odd'],
+      goneIds: [],
+    }
     expect(mergeWithLastFetch({ listedIds: ['new', 'b', 'a', 'c'], hasMore: true }, known, read)).toEqual({
       threadIds: ['new', 'b', 'a'],
       hasMore: true,
@@ -104,7 +111,7 @@ describe('the list after a check', () => {
 
   test('is the one from before when nothing changed, with the emails without text', () => {
     const before = { threadIds: ['a'], leftOutIds: [], withoutTextOf: { a: 2, c: 1 } }
-    const nothing = { threadIds: [], leftOutIds: [], withoutTextOf: {}, readIds: [] }
+    const nothing = { threadIds: [], leftOutIds: [], withoutTextOf: {}, readIds: [], goneIds: [] }
     expect(mergeWithLastFetch({ listedIds: ['a', 'c'], hasMore: true }, before, nothing)).toEqual({
       ...before,
       hasMore: true,
@@ -113,15 +120,21 @@ describe('the list after a check', () => {
     })
   })
 
-  test('does not show a thread that changed and could not be read, but counts it', () => {
-    const read = { threadIds: [], leftOutIds: ['b', 'odd'], withoutTextOf: {}, readIds: ['b', 'odd'] }
+  test('still has a thread that Gmail now sends in an unknown form, with its saved emails, and counts it', () => {
+    const read = { threadIds: [], leftOutIds: ['b', 'odd'], withoutTextOf: {}, readIds: ['b', 'odd'], goneIds: [] }
     expect(mergeWithLastFetch({ listedIds: ['b', 'a', 'odd'], hasMore: false }, known, read)).toEqual({
-      threadIds: ['a'],
+      threadIds: ['b', 'a'],
       hasMore: false,
       leftOutIds: ['b', 'odd'],
       withoutTextOf: {},
       leftOutCount: 2,
       withoutTextCount: 0,
     })
+  })
+
+  test('does not have a thread any more that was deleted before it could be read', () => {
+    const read = { threadIds: [], leftOutIds: ['b'], withoutTextOf: {}, readIds: ['b'], goneIds: ['b'] }
+    const merged = mergeWithLastFetch({ listedIds: ['b', 'a'], hasMore: false }, known, read)
+    expect(merged).toMatchObject({ threadIds: ['a'], leftOutIds: ['b'] })
   })
 })

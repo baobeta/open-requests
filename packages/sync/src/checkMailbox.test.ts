@@ -94,6 +94,21 @@ describe('a check of a mailbox', () => {
     expect((await world.readConnection(personId)).fullFetchAt).toBe('2026-11-20T09:15:00.000Z')
   })
 
+  test.each([15, 8 * 24 * 60])(
+    'keeps the saved emails of a thread in an unknown form, also when it reads everything (after %s minutes)',
+    async (minutes) => {
+      await check()
+      world.google.openMailbox(mia).addEmail('fence-of-mia', makeEmail('fence-2', 'Is it still planned?'))
+      world.google.behavior.answers[`${GMAIL}/threads/fence-of-mia`] = { status: 200, body: 'thread' }
+      expect(await checkAgain({}, minutes)).toEqual(CHECKED)
+      expect(await world.readThreadIds(personId)).toEqual(['fence-of-mia', 'visit-of-mia'])
+      expect(await world.readLastFetch(personId)).toMatchObject({
+        threadIds: ['fence-of-mia', 'visit-of-mia'],
+        leftOutCount: 1,
+      })
+    },
+  )
+
   test('reads everything when the settings name another label', async () => {
     await check()
     world.google.openMailbox(mia).changeLabels('fence-of-mia', { removed: ['Projects'] })

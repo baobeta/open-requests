@@ -15,7 +15,7 @@ export type MergedList = KnownThreads & { hasMore: boolean; leftOutCount: number
 
 export const NOTHING_KNOWN: KnownThreads = { threadIds: [], leftOutIds: [], withoutTextOf: {} }
 
-export const NOTHING_READ: ReadThreads = { threads: [], readIds: [], leftOutIds: [], withoutTextOf: {} }
+export const NOTHING_READ: ReadThreads = { threads: [], readIds: [], goneIds: [], leftOutIds: [], withoutTextOf: {} }
 
 const labelIdsSchema = z.array(z.string()).nullish()
 
@@ -72,15 +72,18 @@ export const joinChanges = ([first, ...others]: [MailChanges, ...MailChanges[]])
 
 export const chooseThreadsToRead = (listedIds: string[], changedIds: string[], known: KnownThreads): string[] => {
   const readBefore = [...known.threadIds, ...Object.keys(known.withoutTextOf)]
-  return listedIds.filter((id) => !readBefore.includes(id) || changedIds.includes(id))
+  const mustRead = [...changedIds, ...known.leftOutIds]
+  return listedIds.filter((id) => !readBefore.includes(id) || mustRead.includes(id))
 }
 
 export const mergeWithLastFetch = (
   { listedIds, hasMore }: ListedThreads,
   known: KnownThreads,
-  read: KnownThreads & Pick<ReadThreads, 'readIds'>,
+  read: KnownThreads & Pick<ReadThreads, 'readIds' | 'goneIds'>,
 ): MergedList => {
   const findSource = (id: string): KnownThreads => (read.readIds.includes(id) ? read : known)
+  const keepsSavedEmails = (id: string): boolean =>
+    known.threadIds.includes(id) && read.leftOutIds.includes(id) && !read.goneIds.includes(id)
   const leftOutIds = listedIds.filter((id) => findSource(id).leftOutIds.includes(id))
   const withoutTextOf = Object.fromEntries(
     listedIds.flatMap((id): [string, number][] => {
@@ -89,7 +92,7 @@ export const mergeWithLastFetch = (
     }),
   )
   return {
-    threadIds: listedIds.filter((id) => findSource(id).threadIds.includes(id)),
+    threadIds: listedIds.filter((id) => findSource(id).threadIds.includes(id) || keepsSavedEmails(id)),
     hasMore,
     leftOutIds,
     withoutTextOf,
