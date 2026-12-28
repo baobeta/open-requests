@@ -30,6 +30,7 @@ import {
   type ViewName,
 } from '@open-requests/core/pageState'
 import { viewPage, type PageMaterial } from '@open-requests/core/pageView'
+import { useBackButton } from './useBackButton.ts'
 import { useCopy } from './useCopy.ts'
 import type { PageData } from './usePageData.ts'
 import { useMarksOnServer } from './useMarksOnServer.ts'
@@ -89,6 +90,11 @@ export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageDa
   )
   useTitle(() => view.value.tabTitle)
   const { returnToList } = useSteadyFocus(state, isWide)
+
+  useBackButton(
+    () => !isWide.value && view.value.question !== null,
+    () => change(closeQuestion),
+  )
 
   const copy = async (requestId: string, message: MessagePart, text: string) => {
     const outcome = await copyText(text)

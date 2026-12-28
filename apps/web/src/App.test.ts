@@ -201,6 +201,7 @@ const press = async (key: string, held: Pick<KeyboardEventInit, 'ctrlKey'> = {})
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   localStorage.clear()
+  history.replaceState(null, '')
   answers = { [SESSION_PATH]: NO_SIGN_IN_NEEDED, [LIST_PATH]: list, [DRAFTS_PATH]: drafts }
   marksOnServer = {}
   canServerSave = true
@@ -1003,5 +1004,39 @@ describe('shortcuts', () => {
     findField().focus()
     await pressWithCtrl('Enter')
     expect(rows()).toHaveLength(3)
+  })
+})
+
+describe('the back button of a phone', () => {
+  const pressBack = async () => {
+    history.back()
+    await vi.waitFor(() => expect(openQuestion()).toBe(''))
+  }
+
+  test('closes the question and stays on the page', async () => {
+    await openPage('phone')
+    const stepsBefore = history.length
+    await openRow(1)
+    expect(history.length).toBe(stepsBefore + 1)
+    expect(location.href).not.toContain(idOf(VISIT))
+    await pressBack()
+    expect(rows()).toHaveLength(3)
+    expect(document.activeElement?.getAttribute('data-row-id')).toBe(idOf(VISIT))
+  })
+
+  test('has one step for all questions that are answered one after the other', async () => {
+    await openPage('phone')
+    await openRow(0)
+    const stepsWithQuestion = history.length
+    await click('Mark as answered')
+    expect(openQuestion()).toBe(VISIT)
+    expect(history.length).toBe(stepsWithQuestion)
+  })
+
+  test('is not needed on a computer, where the list stays visible', async () => {
+    await openPage('computer')
+    const stepsBefore = history.length
+    await openRow(1)
+    expect(history.length).toBe(stepsBefore)
   })
 })
