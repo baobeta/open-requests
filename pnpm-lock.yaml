@@ -284,6 +284,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 'catalog:'
         version: 1.32.3(zod@4.6.7)
+      '@open-requests/cases':
+        specifier: workspace:*
+        version: link:../packages/cases
       '@open-requests/core':
         specifier: workspace:*
         version: link:../packages/core
@@ -336,6 +339,22 @@ importers:
       vue-tsc:
         specifier: 'catalog:'
         version: 3.4.5(typescript@6.0.3)
+
+  packages/cases:
+    dependencies:
+      '@open-requests/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/ui@5.1.2)(@vue/language-core@3.4.5)(happy-dom@21.0.4)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.5(typescript@6.0.3))
 
   packages/core:
     dependencies:

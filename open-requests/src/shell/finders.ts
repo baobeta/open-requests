@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
-import { prepareAnswer } from '../cases/prepared.ts'
+import { prepareAnswer } from '@open-requests/cases/prepared'
 import { claudeAnswerSchema, describeThread, readClaudeReply, SYSTEM_PROMPT } from '@open-requests/core/claudePrompt'
 import { describeUnknownFinder, readFinderChoice } from '@open-requests/core/finder'
 import { findWithWordRules } from '@open-requests/core/wordRules'

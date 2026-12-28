@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { practiceCases } from '../cases/practice.ts'
+import { practiceCases } from './practice.ts'
 import { inventedPeople, makeCase, type Case, type ExpectedQuestion, type Kind } from '@open-requests/core/case'
 import type { FoundQuestion, ThreadResult } from '@open-requests/core/questions'
 import { reasonsGateFails, scoreCases, sharedWordRatio, type Score } from '@open-requests/core/score'

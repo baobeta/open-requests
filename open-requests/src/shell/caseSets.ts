@@ -1,7 +1,7 @@
-import { blindCases } from '../cases/blind.ts'
-import { earlierHiddenCases } from '../cases/earlierHidden.ts'
-import { practiceCases } from '../cases/practice.ts'
-import { repeatedMailCases } from '../cases/repeatedMail.ts'
+import { blindCases } from '@open-requests/cases/blind'
+import { earlierHiddenCases } from '@open-requests/cases/earlierHidden'
+import { practiceCases } from '@open-requests/cases/practice'
+import { repeatedMailCases } from '@open-requests/cases/repeatedMail'
 import type { Case } from '@open-requests/core/case'
 
 const caseSets: Record<string, Case[]> = {

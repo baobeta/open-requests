@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { practiceCases } from '../cases/practice.ts'
+import { practiceCases } from '@open-requests/cases/practice'
 import { checkThreads } from './checkThreads.ts'
 
 const threads = practiceCases.map(({ thread }) => thread)
