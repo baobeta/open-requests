@@ -1,0 +1,47 @@
+import { watch, type Ref } from 'vue'
+import type { PageState } from '../../../core/pageState.ts'
+
+export const LIST_TITLE_ID = 'list-title'
+export const QUESTION_TITLE_ID = 'question-title'
+
+const findRow = (rowId: string | null) =>
+  document.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(rowId ?? '')}"]`)
+
+const focusWithoutScrolling = (element: HTMLElement | null) => element?.focus({ preventScroll: true })
+
+const focusTitle = (titleId: string) => focusWithoutScrolling(document.getElementById(titleId))
+
+export const focusQuestionTitle = () => focusTitle(QUESTION_TITLE_ID)
+
+const isFormCancelled = (now: PageState, before: PageState) =>
+  before.isNaming && !now.isNaming && now.marks === before.marks && now.selectedId === before.selectedId
+
+const hasLostFocus = () => document.activeElement === null || document.activeElement === document.body
+
+export const useSteadyFocus = (state: Readonly<Ref<PageState>>, isWide: Readonly<Ref<boolean>>) => {
+  let lastOpenRowId = state.value.selectedId
+
+  watch(
+    state,
+    (now, before) => {
+      if (isFormCancelled(now, before)) return
+      const { selectedId } = now
+      if (selectedId === null) {
+        if (isWide.value && hasLostFocus()) focusTitle(LIST_TITLE_ID)
+        return
+      }
+      lastOpenRowId = selectedId
+      findRow(selectedId)?.scrollIntoView({ block: 'nearest' })
+      if (hasLostFocus()) focusQuestionTitle()
+    },
+    { flush: 'post' },
+  )
+
+  const returnToList = () => {
+    const row = findRow(lastOpenRowId)
+    if (row) focusWithoutScrolling(row)
+    else focusTitle(LIST_TITLE_ID)
+  }
+
+  return { returnToList }
+}
