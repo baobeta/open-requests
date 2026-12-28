@@ -74,8 +74,8 @@ const wide: PageContext = {
   list: {
     items: [item('a1', 'Solar A', 9), item('a2', 'Solar A', 3), item('b1', 'Wind B', 20), item('b2', 'Wind B', 1)],
     notChecked: [
-      { threadId: 'thread-x', subject: 'Lease', reason: 'refusal' },
-      { threadId: 'thread-y', subject: 'Fence', reason: 'refusal' },
+      { id: 'thread-x', threadId: 'thread-x', subject: 'Lease', reason: 'refusal' },
+      { id: 'thread-y', threadId: 'thread-y', subject: 'Fence', reason: 'refusal' },
     ],
     threads: [
       thread('thread-a1', 'Anna Roth', 'Crane road'),
@@ -247,8 +247,6 @@ describe('the actions of the open question', () => {
 
   test('do nothing without an open question', () => {
     expect(takeAction(phone, freshOnPhone, { kind: 'mark', mark: answered })).toEqual(freshOnPhone)
-    const unchecked = chooseView(wide, fresh, 'not-checked')
-    expect(takeAction(wide, unchecked, { kind: 'mark', mark: answered })).toEqual(unchecked)
   })
 })
 
@@ -547,5 +545,42 @@ describe('searching', () => {
       search: 'road',
       selectedId: 'a1',
     })
+  })
+})
+
+describe('a conversation that could not be checked', () => {
+  const read: Mark = { kind: 'no-reply-needed' }
+  const unchecked = chooseView(wide, fresh, 'not-checked')
+  const readFirst = takeAction(wide, unchecked, { kind: 'mark', mark: read })
+
+  test('moves to the cleared list after reading, and the next one opens', () => {
+    expect(visibleRowIds(wide, readFirst)).toEqual(['thread-y'])
+    expect(readFirst.selectedId).toBe('thread-y')
+    expect(visibleRowIds(wide, chooseView(wide, readFirst, 'cleared'))).toEqual(['thread-x'])
+  })
+
+  test('comes back with undo, also after the person went to another list', () => {
+    expect(undoLastChange(wide, chooseView(wide, readFirst, 'open'))).toMatchObject({
+      view: 'not-checked',
+      selectedId: 'thread-x',
+      marks: {},
+    })
+  })
+
+  test('can be put back from the cleared list', () => {
+    const cleared = chooseView(wide, readFirst, 'cleared')
+    const back = takeAction(wide, cleared, { kind: 'put-back' })
+    expect(visibleRowIds(wide, chooseView(wide, back, 'not-checked'))).toEqual(['thread-x', 'thread-y'])
+  })
+
+  test('stands between the cleared questions, the newest change first', () => {
+    const marks = { a1: save(answered), 'thread-x': { ...save(read), changedAt: '2026-11-13T09:00:00.000Z' } }
+    const state = openPage(wide, { ...nothingSaved, marks: { outcome: 'read', marks } })
+    expect(visibleRowIds(wide, chooseView(wide, state, 'cleared'))).toEqual(['thread-x', 'a1'])
+  })
+
+  test('belongs to no project, so a project does not show it as cleared', () => {
+    const cleared = chooseView(wide, chooseProject(wide, readFirst, 'Solar A'), 'cleared')
+    expect(visibleRowIds(wide, cleared)).toEqual([])
   })
 })

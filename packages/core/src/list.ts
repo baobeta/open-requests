@@ -16,9 +16,15 @@ export type ListItem = {
   isConfirmed: boolean
 }
 
-export type UncheckedThread = { threadId: string; subject: string; reason: string }
+export type UncheckedThread = { id: string; threadId: string; subject: string; reason: string }
 
 export type OpenList = { items: ListItem[]; notChecked: UncheckedThread[] }
+
+export type ListEntry = ListItem | UncheckedThread
+
+export const isQuestion = (entry: ListEntry): entry is ListItem => 'quote' in entry
+
+export const entriesOf = ({ items, notChecked }: OpenList): ListEntry[] => [...items, ...notChecked]
 
 export const UNSORTED = 'Unsorted'
 
@@ -34,6 +40,8 @@ export const matchProject = ({ emails }: Thread, projects: Project[]): string =>
 }
 
 const identifyQuestion = (emailId: string, quote: string): string => `${emailId} ${ignoringSpacesAndCapitals(quote)}`
+
+const identifyUnread = ({ id, emails }: Thread): string => `conversation ${id} ${emails.at(-1)?.id ?? ''}`
 
 const withoutRepeats = (items: ListItem[]): ListItem[] =>
   items.filter(({ id }, index) => items.findIndex((item) => item.id === id) === index)
@@ -65,7 +73,14 @@ export const buildList = (results: ThreadResult[], projects: Project[], now: Dat
     .toSorted(byProjectThenLongestWait),
   notChecked: results.flatMap(({ thread, answer }) =>
     answer.outcome === 'failed'
-      ? [{ threadId: thread.id, subject: thread.emails[0]?.subject ?? thread.id, reason: answer.reason }]
+      ? [
+          {
+            id: identifyUnread(thread),
+            threadId: thread.id,
+            subject: thread.emails[0]?.subject ?? thread.id,
+            reason: answer.reason,
+          },
+        ]
       : [],
   ),
 })

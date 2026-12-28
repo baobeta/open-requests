@@ -49,7 +49,7 @@ test('groups the list by project and shows what needs a look', () => {
   }
   const report = reportList({
     items: [item, { ...item, daysWaiting: 2, needsPersonToCheck: true }, { ...item, project: 'Wind B' }],
-    notChecked: [{ threadId: 'y', subject: 'Lease', reason: 'refusal' }],
+    notChecked: [{ id: 'y', threadId: 'y', subject: 'Lease', reason: 'refusal' }],
   })
   expect(report.split('\n')).toEqual([
     'Solar A',

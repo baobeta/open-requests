@@ -65,8 +65,19 @@ test('reports a thread that could not be checked', () => {
     answer: { outcome: 'failed', reason: 'refusal' },
   }
   const list = buildList([failed, checked(ask('b', 'Wind B', '2026-11-10'))], projects, now)
-  expect(list.notChecked).toEqual([{ threadId: 'a', subject: 'Solar A', reason: 'refusal' }])
+  expect(list.notChecked).toEqual([{ id: expect.any(String), threadId: 'a', subject: 'Solar A', reason: 'refusal' }])
   expect(list.items).toHaveLength(1)
+})
+
+test('a new email makes a conversation that could not be checked a new one to read', () => {
+  const { thread } = ask('a', 'Solar A', '2026-11-10')
+  const [email] = thread.emails
+  if (!email) throw new Error('No email')
+  const longer = { ...thread, emails: [email, { ...email, id: 'a-2' }] }
+  const idOf = (read: ThreadResult['thread']) =>
+    buildList([{ thread: read, answer: { outcome: 'failed', reason: 'refusal' } }], projects, now).notChecked[0]?.id
+  expect(idOf(thread)).toBe(idOf({ ...thread }))
+  expect(idOf(longer)).not.toBe(idOf(thread))
 })
 
 test('links each question to its thread and email', () => {

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { describeFinder, type FinderChoice, type FinderDescription } from './finder.ts'
 import { parseJson } from './json.ts'
-import { buildList, type OpenList, type Project } from './list.ts'
+import { buildList, entriesOf, type OpenList, type Project } from './list.ts'
 import type { Thread } from './mail.ts'
 import type { ThreadResult } from './questions.ts'
 
@@ -61,7 +61,7 @@ const pageListSchema: z.ZodType<PageList> = z.object({
       isConfirmed: z.boolean(),
     }),
   ),
-  notChecked: z.array(z.object({ threadId: z.string(), subject: z.string(), reason: z.string() })),
+  notChecked: z.array(z.object({ id: z.string(), threadId: z.string(), subject: z.string(), reason: z.string() })),
   threads: z.array(threadSchema),
 })
 
@@ -93,5 +93,5 @@ export const buildPageList = (
 
 export const readPageList = (text: string): PageList | null => pageListSchema.safeParse(parseJson(text)).data ?? null
 
-export const hasQuestion = ({ items }: PageList, questionId: string): boolean =>
-  items.some(({ id }) => id.toWellFormed() === questionId)
+export const hasQuestion = (list: PageList, questionId: string): boolean =>
+  entriesOf(list).some(({ id }) => id.toWellFormed() === questionId)

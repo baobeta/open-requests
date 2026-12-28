@@ -74,3 +74,9 @@ test('knows which questions are in the list', () => {
   expect(hasQuestion(list, 'invented question')).toBe(false)
   expect(hasQuestion({ ...list, items: [{ ...item, id: 'when\ud800?' }] }, 'when\ufffd?')).toBe(true)
 })
+
+test('also knows the conversations that could not be checked, so a person can mark them as read', () => {
+  const [unchecked] = list.notChecked
+  if (!unchecked) throw new Error('Every conversation was checked')
+  expect(hasQuestion(list, unchecked.id)).toBe(true)
+})

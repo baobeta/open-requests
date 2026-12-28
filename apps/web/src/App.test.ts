@@ -926,3 +926,18 @@ describe('a conversation with more than one question', () => {
     expect(document.activeElement?.id).toBe('question-title')
   })
 })
+
+describe('a conversation that could not be checked', () => {
+  test('is cleared with one click after reading, and undo brings it back', async () => {
+    const { thread } = makeCase('lease', 'direct', 'Lease', [{ day: '2026-11-10', from: paul, to: [mia], body: VISIT }])
+    const failed: ThreadResult = { thread, answer: { outcome: 'failed', reason: 'refusal' } }
+    answers[LIST_PATH] = listOf([...resultsOfOneProject, failed])
+    await openPage('computer')
+    await click('Could not be checked1')
+    await click('I have read it')
+    expect(document.body.textContent).toContain('You have read everything that could not be checked.')
+    expect(Object.values(marksOnServer)).toMatchObject([{ mark: { kind: 'no-reply-needed' } }])
+    await click('Undo')
+    expect(openQuestion()).toBe('Lease')
+  })
+})

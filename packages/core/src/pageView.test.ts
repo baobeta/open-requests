@@ -69,6 +69,7 @@ const list = listOf([
   checked(ask('a', 'Solar A', '2026-11-02')),
   answeredWith(ask('x', 'Lease', '2026-11-10'), { outcome: 'failed', reason: 'refusal' }),
 ])
+const x = list.notChecked[0]?.id ?? ''
 const [a = '', b = '', c = ''] = ['a', 'b', 'c'].map((id) => list.items.find(({ threadId }) => threadId === id)?.id)
 
 const plain = materialOf(list)
@@ -112,6 +113,10 @@ const prepared = materialOf(list, {
 const answer = (state: PageState, id: string): PageState => changeQuestion(plain, state, id, { kind: 'answered' })
 const waitOnTom = (state: PageState, id: string): PageState =>
   changeQuestion(plain, state, id, { kind: 'waiting', on: 'Tom Falk' })
+const readUnchecked = takeAction(plain, chooseView(plain, fresh, 'not-checked'), {
+  kind: 'mark',
+  mark: { kind: 'no-reply-needed' },
+})
 const rowIds = (state: PageState): string[] => viewPage(plain, state).rows.map(({ id }) => id)
 
 describe('the rail', () => {
@@ -327,7 +332,7 @@ describe('the rows', () => {
   test('show a thread that could not be checked with its subject and the reason', () => {
     expect(viewPage(plain, chooseView(plain, fresh, 'not-checked')).rows).toEqual([
       {
-        id: 'x',
+        id: x,
         person: 'Anna Roth',
         project: '',
         wait: '',
@@ -459,18 +464,44 @@ describe('the open question', () => {
     })
   })
 
-  test('is a thread without anything to clear when it could not be checked', () => {
+  test('is a conversation to read when it could not be checked', () => {
     const view = viewPage(plain, chooseView(plain, fresh, 'not-checked'))
     expect(view.question).toMatchObject({
-      id: 'x',
+      id: x,
       asker: null,
       title: 'Lease',
+      status: null,
       warning: { title: 'Could not be checked' },
       nextStep: null,
-      actions: null,
+      actions: { hint: 'Did you read the emails?', main: { label: 'I have read it' }, others: [] },
     })
-    expect(view.question?.warning?.text).toContain('stays on the page')
     expect(view.question?.conversation.emails).toHaveLength(2)
+  })
+
+  test('says that a conversation is read, and offers to put it back', () => {
+    const cleared = chooseView(plain, readUnchecked, 'cleared')
+    expect(viewPage(plain, cleared)).toMatchObject({
+      title: '1 conversation is cleared',
+      rows: [{ id: x, wait: 'Cleared today', signs: [{ kind: 'cleared', text: 'Read' }] }],
+      question: {
+        status: 'Read',
+        warning: { text: 'Any question in this conversation is missing from the list. Reason: refusal.' },
+        actions: { main: { label: 'Put back' }, others: [] },
+      },
+      notice: { change: 'Marked as read', question: 'Lease' },
+    })
+    const back = takeAction(plain, cleared, { kind: 'put-back' })
+    expect(viewPage(plain, back).notice?.change).toBe('Back in “Could not be checked”')
+    expect(viewPage(plain, chooseView(plain, answer(readUnchecked, a), 'cleared')).title).toBe(
+      '1 question and 1 conversation are cleared',
+    )
+  })
+
+  test('says what somebody else did with a conversation', () => {
+    const start = chooseView(plain, fresh, 'not-checked')
+    const saved = { mark: { kind: 'no-reply-needed' as const }, version: 1, changedAt: '2026-11-12T09:00:00.000Z' }
+    const adopted = adoptMarks(plain, start, adoptLoadedMarks(start, { outcome: 'read', marks: { [x]: saved } }))
+    expect(viewPage(plain, adopted).question?.changeOfOthers).toBe('Somebody else marked this as read')
   })
 })
 
@@ -480,7 +511,7 @@ test.each([
 ])('the reason "%s" ends with one full stop', (reason, ending) => {
   const material = materialOf(listOf([answeredWith(ask('x', 'Lease', '2026-11-10'), { outcome: 'failed', reason })]))
   const view = viewPage(material, chooseView(material, open(material), 'not-checked'))
-  expect(view.question?.warning?.text.endsWith(`works. ${ending}`)).toBe(true)
+  expect(view.question?.warning?.text.endsWith(`when you are done. ${ending}`)).toBe(true)
 })
 
 describe('the actions', () => {
@@ -650,7 +681,7 @@ describe('an empty view says what it means and what to do next', () => {
         action: { label: 'Read what could not be checked' },
       },
     })
-    expect(follow(plain, allDone)).toMatchObject({ view: 'not-checked', selectedId: 'x' })
+    expect(follow(plain, allDone)).toMatchObject({ view: 'not-checked', selectedId: x })
   })
 
   test('nothing left at all, but someone else still has to answer', () => {
@@ -1024,5 +1055,26 @@ describe('the day of a change', () => {
       [b, '9 days', 'Waiting on Eva Keller since yesterday'],
     ])
     expect(view.question?.status).toBe('Waiting on Eva Keller since 3 December')
+  })
+})
+
+describe('when every conversation that could not be checked is read', () => {
+  test('the view says so and leads back to the open questions', () => {
+    expect(viewPage(plain, readUnchecked)).toMatchObject({
+      title: 'Nothing is left to read',
+      detail: '',
+      empty: { text: 'You have read everything that could not be checked.', action: { label: 'Show open questions' } },
+    })
+  })
+
+  test('the open list does not ask to read them again', () => {
+    const done = chooseView(plain, [a, b, c].reduce(answer, readUnchecked), 'open')
+    expect(viewPage(plain, done).empty?.text).toBe('Everything is answered. Nobody is waiting for you.')
+    const broken = materialOf(
+      listOf([answeredWith(ask('a', 'Solar A', '2026-11-02'), { outcome: 'failed', reason: 'no key' })]),
+    )
+    const [id = ''] = broken.list.notChecked.map((unchecked) => unchecked.id)
+    const read = changeQuestion(broken, open(broken), id, { kind: 'no-reply-needed' })
+    expect(viewPage(broken, read).title).toBe('Nothing is left to answer')
   })
 })
