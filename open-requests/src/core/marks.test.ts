@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { changeMark, describeMark, readMarks, readPersonName, writeMarks, type Marks } from './marks.ts'
 
 const marks: Marks = {

@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '../core/case.ts'
 import type { Draft } from '../core/draft.ts'
 import { buildList } from '../core/list.ts'

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase, type Case } from './case.ts'
 import type { PageDraft, PageDrafts } from './pageDrafts.ts'
 import { buildPageList, type PageList } from './pageList.ts'

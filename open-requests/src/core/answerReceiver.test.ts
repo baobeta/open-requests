@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from './case.ts'
 import { checkDraft, type Draft, type DraftMessage, type Source } from './draft.ts'
 import type { ListItem } from './list.ts'

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { viewDraftsNote, viewPrepared } from './draftView.ts'
 import type { PageDraft } from './pageDrafts.ts'
 

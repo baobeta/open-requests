@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { readGoogleClient, readGrantedToken, readRedirect, readSavedToken, writeSavedToken } from './gmailSignIn.ts'
 
 const failed = (...words: string[]) => ({

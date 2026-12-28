@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from './case.ts'
 import { buildPageList, readPageList, type ListSettings } from './pageList.ts'
 import type { ThreadResult } from './questions.ts'

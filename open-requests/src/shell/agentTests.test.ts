@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { AGENT_PROMPT } from '../core/agentPrompt.ts'
 import { scoreAgent, type AgentAnswer } from '../core/agentScore.ts'
 import { checkDraft, draftSchema, findPersonWhoAsked, findWishBehind } from '../core/draft.ts'

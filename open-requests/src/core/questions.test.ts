@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import type { Thread } from './mail.ts'
 import { checkQuestions, isListed, listedQuestions, type FoundQuestion } from './questions.ts'
 

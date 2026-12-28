@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { KINDS, type Case, type Kind } from '../core/case.ts'
 import { isOutside } from '../core/mail.ts'
 import { buildList, UNSORTED } from '../core/list.ts'

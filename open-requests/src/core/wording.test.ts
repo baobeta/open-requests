@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { countOf, endWithFullStop, formatDayWithWeekday, joinDetails, onOneLine } from './wording.ts'
 
 test.each(['It is final', 'It is final.', ' It is final. ', 'It is final\n'])('a sentence ends with one full stop: "%s"', (text) => {

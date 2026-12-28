@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { draftSchema, type Draft } from './draft.ts'
 
 const draft: Draft = {

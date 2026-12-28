@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { splitAtQuote } from './highlight.ts'
 
 const BODY = 'Hello Mia,\nwhat is the grid\nconnection cost? Anna'

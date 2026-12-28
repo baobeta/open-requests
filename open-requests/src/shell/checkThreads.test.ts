@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { practiceCases } from '../cases/practice.ts'
 import { checkThreads } from './checkThreads.ts'
 

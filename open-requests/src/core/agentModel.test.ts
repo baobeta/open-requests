@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { DEFAULT_AGENT_MODEL, describeModelProblem } from './agentModel.ts'
 
 test('the default model can be used', () => {

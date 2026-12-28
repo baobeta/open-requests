@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { describeGoogleProblem, mustWaitForGoogle } from './googleProblem.ts'
 
 describe('a problem with Google', () => {

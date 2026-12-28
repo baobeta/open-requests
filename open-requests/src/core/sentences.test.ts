@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { sentenceFinderFor } from './sentences.ts'
 
 const sentenceAround = (written: string, words: string): string => {

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 const COMMENT_START = /(?:^|[\s;,{}()\w\]])\/[/*]/gm
 const COMMENT_IN_MARKUP = /<!--|[>"'`]\/[/*]/g

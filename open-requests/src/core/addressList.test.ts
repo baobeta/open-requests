@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { readAddressList } from './addressList.ts'
 
 test('reads names in quotation marks, names without them and plain addresses', () => {

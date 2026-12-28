@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { agentCases } from '../cases/agentCases.ts'
 import { AGENT_PROMPT, describeTask } from './agentPrompt.ts'
 import type { ListItem } from './list.ts'

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { findRole, type PersonRole } from './roles.ts'
 
 const roles: PersonRole[] = [

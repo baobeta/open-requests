@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import type { Spellings } from '../core/agentScore.ts'
 import { inventedPeople } from '../core/case.ts'
 import { buildList } from '../core/list.ts'

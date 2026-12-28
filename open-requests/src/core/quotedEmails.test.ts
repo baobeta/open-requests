@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { withoutQuotedEmails } from './quotedEmails.ts'
 
 const REPLY = 'On Monday at ten.\n\nMia'

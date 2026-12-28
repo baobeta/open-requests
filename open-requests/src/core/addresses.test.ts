@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { containsEmailAddress, findUnknownAddresses, withoutAddresses } from './addresses.ts'
 
 test.each([

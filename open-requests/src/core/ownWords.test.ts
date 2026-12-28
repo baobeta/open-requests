@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { ownWordsOf } from './ownWords.ts'
 
 const WISH = 'Please send it to Nils.'

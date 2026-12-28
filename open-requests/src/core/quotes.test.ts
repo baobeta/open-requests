@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { isQuotedIn, withoutQuotedWords } from './quotes.ts'
 
 const text = 'Cost of the grid  connection:\n163,000 euros. Losses are 6.8 % for Anna’s roof.'

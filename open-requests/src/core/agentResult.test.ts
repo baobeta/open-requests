@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { describeRunWithoutDraft, reportAgentRun } from './agentResult.ts'
 import type { ListItem } from './list.ts'
 

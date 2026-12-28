@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import { GMAIL_READ_ONLY_SCOPE, writeSavedToken } from '../core/gmailSignIn.ts'
 import { connectGmail, fetchGmail, type ConnectParts, type FetchParts } from './gmailConnection.ts'
 import type { GmailReader, SignIn } from './googleClient.ts'

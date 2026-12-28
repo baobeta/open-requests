@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { convertGmailThreads, type GmailPart } from './gmailThread.ts'
 import { findWithWordRules } from './wordRules.ts'
 

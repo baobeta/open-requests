@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import type { NextStep } from './draft.ts'
 import type { ListItem } from './list.ts'
 import type { Mark } from './marks.ts'

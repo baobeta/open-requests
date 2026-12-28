@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import type { AgentResult } from './agentResult.ts'
 import { reasonsAgentGateFails, reportAgentScore, scoreAgent, type AgentCase } from './agentScore.ts'
 import { inventedPeople, makeCase } from './case.ts'

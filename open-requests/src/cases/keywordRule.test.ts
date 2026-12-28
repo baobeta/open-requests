@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import type { NextStep } from '../core/draft.ts'
 import { buildList } from '../core/list.ts'
 import { searchProjectFiles } from '../core/projectFiles.ts'

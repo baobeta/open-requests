@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { joinAgentTests, readAgentTest } from './agentTest.ts'
 
 const anna = { name: 'Anna', address: 'anna@client.example' }

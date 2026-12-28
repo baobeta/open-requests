@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { findMentionsOf, findPeopleWithAddress, isNamedIn } from './personNames.ts'
 
 const vera = { name: 'Vera Holt', address: 'vera@bank.example' }

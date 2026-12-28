@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { UNSORTED } from './list.ts'
 import { contactsOf, filesOf, searchProjectFiles, type ProjectFile } from './projectFiles.ts'
 

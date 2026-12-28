@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { findNamedTimes } from './promisedTimes.ts'
 
 const names = ['Solar A', 'Julio March', 'April Jones', 'Guy Montag', 'AUGUST MEIER']

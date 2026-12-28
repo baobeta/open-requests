@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { build, isFileLoadingAllowed, resolveConfig, type Rolldown } from 'vite'
 import { THREADS_FILE, TOKEN_FILE } from './mailFiles.ts'
 

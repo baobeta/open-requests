@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import type { Draft } from './draft.ts'
 import { describeBrokenDrafts, readSavedDrafts, replaceDraft, writeSavedDrafts } from './savedDrafts.ts'
 

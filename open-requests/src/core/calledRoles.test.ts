@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { findCalledClients, findCalledColleagues } from './calledRoles.ts'
 
 describe('words that call somebody our client', () => {

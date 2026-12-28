@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vite-plus/test'
 import { awaitRedirect, type AwaitedRedirect } from './signInRedirect.ts'
 
 const LONG = 10_000

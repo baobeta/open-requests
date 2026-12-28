@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { Window as BrowserWindow } from 'happy-dom'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { inventedPeople, makeCase, type Case } from '../../core/case.ts'
 import { DRAFTS_PATH, LIST_PATH } from '../../core/localServer.ts'
 import type { PageDrafts } from '../../core/pageDrafts.ts'

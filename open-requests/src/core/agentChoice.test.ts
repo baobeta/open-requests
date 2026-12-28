@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { chooseRequests } from './agentChoice.ts'
 import type { Draft } from './draft.ts'
 import type { ListItem } from './list.ts'

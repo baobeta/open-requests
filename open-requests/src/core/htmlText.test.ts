@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { readHtml } from './htmlText.ts'
 
 test('keeps the lines of paragraphs, breaks and lists', () => {

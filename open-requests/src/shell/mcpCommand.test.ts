@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { practiceCases } from '../cases/practice.ts'
 
 const COMMAND = 'src/shell/mcpCommand.ts'
