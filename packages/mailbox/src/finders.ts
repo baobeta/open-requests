@@ -36,18 +36,24 @@ const wordRulesFinder: QuestionFinder = async (thread) => ({ outcome: 'checked',
 
 const preparedFinder: QuestionFinder = async ({ id }) => prepareAnswer(id)
 
-export const createClaudeClient = (): Anthropic => new Anthropic({ maxRetries: 0 })
+type MakeFinder = (finderName: string, reportTokens: ReportTokens) => QuestionFinder
 
-export const createFinder = (finderName: string, reportTokens: ReportTokens): QuestionFinder => {
-  const choice = readFinderChoice(finderName)
-  switch (choice.kind) {
-    case 'prepared':
-      return preparedFinder
-    case 'rules':
-      return wordRulesFinder
-    case 'claude':
-      return createClaudeFinder(createClaudeClient(), choice.model, reportTokens)
-    case 'unknown':
-      throw new Error(describeUnknownFinder(choice))
+const createFinderWith =
+  (createClient: () => Anthropic): MakeFinder =>
+  (finderName, reportTokens) => {
+    const choice = readFinderChoice(finderName)
+    switch (choice.kind) {
+      case 'prepared':
+        return preparedFinder
+      case 'rules':
+        return wordRulesFinder
+      case 'claude':
+        return createClaudeFinder(createClient(), choice.model, reportTokens)
+      case 'unknown':
+        throw new Error(describeUnknownFinder(choice))
+    }
   }
-}
+
+export const createFinder = createFinderWith(() => new Anthropic())
+
+export const createFinderWithoutRetries = createFinderWith(() => new Anthropic({ maxRetries: 0, logLevel: 'off' }))

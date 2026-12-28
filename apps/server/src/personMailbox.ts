@@ -5,7 +5,7 @@ import { FREE_FINDER } from '@open-requests/core/mailboxChoice'
 import { NO_CONNECTION, type SignedInPerson } from '@open-requests/core/people'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { checkMailbox, type CheckParts } from '@open-requests/mailbox/checkMailbox'
-import { createFinder } from '@open-requests/mailbox/finders'
+import { createFinderWithoutRetries } from '@open-requests/mailbox/finders'
 import { createLimitedFinder } from '@open-requests/mailbox/limitedFinder'
 import type { People } from '@open-requests/store/people'
 import type { ShownMailbox } from './pageServer.ts'
@@ -17,12 +17,19 @@ export type PersonMailboxParts = {
   readCurrentTime: () => Date
   reportFailure: (description: string) => void
   takeTurn: TakeTurn
-  makeFinder?: typeof createFinder
+  makeFinder?: typeof createFinderWithoutRetries
 }
 
 export const openPersonMailbox = (
   { personId, address }: SignedInPerson,
-  { people, settings, readCurrentTime, reportFailure, takeTurn, makeFinder = createFinder }: PersonMailboxParts,
+  {
+    people,
+    settings,
+    readCurrentTime,
+    reportFailure,
+    takeTurn,
+    makeFinder = createFinderWithoutRetries,
+  }: PersonMailboxParts,
 ): ShownMailbox => {
   const store = people.storeOf(personId)
   const material = { projects: [], files: [], contacts: [], roles: [] }
