@@ -357,15 +357,22 @@ describe('a label that was changed in the settings', () => {
     return browser
   }
 
+  test('is not fetched more often than every 5 minutes, also when the label changes again and again', async () => {
+    const browser = await startAgainWithOtherLabel(await signInAndFetch())
+    world.passMinutes(4)
+    expect((await readAccount(browser)).mailbox.isFetching).toBe(false)
+    expect(world.google.requests.filter(({ path }) => path === THREADS)).toHaveLength(1)
+  })
+
   test('is fetched by itself, and until then the list has the name of the label that it shows', async () => {
     const old = await signInAndFetch()
     expect((await readList(old)).mailboxName).toContain('label Clients')
     const browser = await startAgainWithOtherLabel(old)
     expect((await readList(browser)).mailboxName).toContain('label Clients')
     mia.threads.push(newThread)
-    world.passMinutes(1)
+    world.passMinutes(5)
     expect((await readAccount(browser)).mailbox).toMatchObject({ isFetching: true, fetchedAt: STARTED_AT })
-    expect((await waitForFetch(browser)).mailbox.fetchedAt).toBe('2026-11-20T09:01:00.000Z')
+    expect((await waitForFetch(browser)).mailbox.fetchedAt).toBe('2026-11-20T09:05:00.000Z')
     mia.threads.pop()
     expect(await readList(browser)).toMatchObject({
       mailboxName: expect.stringContaining('label Projects'),
@@ -378,6 +385,7 @@ describe('a label that was changed in the settings', () => {
 
   test('that cannot be fetched keeps the earlier list, and is not tried again and again', async () => {
     const browser = await startAgainWithOtherLabel(await signInAndFetch())
+    world.passMinutes(5)
     world.google.behavior.answers[THREADS] = { status: 404, body: {} }
     const { mailbox } = await waitForFetch(browser)
     expect(mailbox.problem).toContain('could not be reached')

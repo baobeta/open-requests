@@ -450,6 +450,20 @@ describe('new emails that a check in the background found', () => {
     expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
   })
 
+  test('are not asked for every 2 seconds while a check runs and nobody uses the page', async () => {
+    answers[SESSION_PATH] = signedIn({ isFetching: true })
+    await openPage()
+    await passTime(TIME_WITHOUT_USE)
+    const questions = countAsked(SESSION_PATH)
+    expect(questions).toBeGreaterThan(100)
+    await passTime(TIME_WITHOUT_USE)
+    expect(countAsked(SESSION_PATH)).toBe(questions)
+    findOnServer()
+    window.dispatchEvent(new Event('mousemove'))
+    await flushPromises()
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
+  })
+
   test('are not looked for in a hidden window', async () => {
     await openPage()
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')

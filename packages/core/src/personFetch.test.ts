@@ -6,11 +6,11 @@ import {
   describeCheck,
   describeFetch,
   describeMailbox,
-  forgetOtherLabel,
   mayFetchNow,
-  mustFetchOtherLabel,
+  mustStartForOtherLabel,
   NOT_FETCHING,
   planAfterSignIn,
+  showStartedCheck,
 } from './personFetch.ts'
 
 const lastFetch = {
@@ -80,21 +80,26 @@ test('a fetch is noted with its question and its list, and without any email', (
 })
 
 describe('a server that reads another label than before', () => {
-  test('fetches at once, because the last fetch says nothing about the new label', () => {
-    const soon = at('09:00:10')
-    expect(mustFetchOtherLabel(connection, { label: 'Clients' })).toBe(false)
-    expect(mustFetchOtherLabel(connection, { label: 'Projects' })).toBe(true)
-    expect(mayFetchNow(forgetOtherLabel(connection, { label: 'Clients' }), NOT_FETCHING, soon)).toMatchObject({
-      outcome: 'not-started',
-    })
-    expect(mayFetchNow(forgetOtherLabel(connection, { label: 'Projects' }), NOT_FETCHING, soon)).toEqual({
-      outcome: 'allowed',
-    })
+  const startAt = (time: string, known = connection, state = NOT_FETCHING, label = 'Projects') =>
+    mustStartForOtherLabel(known, state, { label }, at(time))
+
+  test('checks by itself, and as rarely as after a click', () => {
+    expect(startAt('09:05:00')).toBe(true)
+    expect(startAt('09:04:59')).toBe(false)
+    expect(startAt('10:00:30', connection, failedAt('10:00:00'))).toBe(false)
+    expect(startAt('10:00:00', connection, { ...NOT_FETCHING, isFetching: true })).toBe(false)
   })
 
-  test('does not start the first fetch by itself', () => {
-    expect(mustFetchOtherLabel({ ...connection, lastFetch: null }, { label: 'Projects' })).toBe(false)
+  test('does not check by itself for the same label, and not for the first time', () => {
+    expect(startAt('10:00:00', connection, NOT_FETCHING, 'Clients')).toBe(false)
+    expect(
+      mustStartForOtherLabel({ ...connection, lastFetch: null }, NOT_FETCHING, { label: 'Projects' }, at('10:00:00')),
+    ).toBe(false)
   })
+})
+
+test('a check that was just started is shown as running, without the problem from before', () => {
+  expect(showStartedCheck(failedAt('10:00:00'))).toEqual({ ...failedAt('10:00:00'), isFetching: true, problem: null })
 })
 
 describe('what the page learns about the mailbox', () => {
@@ -224,13 +229,12 @@ describe('a check in the background', () => {
 })
 
 describe('after a sign-in', () => {
-  const settings = { checkEveryMinutes: 15, label: 'Clients' }
+  const settings = { checkEveryMinutes: 15 }
   const planAt = (
     time: string,
     known: Parameters<typeof planAfterSignIn>[0] = connection,
     job: JobState | null = null,
-    label = 'Clients',
-  ) => planAfterSignIn(known, describeCheck(job, at(time)), { ...settings, label }, at(time))
+  ) => planAfterSignIn(known, describeCheck(job, at(time)), settings, at(time))
 
   test('the emails are checked at once', () => {
     const now = { dueAt: at('10:00:00').toISOString(), isAskedByPerson: true }
@@ -245,6 +249,5 @@ describe('after a sign-in', () => {
 
   test('they are checked at the usual time when they are fresh, so many sign-ins do not flood Google', () => {
     expect(planAt('09:04:00')).toEqual({ dueAt: at('09:19:00').toISOString(), isAskedByPerson: false })
-    expect(planAt('09:04:00', connection, null, 'Projects')).toMatchObject({ isAskedByPerson: true })
   })
 })

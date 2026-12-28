@@ -119,21 +119,25 @@ export const mayFetchNow = (connection: DatedConnection, state: FetchState, now:
 
 type LabelSetting = Pick<ServerSettings, 'label'>
 
-export const mustFetchOtherLabel = ({ lastFetch }: KnownConnection, { label }: LabelSetting): boolean =>
-  lastFetch !== null && lastFetch.label !== label
+export const mustStartForOtherLabel = (
+  connection: DatedConnection,
+  state: FetchState,
+  { label }: LabelSetting,
+  now: Date,
+): boolean =>
+  connection.lastFetch !== null &&
+  connection.lastFetch.label !== label &&
+  mayFetchNow(connection, state, now).outcome === 'allowed'
 
-export const forgetOtherLabel = <Connection extends KnownConnection>(
-  connection: Connection,
-  settings: LabelSetting,
-): Connection => (mustFetchOtherLabel(connection, settings) ? { ...connection, lastFetch: null } : connection)
+export const showStartedCheck = (state: FetchState): FetchState => ({ ...state, isFetching: true, problem: null })
 
 export const planAfterSignIn = (
   connection: DatedConnection,
   state: FetchState,
-  settings: LabelSetting & Pick<ServerSettings, 'checkEveryMinutes'>,
+  settings: Pick<ServerSettings, 'checkEveryMinutes'>,
   now: Date,
 ): { dueAt: string; isAskedByPerson: boolean } =>
-  mayFetchNow(forgetOtherLabel(connection, settings), state, now).outcome === 'allowed'
+  mayFetchNow(connection, state, now).outcome === 'allowed'
     ? { dueAt: now.toISOString(), isAskedByPerson: true }
     : { dueAt: planFirstCheck(settings, WHOLE_INTERVAL, now), isAskedByPerson: false }
 

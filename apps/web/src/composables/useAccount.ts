@@ -47,10 +47,15 @@ const takeSignInFromAddress = (): SignInInAddress => {
 export const useAccount = () => {
   const state = shallowRef(startAccount(takeSignInFromAddress()))
   const now = useNow({ scheduler: (update) => useIntervalFn(update, PAUSE_BETWEEN_CLOCK_TIMES_IN_MILLISECONDS) })
+  const visibility = useDocumentVisibility()
+  const { idle: isUnused } = useIdle(TIME_WITHOUT_USE_IN_MILLISECONDS)
+  const isInUse = computed(() => visibility.value === 'visible' && !isUnused.value)
   let latestChange = 0
 
   const { start: askLater, stop: stopAsking } = useTimeoutFn(
-    () => void load(),
+    () => {
+      if (isInUse.value) void load()
+    },
     PAUSE_BETWEEN_QUESTIONS_IN_MILLISECONDS,
     { immediate: false },
   )
@@ -95,9 +100,6 @@ export const useAccount = () => {
 
   onSessionEnd(() => change(endSession))
   onOtherPerson(({ wasClickRefused }) => load(wasClickRefused))
-  const visibility = useDocumentVisibility()
-  const { idle: isUnused } = useIdle(TIME_WITHOUT_USE_IN_MILLISECONDS)
-  const isInUse = computed(() => visibility.value === 'visible' && !isUnused.value)
   useIntervalFn(() => {
     if (isInUse.value && mustLookNowAndThen(state.value)) void load()
   }, PAUSE_BETWEEN_LOOKS_IN_MILLISECONDS)

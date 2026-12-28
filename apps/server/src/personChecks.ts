@@ -4,11 +4,11 @@ import type { GmailConnection } from '@open-requests/core/people'
 import {
   describeCheck,
   describeMailbox,
-  forgetOtherLabel,
   mayFetchNow,
-  mustFetchOtherLabel,
+  mustStartForOtherLabel,
   NOT_CONNECTED,
   planAfterSignIn,
+  showStartedCheck,
   type FetchState,
 } from '@open-requests/core/personFetch'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
@@ -63,7 +63,7 @@ export const createPersonChecks = ({
   const startWhenAllowed = async (personId: string, known: Known): Promise<FetchStart | Failure> => {
     const { connection, state, now } = known
     if (connection === null) return NOT_CONNECTED
-    const decision = mayFetchNow(forgetOtherLabel(connection, settings), state, now)
+    const decision = mayFetchNow(connection, state, now)
     if (decision.outcome === 'not-started') return decision
     const planned = await plan(personId, { dueAt: now.toISOString(), isAskedByPerson: true })
     return planned.outcome === 'saved' ? { outcome: 'started' } : planned
@@ -88,10 +88,9 @@ export const createPersonChecks = ({
       const { connection, state, now } = known
       const isStarted =
         connection !== null &&
-        mustFetchOtherLabel(connection, settings) &&
+        mustStartForOtherLabel(connection, state, settings, now) &&
         (await startWhenAllowed(personId, known)).outcome === 'started'
-      const shownState = isStarted ? { ...state, isFetching: true, problem: null } : state
-      return { outcome: 'read', mailbox: describeMailbox(connection, shownState, now) }
+      return { outcome: 'read', mailbox: describeMailbox(connection, isStarted ? showStartedCheck(state) : state, now) }
     },
   }
 }
