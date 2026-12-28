@@ -1,11 +1,14 @@
 import { useTitle } from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
 import type { DraftMessageView } from '@open-requests/core/draftView'
-import { writeMarks } from '@open-requests/core/marks'
+import type { LoadedMarks } from '@open-requests/core/markMessages'
 import type { PageDrafts } from '@open-requests/core/pageDrafts'
 import type { PageList } from '@open-requests/core/pageList'
+import { keepTheirs } from '@open-requests/core/pageMarks'
 import {
-  adoptSavedMarks,
+  adoptMarks,
+  chooseMarksForBrowser,
+  chooseMine,
   chooseProject,
   chooseStep,
   chooseView,
@@ -28,31 +31,39 @@ import {
 } from '@open-requests/core/pageState'
 import { viewPage, type PageMaterial } from '@open-requests/core/pageView'
 import { useCopy } from './useCopy.ts'
+import { useMarksOnServer } from './useMarksOnServer.ts'
 import { useSavedChoices } from './useSavedChoices.ts'
 import { useScreenSize } from './useScreenSize.ts'
 import { useSteadyFocus } from './useSteadyFocus.ts'
 
-export const useQuestionList = (list: PageList, drafts: PageDrafts) => {
+export const useQuestionList = (list: PageList, drafts: PageDrafts, savedMarks: LoadedMarks) => {
   const { isWide, hasRail } = useScreenSize()
-  const { marks: savedMarks, project: savedProject, isSaved } = useSavedChoices()
+  const { marksInBrowser, project: savedProject, isProjectSaved } = useSavedChoices()
   const copyText = useCopy()
 
   const material = computed((): PageMaterial => ({ list, drafts, isWide: isWide.value }))
-  const state = shallowRef(openPage(material.value, { marks: savedMarks.value, project: savedProject.value }))
-  const view = computed(() => viewPage(material.value, state.value, isSaved.value))
+  const state = shallowRef(
+    openPage(material.value, {
+      marks: savedMarks,
+      marksInBrowser: marksInBrowser.value,
+      project: savedProject.value,
+    }),
+  )
+  const view = computed(() => viewPage(material.value, state.value, isProjectSaved.value))
 
   const change = (decide: (material: PageMaterial, state: PageState) => PageState) => {
     state.value = decide(material.value, state.value)
   }
 
   watch(isWide, () => change(fitToScreen))
-  watch(savedMarks, (marks) => change((now, current) => adoptSavedMarks(now, current, marks)))
   watch(
-    () => state.value.marks,
-    (marks) => {
-      savedMarks.value = writeMarks(marks)
+    state,
+    (current) => {
+      marksInBrowser.value = chooseMarksForBrowser(material.value, current, marksInBrowser.value)
     },
+    { immediate: true },
   )
+  useMarksOnServer(state, (decide) => change((now, current) => adoptMarks(now, current, decide(current))))
   watch(
     () => state.value.project,
     (project) => {
@@ -83,6 +94,8 @@ export const useQuestionList = (list: PageList, drafts: PageDrafts) => {
     stopNaming: () => change((_, current) => stopNaming(current)),
     savePerson: (name: string) => change((now, current) => savePerson(now, current, name)),
     undo: () => change(undoLastChange),
+    keepTheirs: () => change((now, current) => adoptMarks(now, current, keepTheirs(current))),
+    chooseMine: () => change(chooseMine),
     dismissNotice: () => change((_, current) => dismissNotice(current)),
   }
 }

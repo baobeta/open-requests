@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { Failure } from './commandResult.ts'
-import { describeMark, markSchema, type Mark } from './marks.ts'
+import { markSchema, type Mark } from './marks.ts'
 import { readRows, storedTimeSchema } from './storedRows.ts'
 
 export type SavedMark = { mark: Mark | null; version: number; changedAt: string }
@@ -22,8 +22,23 @@ export const decideMarkChange = (saved: SavedMark, { mark, seenVersion, changedA
     ? { outcome: 'saved', saved: { mark, version: saved.version + 1, changedAt } }
     : { outcome: 'conflict', saved }
 
+const describeWhatOthersDid = (mark: Mark | null): string => {
+  switch (mark?.kind) {
+    case undefined:
+      return 'put this back on the open list'
+    case 'answered':
+      return 'marked this as answered'
+    case 'waiting':
+      return `marked this as waiting on ${mark.on}`
+    case 'not-a-question':
+      return 'marked this as not a question'
+    case 'no-reply-needed':
+      return 'marked this as no reply needed'
+  }
+}
+
 export const describeMarkConflict = ({ mark }: SavedMark): string =>
-  `Somebody else changed this question first. It is ${mark ? `now: ${describeMark(mark)}` : 'open again'}`
+  `Somebody else ${describeWhatOthersDid(mark)} before you`
 
 export const completeChange = (change: MarkChange): { outcome: 'complete'; change: MarkChange } | Failure => {
   const mark = markSchema.nullable().safeParse(change.mark)

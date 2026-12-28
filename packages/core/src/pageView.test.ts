@@ -14,6 +14,7 @@ import {
   startNaming,
   takeAction,
   type PageState,
+  type SavedChoices,
 } from './pageState.ts'
 import { viewPage, type PageMaterial } from './pageView.ts'
 import type { FinderAnswer, FoundQuestion, ThreadResult } from './questions.ts'
@@ -47,7 +48,8 @@ const listOf = (results: ThreadResult[]): PageList =>
 
 const noDrafts: PageDrafts = { outcome: 'read', drafts: [], unlistedCount: 0 }
 const materialOf = (list: PageList, drafts = noDrafts): PageMaterial => ({ list, drafts, isWide: true })
-const open = (material: PageMaterial): PageState => openPage(material, { marks: null, project: null })
+const nothingSaved: SavedChoices = { marks: { outcome: 'read', marks: {} }, marksInBrowser: null, project: null }
+const open = (material: PageMaterial): PageState => openPage(material, nothingSaved)
 
 const list = listOf([
   checked(ask('b', 'Solar A', '2026-11-11')),
@@ -477,8 +479,9 @@ describe('the actions', () => {
   })
 
   test('a question that was once marked as needing no reply is cleared and can be put back', () => {
-    const saved = JSON.stringify({ [a]: { kind: 'no-reply-needed' } })
-    const state = chooseView(prepared, openPage(prepared, { marks: saved, project: null }), 'cleared')
+    const saved = { mark: { kind: 'no-reply-needed' as const }, version: 1, changedAt: '2026-11-12T09:00:00.000Z' }
+    const marks = { outcome: 'read' as const, marks: { [a]: saved } }
+    const state = chooseView(prepared, openPage(prepared, { ...nothingSaved, marks }), 'cleared')
     expect(viewPage(prepared, state).rows).toMatchObject([
       { id: a, signs: [{ kind: 'cleared', text: 'No reply needed' }] },
     ])
@@ -510,6 +513,20 @@ test('repeats what was changed and for which question', () => {
     'Marked as not a question',
   )
   expect(viewPage(plain, changeQuestion(plain, answer(fresh, a), a, null)).notice?.change).toBe('Back on the open list')
+})
+
+test.each([
+  [{ kind: 'not-a-question' } as const, 'Your choice: Not a question'],
+  [null, 'Your choice: Open'],
+])('says who was first, for which question, and what this person had chosen: %o', (mine, words) => {
+  expect(viewPage(plain, fresh).conflict).toBeNull()
+  const saved = { mark: { kind: 'answered' as const }, version: 1, changedAt: '2026-11-12T09:00:00.000Z' }
+  const late: PageState = { ...answer(fresh, a), savedMarks: { [a]: saved }, conflicts: [{ itemId: a, mine }] }
+  expect(viewPage(plain, late).conflict).toEqual({
+    title: 'Somebody else marked this as answered before you',
+    mine: words,
+    question: VISIT,
+  })
 })
 
 describe('an empty view says what it means and what to do next', () => {
@@ -650,8 +667,30 @@ describe('the notes', () => {
     expect({ ...view, notes: [] }).toEqual({ ...viewPage(plain, fresh), notes: [] })
   })
 
-  test('say when the browser does not save the choices', () => {
-    expect(viewPage(prepared, open(prepared), false).notes).toMatchObject([{ title: 'Your choices are not saved' }])
+  test('say when the browser does not save the chosen project', () => {
+    expect(viewPage(prepared, open(prepared), false).notes).toMatchObject([
+      { title: 'The chosen project is not saved' },
+    ])
+  })
+
+  test('say why a choice could not be saved, and what happens to it', () => {
+    const failedSave = { itemIds: [a], reason: 'The database could not be opened (EACCES)' }
+    expect(viewPage(prepared, { ...open(prepared), failedSave }).notes).toEqual([
+      {
+        title: 'Your choices are not saved',
+        text: 'The database could not be opened (EACCES). Your choices are lost when you close the page. The page tries again with your next choice.',
+      },
+    ])
+  })
+
+  test('say that answered questions can look open when the saved choices could not be read', () => {
+    const marksProblem = 'The database could not be opened (EACCES)'
+    expect(viewPage(prepared, { ...open(prepared), marksProblem }).notes).toEqual([
+      {
+        title: 'The saved choices could not be read',
+        text: 'The database could not be opened (EACCES). A question that is already answered can look open here.',
+      },
+    ])
   })
 
   test('say nothing about drafts when there is no question', () => {

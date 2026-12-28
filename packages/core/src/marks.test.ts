@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { changeMark, describeMark, readMarks, readPersonName, writeMarks, type Marks } from './marks.ts'
+import { changeMark, describeMark, isSameMark, readMarks, readPersonName, writeMarks, type Marks } from './marks.ts'
 
 const marks: Marks = {
   first: { kind: 'answered' },
@@ -50,4 +50,12 @@ test.each([
   ['x'.repeat(200), 'x'.repeat(80)],
 ])('reads the name of a person from "%s"', (text, name) => {
   expect(readPersonName(text)).toBe(name)
+})
+
+test('two marks are the same only with the same kind and the same person', () => {
+  expect(isSameMark({ kind: 'waiting', on: 'Tom Falk' }, { kind: 'waiting', on: 'Tom Falk' })).toBe(true)
+  expect(isSameMark(null, null)).toBe(true)
+  expect(isSameMark({ kind: 'waiting', on: 'Tom Falk' }, { kind: 'waiting', on: 'Lea Winter' })).toBe(false)
+  expect(isSameMark({ kind: 'answered' }, { kind: 'not-a-question' })).toBe(false)
+  expect(isSameMark({ kind: 'answered' }, null)).toBe(false)
 })

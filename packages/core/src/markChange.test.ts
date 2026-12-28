@@ -49,12 +49,11 @@ test('a question that was put back and marked again is not the one that somebody
 })
 
 test.each([
-  [{ kind: 'answered' } as const, 'Somebody else changed this question first. It is now: Answered'],
-  [
-    { kind: 'waiting', on: 'Tom Falk' } as const,
-    'Somebody else changed this question first. It is now: Waiting on Tom Falk',
-  ],
-  [null, 'Somebody else changed this question first. It is open again'],
+  [{ kind: 'answered' } as const, 'Somebody else marked this as answered before you'],
+  [{ kind: 'waiting', on: 'Tom Falk' } as const, 'Somebody else marked this as waiting on Tom Falk before you'],
+  [{ kind: 'not-a-question' } as const, 'Somebody else marked this as not a question before you'],
+  [{ kind: 'no-reply-needed' } as const, 'Somebody else marked this as no reply needed before you'],
+  [null, 'Somebody else put this back on the open list before you'],
 ])('tells the second person what the first one did: %o', (mark, words) => {
   expect(describeMarkConflict({ ...saved, mark })).toBe(words)
 })

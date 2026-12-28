@@ -24,22 +24,22 @@ const isStored = (key: string, text: string | null): boolean => {
 }
 
 export const useSavedChoices = () => {
-  const isSaved = ref(canSave())
+  const isProjectSaved = ref(canSave())
   const useSavedText = (key: string) =>
     useStorage<string | null>(key, null, undefined, {
       onError: () => {
-        isSaved.value = false
+        isProjectSaved.value = false
       },
     })
-  const marks = useSavedText(MARKS_KEY)
+  const marksInBrowser = useSavedText(MARKS_KEY)
   const project = useSavedText(PROJECT_KEY)
 
   watch(
-    [marks, project],
+    project,
     () => {
-      isSaved.value = isStored(MARKS_KEY, marks.value) && isStored(PROJECT_KEY, project.value)
+      isProjectSaved.value = isStored(PROJECT_KEY, project.value)
     },
     { flush: 'post' },
   )
-  return { marks, project, isSaved }
+  return { marksInBrowser, project, isProjectSaved }
 }

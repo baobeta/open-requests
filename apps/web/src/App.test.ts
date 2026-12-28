@@ -1,8 +1,12 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { Window as BrowserWindow } from 'happy-dom'
+import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { inventedPeople, makeCase, type Case } from '@open-requests/core/case'
-import { DRAFTS_PATH, LIST_PATH } from '@open-requests/core/localServer'
+import { DRAFTS_PATH, LIST_PATH, MARKS_PATH } from '@open-requests/core/localServer'
+import { decideMarkChange, NEVER_MARKED, type SavedMarks } from '@open-requests/core/markChange'
+import { buildMarkPath, readMarkWish } from '@open-requests/core/markMessages'
+import type { Mark } from '@open-requests/core/marks'
 import type { PageDrafts } from '@open-requests/core/pageDrafts'
 import { buildPageList, type PageList } from '@open-requests/core/pageList'
 import type { ThreadResult } from '@open-requests/core/questions'
@@ -107,9 +111,37 @@ const { happyDOM: browser } = window as unknown as Pick<BrowserWindow, 'happyDOM
 let page: VueWrapper
 
 let answers: Record<string, unknown>
+let marksOnServer: SavedMarks
+let canServerSave: boolean
 
-const answerRequest = async (path: string): Promise<Response> =>
-  answers[path] === undefined ? new Response('', { status: 500 }) : new Response(JSON.stringify(answers[path]))
+const changeMarkOnServer = (path: string, method: string, body: string): Response => {
+  const wish = readMarkWish(method, body)
+  if (!canServerSave || !wish) return new Response('', { status: 500 })
+  const questionId = decodeURIComponent(path.slice(buildMarkPath('').length))
+  const change = { ...wish, questionId, changedAt: '2026-11-20T09:00:00.000Z' }
+  const decision = decideMarkChange(marksOnServer[questionId] ?? NEVER_MARKED, change)
+  marksOnServer = { ...marksOnServer, [questionId]: decision.saved }
+  return new Response(JSON.stringify(decision))
+}
+
+const answerRequest = async (path: string, { method = 'GET', body }: RequestInit = {}): Promise<Response> => {
+  if (method !== 'GET') return changeMarkOnServer(path, method, typeof body === 'string' ? body : '')
+  const answer = path === MARKS_PATH ? { outcome: 'read', marks: marksOnServer } : answers[path]
+  return answer === undefined ? new Response('', { status: 500 }) : new Response(JSON.stringify(answer))
+}
+
+const markOnServer = (quote: string, mark: Mark | null) => {
+  const questionId = idOf(quote)
+  const version = (marksOnServer[questionId]?.version ?? 0) + 1
+  marksOnServer = { ...marksOnServer, [questionId]: { mark, version, changedAt: '2026-11-20T08:00:00.000Z' } }
+}
+
+const comeBackToTheWindow = async () => {
+  window.dispatchEvent(new Event('blur'))
+  await flushPromises()
+  window.dispatchEvent(new Event('focus'))
+  await flushPromises()
+}
 
 const showOn = (screen: keyof typeof SCREENS) => browser.setViewport({ width: SCREENS[screen], height: 900 })
 
@@ -163,6 +195,8 @@ const press = async (key: string) => {
 beforeEach(() => {
   localStorage.clear()
   answers = { [LIST_PATH]: list, [DRAFTS_PATH]: drafts }
+  marksOnServer = {}
+  canServerSave = true
   vi.stubGlobal('fetch', answerRequest)
 })
 
@@ -371,7 +405,7 @@ describe('clearing a question', () => {
   })
 
   test('the form starts with the present name', async () => {
-    localStorage.setItem(MARKS_KEY, JSON.stringify({ [idOf(PRICE)]: { kind: 'waiting', on: 'Tom Falk' } }))
+    markOnServer(PRICE, { kind: 'waiting', on: 'Tom Falk' })
     await openPage('computer')
     await click('Waiting on someone1')
     await click('Change the name')
@@ -419,16 +453,6 @@ describe('clearing a question', () => {
     expect(openQuestion()).toBe(VISIT)
   })
 
-  test('in another tab changes this page too', async () => {
-    await openPage('computer')
-    const newValue = JSON.stringify({ [idOf(PRICE)]: { kind: 'answered' } })
-    localStorage.setItem(MARKS_KEY, newValue)
-    window.dispatchEvent(new StorageEvent('storage', { key: MARKS_KEY, newValue, storageArea: localStorage }))
-    await flushPromises()
-    expect(rows()).toHaveLength(2)
-    expect(openQuestion()).toBe(VISIT)
-  })
-
   test('is remembered the next time the page opens', async () => {
     await openPage('computer')
     await click('Mark as answered')
@@ -437,40 +461,181 @@ describe('clearing a question', () => {
     expect(rows()).toHaveLength(2)
     expect(openQuestion()).toBe(VISIT)
   })
+})
 
-  test('says so when the browser cannot save it', async () => {
-    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
-      throw new Error('blocked')
-    })
+describe('marks that everybody sees', () => {
+  const CONFLICT = 'Somebody else marked this as answered before you'
+  const NOT_SAVED = 'Your choices are not saved'
+  const NOT_READ = 'The saved choices could not be read'
+  const shownText = () => document.body.textContent
+  const readServer = (quote: string) => marksOnServer[idOf(quote)]?.mark
+
+  test('a mark made in one window shows in a second one', async () => {
     await openPage('computer')
     await click('Mark as answered')
-    expect(document.body.textContent).toContain('Your choices are not saved')
+    page.unmount()
+    localStorage.clear()
+    await openPage('computer')
+    expect(rows()).toHaveLength(2)
+    expect(readServer(PRICE)).toEqual({ kind: 'answered' })
+  })
+
+  test('a mark of somebody else shows when the person comes back to this window', async () => {
+    await openPage('computer')
+    markOnServer(PRICE, { kind: 'answered' })
+    await comeBackToTheWindow()
+    expect(rows()).toHaveLength(2)
     expect(openQuestion()).toBe(VISIT)
+  })
+
+  test('undo is saved for everybody too', async () => {
+    await openPage('computer')
+    await click('Mark as answered')
+    await click('Undo')
+    expect(readServer(PRICE)).toBeNull()
+    expect(openQuestion()).toBe(PRICE)
+  })
+
+  test('undo before the first save is finished also ends with an open question', async () => {
+    await openPage('computer')
+    findButton('Mark as answered').click()
+    await nextTick()
+    findButton('Undo').click()
+    await flushPromises()
+    expect(readServer(PRICE)).toBeNull()
+    expect(rows()).toHaveLength(3)
+  })
+
+  test('the second person is told what the first one did, and can keep it', async () => {
+    await openPage('computer')
+    markOnServer(PRICE, { kind: 'answered' })
+    await click('Not a question')
+    expect(shownText()).toContain(CONFLICT)
+    expect(shownText()).toContain('Your choice: Not a question')
+    expect(() => findButton('Undo')).toThrow()
+    await click('Keep theirs')
+    expect(shownText()).not.toContain(CONFLICT)
+    expect(readServer(PRICE)).toEqual({ kind: 'answered' })
+    await click('Cleared1')
+    expect(rows()).toEqual(['Anna Roth, Solar A, 18 days. What does it cost? Answered.'])
+  })
+
+  test('the second person can use the own choice instead, and can undo that', async () => {
+    await openPage('computer')
+    markOnServer(PRICE, { kind: 'answered' })
+    await click('Not a question')
+    await click('Use mine')
+    expect(shownText()).not.toContain(CONFLICT)
+    expect(readServer(PRICE)).toEqual({ kind: 'not-a-question' })
+    await click('Undo')
+    expect(readServer(PRICE)).toEqual({ kind: 'answered' })
+  })
+
+  test('on a phone the choice between both is shown above the next question', async () => {
+    await openPage('phone')
+    markOnServer(PRICE, { kind: 'answered' })
+    await openRow(0)
+    await click('Not a question')
+    expect(textOf('[role="dialog"]')).toContain(CONFLICT)
+    await click('Use mine')
+    expect(readServer(PRICE)).toEqual({ kind: 'not-a-question' })
+  })
+
+  test('a mark that cannot be saved stays on the screen, and is saved with the next one', async () => {
+    await openPage('computer')
+    canServerSave = false
+    await click('Mark as answered')
+    expect(shownText()).toContain(NOT_SAVED)
+    expect(openQuestion()).toBe(VISIT)
+    canServerSave = true
+    await click('Mark as waiting on Clara Voss')
+    expect(shownText()).not.toContain(NOT_SAVED)
+    expect([readServer(PRICE), readServer(VISIT)]).toEqual([
+      { kind: 'answered' },
+      { kind: 'waiting', on: 'Clara Voss' },
+    ])
+  })
+
+  test('the page says when the saved marks could not be read, and shows them as soon as it can', async () => {
+    markOnServer(PRICE, { kind: 'answered' })
+    vi.stubGlobal('fetch', async (path: string, options?: RequestInit) =>
+      path === MARKS_PATH ? new Response('', { status: 500 }) : answerRequest(path, options),
+    )
+    await openPage('computer')
+    expect(shownText()).toContain(NOT_READ)
+    expect(rows()).toHaveLength(3)
+    vi.stubGlobal('fetch', answerRequest)
+    await comeBackToTheWindow()
+    expect(shownText()).not.toContain(NOT_READ)
+    expect(rows()).toHaveLength(2)
+  })
+})
+
+describe('marks that an older page kept in this browser', () => {
+  const keepInBrowser = (quote: string, mark: Mark) =>
+    localStorage.setItem(MARKS_KEY, JSON.stringify({ [idOf(quote)]: mark }))
+
+  test('move to the server once and then leave the browser', async () => {
+    keepInBrowser(PRICE, { kind: 'answered' })
+    await openPage('computer')
+    expect(rows()).toHaveLength(2)
+    expect(marksOnServer[idOf(PRICE)]).toMatchObject({ mark: { kind: 'answered' }, version: 1 })
+    expect(localStorage.getItem(MARKS_KEY)).toBeNull()
+    page.unmount()
+    await openPage('computer')
+    expect(marksOnServer[idOf(PRICE)]).toMatchObject({ version: 1 })
+  })
+
+  test('stay in the browser when the server does not save them, and move the next time', async () => {
+    canServerSave = false
+    keepInBrowser(PRICE, { kind: 'answered' })
+    await openPage('computer')
+    expect(rows()).toHaveLength(2)
+    expect(localStorage.getItem(MARKS_KEY)).toContain(idOf(PRICE))
+    page.unmount()
+    canServerSave = true
+    await openPage('computer')
+    expect(marksOnServer[idOf(PRICE)]?.mark).toEqual({ kind: 'answered' })
+    expect(localStorage.getItem(MARKS_KEY)).toBeNull()
+  })
+
+  test('never replace the mark of somebody else without asking', async () => {
+    keepInBrowser(PRICE, { kind: 'not-a-question' })
+    markOnServer(PRICE, { kind: 'answered' })
+    await openPage('computer')
+    expect(localStorage.getItem(MARKS_KEY)).not.toBeNull()
+    await click('Keep theirs')
+    expect(marksOnServer[idOf(PRICE)]?.mark).toEqual({ kind: 'answered' })
+    expect(localStorage.getItem(MARKS_KEY)).toBeNull()
   })
 })
 
 describe('when the browser does not allow saving', () => {
-  const NOTE = 'Your choices are not saved'
+  const NOTE = 'The chosen project is not saved'
 
-  test('the page says so as soon as it opens', async () => {
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
-      throw new Error('full')
+  test('the page says so as soon as it opens, and marks still work', async () => {
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new Error('blocked')
     })
     await openPage('computer')
     expect(document.body.textContent).toContain(NOTE)
+    await click('Mark as answered')
+    expect(openQuestion()).toBe(VISIT)
+    expect(marksOnServer[idOf(PRICE)]?.mark).toEqual({ kind: 'answered' })
   })
 
   test('the note disappears as soon as saving works', async () => {
+    answers[LIST_PATH] = listOfTwoProjects
     const save = vi.spyOn(localStorage, 'setItem')
     await openPage('computer')
     expect(document.body.textContent).not.toContain(NOTE)
     save.mockImplementation(() => {
       throw new Error('full')
     })
-    await click('Mark as answered')
+    await click('Wind B1')
     expect(document.body.textContent).toContain(NOTE)
     save.mockRestore()
-    await click('Mark as waiting on Clara Voss')
+    await click('Solar A3')
     expect(document.body.textContent).not.toContain(NOTE)
   })
 })

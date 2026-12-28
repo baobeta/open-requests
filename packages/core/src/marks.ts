@@ -33,6 +33,11 @@ export const changeMark = (marks: Marks, itemId: string, mark: Mark | null): Mar
   return mark ? { ...otherMarks, [itemId]: mark } : otherMarks
 }
 
+const nameIn = (mark: Mark | null): string | null => (mark?.kind === 'waiting' ? mark.on : null)
+
+export const isSameMark = (first: Mark | null, second: Mark | null): boolean =>
+  first?.kind === second?.kind && nameIn(first) === nameIn(second)
+
 export const describeMark = (mark: Mark): string => {
   switch (mark.kind) {
     case 'answered':

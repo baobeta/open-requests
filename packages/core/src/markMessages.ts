@@ -38,7 +38,8 @@ const loadedMarksSchema: z.ZodType<LoadedMarks> = z.union([
   failureSchema,
 ])
 
-export const buildMarkPath = (questionId: string): string => `${MARKS_PATH}/${encodeURIComponent(questionId)}`
+export const buildMarkPath = (questionId: string): string =>
+  `${MARKS_PATH}/${encodeURIComponent(questionId.toWellFormed())}`
 
 export const writeMarkWish = ({ mark, seenVersion }: MarkWish): { method: 'PUT' | 'DELETE'; body: string } =>
   mark

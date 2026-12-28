@@ -1,7 +1,16 @@
 import type { NextStep } from './draft.ts'
 import type { ListItem, OpenList } from './list.ts'
-import { changeMark, readMarks, readPersonName, writeMarks, type Mark, type Marks } from './marks.ts'
+import type { LoadedMarks } from './markMessages.ts'
+import { isSameMark, readMarks, readPersonName, writeMarks, type Mark, type Marks } from './marks.ts'
 import { findDraft, type PageDrafts } from './pageDrafts.ts'
+import {
+  addBrowserMarks,
+  changeMarkOnPage,
+  dropSentBrowserMarks,
+  replaceTheirs,
+  showSavedMarks,
+  type MarksOnPage,
+} from './pageMarks.ts'
 
 export type ViewName = 'open' | 'waiting' | 'cleared' | 'not-checked'
 
@@ -15,18 +24,18 @@ export type MessageId = 'answer' | 'question'
 
 export type CopyResult = { requestId: string; messageId: MessageId; outcome: 'copied' | 'failed' }
 
-export type PageState = Place & {
-  marks: Marks
-  selectedId: string | null
-  isNaming: boolean
-  isNameMissing: boolean
-  lastChange: LastChange | null
-  copyResults: CopyResult[]
-}
+export type PageState = Place &
+  MarksOnPage & {
+    selectedId: string | null
+    isNaming: boolean
+    isNameMissing: boolean
+    lastChange: LastChange | null
+    copyResults: CopyResult[]
+  }
 
 export type PageContext = { list: OpenList; drafts: PageDrafts; isWide: boolean }
 
-export type SavedChoices = { marks: string | null; project: string | null }
+export type SavedChoices = { marks: LoadedMarks; marksInBrowser: string | null; project: string | null }
 
 export type QuestionAction = { kind: 'mark'; mark: Mark } | { kind: 'put-back' } | { kind: 'name-person' }
 
@@ -63,12 +72,14 @@ export const fitToScreen = (context: PageContext, state: PageState): PageState =
   return selectRow(state, context.isWide ? (rowIds[0] ?? null) : null)
 }
 
+const listIds = ({ list }: PageContext): string[] => list.items.map(({ id }) => id)
+
 export const openPage = (context: PageContext, saved: SavedChoices): PageState =>
   fitToScreen(context, {
     view: 'open',
     project: context.list.items.some(({ project }) => project === saved.project) ? saved.project : null,
     step: 'all',
-    marks: readMarks(saved.marks),
+    ...addBrowserMarks(showSavedMarks(saved.marks), readMarks(saved.marksInBrowser), listIds(context)),
     selectedId: null,
     isNaming: false,
     isNameMissing: false,
@@ -116,7 +127,7 @@ export const changeQuestion = (
 ): PageState => {
   const changed: PageState = {
     ...state,
-    marks: changeMark(state.marks, itemId, mark),
+    ...changeMarkOnPage(state, itemId, mark),
     isNaming: false,
     lastChange: { itemId, previousMark: state.marks[itemId] ?? null },
   }
@@ -164,15 +175,34 @@ export const undoLastChange = (context: PageContext, state: PageState): PageStat
   if (!lastChange || !item) return state
   const undone: PageState = {
     ...state,
-    marks: changeMark(state.marks, item.id, lastChange.previousMark),
+    ...changeMarkOnPage(state, item.id, lastChange.previousMark),
     isNaming: false,
     lastChange: null,
   }
   return selectRow({ ...undone, ...findPlaceShowing(context, undone, item) }, item.id)
 }
 
-export const adoptSavedMarks = (context: PageContext, state: PageState, savedMarks: string | null): PageState => {
-  const marks = readMarks(savedMarks)
-  if (writeMarks(marks) === writeMarks(state.marks)) return state
-  return fitToScreen(context, { ...state, marks, lastChange: null })
+export const adoptMarks = (context: PageContext, state: PageState, adopted: MarksOnPage): PageState => {
+  if (adopted.marks === state.marks) return adopted === state ? state : { ...state, ...adopted }
+  const { lastChange } = state
+  const canStillUndo =
+    lastChange !== null && isSameMark(state.marks[lastChange.itemId] ?? null, adopted.marks[lastChange.itemId] ?? null)
+  return fitToScreen(context, { ...state, ...adopted, lastChange: canStillUndo ? lastChange : null })
+}
+
+export const chooseMine = (context: PageContext, state: PageState): PageState => {
+  const [conflict] = state.conflicts
+  if (!conflict) return state
+  const { itemId } = conflict
+  const lastChange: LastChange = { itemId, previousMark: state.marks[itemId] ?? null }
+  return fitToScreen(context, { ...state, ...replaceTheirs(state), lastChange })
+}
+
+export const chooseMarksForBrowser = (
+  context: PageContext,
+  state: PageState,
+  marksInBrowser: string | null,
+): string | null => {
+  const marks = dropSentBrowserMarks(readMarks(marksInBrowser), state, listIds(context))
+  return Object.keys(marks).length > 0 ? writeMarks(marks) : null
 }

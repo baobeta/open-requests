@@ -2,9 +2,11 @@
 import { createReusableTemplate } from '@vueuse/core'
 import { DialogTitle } from 'reka-ui'
 import type { Component } from 'vue'
+import type { LoadedMarks } from '@open-requests/core/markMessages'
 import type { PageDrafts } from '@open-requests/core/pageDrafts'
 import type { PageList } from '@open-requests/core/pageList'
 import { useQuestionList } from '../composables/useQuestionList.ts'
+import ConflictToast from './ConflictToast.vue'
 import OriginNotes from './OriginNotes.vue'
 import PageBar from './PageBar.vue'
 import PageRail from './PageRail.vue'
@@ -13,7 +15,11 @@ import QuestionDialog from './QuestionDialog.vue'
 import QuestionList from './QuestionList.vue'
 import UndoToast from './UndoToast.vue'
 
-const { list, drafts } = defineProps<{ list: PageList; drafts: PageDrafts }>()
+const { list, drafts, savedMarks } = defineProps<{
+  list: PageList
+  drafts: PageDrafts
+  savedMarks: LoadedMarks
+}>()
 
 const {
   view,
@@ -31,8 +37,10 @@ const {
   stopNaming,
   savePerson,
   undo,
+  keepTheirs,
+  chooseMine,
   dismissNotice,
-} = useQuestionList(list, drafts)
+} = useQuestionList(list, drafts, savedMarks)
 
 const [DefineLastChange, LastChange] = createReusableTemplate()
 const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component }>()
@@ -40,6 +48,7 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
 
 <template>
   <DefineLastChange>
+    <ConflictToast v-if="view.conflict" :conflict="view.conflict" @keep-theirs="keepTheirs" @choose-mine="chooseMine" />
     <UndoToast v-if="view.notice" :notice="view.notice" @undo="undo" @dismiss="dismissNotice" />
   </DefineLastChange>
   <DefineDetail v-slot="{ titleTag }">
@@ -69,7 +78,10 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
         :class="{ 'md:border-r md:border-line': view.question }"
       >
         <QuestionList :view="view" :is-wide="isWide" @choose-step="chooseStep" @select="select" @go-to="goTo" />
-        <div v-if="view.notice && (isWide || !view.question)" class="sticky bottom-0 p-3 md:max-w-106">
+        <div
+          v-if="(view.notice || view.conflict) && (isWide || !view.question)"
+          class="sticky bottom-0 grid gap-2 p-3 md:max-w-106"
+        >
           <LastChange />
         </div>
       </div>
@@ -80,7 +92,7 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
     </footer>
     <QuestionDialog v-if="!isWide" :question-id="view.question?.id ?? null" @close="close" @closed="returnToList">
       <template #notice>
-        <div v-if="view.notice" class="px-3 pb-3"><LastChange /></div>
+        <div v-if="view.notice || view.conflict" class="grid gap-2 px-3 pb-3"><LastChange /></div>
       </template>
       <OpenDetail :title-tag="DialogTitle" />
     </QuestionDialog>

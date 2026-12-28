@@ -15,6 +15,10 @@ test('the address of a mark keeps every character of the question', () => {
   expect(decodeURIComponent(path.slice('/api/marks/'.length))).toBe(questionId)
 })
 
+test('a question with a broken character still has an address', () => {
+  expect(buildMarkPath('a-1 when\ud800?')).toBe(buildMarkPath('a-1 when\ufffd?'))
+})
+
 test('the server reads a new mark as the page sent it', () => {
   const { method, body } = writeMarkWish({ mark: { kind: 'answered' }, seenVersion: 3 })
   expect(method).toBe('PUT')

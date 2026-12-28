@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'vite-plus/test'
 import type { NextStep } from './draft.ts'
 import type { ListItem } from './list.ts'
+import type { SavedMark } from './markChange.ts'
 import type { Mark } from './marks.ts'
+import { adoptAnswer, adoptLoadedMarks, chooseMarkToSend } from './pageMarks.ts'
 import type { PageDraft } from './pageDrafts.ts'
 import {
-  adoptSavedMarks,
+  adoptMarks,
   changeQuestion,
+  chooseMarksForBrowser,
+  chooseMine,
   chooseProject,
   chooseStep,
   chooseView,
@@ -24,6 +28,7 @@ import {
   visibleRowIds,
   type PageContext,
   type PageState,
+  type SavedChoices,
 } from './pageState.ts'
 
 const item = (id: string, project: string, daysWaiting: number): ListItem => ({
@@ -65,7 +70,12 @@ const phone: PageContext = { ...wide, isWide: false }
 
 const answered: Mark = { kind: 'answered' }
 const waiting: Mark = { kind: 'waiting', on: 'Tom Falk' }
-const nothingSaved = { marks: null, project: null }
+const save = (saved: Mark | null, version = 1): SavedMark => ({
+  mark: saved,
+  version,
+  changedAt: '2026-11-12T09:00:00.000Z',
+})
+const nothingSaved: SavedChoices = { marks: { outcome: 'read', marks: {} }, marksInBrowser: null, project: null }
 
 const fresh = openPage(wide, nothingSaved)
 const freshOnPhone = openPage(phone, nothingSaved)
@@ -83,12 +93,13 @@ describe('opening the page', () => {
   })
 
   test('uses the choices saved by the page before', () => {
-    const state = openPage(wide, { marks: JSON.stringify({ a1: answered }), project: 'Solar A' })
+    const marks = { outcome: 'read' as const, marks: { a1: save(answered) } }
+    const state = openPage(wide, { ...nothingSaved, marks, project: 'Solar A' })
     expect(state).toMatchObject({ view: 'open', marks: { a1: answered }, project: 'Solar A', selectedId: 'a2' })
   })
 
   test('shows all projects when the saved project is gone', () => {
-    expect(openPage(wide, { marks: null, project: 'Old project' }).project).toBeNull()
+    expect(openPage(wide, { ...nothingSaved, project: 'Old project' }).project).toBeNull()
   })
 
   test('a list without questions opens nothing', () => {
@@ -319,15 +330,51 @@ describe('closing the question', () => {
   })
 })
 
-describe('marks from another tab', () => {
-  test('replace the marks here', () => {
-    const state = adoptSavedMarks(wide, mark(fresh, 'b1'), JSON.stringify({ a1: answered }))
-    expect(state).toMatchObject({ marks: { a1: answered }, selectedId: 'b1', lastChange: null })
+describe('marks of other people', () => {
+  const loadInto = (state: PageState, marks: Record<string, SavedMark>): PageState =>
+    adoptMarks(wide, state, adoptLoadedMarks(state, { outcome: 'read', marks }))
+  const answerWith = (state: PageState, outcome: 'saved' | 'conflict', saved: SavedMark): PageState => {
+    const sent = chooseMarkToSend(state)
+    if (!sent) throw new Error('Nothing to send')
+    return adoptMarks(wide, state, adoptAnswer(state, sent, { outcome, saved }))
+  }
+
+  test('are shown here, and the question that is open stays open', () => {
+    const state = loadInto(fresh, { a1: save(answered) })
+    expect(state).toMatchObject({ marks: { a1: answered }, selectedId: 'b1' })
+    expect(loadInto(state, { b1: save(answered) }).selectedId).toBe('a2')
   })
 
-  test('that are the same as here change nothing, so undo stays', () => {
-    const state = mark(fresh, 'b1')
-    expect(adoptSavedMarks(wide, state, JSON.stringify(state.marks))).toEqual(state)
+  test('do not take away undo, except for the question they changed', () => {
+    const state = answerWith(mark(fresh, 'b1'), 'saved', save(answered))
+    expect(loadInto(state, { a1: save(answered) }).lastChange).toEqual({ itemId: 'b1', previousMark: null })
+    expect(loadInto(state, { b1: save(waiting, 2) }).lastChange).toBeNull()
+  })
+
+  test('that are the same as here change nothing', () => {
+    const state = loadInto(fresh, { a1: save(answered) })
+    expect(loadInto(state, { a1: save(answered) })).toBe(state)
+  })
+
+  test('win when they were first, until the person uses the own mark', () => {
+    const late = answerWith(mark(fresh, 'b1'), 'conflict', save(waiting))
+    expect(late).toMatchObject({ marks: { b1: waiting }, selectedId: 'a1', lastChange: null })
+    const mine = chooseMine(wide, late)
+    expect(mine).toMatchObject({ marks: { b1: answered }, conflicts: [], selectedId: 'a1' })
+    expect(undoLastChange(wide, mine).marks).toEqual({ b1: waiting })
+  })
+
+  test('using the own mark does nothing when nobody else was first', () => {
+    expect(chooseMine(wide, fresh)).toBe(fresh)
+  })
+
+  test('meet the marks that an older page left in the browser, which stay there until they are saved', () => {
+    const marksInBrowser = JSON.stringify({ a1: answered })
+    const state = openPage(wide, { ...nothingSaved, marksInBrowser })
+    expect(state).toMatchObject({ marks: { a1: answered }, lastChange: null })
+    expect(chooseMarksForBrowser(wide, state, marksInBrowser)).toBe(marksInBrowser)
+    const saved = answerWith(state, 'saved', save(answered))
+    expect(chooseMarksForBrowser(wide, saved, marksInBrowser)).toBeNull()
   })
 })
 

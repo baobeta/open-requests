@@ -10,6 +10,7 @@ import {
 import { splitAtQuote, type MarkedText } from './highlight.ts'
 import { UNSORTED, type ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
+import { describeMarkConflict, NEVER_MARKED } from './markChange.ts'
 import { describeMark, readPersonName, type Mark } from './marks.ts'
 import { findDraft, findHelper, findRoleOnPage, type PageDraft, type PageDrafts } from './pageDrafts.ts'
 import type { PageList } from './pageList.ts'
@@ -77,6 +78,8 @@ export type QuestionView = {
 
 export type EmptyView = { text: string; action: { label: string; place: Partial<Place> } | null }
 
+export type ConflictView = { title: string; mine: string; question: string }
+
 export type PageView = {
   tabTitle: string
   views: ViewChoice[]
@@ -90,6 +93,7 @@ export type PageView = {
   empty: EmptyView | null
   question: QuestionView | null
   notice: { change: string; question: string } | null
+  conflict: ConflictView | null
 }
 
 export const LOADING: Note = {
@@ -102,10 +106,20 @@ export const LOADING_FAILED: Note = {
   text: 'Make sure that “vp run start” is still running in the terminal, then try again.',
 }
 
-const NOT_SAVED: Note = {
-  title: 'Your choices are not saved',
-  text: 'This browser blocks saving, so they are lost when you close the page.',
+const PROJECT_NOT_SAVED: Note = {
+  title: 'The chosen project is not saved',
+  text: 'This browser blocks saving, so the page shows all projects when you open it again.',
 }
+
+const describeFailedSave = (reason: string): Note => ({
+  title: 'Your choices are not saved',
+  text: `${endWithFullStop(reason)} Your choices are lost when you close the page. The page tries again with your next choice.`,
+})
+
+const describeMissingMarks = (reason: string): Note => ({
+  title: 'The saved choices could not be read',
+  text: `${endWithFullStop(reason)} A question that is already answered can look open here.`,
+})
 
 const NO_REPLY_PREPARED: Note = {
   title: 'No reply is prepared for this question',
@@ -526,12 +540,31 @@ const describeOrigin = ({ mailboxName, threadCount, checkedAt, finder }: PageLis
   { title: `Questions found by: ${finder.name}`, text: finder.note },
 ]
 
-const viewNotes = ({ list, drafts }: PageMaterial, isSaved: boolean): Note[] => {
-  const draftsNote = list.items.length > 0 && !list.isOwnMail ? viewDraftsNote(drafts) : null
-  return [...(draftsNote ? [draftsNote] : []), ...(isSaved ? [] : [NOT_SAVED])]
+const viewConflict = ({ items }: PageList, { conflicts: [conflict], savedMarks }: PageState): ConflictView | null => {
+  const item = items.find(({ id }) => id === conflict?.itemId)
+  if (!conflict || !item) return null
+  return {
+    title: describeMarkConflict(savedMarks[item.id] ?? NEVER_MARKED),
+    mine: `Your choice: ${conflict.mine ? describeMark(conflict.mine) : VIEW_LABELS.open}`,
+    question: onOneLine(item.quote),
+  }
 }
 
-export const viewPage = (material: PageMaterial, state: PageState, isSaved = true): PageView => {
+const viewNotes = (
+  { list, drafts }: PageMaterial,
+  { failedSave, marksProblem }: PageState,
+  isProjectSaved: boolean,
+): Note[] => {
+  const draftsNote = list.items.length > 0 && !list.isOwnMail ? viewDraftsNote(drafts) : null
+  return [
+    ...(draftsNote ? [draftsNote] : []),
+    ...(marksProblem === null ? [] : [describeMissingMarks(marksProblem)]),
+    ...(failedSave ? [describeFailedSave(failedSave.reason)] : []),
+    ...(isProjectSaved ? [] : [PROJECT_NOT_SAVED]),
+  ]
+}
+
+export const viewPage = (material: PageMaterial, state: PageState, isProjectSaved = true): PageView => {
   const { list } = material
   const itemsHere = questionsAt(material, state.marks, { ...state, step: 'all' })
   const rows = viewRows(material, state)
@@ -541,12 +574,13 @@ export const viewPage = (material: PageMaterial, state: PageState, isSaved = tru
     views: viewViews(material, state),
     projects: viewProjects(material, state),
     origin: describeOrigin(list),
-    notes: viewNotes(material, isSaved),
+    notes: viewNotes(material, state, isProjectSaved),
     ...describeHeading(material, itemsHere, state),
     steps: viewSteps(material, state),
     rows,
     empty: rows.length === 0 ? viewEmpty(material, state, itemsHere) : null,
     question: viewSelected(material, state),
     notice: viewNotice(list, state),
+    conflict: viewConflict(list, state),
   }
 }

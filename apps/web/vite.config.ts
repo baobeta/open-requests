@@ -26,7 +26,9 @@ export default defineConfig({
   },
   server: {
     fs: { allow: FOLDERS_FOR_THE_PAGE },
-    proxy: { '/api': `http://${LOCAL_ADDRESS}:${process.env.DATA_PORT ?? DEFAULT_PORT}` },
+    proxy: {
+      '/api': { target: `http://${LOCAL_ADDRESS}:${process.env.DATA_PORT ?? DEFAULT_PORT}`, changeOrigin: false },
+    },
   },
   test: {
     projects: [
