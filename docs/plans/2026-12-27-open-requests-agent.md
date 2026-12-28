@@ -68,18 +68,26 @@ export type CheckedDraft = { outcome: 'accepted'; draft: Draft } | { outcome: 'r
 The answer message goes to the person who asked, and `copyTo` is null. There is one exception: the person who asked wants somebody else to get the answer, such as "please send it to my clerk". Then all of this must be true:
 
 - `to` is the other person, and `copyTo` is the address of the person who asked. Nobody else can be in `copyTo`.
-- One source quotes an email of this thread that the person who asked has sent. The quoted words contain the address of the other person, or their name as the thread, the contacts or that email give it.
+- One source quotes an email of this thread that the person who asked has sent. The quote touches the address of the other person, or their name as the thread, the contacts or an email of the person who asked give it.
+- The person who asked does not write against this receiver, neither in that sentence nor later.
 - The address stands in the thread, in the contacts or in an email that the person who asked has sent.
 
 A wish of anybody else in the thread does not count, and a project file does not count. The person who asked may see the answer anyway, so their wish shows nothing to somebody whom they could not tell themselves. In every other case the draft is refused, and the reason tells the project manager what to do by hand.
 
-`copyTo` also tells the two messages of `ask` apart when the other person is the one who can help. Rules 8 and 9 apply to the answer message, whoever gets it. The page shows the copy and the quoted wish next to the receiver, because the project manager must see at once that the message goes to somebody else. Old saved drafts have no `copyTo`. They are read as null.
+`copyTo` also tells the two messages of `ask` apart when the other person is the one who can help. Rules 8 and 9 apply to the answer message, whoever gets it. The page shows the copy and the whole sentence behind the quote next to the receiver, because the project manager must see at once that the message goes to somebody else. Old saved drafts have no `copyTo`. They are read as null.
 
 How the rule reads the quoted words:
 
-- Only the own words of the person who asked count. Everything below a forwarded or older email, and every line marked with ">", belongs to somebody else. The subject does not count, because an answer keeps the subject of the first email.
-- The whole name counts, with its capital letters. A first or last name alone counts only after a title such as "Ms" or "Herr", or after a word that points to a receiver, such as "to", "colleague" or "an". So "the price" never names Mark Price.
+- The quote only shows where to look. The name or address is read from the full text around it. So "send it to Paul", cut out of "send it to Paul Weber", never names Paul Lind.
+- Only the own words of the person who asked count. Everything below a forwarded or older email, and every line marked with ">", belongs to somebody else. The subject does not count, because an answer keeps the subject of the first email. The address that belongs to a name must stand in the own words too, or in the thread or the contacts.
+- The whole name counts, with its capital letters. A first name alone counts only after a title or after a word that points to a receiver, such as "to", "colleague" or "an". A last name alone counts only after a title such as "Ms" or "Herr". So "the price" never names Mark Price, and "the cable to Lund" never names Eva Lund.
+- A first name alone names nobody when another last name follows it, or when the person who asked writes the same first name with another last name.
+- A company behind a name, an initial, a last name in capitals, a second last name, and spellings such as "Mueller" for "Müller" make no difference.
 - A name that fits two known people with different addresses names neither of them. The address or the whole name is then needed.
+- "Do not send it to Ms Holt", "instead of Ms Holt" and "Ms Holt is no longer responsible" are against this receiver, in the six languages of rule 6. When such words stand in the quoted sentence or later in the own words, the draft is refused. A reminder such as "Ms Holt has not received it yet" is not against her.
+- When the person who asked writes something else about who gets the answer later, the draft is not refused. The page shows those sentences next to the receiver, because only a person can tell if the wish has changed.
+
+When the person who asked names several people, the answer goes to the first one, and the reason names the others. When this person wants the answer and somebody else in copy, the reason says so. The project manager adds these people by hand.
 
 ### What rule 8 refuses
 
@@ -112,7 +120,10 @@ We wait for somebody else, so we cannot know when the answer comes. The date can
 - **Other languages and other forms.** Number and time words in other languages, short weekdays ("Mon"), fractions in words ("half a year", "zweieinhalb"), joined words ("zweiwöchig", "Märztermin"), and "neuf" before a word that is not a unit.
 - **Times that have no fixed rule here.** Holidays ("by Christmas"), seasons, "fortnight", "tonight", "noon", weekends, "the week after next", "the middle of the month", and a day in words without its month ("the fifth"), unless a word such as "by" or "am" stands before it and the sentence shows that it is a day.
 - **Vague times**, such as "soon" or "in the next few days".
-- **If the quoted words are really a wish.** A greeting or "Ms Holt must not get this" names a person too. The page therefore shows the words next to the receiver.
+- **If the quoted words are really a wish.** A greeting names a person too, and the rule misses some words against a person, such as "keep Ms Holt out of this" or a "not" in front of a list with commas. The page therefore shows the whole sentence next to the receiver.
+- **If a wish has changed in other words,** such as "Sorry, no: send it to me". The agent is told to follow the last word, and the page shows such later sentences. A later sentence that names nobody known and says neither "to me" nor "instead" is not shown.
+- **A place that is called like a first name,** such as "the cable to Florence".
+- **An address that stands only in a forwarded email.** The answer then goes to the person who asked, and the project manager does the rest by hand.
 - **Names with other endings,** such as the Polish "Annie" for "Anna". The quote then needs the address.
 - **Numbers and dates in the reason.** Nobody sends the reason, but the project manager reads it.
 
