@@ -1,4 +1,4 @@
-import { and, eq, gt } from 'drizzle-orm'
+import { and, eq, gt, ne, or, sql } from 'drizzle-orm'
 import type { Failure } from '@open-requests/core/commandResult'
 import type { Draft } from '@open-requests/core/draft'
 import {
@@ -104,10 +104,18 @@ export const createStore = (database: Database, mailboxId: string, ownerId: stri
     saveCheck: ({ threadId, finder, contentHash, result, checkedAt }) =>
       changeTable('thread_check', async (queries) => {
         const entry = { contentHash, result, checkedAt: new Date(checkedAt) }
+        const holdsNoGoodAnswerToTheseEmails = or(
+          ne(threadCheck.contentHash, contentHash),
+          sql`${threadCheck.result} ->> 'outcome' is distinct from 'checked'`,
+        )
         await queries
           .insert(threadCheck)
           .values({ mailboxId, threadId, finder, ...entry })
-          .onConflictDoUpdate({ target: [threadCheck.mailboxId, threadCheck.threadId, threadCheck.finder], set: entry })
+          .onConflictDoUpdate({
+            target: [threadCheck.mailboxId, threadCheck.threadId, threadCheck.finder],
+            set: entry,
+            ...(result.outcome === 'failed' && { setWhere: holdsNoGoodAnswerToTheseEmails }),
+          })
         return { outcome: 'saved' }
       }),
     readDrafts: async () => {

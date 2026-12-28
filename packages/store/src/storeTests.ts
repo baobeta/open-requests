@@ -17,6 +17,7 @@ const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const LONG_QUESTION_LENGTH = 5000
 const THREADS_AT_ONCE = 100
 const PEOPLE_AT_ONCE = 8
+const ROUNDS_OF_A_RACE = 20
 const EARLIER = '2026-11-12T09:00:00.000Z'
 const LATER = '2026-11-12T09:05:00.000Z'
 const REFUSED_BY_A_CHECK = '23514'
@@ -408,6 +409,42 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
       const newer: StoredCheck = { ...check, result: { outcome: 'checked', found: [] }, checkedAt: LATER }
       await store.saveCheck(newer)
       expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [newer] })
+    })
+
+    describe('a paid failure that comes late', () => {
+      const failure: StoredCheck = {
+        ...check,
+        result: { outcome: 'failed', reason: 'Claude sent an answer in the wrong format', isPaid: true },
+        checkedAt: LATER,
+      }
+
+      test('never replaces a good answer to the same emails', async () => {
+        await store.saveThreads([visit], EARLIER)
+        await store.saveCheck(check)
+        expect(await store.saveCheck(failure)).toEqual({ outcome: 'saved' })
+        expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [check] })
+      })
+
+      test('replaces an answer to older emails and an earlier failure, and a good answer replaces it', async () => {
+        await store.saveThreads([visit], EARLIER)
+        await store.saveCheck({ ...check, contentHash: 'of older emails' })
+        await store.saveCheck(failure)
+        expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [failure] })
+        const refusal: StoredCheck = { ...failure, result: { outcome: 'failed', reason: 'Refused', isRefused: true } }
+        await store.saveCheck(refusal)
+        expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [refusal] })
+        await store.saveCheck(check)
+        expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [check] })
+      })
+
+      test('loses also when both are saved at the same moment by two programs', async () => {
+        await store.saveThreads([visit], EARLIER)
+        for (let round = 0; round < ROUNDS_OF_A_RACE; round += 1) {
+          await Promise.all([store.saveCheck(failure), storeOfOther.saveCheck(check)])
+          expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [check] })
+          await store.saveCheck({ ...check, contentHash: 'of older emails' })
+        }
+      })
     })
 
     test('a result without its thread is refused', async () => {
