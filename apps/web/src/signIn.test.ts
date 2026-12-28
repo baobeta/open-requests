@@ -268,16 +268,20 @@ describe('a person who signed in', () => {
   })
 
   test('sees when the next check is possible, and nothing is sent before', async () => {
-    answers[SESSION_PATH] = signedIn({ nextFetchAt: '2026-11-20T09:13:30.000Z' })
+    answers[SESSION_PATH] = signedIn({
+      fetchedAt: '2026-11-20T09:08:30.000Z',
+      nextFetchAt: '2026-11-20T09:13:30.000Z',
+    })
     await openPage()
     const refresh = findByName('Check for new email')
     expect(refresh.getAttribute('aria-disabled')).toBe('true')
-    expect(refresh.title).toBe('You can check again in 4 minutes')
+    const words = 'Checked 1 minute ago. The next check can start in 4 minutes'
+    expect(refresh.title).toBe(words)
     refresh.click()
     await openMenu()
     const entry = document.querySelector('[role="menuitem"]')
     expect(entry?.getAttribute('aria-disabled')).toBe('true')
-    expect(entry?.textContent).toContain('You can check again in 4 minutes')
+    expect(entry?.textContent).toContain(words)
     expect(countAsked(`POST ${FETCH_PATH}`)).toBe(0)
   })
 
@@ -286,11 +290,11 @@ describe('a person who signed in', () => {
     answers[LIST_PATH] = listOf()
     answers[SESSION_PATH] = signedIn({ nextFetchAt })
     await openPage()
-    expect(text()).toContain('You can check again in 1 minute')
+    expect(text()).toContain('The next check can start in 1 minute')
     page.unmount()
     answers[SESSION_PATH] = signedIn({ fetchedAt: null, problem: 'Google could not be reached', nextFetchAt })
     await openPage()
-    expect(text()).toContain('You can check again in 1 minute')
+    expect(text()).toContain('The next check can start in 1 minute')
     findByName('Check for new email').click()
     await flushPromises()
     expect(countAsked(`POST ${FETCH_PATH}`)).toBe(0)
@@ -413,7 +417,7 @@ describe('a check that failed in the background', () => {
     answers[SESSION_PATH] = signedIn({ problem: 'Google limits this', nextFetchAt: '2026-11-20T09:10:40.000Z' })
     await openPage()
     expect(findNote()?.querySelector('button')?.getAttribute('aria-disabled')).toBe('true')
-    expect(findNote()?.textContent).toContain('You can check again in 1 minute')
+    expect(findNote()?.textContent).toContain('The next check can start in 1 minute')
   })
 })
 

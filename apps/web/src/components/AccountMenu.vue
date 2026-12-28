@@ -69,8 +69,8 @@ const focusMenuButton = () => unrefElement(menuButton)?.focus()
           :disabled="!account.canFetch || account.fetchWait !== null"
           @select="emit('fetchEmails')"
         >
-          <RefreshCw :size="16" aria-hidden="true" />
-          <span>
+          <RefreshCw class="shrink-0" :size="16" aria-hidden="true" />
+          <span :class="{ 'py-1.5': account.fetchWait }">
             {{ CHECK_FOR_NEW_EMAIL }}
             <span v-if="account.fetchWait" class="block text-caption">{{ account.fetchWait }}</span>
           </span>

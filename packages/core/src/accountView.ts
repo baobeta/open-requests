@@ -78,8 +78,11 @@ export const FIRST_FETCH_RUNS: Note = {
   text: 'This can take a few minutes. The list opens by itself.',
 }
 
+const countMinutesSince = (time: string, now: Date): number =>
+  Math.floor((now.getTime() - Date.parse(time)) / MILLISECONDS_PER_MINUTE)
+
 const describeAge = (time: string, now: Date): string => {
-  const minutes = Math.floor((now.getTime() - Date.parse(time)) / MILLISECONDS_PER_MINUTE)
+  const minutes = countMinutesSince(time, now)
   if (minutes < 1) return 'just now'
   if (minutes < MINUTES_PER_HOUR) return `${countOf(minutes, 'minute')} ago`
   return minutes < MINUTES_PER_DAY
@@ -108,11 +111,18 @@ const describeStatus = ({ isFetching, fetchedAt }: MailboxState, now: Date): str
   return fetchedAt === null ? 'Not checked yet' : `Checked ${describeAge(fetchedAt, now)}`
 }
 
-const describeFetchWait = ({ nextFetchAt }: MailboxState, now: Date): string | null => {
+const isCheckedShortlyBefore = (fetchedAt: string, now: Date): boolean =>
+  countMinutesSince(fetchedAt, now) < SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES
+
+const describeFetchWait = ({ fetchedAt, nextFetchAt }: MailboxState, now: Date): string | null => {
   if (nextFetchAt === null) return null
   const minutes = Math.ceil((Date.parse(nextFetchAt) - now.getTime()) / MILLISECONDS_PER_MINUTE)
   const isPossible = minutes > 0 && minutes <= SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES
-  return isPossible ? `You can check again in ${countOf(minutes, 'minute')}` : null
+  if (!isPossible) return null
+  const nextCheck = `The next check can start in ${countOf(minutes, 'minute')}`
+  return fetchedAt !== null && isCheckedShortlyBefore(fetchedAt, now)
+    ? `Checked ${describeAge(fetchedAt, now)}. ${nextCheck}`
+    : nextCheck
 }
 
 const describeMissingFirstFetch = ({ isFetching, needsSignIn, problem }: MailboxState): Note => {

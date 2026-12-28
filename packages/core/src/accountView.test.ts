@@ -148,14 +148,26 @@ describe('what the page shows about the sign-in', () => {
   })
 
   test.each([
-    ['2026-11-20T09:13:10.000Z', 'You can check again in 4 minutes'],
-    ['2026-11-20T09:10:20.000Z', 'You can check again in 1 minute'],
+    ['2026-11-20T09:13:10.000Z', 'The next check can start in 4 minutes'],
+    ['2026-11-20T09:10:20.000Z', 'The next check can start in 1 minute'],
     ['2026-11-20T09:10:00.000Z', null],
     ['2026-11-20T09:05:00.000Z', null],
     ['2026-11-20T10:10:00.000Z', null],
   ])('is when the next check is possible, unless the clocks do not fit together: %s', (nextFetchAt, fetchWait) => {
     expect(seeMailbox({ nextFetchAt })).toMatchObject({ account: { canFetch: true, fetchWait } })
   })
+
+  test.each([
+    ['2026-11-20T09:10:00.000Z', '2026-11-20T09:15:00.000Z', 'just now. The next check can start in 5 minutes'],
+    ['2026-11-20T09:07:30.000Z', '2026-11-20T09:12:30.000Z', '2 minutes ago. The next check can start in 3 minutes'],
+  ])(
+    'says first that the emails were checked, because the person did not ask for it: %s',
+    (fetchedAt, nextFetchAt, words) => {
+      expect(seeMailbox({ fetchedAt, nextFetchAt })).toMatchObject({
+        account: { fetchWait: `Checked ${words}` },
+      })
+    },
+  )
 
   test.each([
     ['2026-11-20T09:09:30.000Z', 'just now'],
