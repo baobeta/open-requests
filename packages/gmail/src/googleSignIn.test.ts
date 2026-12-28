@@ -312,3 +312,15 @@ test('the invented mailbox at the fake Google has the threads that it was given'
     withoutTextCount: 0,
   })
 })
+
+test('the access token only goes to Google, whatever the environment says', async () => {
+  vi.stubEnv('GOOGLE_CLOUD_UNIVERSE_DOMAIN', 'localhost')
+  const request = vi.spyOn(OAuth2Client.prototype, 'request').mockRejectedValue(new Error('Not sent'))
+  const reader = createGmailReader(client, 'some-refresh')
+  const wish = { query: '', limit: 1, pageToken: undefined }
+  await Promise.allSettled([reader.readProfile(), reader.listThreads(wish), reader.readThread('a')])
+  const hosts = request.mock.calls.map(([{ url = '' }]) => new URL(url).host)
+  request.mockRestore()
+  vi.unstubAllEnvs()
+  expect(hosts).toEqual(['gmail.googleapis.com', 'gmail.googleapis.com', 'gmail.googleapis.com'])
+})

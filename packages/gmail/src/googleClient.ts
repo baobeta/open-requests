@@ -63,6 +63,7 @@ type UnknownProblem = {
 }
 
 const SIGNED_IN_PERSON = 'me'
+const DOMAIN_OF_GOOGLE = 'googleapis.com'
 const LONGEST_WAIT_IN_MILLISECONDS = LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS * 1000
 const SECRET_LENGTH_IN_BYTES = 32
 const SIGN_IN_WITHOUT_PROOF = 'The sign-in was not started, because no proof could be made for it'
@@ -196,7 +197,7 @@ export const createGmailReader = (
     ...(endpoints && { endpoints }),
   })
   auth.setCredentials({ refresh_token: refreshToken })
-  const { users } = gmail({ version: 'v1', auth, ...(rootUrl && { rootUrl }) })
+  const { users } = gmail({ version: 'v1', auth, universeDomain: DOMAIN_OF_GOOGLE, ...(rootUrl && { rootUrl }) })
   return {
     readProfile: async () => (await users.getProfile({ userId: SIGNED_IN_PERSON })).data,
     listThreads: async ({ query, limit, pageToken }) =>

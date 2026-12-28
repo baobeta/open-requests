@@ -37,6 +37,10 @@ const describeWrongKey = (name: string): string =>
 
 const PROBLEM_OF_PUBLIC_ADDRESS = `PUBLIC_ADDRESS must be a scheme, a host and a port and nothing else, for example https://requests.example. Only ${THIS_COMPUTER.join(' and ')} can have http`
 
+const LOGGING_OF_GOOGLE = 'GOOGLE_SDK_NODE_LOGGING'
+
+const PROBLEM_OF_LOGGING = `${LOGGING_OF_GOOGLE} must not be set, because the library of Google would then print the sign-in of every person`
+
 const PROBLEM_OF_SIGN_IN_ADDRESSES = 'SIGN_IN_ADDRESSES must be email addresses and nothing else, separated by commas'
 
 const PROBLEM_OF_FIRM_DOMAIN = 'FIRM_DOMAIN must be only the part after the @ of an email address'
@@ -79,6 +83,7 @@ export const readServerSettings = (
   const label = read('GMAIL_LABEL')
   const firmDomain = read('FIRM_DOMAIN').toLowerCase() || null
   const problems = [
+    read(LOGGING_OF_GOOGLE) === '' ? null : PROBLEM_OF_LOGGING,
     publicAddress === null ? PROBLEM_OF_PUBLIC_ADDRESS : null,
     KEY_OF_32_BYTES.test(tokenKey) ? null : describeWrongKey('TOKEN_KEY'),
     tokenKeyBefore === null || KEY_OF_32_BYTES.test(tokenKeyBefore) ? null : describeWrongKey('TOKEN_KEY_BEFORE'),

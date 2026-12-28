@@ -164,3 +164,10 @@ test('all wrong settings are named at once, and no value of a secret is repeated
   expect(reason).toMatch(/PUBLIC_ADDRESS.*TOKEN_KEY.*TOKEN_KEY_BEFORE/)
   for (const value of ['short-key', 'old-key', SECRET]) expect(reason).not.toContain(value)
 })
+
+test('a server with a sign-in does not start when the library of Google would print every token', () => {
+  const reason = readReason({ GOOGLE_SDK_NODE_LOGGING: 'some-filter' })
+  expect(reason).toMatch(/^GOOGLE_SDK_NODE_LOGGING/)
+  expect(reason).not.toContain('some-filter')
+  expect(readServerSettings({ ...complete, GOOGLE_SDK_NODE_LOGGING: ' ' }, 4310)).toMatchObject({ outcome: 'read' })
+})
