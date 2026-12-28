@@ -626,19 +626,21 @@ describe('marks that everybody sees', () => {
     expect(shownText()).not.toContain('Somebody else')
   })
 
-  test('nothing is called unsaved after the person undid a choice while it could not be saved', async () => {
-    const answersMayArrive = Promise.withResolvers<void>()
+  test('an undo that the server did not confirm is called unsaved until the server has it', async () => {
     vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
       if (options?.method === 'GET') return answerRequest(path, options)
-      await answersMayArrive.promise
-      return new Response('', { status: 500 })
+      if (options?.method === 'PUT') await answerRequest(path, options)
+      throw new TypeError('The connection was lost')
     })
     await openPage('computer')
     await click('Mark as answered')
     await click('Undo')
-    answersMayArrive.resolve()
-    await flushPromises()
     expect(openQuestion()).toBe(PRICE)
+    expect(readServer(PRICE)).toEqual({ kind: 'answered' })
+    expect(shownText()).toContain(NOT_SAVED)
+    vi.stubGlobal('fetch', answerRequest)
+    await comeBackToTheWindow()
+    expect(readServer(PRICE)).toBeNull()
     expect(shownText()).not.toContain(NOT_SAVED)
   })
 

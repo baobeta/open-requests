@@ -38,7 +38,7 @@ const isUnsent = (page: MarksOnPage, itemId: string): boolean =>
   isChanged(page, itemId) || page.unansweredSaves.some((save) => save.itemId === itemId)
 
 export const hasUnsavedChange = (page: MarksOnPage, itemIds: string[]): boolean =>
-  itemIds.some((itemId) => isChanged(page, itemId))
+  itemIds.some((itemId) => isUnsent(page, itemId))
 
 const withoutSaves = (saves: MarkToSend[], itemId: string): MarkToSend[] =>
   saves.filter((save) => save.itemId !== itemId)

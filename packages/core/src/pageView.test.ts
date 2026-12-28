@@ -702,10 +702,14 @@ describe('the notes', () => {
     ])
   })
 
-  test('say nothing about saving after a choice that could not be saved was undone', () => {
+  test('say so after an undo as long as the server may still have the choice, and not longer', () => {
     const failedSave = { itemIds: [a], reason: 'The database could not be opened (EACCES)' }
-    const undone = changeQuestion(prepared, answer(open(prepared), a), a, null)
-    expect(viewPage(prepared, { ...undone, failedSave }).notes).toEqual([])
+    const undone = { ...changeQuestion(prepared, answer(open(prepared), a), a, null), failedSave }
+    const lostSave = { itemId: a, mark: { kind: 'answered' as const }, seenVersion: 0 }
+    expect(viewPage(prepared, { ...undone, unansweredSaves: [lostSave] }).notes).toMatchObject([
+      { title: 'Your choices are not saved' },
+    ])
+    expect(viewPage(prepared, undone).notes).toEqual([])
   })
 
   test('say that answered questions can look open when the saved choices could not be read', () => {
