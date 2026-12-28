@@ -13,7 +13,6 @@ export default defineConfig({
     outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
     assetsInlineLimit: 0,
-    rolldownOptions: { input: [resolve(PAGE_FOLDER, 'index.html'), resolve(PAGE_FOLDER, 'vue.html')] },
   },
   server: { proxy: { '/api': `http://${LOCAL_ADDRESS}:${process.env.DATA_PORT ?? DEFAULT_PORT}` } },
 })
