@@ -3,6 +3,12 @@ export const LOCAL_ADDRESS = '127.0.0.1'
 export const LIST_PATH = '/api/list'
 export const DRAFTS_PATH = '/api/drafts'
 export const MARKS_PATH = '/api/marks'
+export const SESSION_PATH = '/api/session'
+export const SIGN_IN_PATH = '/api/sign-in'
+export const SIGN_IN_ANSWER_PATH = '/api/sign-in/answer'
+export const SIGN_OUT_PATH = '/api/sign-out'
+export const FETCH_PATH = '/api/fetch'
+export const ACCOUNT_PATH = '/api/account'
 export const LARGEST_CHANGE_IN_BYTES = 65_536
 
 export const PLAIN_TEXT = 'text/plain; charset=utf-8'
@@ -11,8 +17,19 @@ export const PAGE_NOT_BUILT = 'The page is not built yet. Start it with vp run s
 const READING_METHODS = ['GET', 'HEAD']
 const CHANGING_METHODS = ['PUT', 'DELETE']
 const JSON_CONTENT = /^application\/json\s*(?:;|$)/i
+const PATHS_WITHOUT_SESSION = [SESSION_PATH, SIGN_IN_PATH, SIGN_IN_ANSWER_PATH]
+const FILE_NAME = String.raw`[\w-][\w.-]*`
+const FILE_OF_THE_PAGE = new RegExp(`^/(?!api(?:/|$))(?:${FILE_NAME}(?:/${FILE_NAME})*)?$`)
+const CHANGES_WITH_SIGN_IN = [
+  `PUT ${MARKS_PATH}`,
+  `DELETE ${MARKS_PATH}`,
+  `POST ${SIGN_OUT_PATH}`,
+  `POST ${FETCH_PATH}`,
+  `DELETE ${ACCOUNT_PATH}`,
+]
 const TOO_LARGE = 413
 const HIGHEST_PORT = 65535
+const SAME_ORIGIN = 'same-origin'
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i
 
 export const SECURITY_HEADERS = {
@@ -38,12 +55,17 @@ export type PageRequest = {
   path: string
   host: string | undefined
   origin: string | undefined
+  fetchSite: string | undefined
   contentType: string | undefined
 }
 
-export type Refusal = { status: 400 | 403 | 404 | 405 | 413 | 415 | 417 | 500; text: string }
+export type SignInState = { publicAddress: string; hasSession: boolean }
+
+export type Refusal = { status: 400 | 401 | 403 | 404 | 405 | 413 | 415 | 417 | 500; text: string }
 
 export const NOT_FOUND: Refusal = { status: 404, text: 'Not found' }
+
+export const NO_SESSION: Refusal = { status: 401, text: 'Sign in first' }
 
 export const UNREADABLE_CHANGE: Refusal = { status: 400, text: 'This change of a mark is not complete or not known' }
 
@@ -51,12 +73,41 @@ export const UNKNOWN_QUESTION: Refusal = { status: 404, text: 'This question is 
 
 const changesMark = ({ method, path }: PageRequest): boolean => CHANGING_METHODS.includes(method) && path === MARKS_PATH
 
-const refuseChange = ({ host, origin, contentType }: PageRequest): Refusal | null => {
-  if (origin !== `http://${host}`) return { status: 403, text: 'Only the page itself can change a mark' }
-  return JSON_CONTENT.test(contentType ?? '') ? null : { status: 415, text: 'A change must be sent as JSON' }
+const refuseContent = ({ contentType }: PageRequest): Refusal | null =>
+  JSON_CONTENT.test(contentType ?? '') ? null : { status: 415, text: 'A change must be sent as JSON' }
+
+const refuseChange = (request: PageRequest): Refusal | null =>
+  request.origin === `http://${request.host}`
+    ? refuseContent(request)
+    : { status: 403, text: 'Only the page itself can change a mark' }
+
+const comesFromThePage = ({ origin, fetchSite = SAME_ORIGIN }: PageRequest, publicAddress: string): boolean =>
+  origin === publicAddress && fetchSite === SAME_ORIGIN
+
+const refuseChangeWithSignIn = (request: PageRequest, publicAddress: string): Refusal | null => {
+  if (!CHANGES_WITH_SIGN_IN.includes(`${request.method} ${request.path}`))
+    return { status: 405, text: 'This address does not accept this kind of request' }
+  return comesFromThePage(request, publicAddress)
+    ? refuseContent(request)
+    : { status: 403, text: 'Only the page itself can change something' }
 }
 
-export const chooseRefusal = (request: PageRequest): Refusal | null => {
+const needsSession = (address: string): boolean => {
+  const [path = ''] = address.split('?')
+  return !PATHS_WITHOUT_SESSION.includes(path) && !FILE_OF_THE_PAGE.test(path)
+}
+
+const chooseRefusalWithSignIn = (request: PageRequest, { publicAddress, hasSession }: SignInState): Refusal | null => {
+  const [, publicHost] = publicAddress.split('://')
+  if (request.host?.toLowerCase() !== publicHost)
+    return { status: 403, text: 'This page only answers at its own address' }
+  const refusal = READING_METHODS.includes(request.method) ? null : refuseChangeWithSignIn(request, publicAddress)
+  if (refusal) return refusal
+  return hasSession || !needsSession(request.path) ? null : NO_SESSION
+}
+
+export const chooseRefusal = (request: PageRequest, signIn: SignInState | null = null): Refusal | null => {
+  if (signIn !== null) return chooseRefusalWithSignIn(request, signIn)
   if (!LOCAL_HOST.test(request.host ?? '')) return { status: 403, text: 'This page only answers on this computer' }
   if (READING_METHODS.includes(request.method)) return null
   return changesMark(request) ? refuseChange(request) : { status: 405, text: 'This page is read-only' }

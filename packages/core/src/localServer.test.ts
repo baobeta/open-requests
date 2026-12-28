@@ -1,13 +1,20 @@
-import { expect, test } from 'vite-plus/test'
+import { describe, expect, test } from 'vite-plus/test'
 import {
+  ACCOUNT_PATH,
   chooseRefusal,
   describeFailedAnswer,
   describeStartFailure,
+  DRAFTS_PATH,
+  FETCH_PATH,
   LIST_PATH,
   MARKS_PATH,
   readPort,
   refuseFailedAnswer,
   SECURITY_HEADERS,
+  SESSION_PATH,
+  SIGN_IN_ANSWER_PATH,
+  SIGN_IN_PATH,
+  SIGN_OUT_PATH,
   writeBrokenRequestAnswer,
 } from './localServer.ts'
 
@@ -16,6 +23,7 @@ const askLocally = {
   path: LIST_PATH,
   host: '127.0.0.1:4310',
   origin: undefined,
+  fetchSite: undefined,
   contentType: undefined,
 }
 const changeMark = {
@@ -82,6 +90,143 @@ test.each([undefined, 'text/plain', 'application/x-www-form-urlencoded', 'applic
     })
   },
 )
+
+describe('a page that needs a sign-in', () => {
+  const HOST = 'requests.firm.example'
+  const PUBLIC_ADDRESS = `https://${HOST}`
+  const signedIn = { publicAddress: PUBLIC_ADDRESS, hasSession: true }
+  const signedOut = { ...signedIn, hasSession: false }
+  const ask = { ...askLocally, host: HOST }
+  const change = { ...changeMark, host: HOST, origin: PUBLIC_ADDRESS, fetchSite: 'same-origin' }
+  const CHANGES = [
+    ['PUT', MARKS_PATH],
+    ['DELETE', MARKS_PATH],
+    ['POST', SIGN_OUT_PATH],
+    ['POST', FETCH_PATH],
+    ['DELETE', ACCOUNT_PATH],
+  ] as const
+
+  test('answers at its public address, with any capitals', () => {
+    expect(chooseRefusal(ask, signedIn)).toBeNull()
+    expect(chooseRefusal({ ...ask, host: 'Requests.Firm.example' }, signedIn)).toBeNull()
+    const onThisComputer = { publicAddress: 'http://localhost:4310', hasSession: true }
+    expect(chooseRefusal({ ...ask, host: 'localhost:4310' }, onThisComputer)).toBeNull()
+  })
+
+  test.each([
+    '127.0.0.1:4310',
+    'localhost:4310',
+    `${HOST}:4310`,
+    `www.${HOST}`,
+    `${HOST}.other.example`,
+    '',
+    undefined,
+  ])('refuses a request for the host %s', (host) => {
+    expect(chooseRefusal({ ...ask, host }, signedIn)).toMatchObject({ status: 403 })
+  })
+
+  test.each(CHANGES)('lets the page itself send %s %s', (method, path) => {
+    expect(chooseRefusal({ ...change, method, path }, signedIn)).toBeNull()
+  })
+
+  test.each([
+    ['POST', MARKS_PATH],
+    ['PUT', SIGN_OUT_PATH],
+    ['DELETE', FETCH_PATH],
+    ['POST', ACCOUNT_PATH],
+    ['POST', SIGN_IN_PATH],
+    ['POST', SIGN_IN_ANSWER_PATH],
+    ['PUT', LIST_PATH],
+    ['DELETE', '/'],
+    ['OPTIONS', MARKS_PATH],
+    ['PATCH', MARKS_PATH],
+  ])('accepts no %s for %s', (method, path) => {
+    expect(chooseRefusal({ ...change, method, path }, signedIn)).toMatchObject({ status: 405 })
+  })
+
+  describe.each(CHANGES)('%s %s', (method, path) => {
+    const wanted = { ...change, method, path }
+
+    test.each(['cross-site', 'same-site', 'none', ''])('is refused from a page that is %s', (fetchSite) => {
+      expect(chooseRefusal({ ...wanted, fetchSite }, signedIn)).toMatchObject({ status: 403 })
+    })
+
+    test('passes from an old browser that sends only the right origin', () => {
+      expect(chooseRefusal({ ...wanted, fetchSite: undefined }, signedIn)).toBeNull()
+    })
+
+    test('is refused without both headers', () => {
+      expect(chooseRefusal({ ...wanted, fetchSite: undefined, origin: undefined }, signedIn)).toMatchObject({
+        status: 403,
+      })
+    })
+
+    test.each([
+      'null',
+      undefined,
+      `http://${HOST}`,
+      `${PUBLIC_ADDRESS}:4310`,
+      `${PUBLIC_ADDRESS}/`,
+      'https://evil.example',
+    ])('is refused with the origin %s, whatever the other header says', (origin) => {
+      expect(chooseRefusal({ ...wanted, origin }, signedIn)).toMatchObject({ status: 403 })
+      expect(chooseRefusal({ ...wanted, origin, fetchSite: undefined }, signedIn)).toMatchObject({ status: 403 })
+    })
+
+    test.each([undefined, 'text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data'])(
+      'is refused as %s',
+      (contentType) => {
+        expect(chooseRefusal({ ...wanted, contentType }, signedIn)).toMatchObject({ status: 415 })
+      },
+    )
+
+    test('needs a session', () => {
+      expect(chooseRefusal(wanted, signedOut)).toEqual({ status: 401, text: 'Sign in first' })
+    })
+  })
+
+  test.each([LIST_PATH, DRAFTS_PATH, MARKS_PATH, `${LIST_PATH}?a=b`, '/api', '/api/', '/api/something-new'])(
+    'needs a session for %s',
+    (path) => {
+      expect(chooseRefusal({ ...ask, path }, signedOut)).toEqual({ status: 401, text: 'Sign in first' })
+      expect(chooseRefusal({ ...ask, path, method: 'HEAD' }, signedOut)).toMatchObject({ status: 401 })
+      expect(chooseRefusal({ ...ask, path }, signedIn)).toBeNull()
+    },
+  )
+
+  test.each([
+    '/%61pi/list',
+    '/api%2Flist',
+    '//api/list',
+    '/./api/list',
+    '/assets/../api/list',
+    `http://${HOST}/api/list`,
+    'api/list',
+    `${SESSION_PATH}/../list`,
+    `${SIGN_IN_PATH}/other`,
+    '',
+  ])('an address that is written in an unusual way needs a session too: "%s"', (path) => {
+    expect(chooseRefusal({ ...ask, path }, signedOut)).toMatchObject({ status: 401 })
+  })
+
+  test.each([
+    '/',
+    '/?sign-in=too-late',
+    '/index.html',
+    '/assets/index-a1_B2.js',
+    '/apis.html',
+    SESSION_PATH,
+    SIGN_IN_PATH,
+    `${SIGN_IN_ANSWER_PATH}?state=some-state&code=4%2F0A`,
+  ])('shows %s to somebody who is not signed in', (path) => {
+    expect(chooseRefusal({ ...ask, path }, signedOut)).toBeNull()
+  })
+})
+
+test('without a sign-in the page does not look at the header that says where a request comes from', () => {
+  for (const fetchSite of ['cross-site', 'same-origin', undefined])
+    expect(chooseRefusal({ ...changeMark, fetchSite })).toBeNull()
+})
 
 test('says when a change is too large', () => {
   expect(refuseFailedAnswer(413)).toEqual({ status: 413, text: 'This change is too large' })

@@ -56,6 +56,7 @@ const describeRequest = ({
   path: url,
   host: headers.host,
   origin: headers.origin,
+  fetchSite: headers['sec-fetch-site'],
   contentType: headers['content-type'],
 })
 
