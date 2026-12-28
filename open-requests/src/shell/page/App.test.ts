@@ -225,7 +225,7 @@ describe('emails and drafts', () => {
   test('a draft says why, for whom it is and that AI wrote it', async () => {
     await openPage('computer')
     expect(document.body.textContent).toContain('The price list has it.')
-    expect(document.body.textContent).toContain(anna.address)
+    expect(textOf('ol li')).toContain(anna.address)
     expect(document.body.textContent).toContain('Written by AI. Nothing is sent. Check it before you send it.')
   })
 
