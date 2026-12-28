@@ -312,10 +312,58 @@ describe('to ask somebody and to answer somebody else', () => {
     ])
   })
 
+  test('a word before an address does not make a promised day a name', () => {
+    const body = 'How long is the cable? By Monday: eva@client-a.example, later me.'
+    const text = 'We wait for it. By Monday you have it.'
+    expect(askWith({ to: anna.address, copyTo: null, text }, {}, { body: `${body} ${WISH}` })).toEqual([
+      expect.stringContaining('names a time to the person who waits for the answer: "Monday"'),
+    ])
+  })
+
+  const JULIO = 'julio@client-a.example'
+  const JULIO_GETS_IT = `Please send it to Julio March, ${JULIO}.`
+  const askForJulio = (answer: DraftMessage) =>
+    reasonsFor(
+      {
+        nextStep: 'ask',
+        messages: [{ to: grid.address, copyTo: null, text: 'How long is the cable?' }, answer],
+        sources: [{ sourceId: 'a-1', quote: JULIO_GETS_IT }],
+      },
+      writing(JULIO_GETS_IT),
+    )
+
+  test('a receiver called like a month may be greeted by name', () => {
+    expect(askForJulio({ to: JULIO, copyTo: anna.address, text: 'Hello Julio March, we are waiting for the length.' })).toEqual([])
+  })
+
+  test('the name of somebody who does not get the answer does not hide a promised month', () => {
+    const text = 'Hello Anna, we are waiting for the length. Julio March is fine for us.'
+    expect(askForJulio({ to: anna.address, copyTo: null, text })).toEqual([expect.stringContaining('names a time')])
+  })
+
   test('nobody is called a colleague who is not one, and the person who can help is the one who is asked', () => {
     expect(askWith({ text: 'We asked our colleague at the grid company.' })).toEqual([
       expect.stringContaining('the person who can help is no colleague'),
     ])
     expect(askWith({ text: 'We asked our colleague Mia.' }, { to: mia.address })).toEqual([])
+  })
+
+  test('the person who can help is also found when the answer comes first', () => {
+    const answerFirst = (helper: string, text: string) =>
+      reasonsFor(
+        {
+          nextStep: 'ask',
+          messages: [
+            { to: eva.address, copyTo: anna.address, text },
+            { to: helper, copyTo: null, text: 'How long is the cable?' },
+          ],
+          sources: [{ sourceId: 'a-1', quote: WISH }],
+        },
+        {},
+      )
+    expect(answerFirst(mia.address, 'We asked our colleague Mia.')).toEqual([])
+    expect(answerFirst(grid.address, 'We asked our colleague at the grid company.')).toEqual([
+      expect.stringContaining('the person who can help is no colleague'),
+    ])
   })
 })

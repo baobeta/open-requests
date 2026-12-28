@@ -131,16 +131,19 @@ export const findWishBehind = (message: DraftMessage, sources: Source[], context
   return material ? findQuotedWish(message, material) : null
 }
 
-const collectMaterial = (request: ListItem, context: DraftContext, sources: Source[]): KnownMaterial => {
+const findNamedReceivers = (messages: DraftMessage[], { asker, emails }: AnswerMaterial): Person[] =>
+  findPeopleNamedBy(asker, emails).filter(({ address }) => messages.some(({ to }) => isSameAddress(to, address)))
+
+const collectMaterial = (request: ListItem, context: DraftContext, { messages, sources }: Draft): KnownMaterial => {
   const emails = context.thread?.emails ?? []
   const threadMaterial = emails.map(materialOfEmail)
   const people = findPeopleOfRequest(request, context)
   const answer = collectAnswerMaterial(request, context, sources)
-  const peopleNamedByAsker = answer ? findPeopleNamedBy(answer.asker, emails) : []
+  const namedReceivers = answer ? findNamedReceivers(messages, answer) : []
   return {
     answer,
     helperAddresses: people.map(({ address }) => address),
-    names: [request.project, ...[...people, ...peopleNamedByAsker].map(({ name }) => name)],
+    names: [request.project, ...[...people, ...namedReceivers].map(({ name }) => name)],
     roles: context.roles,
     threadMaterial,
     sources: [...threadMaterial, ...filesOf(context.files, request.project).map(materialOfFile)],
@@ -263,7 +266,7 @@ export const checkDraft = (draft: Draft, context: DraftContext): CheckedDraft =>
   const problemsOfForm = [...checkMessageCount(draft), ...checkReason(draft), ...checkMessageTexts(draft)]
   if (!request || request.id !== draft.requestId)
     return { outcome: 'refused', reasons: [describeUnknownRequest(draft.requestId), ...problemsOfForm] }
-  const material = collectMaterial(request, context, draft.sources)
+  const material = collectMaterial(request, context, draft)
   const reasons = [
     ...problemsOfForm,
     ...checkRecipients(draft, material),
