@@ -206,6 +206,26 @@ test('a thread that another program checked in the meantime is not paid again', 
   expect(checked.list.items).toHaveLength(manyThreads.length)
 })
 
+test.each([
+  ['is not paid again on the same day', '2026-12-28T23:59:59Z', ['1', '2', '3', '4', '5']],
+  ['is tried again when midnight has passed since', '2026-12-29T00:00:00Z', ['1', '2', '3', '4', '5', '6']],
+])('a paid failure of another program in the meantime %s', async (_name, timeOfLaterThreads, checkedIds) => {
+  const store = createNewStore()
+  const manyThreads = ['1', '2', '3', '4', '5', '6'].map((id) => makeThread(id))
+  const paidFailure = { outcome: 'failed', reason: 'Claude sent an answer in the wrong format', isPaid: true } as const
+  let now = new Date('2026-12-28T23:59:00Z')
+  const answer: QuestionFinder = async (thread) => {
+    if (thread.id === '1') {
+      const earlier = { readCurrentTime: () => new Date('2026-12-28T23:59:00Z') }
+      await prepareCheck(store, async () => paidFailure, earlier).check(manyThreads.slice(-1))
+      now = new Date(timeOfLaterThreads)
+    }
+    return findOneQuestion(thread)
+  }
+  const checked = await prepareCheck(store, answer, { readCurrentTime: () => now }).check(manyThreads)
+  expect(checked.checkedIds).toEqual(checkedIds)
+})
+
 test('stops paying when the stored results can no longer be read', async () => {
   const store = createNewStore()
   const failure = { outcome: 'failed', reason: 'The database could not be opened (EACCES)' } as const
