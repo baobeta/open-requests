@@ -5,7 +5,7 @@ import { DEFAULT_AGENT_MODEL, describeModelProblem } from '@open-requests/core/a
 import { reasonsAgentGateFails, reportAgentScore, scoreAgent } from '@open-requests/core/agentScore'
 import { prepareDrafts } from '@open-requests/agent/agentRun'
 import { AGENT_TESTS } from './agentTests.ts'
-import type { TokensUsed } from '@open-requests/mailbox/finders'
+import type { TokensUsed } from '@open-requests/core/aiSpending'
 import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 import { openInMemoryDatabase } from '@open-requests/store/openDatabase'
 import { createStore } from '@open-requests/store/postgresStore'

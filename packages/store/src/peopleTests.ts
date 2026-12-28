@@ -20,6 +20,7 @@ import {
   person as personTable,
   session as sessionTable,
   signInAttempt as attemptTable,
+  spending as spendingTable,
   thread as threadTable,
   threadCheck as checkTable,
 } from './tables.ts'
@@ -60,6 +61,8 @@ const lastFetch: FetchOfPerson = {
   leftOutIds: ['c', 'd'],
   withoutTextOf: { a: 1 },
 }
+const TODAY = '2026-11-12'
+const cost = { day: TODAY, finder: FINDER, tokens: { input: 1_000, output: 200 }, cents: 0.25 }
 const NEVER_CHECKED = { historyId: null, fullFetchAt: null }
 
 const sealFor = (token: string): NewToken => ({ seal: (personId) => `${token} of ${personId}` })
@@ -122,6 +125,7 @@ export const testPeople = (
       expect(await store.changeMark(change)).toMatchObject({ outcome: 'saved' })
       const planned = await createJobs(database).planJob(personId, { dueAt: EARLIER, isAskedByPerson: false })
       expect(planned).toEqual({ outcome: 'saved' })
+      expect(await people.spendingOf(personId).add(cost)).toEqual({ outcome: 'saved' })
     }
 
     const countRowsOf = (personId: string): Promise<Record<string, number>> =>
@@ -133,6 +137,7 @@ export const testPeople = (
             .length,
           session: (await queries.select().from(sessionTable).where(eq(sessionTable.personId, personId))).length,
           job: (await queries.select().from(jobTable).where(eq(jobTable.personId, personId))).length,
+          spending: (await queries.select().from(spendingTable).where(eq(spendingTable.personId, personId))).length,
           thread: (await queries.select().from(threadTable).where(eq(threadTable.mailboxId, mailboxId))).length,
           check: (await queries.select().from(checkTable).where(eq(checkTable.mailboxId, mailboxId))).length,
           draft: (await queries.select().from(draftTable).where(eq(draftTable.mailboxId, mailboxId))).length,
@@ -515,7 +520,17 @@ export const testPeople = (
         await fillMailbox(personId)
         await people.startSession(personId, tokenHash, EARLIER)
       }
-      const everything = { person: 1, connection: 1, session: 1, job: 1, thread: 1, check: 1, draft: 1, mark: 1 }
+      const everything = {
+        person: 1,
+        connection: 1,
+        session: 1,
+        job: 1,
+        spending: 1,
+        thread: 1,
+        check: 1,
+        draft: 1,
+        mark: 1,
+      }
       expect(await countRowsOf(gone)).toEqual(everything)
       expect(await people.deletePerson(gone)).toEqual({ outcome: 'saved' })
       expect(await people.removeTraces()).toEqual({ outcome: 'saved' })
@@ -524,6 +539,7 @@ export const testPeople = (
         connection: 0,
         session: 0,
         job: 0,
+        spending: 0,
         thread: 0,
         check: 0,
         draft: 0,
@@ -545,7 +561,8 @@ export const testPeople = (
       expect(await store.saveDraft(draft, LATER)).toEqual(gone)
       expect(await store.addMissingDrafts([draft], LATER)).toEqual(gone)
       expect(await store.changeMark(change)).toEqual(gone)
-      expect(Object.values(await countRowsOf(personId))).toEqual([0, 0, 0, 0, 0, 0, 0, 0])
+      expect(await peopleOfOther.spendingOf(personId).add(cost)).toEqual(gone)
+      expect(Object.values(await countRowsOf(personId))).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0])
     })
 
     test('emails that are saved while the person is deleted do not stay', async () => {
@@ -589,6 +606,33 @@ export const testPeople = (
       const after = await signInAs(subject, 'mia@firm.example', LATER)
       expect(after).not.toBe(before)
       expect(await people.storeOf(after).readThreads()).toEqual({ outcome: 'read', threads: [] })
+    })
+
+    test('what a paid finder costs is added up for each person, each day and all finders', async () => {
+      const [personId, otherId] = [await signInSomebody(), await signInSomebody()]
+      const spending = people.spendingOf(personId)
+      expect(await spending.readCents(TODAY)).toEqual({ outcome: 'read', cents: 0 })
+      await spending.add(cost)
+      await spending.add({ ...cost, finder: 'another-finder', cents: 1 })
+      await spending.add({ ...cost, day: '2026-11-13', cents: 8 })
+      expect(await spending.readCents(TODAY)).toEqual({ outcome: 'read', cents: 1.25 })
+      expect(await spending.readCents('2026-11-13')).toEqual({ outcome: 'read', cents: 8 })
+      expect(await people.spendingOf(otherId).readCents(TODAY)).toEqual({ outcome: 'read', cents: 0 })
+    })
+
+    test('of costs that are saved at the same moment, none is lost', async () => {
+      const personId = await signInSomebody()
+      await Promise.all(
+        Array.from({ length: PEOPLE_AT_ONCE }, (_, index) =>
+          (index % 2 === 0 ? people : peopleOfOther).spendingOf(personId).add(cost),
+        ),
+      )
+      const rows = await askDatabase(async (queries) =>
+        queries.select().from(spendingTable).where(eq(spendingTable.personId, personId)),
+      )
+      expect(rows).toEqual([
+        { personId, day: TODAY, finder: FINDER, inputTokens: 8_000, outputTokens: 1_600, cents: 2 },
+      ])
     })
 
     test('a value that the database cannot keep is a failure that does not repeat it', async () => {

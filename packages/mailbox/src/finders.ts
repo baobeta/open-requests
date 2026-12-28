@@ -1,12 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { prepareAnswer } from '@open-requests/cases/prepared'
+import type { TokensUsed } from '@open-requests/core/aiSpending'
 import { claudeAnswerSchema, describeThread, readClaudeReply, SYSTEM_PROMPT } from '@open-requests/core/claudePrompt'
 import { describeUnknownFinder, readFinderChoice } from '@open-requests/core/finder'
 import { findWithWordRules } from '@open-requests/core/wordRules'
 import type { QuestionFinder } from './checkThreads.ts'
-
-export type TokensUsed = { input: number; output: number }
 
 const LONGEST_REPLY_IN_TOKENS = 16000
 const THINKING_EFFORT = 'medium'

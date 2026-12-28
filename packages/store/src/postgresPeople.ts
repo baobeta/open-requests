@@ -7,6 +7,7 @@ import { createTableQueries } from './askTable.ts'
 import { selectThreads } from './mailboxRows.ts'
 import type { Database, Queries } from './openDatabase.ts'
 import type { People } from './people.ts'
+import { createSpending } from './postgresSpending.ts'
 import { createStore } from './postgresStore.ts'
 import { draft, gmailConnection, mark, person, session, signInAttempt, thread } from './tables.ts'
 
@@ -218,6 +219,7 @@ export const createPeople = (database: Database): People => {
           })
         : SAVED,
     storeOf: (personId) => createStore(database, nameMailboxOf(personId), personId),
+    spendingOf: (personId) => createSpending(database, personId),
     close: () => database.close(),
   }
 }

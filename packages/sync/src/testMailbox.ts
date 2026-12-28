@@ -27,6 +27,7 @@ export const testSettings: ServerSettings = {
   label: 'Clients',
   firmDomain: null,
   checkEveryMinutes: 15,
+  aiFinder: null,
 }
 
 export const makeThread = (id: string): Thread =>

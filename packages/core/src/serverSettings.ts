@@ -1,4 +1,6 @@
+import { findPriceOfModel, MODELS_WITH_PRICE, type AiFinder } from './aiSpending.ts'
 import type { Failure } from './commandResult.ts'
+import { readFinderChoice } from './finder.ts'
 import { findLabelProblem } from './gmailFetch.ts'
 import type { GoogleClient } from './gmailSignIn.ts'
 import { LOCAL_ADDRESS, readPort } from './localServer.ts'
@@ -12,6 +14,7 @@ export type ServerSettings = {
   label: string
   firmDomain: string | null
   checkEveryMinutes: number
+  aiFinder: AiFinder | null
 }
 
 type Environment = Record<string, string | undefined>
@@ -53,11 +56,33 @@ const WHOLE_NUMBER = /^[1-9]\d*$/
 
 const PROBLEM_OF_CHECK_EVERY_MINUTES = `CHECK_EVERY_MINUTES must be a whole number from ${SHORTEST_TIME_BETWEEN_CHECKS_IN_MINUTES} to ${LONGEST_TIME_BETWEEN_CHECKS_IN_MINUTES}`
 
-const readMinutesBetweenChecks = (text: string): number | null => {
-  const minutes = WHOLE_NUMBER.test(text) ? Number(text) : Number.NaN
-  return minutes >= SHORTEST_TIME_BETWEEN_CHECKS_IN_MINUTES && minutes <= LONGEST_TIME_BETWEEN_CHECKS_IN_MINUTES
-    ? minutes
-    : null
+const readWholeNumber = (text: string, lowest: number, highest: number): number | null => {
+  const written = WHOLE_NUMBER.test(text) ? Number(text) : Number.NaN
+  return written >= lowest && written <= highest ? written : null
+}
+
+const readMinutesBetweenChecks = (text: string): number | null =>
+  readWholeNumber(text, SHORTEST_TIME_BETWEEN_CHECKS_IN_MINUTES, LONGEST_TIME_BETWEEN_CHECKS_IN_MINUTES)
+
+const LOWEST_AI_LIMIT_IN_CENTS = 1
+const HIGHEST_AI_LIMIT_IN_CENTS = 1000
+
+const PROBLEM_OF_AI_LIMIT = `AI_LIMIT_PER_PERSON_AND_DAY must be a whole number of US cents from ${LOWEST_AI_LIMIT_IN_CENTS} to ${HIGHEST_AI_LIMIT_IN_CENTS}`
+
+const PROBLEM_OF_PRICE = `The price of the model in FINDER is not known, so no limit could work. Use ${MODELS_WITH_PRICE.join(', ')}`
+
+const PROBLEM_OF_FINDER = 'FINDER must be rules or the name of a Claude model'
+
+const readAiFinder = (finder: string, limit: string): { aiFinder: AiFinder | null } | { problem: string } => {
+  const { kind } = readFinderChoice(finder)
+  if (finder !== '' && kind !== 'rules' && kind !== 'claude') return { problem: PROBLEM_OF_FINDER }
+  if (kind !== 'claude' || limit === '') return { aiFinder: null }
+  const price = findPriceOfModel(finder)
+  if (price === null) return { problem: PROBLEM_OF_PRICE }
+  const centsPerPersonAndDay = readWholeNumber(limit, LOWEST_AI_LIMIT_IN_CENTS, HIGHEST_AI_LIMIT_IN_CENTS)
+  return centsPerPersonAndDay === null
+    ? { problem: PROBLEM_OF_AI_LIMIT }
+    : { aiFinder: { finder, price, centsPerPersonAndDay } }
 }
 
 const readList = (text: string): string[] =>
@@ -98,6 +123,7 @@ export const readServerSettings = (
   const label = read('GMAIL_LABEL')
   const firmDomain = read('FIRM_DOMAIN').toLowerCase() || null
   const checkEveryMinutes = readMinutesBetweenChecks(read('CHECK_EVERY_MINUTES') || String(DEFAULT_CHECK_EVERY_MINUTES))
+  const chosenFinder = readAiFinder(read('FINDER'), read('AI_LIMIT_PER_PERSON_AND_DAY'))
   const problems = [
     read(LOGGING_OF_GOOGLE) === '' ? null : PROBLEM_OF_LOGGING,
     publicAddress === null ? PROBLEM_OF_PUBLIC_ADDRESS : null,
@@ -107,8 +133,9 @@ export const readServerSettings = (
     findLabelProblem('GMAIL_LABEL', label),
     firmDomain === null || WHOLE_DOMAIN.test(firmDomain) ? null : PROBLEM_OF_FIRM_DOMAIN,
     checkEveryMinutes === null ? PROBLEM_OF_CHECK_EVERY_MINUTES : null,
+    'problem' in chosenFinder ? chosenFinder.problem : null,
   ].filter((problem) => problem !== null)
-  if (publicAddress === null || checkEveryMinutes === null || problems.length > 0)
+  if (publicAddress === null || checkEveryMinutes === null || 'problem' in chosenFinder || problems.length > 0)
     return { outcome: 'failed', reason: problems.join('. ') }
 
   return {
@@ -122,6 +149,7 @@ export const readServerSettings = (
       label,
       firmDomain,
       checkEveryMinutes,
+      aiFinder: chosenFinder.aiFinder,
     },
   }
 }

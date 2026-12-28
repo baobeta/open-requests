@@ -6,7 +6,7 @@ import { AGENT_PROMPT, describeTask } from '@open-requests/core/agentPrompt'
 import { describeRunWithoutDraft, type AgentResult, type AgentRun } from '@open-requests/core/agentResult'
 import type { Draft } from '@open-requests/core/draft'
 import type { ListItem } from '@open-requests/core/list'
-import type { TokensUsed } from '@open-requests/mailbox/finders'
+import type { TokensUsed } from '@open-requests/core/aiSpending'
 import type { DraftStore } from '@open-requests/store/store'
 import { createRequestServer, type RequestServerParts } from './mcpServer.ts'
 

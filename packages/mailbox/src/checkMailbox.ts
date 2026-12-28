@@ -1,8 +1,9 @@
+import type { TokensUsed } from '@open-requests/core/aiSpending'
 import type { Failure } from '@open-requests/core/commandResult'
 import { describeUnknownFinder, readFinderChoice } from '@open-requests/core/finder'
 import { buildPageList, type PageList } from '@open-requests/core/pageList'
 import { checkOnlyNewThreads, type StorageParts } from './checkOnlyNewThreads.ts'
-import { createFinder, type TokensUsed } from './finders.ts'
+import { createFinder } from './finders.ts'
 import type { Mailbox } from './mailbox.ts'
 
 export type CheckParts = StorageParts & { makeFinder?: typeof createFinder }

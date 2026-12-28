@@ -45,6 +45,7 @@ import type { SavedDrafts } from '@open-requests/core/savedDrafts'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { SESSION_COOKIE } from '@open-requests/core/session'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
+import type { createFinder } from '@open-requests/mailbox/finders'
 import type { Jobs } from '@open-requests/store/jobs'
 import type { People } from '@open-requests/store/people'
 import type { Store } from '@open-requests/store/store'
@@ -55,6 +56,7 @@ import { createPersonChecks } from './personChecks.ts'
 import { openPersonMailbox } from './personMailbox.ts'
 import { createSessions } from './sessions.ts'
 import { addSignInRoutes } from './signInRoutes.ts'
+import { createTurns } from './turns.ts'
 
 export type ShownMailbox = {
   readList: () => Promise<{ outcome: 'checked'; list: PageList } | ReadFailure>
@@ -79,6 +81,7 @@ export type PageServerWithSignInParts = CommonParts & {
   people: People
   jobs: Pick<Jobs, 'planJob' | 'readJob'>
   checks: Pick<Checks, 'wake' | 'stopCheckOf'>
+  makeFinder?: typeof createFinder
 }
 
 type RefusedVisitor = { outcome: 'refused'; refusal: Refusal }
@@ -231,6 +234,7 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
   const { settings, reportFailure } = parts
   const sessions = createSessions(parts)
   const personChecks = createPersonChecks(parts)
+  const takeTurn = createTurns()
   const people = new WeakMap<FastifyRequest, SignedInPerson>()
 
   const readPerson = (request: FastifyRequest): SignedInPerson => {
@@ -253,7 +257,7 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
   const server = createServer(parts, {
     publicAddress: settings.publicAddress,
     findVisitor,
-    openMailbox: (request) => openPersonMailbox(readPerson(request), parts),
+    openMailbox: (request) => openPersonMailbox(readPerson(request), { ...parts, takeTurn }),
   })
   addSignInRoutes(server, { ...parts, sessions, personChecks })
   server.get(SESSION_PATH, async (request, reply) => {

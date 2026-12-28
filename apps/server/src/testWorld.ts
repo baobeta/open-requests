@@ -19,7 +19,7 @@ import { createJobs } from '@open-requests/store/postgresJobs'
 import { createPeople } from '@open-requests/store/postgresPeople'
 import { checkMailbox } from '@open-requests/sync/checkMailbox'
 import { startChecks, type Checks } from '@open-requests/sync/startChecks'
-import { createPageServerWithSignIn } from './pageServer.ts'
+import { createPageServerWithSignIn, type PageServerWithSignInParts } from './pageServer.ts'
 import { createTestBrowser, PUBLIC_ADDRESS, type TestBrowser } from './testBrowser.ts'
 
 export const SESSION = '__Host-session'
@@ -40,6 +40,7 @@ export const testSettings: ServerSettings = {
   label: 'Clients',
   firmDomain: null,
   checkEveryMinutes: 15,
+  aiFinder: null,
 }
 
 const makeAccount = (name: string): FakeAccount => {
@@ -62,7 +63,11 @@ export type TestWorld = {
   server: FastifyInstance
   readNow: () => string
   passMinutes: (minutes: number) => void
-  createServer: (change?: Partial<ServerSettings>, people?: People) => FastifyInstance
+  createServer: (
+    change?: Partial<ServerSettings>,
+    people?: People,
+    makeFinder?: PageServerWithSignInParts['makeFinder'],
+  ) => FastifyInstance
   signInAs: (account: FakeAccount) => Promise<{ browser: TestBrowser; answer: LightMyRequestResponse }>
   personIdOf: (browser: TestBrowser) => Promise<string>
   close: () => Promise<void>
@@ -112,7 +117,7 @@ export const openTestWorld = async (): Promise<TestWorld> => {
     return started
   }
 
-  const createServer: TestWorld['createServer'] = (change = {}, peopleOfServer = people) => {
+  const createServer: TestWorld['createServer'] = (change = {}, peopleOfServer = people, makeFinder) => {
     const settings = { ...testSettings, ...change }
     const checks = startChecksOf(settings, peopleOfServer)
     const server = createPageServerWithSignIn({
@@ -124,6 +129,7 @@ export const openTestWorld = async (): Promise<TestWorld> => {
       people: peopleOfServer,
       jobs,
       checks,
+      makeFinder,
     })
     server.addHook('onClose', checks.stop)
     return server

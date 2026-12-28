@@ -23,6 +23,7 @@ const settings = {
   label: 'Clients',
   firmDomain: null,
   checkEveryMinutes: 15,
+  aiFinder: null,
 }
 
 const failed = (...words: string[]) => ({
@@ -188,4 +189,44 @@ test('a server with a sign-in does not start when the library of Google would pr
   expect(reason).toMatch(/^GOOGLE_SDK_NODE_LOGGING/)
   expect(reason).not.toContain('some-filter')
   expect(readServerSettings({ ...complete, GOOGLE_SDK_NODE_LOGGING: ' ' }, 4310)).toMatchObject({ outcome: 'read' })
+})
+
+describe('the finder for the emails of people', () => {
+  const readFinder = (change: Record<string, string>) => {
+    const read = readServerSettings({ ...complete, ...change }, PORT)
+    return read.outcome === 'read' ? read.settings.aiFinder : read.reason
+  }
+
+  test.each<Record<string, string>>([
+    { FINDER: 'claude-haiku-5-5' },
+    { AI_LIMIT_PER_PERSON_AND_DAY: '20' },
+    { FINDER: 'rules', AI_LIMIT_PER_PERSON_AND_DAY: '20' },
+    { FINDER: ' ', AI_LIMIT_PER_PERSON_AND_DAY: ' ' },
+  ])('stays the free one when a paid one and its limit are not both set: %o', (change) => {
+    expect(readFinder(change)).toBeNull()
+  })
+
+  test('is a paid one only with a limit in US cents', () => {
+    expect(readFinder({ FINDER: ' claude-haiku-5-5 ', AI_LIMIT_PER_PERSON_AND_DAY: ' 20 ' })).toMatchObject({
+      finder: 'claude-haiku-5-5',
+      centsPerPersonAndDay: 20,
+      price: { inputCentsPerMillion: 10 },
+    })
+  })
+
+  test.each(['0', '-1', '1.5', '20 cents', '1001'])('is refused with the limit %s', (limit) => {
+    expect(readFinder({ FINDER: 'claude-haiku-5-5', AI_LIMIT_PER_PERSON_AND_DAY: limit })).toMatch(
+      /^AI_LIMIT_PER_PERSON_AND_DAY must be a whole number of US cents from 1 to 1000/,
+    )
+  })
+
+  test('is refused when its price is not known, because then no limit could work', () => {
+    expect(readFinder({ FINDER: 'claude-invented', AI_LIMIT_PER_PERSON_AND_DAY: '20' })).toMatch(
+      /^The price of the model in FINDER is not known.*claude-haiku-5-5/,
+    )
+  })
+
+  test.each(['prepared', 'ruels'])('is refused when it is not one for real emails: %s', (finder) => {
+    expect(readFinder({ FINDER: finder })).toMatch(/^FINDER must be rules or the name of a Claude model/)
+  })
 })

@@ -4,7 +4,8 @@ import { reportScore } from '@open-requests/core/report'
 import { reasonsGateFails, scoreCases } from '@open-requests/core/score'
 import { readCaseSet } from '@open-requests/mailbox/caseSets'
 import { checkThreads } from '@open-requests/mailbox/checkThreads'
-import { createFinder, type TokensUsed } from '@open-requests/mailbox/finders'
+import type { TokensUsed } from '@open-requests/core/aiSpending'
+import { createFinder } from '@open-requests/mailbox/finders'
 
 const { values } = parseArgs({
   options: {

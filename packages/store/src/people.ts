@@ -1,3 +1,4 @@
+import type { TokensUsed } from '@open-requests/core/aiSpending'
 import type { Failure } from '@open-requests/core/commandResult'
 import type {
   GmailConnection,
@@ -16,6 +17,13 @@ type Missing = { outcome: 'missing' }
 export type NewToken = { seal: (personId: string) => string }
 
 export type SavedToken = { canOpen: (sealedToken: string, personId: string) => boolean }
+
+export type CostOfCheck = { day: string; finder: string; tokens: TokensUsed; cents: number }
+
+export type Spending = {
+  readCents: (day: string) => Promise<{ outcome: 'read'; cents: number } | Failure>
+  add: (cost: CostOfCheck) => Promise<Saved | Failure>
+}
 
 export type People = {
   saveAttempt: (attempt: SignInAttempt) => Promise<Saved | Failure>
@@ -45,5 +53,6 @@ export type People = {
   deletePerson: (personId: string) => Promise<Saved | Failure>
   removeTraces: () => Promise<Saved | Failure>
   storeOf: (personId: string) => Store
+  spendingOf: (personId: string) => Spending
   close: () => Promise<void>
 }

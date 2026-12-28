@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import type { FastifyInstance } from 'fastify'
+import { describeFinderOfPeople } from '@open-requests/core/aiSpending'
 import {
   DEFAULT_PORT,
   describeStartFailure,
@@ -79,6 +80,7 @@ const startWithSignIn = async (settings: ServerSettings): Promise<void> => {
       report: console.error,
     })
   else console.log(CHECKS_NEED_WORKER)
+  console.log(describeFinderOfPeople(settings.aiFinder))
   stopOnSignal(async () => {
     await Promise.all([server.close(), checks.stop()])
     await people.close()

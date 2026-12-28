@@ -1,21 +1,27 @@
+import type { AiFinder } from '@open-requests/core/aiSpending'
 import { markColleagues } from '@open-requests/core/colleagues'
 import { chooseFetchedThreads, nameGmailMailbox } from '@open-requests/core/fetchedMail'
 import { FREE_FINDER } from '@open-requests/core/mailboxChoice'
 import { NO_CONNECTION, type SignedInPerson } from '@open-requests/core/people'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
-import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
+import { checkMailbox, type CheckParts } from '@open-requests/mailbox/checkMailbox'
+import { createFinder } from '@open-requests/mailbox/finders'
+import { createLimitedFinder } from '@open-requests/mailbox/limitedFinder'
 import type { People } from '@open-requests/store/people'
 import type { ShownMailbox } from './pageServer.ts'
+import type { TakeTurn } from './turns.ts'
 
 export type PersonMailboxParts = {
-  people: Pick<People, 'readMailbox' | 'storeOf'>
-  settings: Pick<ServerSettings, 'label' | 'firmDomain'>
+  people: Pick<People, 'readMailbox' | 'storeOf' | 'spendingOf'>
+  settings: Pick<ServerSettings, 'label' | 'firmDomain' | 'aiFinder'>
   readCurrentTime: () => Date
+  takeTurn: TakeTurn
+  makeFinder?: typeof createFinder
 }
 
 export const openPersonMailbox = (
   { personId, address }: SignedInPerson,
-  { people, settings, readCurrentTime }: PersonMailboxParts,
+  { people, settings, readCurrentTime, takeTurn, makeFinder = createFinder }: PersonMailboxParts,
 ): ShownMailbox => {
   const store = people.storeOf(personId)
   const material = { projects: [], files: [], contacts: [], roles: [] }
@@ -45,19 +51,29 @@ export const openPersonMailbox = (
         }
   }
 
+  const checkParts: CheckParts = { store, readCurrentTime, log: () => {}, areThreadsSaved: true }
+
+  const checkWith = async (finder: string, parts: CheckParts): ReturnType<ShownMailbox['readList']> => {
+    const read = await readThreads()
+    if (read.outcome === 'failed') return read
+    const mailbox = {
+      ...material,
+      name: nameGmailMailbox({ ownAddress: address, label: read.ownMail.label }),
+      ownMail: read.ownMail,
+      readNow: readCurrentTime,
+      readThreads: async () => markColleagues(read.threads, settings.firmDomain),
+    }
+    return checkMailbox(mailbox, finder, parts)
+  }
+
+  const checkWithAi = (aiFinder: AiFinder): ReturnType<ShownMailbox['readList']> => {
+    const budget = { aiFinder, spending: people.spendingOf(personId), readCurrentTime }
+    const limited = { ...checkParts, makeFinder: createLimitedFinder(makeFinder, budget) }
+    return takeTurn(personId, () => checkWith(aiFinder.finder, limited))
+  }
+
   return {
-    readList: async () => {
-      const read = await readThreads()
-      if (read.outcome === 'failed') return read
-      const mailbox = {
-        ...material,
-        name: nameGmailMailbox({ ownAddress: address, label: read.ownMail.label }),
-        ownMail: read.ownMail,
-        readNow: readCurrentTime,
-        readThreads: async () => markColleagues(read.threads, settings.firmDomain),
-      }
-      return checkMailbox(mailbox, FREE_FINDER, { store, readCurrentTime, log: () => {}, areThreadsSaved: true })
-    },
+    readList: () => (settings.aiFinder === null ? checkWith(FREE_FINDER, checkParts) : checkWithAi(settings.aiFinder)),
     readDrafts: store.readDrafts,
     marks: store,
     projectFiles: material.files,

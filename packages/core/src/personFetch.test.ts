@@ -182,6 +182,11 @@ describe('a check in the background', () => {
     expect(mayFetchNow(connection, forgotten, at('10:11:00'))).toEqual({ outcome: 'not-started', reason: NOT_STARTED })
   })
 
+  test('that a worker took late still counts as running', () => {
+    const lateStart: JobState = { ...wanted, lockedUntil: at('10:20:00').toISOString() }
+    expect(describeCheck(lateStart, at('10:12:00'))).toMatchObject({ isFetching: true, problem: null })
+  })
+
   test('that nobody planned yet is quiet', () => {
     expect(describeCheck(null, at('10:00:00'))).toEqual(NOT_FETCHING)
   })
