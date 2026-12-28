@@ -30,10 +30,10 @@ test('many programs that start at once on an empty database all come up', async 
   const address = new URL(readServerAddress())
   address.pathname = name
   const programs = Array.from({ length: PROGRAMS_AT_ONCE }, () => openOnServer(address.href))
-  const outcomes = await Promise.all(programs.map((program) => program.open()))
-  for (const opening of outcomes) if (opening.outcome === 'opened') await opening.release()
+  const openings = await Promise.all(programs.map((program) => program.open()))
+  for (const opening of openings) if (opening.outcome === 'opened') await opening.release()
   await Promise.all(programs.map((program) => program.close()))
-  expect(outcomes).toEqual(programs.map(() => expect.objectContaining({ outcome: 'opened' })))
+  expect(openings.map(({ outcome }) => outcome)).toEqual(programs.map(() => 'opened'))
 })
 
 test('a connection that the server ends in the middle of a change does not stop the program', async () => {
