@@ -1,13 +1,17 @@
 import { describe, expect, test } from 'vite-plus/test'
+import { SIGN_IN_REFUSALS, type SignInRefusal } from './accountView.ts'
 import type { SignInAttempt } from './people.ts'
 import {
   buildSignInWish,
   decideAfterGrant,
   decideSignIn,
+  describeWithdrawal,
+  mustWithdrawPermission,
   readGrant,
   readIdentity,
   readSignInAnswer,
   refuseIdentity,
+  type Refused,
   type SignInAnswer,
 } from './signIn.ts'
 
@@ -24,7 +28,7 @@ const attempt: SignInAttempt = {
   createdAt: STARTED_AT,
 }
 
-const refused = (refusal: string) => ({ outcome: 'refused', refusal })
+const refused = (refusal: SignInRefusal): Refused => ({ outcome: 'refused', refusal })
 
 describe('the request to Google', () => {
   const secrets = { state: 'some-state', nonce: 'some-nonce', codeChallenge: 'some-proof' }
@@ -122,6 +126,26 @@ describe('a problem while the identity is checked', () => {
 
   test('is otherwise a problem of the identity', () => {
     expect(refuseIdentity({})).toEqual(refused('identity-not-accepted'))
+  })
+})
+
+describe('the permission of somebody who is refused', () => {
+  test('is withdrawn, but not after a problem that may pass', () => {
+    const mustWithdraw = Object.keys(SIGN_IN_REFUSALS).filter((refusal) =>
+      mustWithdrawPermission({ outcome: 'refused', refusal: refusal as SignInRefusal }),
+    )
+    expect(mustWithdraw).toEqual(expect.arrayContaining(['not-on-the-list', 'no-gmail-permission']))
+    expect(mustWithdraw).not.toContain('google-problem')
+    expect(mustWithdraw).not.toContain('server-problem')
+  })
+
+  test('is named in the cause only when it could not be withdrawn', () => {
+    const notOnTheList = refused('not-on-the-list')
+    expect(describeWithdrawal(notOnTheList, { outcome: 'withdrawn' })).toEqual(notOnTheList)
+    expect(describeWithdrawal(notOnTheList, { outcome: 'failed', cause: '503' })).toEqual({
+      ...notOnTheList,
+      cause: 'the permission stays at Google, 503',
+    })
   })
 })
 

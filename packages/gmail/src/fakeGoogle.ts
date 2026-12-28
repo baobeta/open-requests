@@ -2,6 +2,7 @@ import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { setTimeout as wait } from 'node:timers/promises'
 import { isSameAddress } from '@open-requests/core/addresses'
 import { GMAIL_READ_ONLY_SCOPE, type GoogleClient } from '@open-requests/core/gmailSignIn'
 import type { Email, Person, Thread } from '@open-requests/core/mail'
@@ -20,6 +21,8 @@ export type FakeBehavior = {
   changedClaims: Record<string, unknown>
   changeIdentityToken: (token: string) => string
   answers: Record<string, FakeAnswer>
+  silentPaths: string[]
+  delayInMilliseconds: number
 }
 
 export type FakeGoogle = {
@@ -89,6 +92,8 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
     changedClaims: {},
     changeIdentityToken: (token) => token,
     answers: {},
+    silentPaths: [],
+    delayInMilliseconds: 0,
   }
   const permissions = new Map<string, Permission>()
   const refreshTokens = new Map<string, FakeAccount>()
@@ -157,7 +162,7 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
   }
 
   const withdrawPermission = (token: string): FakeAnswer => {
-    const owner = refreshTokens.get(token)
+    const owner = refreshTokens.get(token) ?? accessTokens.get(token)
     if (owner === undefined) return refuse('invalid_token')
     for (const tokens of [refreshTokens, accessTokens]) {
       for (const [known, { subject }] of tokens) if (subject === owner.subject) tokens.delete(known)
@@ -192,7 +197,7 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
       case 'GET /certificates':
         return answer(certificates)
       case 'POST /revoke':
-        return withdrawPermission(form.token ?? query.token ?? '')
+        return withdrawPermission(form.token ?? '')
       default:
         return method === 'GET' && path.startsWith(GMAIL_PATH)
           ? readGmail(path, query, authorization)
@@ -209,6 +214,8 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
       form: await readForm(request),
     }
     requests.push(asked)
+    if (behavior.silentPaths.includes(path)) return
+    await wait(behavior.delayInMilliseconds)
     if (asked.method === 'GET' && path === '/permission') {
       response.writeHead(302, { Location: givePermission(asked.query) }).end()
       return

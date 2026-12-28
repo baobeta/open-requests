@@ -1,18 +1,29 @@
 import { randomBytes } from 'node:crypto'
 import { gmail } from '@googleapis/gmail'
-import { CodeChallengeMethod, OAuth2Client, type OAuth2ClientOptions } from 'google-auth-library'
+import { CodeChallengeMethod, OAuth2Client, type Credentials, type OAuth2ClientOptions } from 'google-auth-library'
 import { GMAIL_READ_ONLY_SCOPE, type GoogleClient } from '@open-requests/core/gmailSignIn'
-import { isAlreadyWithdrawn, nameCauseAtGoogle, type GoogleProblem } from '@open-requests/core/googleProblem'
+import {
+  isAlreadyWithdrawn,
+  LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS,
+  nameCauseAtGoogle,
+  OUT_OF_TIME,
+  type GoogleProblem,
+} from '@open-requests/core/googleProblem'
+import { parseJson } from '@open-requests/core/json'
 import type { GoogleIdentity, SignInAttempt } from '@open-requests/core/people'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import {
   buildSignInWish,
+  decideSignIn,
   describeReturnAddress,
+  describeWithdrawal,
+  mustWithdrawPermission,
   readGrant,
   readIdentity,
   refuseAfterProblem,
   refuseIdentity,
   type Refused,
+  type Withdrawal,
 } from '@open-requests/core/signIn'
 
 export type StartedSignIn = { address: string; exchangeCode: (code: string) => Promise<unknown> }
@@ -22,13 +33,13 @@ export type SignIn = { start: (redirectAddress: string, state: string) => Promis
 export type StartedGoogleSignIn = { address: string; state: string } & Pick<SignInAttempt, 'nonce' | 'codeVerifier'>
 
 export type FinishedGoogleSignIn =
-  | { outcome: 'finished'; identity: GoogleIdentity; grant: ReturnType<typeof readGrant> }
+  | { outcome: 'finished'; identity: GoogleIdentity; refreshToken: string | null }
   | Refused
 
 export type GoogleSignIn = {
   start: (asksForPermission: boolean) => Promise<StartedGoogleSignIn>
   finish: (code: string, started: Pick<SignInAttempt, 'nonce' | 'codeVerifier'>) => Promise<FinishedGoogleSignIn>
-  revokeAccess: (refreshToken: string) => Promise<{ outcome: 'withdrawn' } | { outcome: 'failed'; cause: string }>
+  revokeAccess: (refreshToken: string) => Promise<Withdrawal>
 }
 
 export type GmailReader = {
@@ -37,20 +48,31 @@ export type GmailReader = {
   readThread: (id: string) => Promise<unknown>
 }
 
-export type GoogleAddresses = Pick<OAuth2ClientOptions, 'endpoints'> & { rootUrl?: string }
+export type GoogleAddresses = Pick<OAuth2ClientOptions, 'endpoints'> & { rootUrl?: string; longestWait?: number }
 
 export type Answered<Answer> = { outcome: 'answered'; answer: Answer }
 
 export type RefusedByGoogle = { outcome: 'refused'; problem: GoogleProblem }
 
+type UnknownProblem = {
+  status?: number
+  code?: unknown
+  name?: string
+  cause?: { code?: unknown }
+  response?: { data?: unknown }
+}
+
 const SIGNED_IN_PERSON = 'me'
+const LONGEST_WAIT_IN_MILLISECONDS = LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS * 1000
 const SECRET_LENGTH_IN_BYTES = 32
 const SIGN_IN_WITHOUT_PROOF = 'The sign-in was not started, because no proof could be made for it'
+const NOT_WITHDRAWN = 'Google did not withdraw the permission'
 const ENCODING_OF_OLD_EMAILS = 'windows-1252'
 
 export const readGoogleProblem = (error: unknown): GoogleProblem => {
-  const { status, code, response } = error as { status?: number; code?: unknown; response?: { data?: unknown } }
-  return { status, code: typeof code === 'string' ? code : undefined, answer: response?.data }
+  const { status, code, name, cause, response } = error as UnknownProblem
+  const knownCode = [code, cause?.code, name === OUT_OF_TIME ? name : undefined].find((one) => typeof one === 'string')
+  return { status, code: knownCode, answer: response?.data }
 }
 
 export const askGoogle = async <Answer>(ask: () => Promise<Answer>): Promise<Answered<Answer> | RefusedByGoogle> => {
@@ -87,15 +109,51 @@ export const createSignIn = (client: GoogleClient, { endpoints }: GoogleAddresse
   },
 })
 
+const withdrawAt = async (address: string, token: string, longestWait: number): Promise<void> => {
+  const response = await fetch(address, {
+    method: 'POST',
+    body: new URLSearchParams({ token }),
+    signal: AbortSignal.timeout(longestWait),
+  })
+  const answer = parseJson(await response.text())
+  if (!response.ok)
+    throw Object.assign(new Error(NOT_WITHDRAWN), { status: response.status, response: { data: answer } })
+}
+
 export const createGoogleSignIn = (
-  settings: Pick<ServerSettings, 'client' | 'publicAddress'>,
-  { endpoints }: GoogleAddresses = {},
+  settings: Pick<ServerSettings, 'client' | 'publicAddress' | 'signInAddresses'>,
+  { endpoints, longestWait = LONGEST_WAIT_IN_MILLISECONDS }: GoogleAddresses = {},
 ): GoogleSignIn => {
   const google = new OAuth2Client({
     ...settings.client,
     redirectUri: describeReturnAddress(settings),
+    transporterOptions: { timeout: longestWait },
     ...(endpoints && { endpoints }),
   })
+
+  const decidePerson = async (tokens: Credentials, nonce: string): Promise<FinishedGoogleSignIn> => {
+    const checked = await askGoogle(() =>
+      google.verifyIdToken({ idToken: tokens.id_token ?? '', audience: settings.client.clientId }),
+    )
+    if (checked.outcome === 'refused') return refuseIdentity(checked.problem)
+    const read = readIdentity(checked.answer.getPayload(), { nonce })
+    if (read.outcome === 'refused') return read
+    const decided = decideSignIn(read.identity, settings)
+    if (decided.outcome === 'refused') return decided
+    const grant = readGrant(tokens)
+    return grant.outcome === 'refused'
+      ? grant
+      : { outcome: 'finished', identity: read.identity, refreshToken: grant.refreshToken }
+  }
+
+  const revokeAccess: GoogleSignIn['revokeAccess'] = async (token) => {
+    const address = google.endpoints.oauth2RevokeUrl.toString()
+    const revoked = await askGoogle(() => withdrawAt(address, token, longestWait))
+    return revoked.outcome === 'answered' || isAlreadyWithdrawn(revoked.problem)
+      ? { outcome: 'withdrawn' }
+      : { outcome: 'failed', cause: nameCauseAtGoogle(revoked.problem) }
+  }
+
   return {
     start: async (asksForPermission) => {
       const { codeVerifier, codeChallenge } = await createProof(google)
@@ -117,30 +175,26 @@ export const createGoogleSignIn = (
       const exchanged = await askGoogle(() => google.getToken({ code, codeVerifier }))
       if (exchanged.outcome === 'refused') return refuseAfterProblem(exchanged.problem)
       const { tokens } = exchanged.answer
-      const checked = await askGoogle(() =>
-        google.verifyIdToken({ idToken: tokens.id_token ?? '', audience: settings.client.clientId }),
-      )
-      if (checked.outcome === 'refused') return refuseIdentity(checked.problem)
-      const read = readIdentity(checked.answer.getPayload(), { nonce })
-      return read.outcome === 'refused'
-        ? read
-        : { outcome: 'finished', identity: read.identity, grant: readGrant(tokens) }
+      const decided = await decidePerson(tokens, nonce)
+      const givenToken = tokens.refresh_token ?? tokens.access_token
+      return decided.outcome === 'refused' && mustWithdrawPermission(decided) && givenToken
+        ? describeWithdrawal(decided, await revokeAccess(givenToken))
+        : decided
     },
-    revokeAccess: async (refreshToken) => {
-      const revoked = await askGoogle(() => google.revokeToken(refreshToken))
-      return revoked.outcome === 'answered' || isAlreadyWithdrawn(revoked.problem)
-        ? { outcome: 'withdrawn' }
-        : { outcome: 'failed', cause: nameCauseAtGoogle(revoked.problem) }
-    },
+    revokeAccess,
   }
 }
 
 export const createGmailReader = (
   client: GoogleClient,
   refreshToken: string,
-  { endpoints, rootUrl }: GoogleAddresses = {},
+  { endpoints, rootUrl, longestWait = LONGEST_WAIT_IN_MILLISECONDS }: GoogleAddresses = {},
 ): GmailReader => {
-  const auth = new OAuth2Client({ ...client, ...(endpoints && { endpoints }) })
+  const auth = new OAuth2Client({
+    ...client,
+    transporterOptions: { timeout: longestWait },
+    ...(endpoints && { endpoints }),
+  })
   auth.setCredentials({ refresh_token: refreshToken })
   const { users } = gmail({ version: 'v1', auth, ...(rootUrl && { rootUrl }) })
   return {

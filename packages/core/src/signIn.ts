@@ -20,6 +20,8 @@ export type SignInAnswer = {
 
 export type Refused = { outcome: 'refused'; refusal: SignInRefusal; cause?: string }
 
+export type Withdrawal = { outcome: 'withdrawn' } | { outcome: 'failed'; cause: string }
+
 export type Grant = { refreshToken: string | null }
 
 const SCOPES = ['openid', 'email', GMAIL_READ_ONLY_SCOPE]
@@ -67,6 +69,15 @@ export const refuseIdentity = (problem: GoogleProblem): Refused =>
   problem.status === undefined && problem.code === undefined
     ? refuse('identity-not-accepted')
     : refuseAfterProblem(problem)
+
+const REFUSALS_THAT_MAY_PASS: SignInRefusal[] = ['google-problem', 'server-problem']
+
+export const mustWithdrawPermission = ({ refusal }: Refused): boolean => !REFUSALS_THAT_MAY_PASS.includes(refusal)
+
+export const describeWithdrawal = (refused: Refused, withdrawal: Withdrawal): Refused =>
+  withdrawal.outcome === 'withdrawn'
+    ? refused
+    : { ...refused, cause: `the permission stays at Google, ${withdrawal.cause}` }
 
 const claimsSchema = z.object({
   sub: z.string().min(1),

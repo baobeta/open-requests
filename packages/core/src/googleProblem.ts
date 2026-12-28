@@ -6,6 +6,8 @@ export type GoogleProblem = { status?: number | undefined; code?: string | undef
 
 export const MOST_PAUSES_IN_A_ROW = 3
 export const PAUSE_IN_MINUTES = 1
+export const LONGEST_ANSWER_OF_GOOGLE_IN_SECONDS = 10
+export const OUT_OF_TIME = 'TimeoutError'
 
 const TOO_MANY_REQUESTS = 429
 const NOT_SIGNED_IN = 401

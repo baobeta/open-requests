@@ -4,8 +4,10 @@ import { markColleagues } from '@open-requests/core/colleagues'
 import { convertGmailThreads } from '@open-requests/core/gmailThread'
 import { mustWaitForGoogle, needsNewSignIn } from '@open-requests/core/googleProblem'
 import { OAuth2Client } from 'google-auth-library'
-import { startFakeGoogle, type FakeGoogle } from './fakeGoogle.ts'
+import { startFakeGoogle, type FakeBehavior, type FakeGoogle } from './fakeGoogle.ts'
+import { GMAIL_READ_ONLY_SCOPE } from '@open-requests/core/gmailSignIn'
 import {
+  askGoogle,
   createGmailReader,
   createGoogleSignIn,
   decodeBody,
@@ -16,6 +18,7 @@ import {
 
 const PUBLIC_ADDRESS = 'http://127.0.0.1:4310'
 const SECONDS_PER_HOUR = 3600
+const SHORT_WAIT_IN_MILLISECONDS = 50
 const client = { clientId: 'some-id', clientSecret: 'some-secret' }
 const { anna, tom } = inventedPeople
 const mia = { name: 'Mia Berg', address: 'mia@mail.example', isOwn: true }
@@ -26,6 +29,7 @@ const { thread: visit } = makeCase('visit', 'answered', 'Visit "north"', [
 const { thread: fence } = makeCase('fence', 'direct', 'Fence', [
   { day: '2026-11-02', from: anna, to: [mia], body: 'What does the fence cost?' },
 ])
+const settings = { client, publicAddress: PUBLIC_ADDRESS, signInAddresses: [mia.address] }
 const account = { subject: '1234567890', address: mia.address, threads: [visit, fence] }
 
 let google: FakeGoogle
@@ -33,7 +37,7 @@ let signIn: GoogleSignIn
 
 beforeEach(async () => {
   google = await startFakeGoogle(client, account)
-  signIn = createGoogleSignIn({ client, publicAddress: PUBLIC_ADDRESS }, google.addresses)
+  signIn = createGoogleSignIn(settings, google.addresses)
 })
 
 afterEach(() => google.close())
@@ -52,8 +56,8 @@ const signInCompletely = async (asksForPermission = false) => finishSignIn(await
 
 const readRefreshToken = async (): Promise<string> => {
   const finished = await signInCompletely()
-  if (finished.outcome === 'refused' || finished.grant.outcome === 'refused') throw new Error('Not signed in')
-  return finished.grant.refreshToken ?? ''
+  if (finished.outcome === 'refused') throw new Error('Not signed in')
+  return finished.refreshToken ?? ''
 }
 
 describe('the address of the sign-in at Google', () => {
@@ -88,7 +92,7 @@ describe('the address of the sign-in at Google', () => {
   })
 
   test('is the real one of Google when nobody gives another one', async () => {
-    const { address } = await createGoogleSignIn({ client, publicAddress: PUBLIC_ADDRESS }).start(false)
+    const { address } = await createGoogleSignIn(settings).start(false)
     expect(address).toMatch(/^https:\/\/accounts\.google\.com\//)
   })
 
@@ -106,28 +110,85 @@ describe('a finished sign-in', () => {
     expect(await signInCompletely()).toEqual({
       outcome: 'finished',
       identity: { subject: '1234567890', address: 'mia@mail.example', domain: null },
-      grant: { outcome: 'read', refreshToken: expect.stringMatching(/.{20,}/) },
+      refreshToken: expect.stringMatching(/.{20,}/),
     })
   })
 
   test('has no new lasting permission the second time, unless the permission screen is asked for', async () => {
     await signInCompletely()
-    expect(await signInCompletely()).toMatchObject({ grant: { outcome: 'read', refreshToken: null } })
-    expect(await signInCompletely(true)).toMatchObject({ grant: { refreshToken: expect.any(String) } })
-  })
-
-  test('says that the person did not allow Gmail', async () => {
-    google.behavior.givenScopes = ['openid', 'email']
-    expect(await signInCompletely()).toMatchObject({
-      outcome: 'finished',
-      grant: { outcome: 'refused', refusal: 'no-gmail-permission' },
-    })
+    expect(await signInCompletely()).toMatchObject({ outcome: 'finished', refreshToken: null })
+    expect(await signInCompletely(true)).toMatchObject({ refreshToken: expect.any(String) })
   })
 
   test('gets the keys of Google only once', async () => {
     await signInCompletely()
     await signInCompletely()
     expect(google.requests.filter(({ path }) => path === '/certificates')).toHaveLength(1)
+  })
+})
+
+describe('a person who is refused after Google gave the permission', () => {
+  const findWithdrawals = () => google.requests.filter(({ path }) => path === '/revoke')
+
+  const refusals: [string, Partial<FakeBehavior>, string][] = [
+    ['is not on the list', { account: { ...account, address: 'eve@evil.example' } }, 'not-on-the-list'],
+    ['did not allow Gmail', { givenScopes: ['openid', 'email'] }, 'no-gmail-permission'],
+    ['has an address that is not verified', { changedClaims: { email_verified: false } }, 'address-not-verified'],
+    ['has an identity that is not accepted', { changedClaims: { nonce: 'other' } }, 'identity-not-accepted'],
+  ]
+
+  test.each(refusals)('because the person %s, leaves no permission at Google', async (_name, behavior, refusal) => {
+    Object.assign(google.behavior, behavior)
+    expect(await signInCompletely()).toEqual({ outcome: 'refused', refusal })
+    expect(findWithdrawals()).toMatchObject([{ method: 'POST', query: {}, form: { token: expect.any(String) } }])
+    Object.assign(google.behavior, { account, changedClaims: {}, givenScopes: [GMAIL_READ_ONLY_SCOPE] })
+    expect(await signInCompletely()).toMatchObject({ outcome: 'finished', refreshToken: expect.any(String) })
+  })
+
+  test('learns why the permission could not be withdrawn, but nothing secret', async () => {
+    google.behavior.givenScopes = ['openid']
+    google.behavior.answers['/revoke'] = { status: 503, body: { error: 'backendError' } }
+    expect(await signInCompletely()).toEqual({
+      outcome: 'refused',
+      refusal: 'no-gmail-permission',
+      cause: 'the permission stays at Google, 503 backendError',
+    })
+  })
+
+  test('keeps the permission when only Google had a problem, because the next try can succeed', async () => {
+    google.behavior.answers['/certificates'] = { status: 404, body: {} }
+    expect(await signInCompletely()).toMatchObject({ refusal: 'google-problem' })
+    expect(findWithdrawals()).toEqual([])
+  })
+})
+
+describe('a Google that does not answer', () => {
+  const RAN_OUT_OF_TIME = 'TimeoutError'
+
+  beforeEach(() => {
+    signIn = createGoogleSignIn(settings, { ...google.addresses, longestWait: SHORT_WAIT_IN_MILLISECONDS })
+  })
+
+  test.each(['/token', '/certificates'])('ends the sign-in after a limit at %s', async (path) => {
+    google.behavior.silentPaths = [path]
+    expect(await signInCompletely()).toEqual({
+      outcome: 'refused',
+      refusal: 'google-problem',
+      cause: RAN_OUT_OF_TIME,
+    })
+  })
+
+  test('ends the withdrawal after a limit', async () => {
+    google.behavior.silentPaths = ['/revoke']
+    expect(await signIn.revokeAccess('some-refresh')).toEqual({ outcome: 'failed', cause: RAN_OUT_OF_TIME })
+  })
+
+  test.each(['/token', '/gmail/v1/users/me/profile'])('ends reading Gmail after a limit at %s', async (path) => {
+    const refreshToken = await readRefreshToken()
+    google.behavior.silentPaths = [path]
+    const addresses = { ...google.addresses, longestWait: SHORT_WAIT_IN_MILLISECONDS }
+    const asked = await askGoogle(() => createGmailReader(client, refreshToken, addresses).readProfile())
+    expect(asked).toMatchObject({ outcome: 'refused', problem: { code: RAN_OUT_OF_TIME } })
   })
 })
 
@@ -198,10 +259,15 @@ describe('a sign-in that Google does not finish', () => {
 })
 
 describe('the permission of a person', () => {
-  test('is withdrawn with a POST, and then the token does not work any more', async () => {
+  test('is withdrawn without the token in an address, and then the token does not work any more', async () => {
     const refreshToken = await readRefreshToken()
     expect(await signIn.revokeAccess(refreshToken)).toEqual({ outcome: 'withdrawn' })
-    expect(google.requests.at(-1)).toMatchObject({ method: 'POST', path: '/revoke' })
+    expect(google.requests.at(-1)).toMatchObject({
+      method: 'POST',
+      path: '/revoke',
+      query: {},
+      form: { token: refreshToken },
+    })
     const reader = createGmailReader(client, refreshToken, google.addresses)
     const problem = readGoogleProblem(await reader.readProfile().catch((error: unknown) => error))
     expect([needsNewSignIn(problem), mustWaitForGoogle(problem)]).toEqual([true, false])
