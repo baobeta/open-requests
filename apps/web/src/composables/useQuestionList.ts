@@ -1,6 +1,6 @@
 import { useTitle } from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
-import type { MessageCard } from '@open-requests/core/draftView'
+import type { DraftMessageView } from '@open-requests/core/draftView'
 import { writeMarks } from '@open-requests/core/marks'
 import type { PageDrafts } from '@open-requests/core/pageDrafts'
 import type { PageList } from '@open-requests/core/pageList'
@@ -10,11 +10,14 @@ import {
   chooseStep,
   chooseView,
   closeQuestion,
+  dismissNotice,
   fitToScreen,
   goTo,
   openPage,
   rememberCopy,
+  savePerson,
   selectRow,
+  stopNaming,
   takeAction,
   undoLastChange,
   type PageState,
@@ -30,7 +33,7 @@ import { useScreenSize } from './useScreenSize.ts'
 import { useSteadyFocus } from './useSteadyFocus.ts'
 
 export const useQuestionList = (list: PageList, drafts: PageDrafts) => {
-  const { isWide } = useScreenSize()
+  const { isWide, hasRail } = useScreenSize()
   const { marks: savedMarks, project: savedProject, isSaved } = useSavedChoices()
   const copyText = useCopy()
 
@@ -59,8 +62,7 @@ export const useQuestionList = (list: PageList, drafts: PageDrafts) => {
   useTitle(() => view.value.tabTitle)
   const { returnToList } = useSteadyFocus(state, isWide)
 
-  const copy = async (requestId: string, { messageId, text }: MessageCard) => {
-    if (messageId === null) return
+  const copy = async (requestId: string, { messageId, text }: DraftMessageView) => {
     const outcome = await copyText(text)
     change((_, current) => rememberCopy(current, { requestId, messageId, outcome }))
   }
@@ -68,6 +70,7 @@ export const useQuestionList = (list: PageList, drafts: PageDrafts) => {
   return {
     view,
     isWide,
+    hasRail,
     copy,
     returnToList,
     chooseView: (name: ViewName) => change((now, current) => chooseView(now, current, name)),
@@ -77,6 +80,9 @@ export const useQuestionList = (list: PageList, drafts: PageDrafts) => {
     select: (rowId: string) => change((_, current) => selectRow(current, rowId)),
     close: () => change(closeQuestion),
     act: (action: QuestionAction) => change((now, current) => takeAction(now, current, action)),
+    stopNaming: () => change((_, current) => stopNaming(current)),
+    savePerson: (name: string) => change((now, current) => savePerson(now, current, name)),
     undo: () => change(undoLastChange),
+    dismissNotice: () => change((_, current) => dismissNotice(current)),
   }
 }

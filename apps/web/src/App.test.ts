@@ -92,9 +92,8 @@ const openPage = async (screen: keyof typeof SCREENS) => {
 }
 
 const textOf = (selector: string): string => document.querySelector(selector)?.textContent?.trim() ?? ''
-const openQuestion = (): string => textOf('article mark')
-const summary = (): string => textOf('header p')
-const rows = (): string[] => [...document.querySelectorAll('[data-row-id]')].map((row) => row.getAttribute('aria-label') ?? '')
+const openQuestion = (): string => textOf('#question-title')
+const rows = (): string[] => [...document.querySelectorAll('[role="option"]')].map((row) => row.getAttribute('aria-label') ?? '')
 
 const findButton = (name: string): HTMLElement => {
   const buttons = [...document.querySelectorAll<HTMLElement>('button')]
@@ -109,7 +108,26 @@ const click = async (name: string) => {
 }
 
 const openRow = async (position: number) => {
-  document.querySelectorAll<HTMLElement>('[data-row-id]')[position]?.click()
+  document.querySelectorAll<HTMLElement>('[role="option"]')[position]?.click()
+  await flushPromises()
+}
+
+const findField = (): HTMLInputElement => {
+  const field = document.querySelector('input')
+  if (!field) throw new Error('No field for the name')
+  return field
+}
+
+const saveName = async (name: string) => {
+  const field = findField()
+  field.value = name
+  field.dispatchEvent(new Event('input'))
+  field.form?.dispatchEvent(new Event('submit', { cancelable: true }))
+  await flushPromises()
+}
+
+const press = async (key: string) => {
+  document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
   await flushPromises()
 }
 
@@ -130,29 +148,18 @@ afterEach(() => {
 describe('opening the page', () => {
   test('on a computer the longest wait is open with its prepared reply', async () => {
     await openPage('computer')
-    expect(textOf('h1')).toBe('Open requests')
-    expect(summary()).toBe('3 questions are waiting')
-    expect(rows()[0]).toBe('18 days. What does it cost? Anna Roth, Solar A. Reply ready.')
-    expect(textOf('#question-title')).toBe('Anna Roth')
-    expect(textOf('article')).toContain('Waiting longest: 18 days')
+    expect(textOf('h1')).toBe('2 people are waiting')
+    expect(rows()[0]).toBe('Anna Roth, Solar A, 18 days. What does it cost? Reply is ready.')
     expect(openQuestion()).toBe(PRICE)
-    expect(findButton('Copy message to Anna Roth')).toBeDefined()
+    expect(document.body.textContent).toContain('The reply to Anna Roth is ready')
     expect(document.title).toBe('3 open | Open requests')
-  })
-
-  test('nothing but the open list is offered until a question is marked', async () => {
-    await openPage('computer')
-    expect(document.querySelector('nav')).toBeNull()
-    await click('Mark as replied')
-    expect(textOf('nav')).toContain('Cleared (1)')
   })
 
   test('on a phone it shows the list, and a question covers it until the person goes back', async () => {
     await openPage('phone')
     expect(openQuestion()).toBe('')
     await openRow(1)
-    expect(textOf('[role="dialog"] h2')).toBe('Paul Lind')
-    expect(textOf('[role="dialog"] mark')).toBe(VISIT)
+    expect(textOf('[role="dialog"] h2')).toBe(VISIT)
     await click('Back to the list')
     expect(openQuestion()).toBe('')
     expect(document.activeElement?.getAttribute('data-row-id')).toBe(idOf(VISIT))
@@ -164,10 +171,9 @@ describe('opening the page', () => {
     const dialog = document.querySelector('[role="dialog"]')
     if (!dialog) throw new Error('No open question')
     dialog.scrollTop = 400
-    await click('Mark as replied')
+    await click('Mark as answered')
     expect(openQuestion()).toBe(VISIT)
     expect(dialog.scrollTop).toBe(0)
-    expect(textOf('[role="dialog"] [role="status"]')).toBe('Marked as replied: Anna Roth, Solar A')
   })
 
   test('a question opens by itself when the screen becomes wide enough', async () => {
@@ -180,9 +186,8 @@ describe('opening the page', () => {
 
   test.each(['computer', 'tablet', 'phone'] as const)('on a %s it always says where the list comes from', async (screen) => {
     await openPage(screen)
-    expect(textOf('footer')).toContain('This app never sends email.')
-    expect(textOf('footer')).toContain('Invented emails')
-    expect(textOf('footer')).toContain('Known answers for trying this page, not an AI result.')
+    expect(document.body.textContent).toContain('Invented emails')
+    expect(document.body.textContent).toContain('Known answers for trying this page, not an AI result.')
   })
 
   test('a list that does not load can be tried again', async () => {
@@ -204,46 +209,49 @@ describe('opening the page', () => {
   })
 })
 
-describe('emails and prepared messages', () => {
+describe('emails and drafts', () => {
   test('are only ever text, also when they contain HTML', async () => {
     await openPage('computer')
     expect(document.querySelector('img')).toBeNull()
-    expect(textOf('article > p')).toContain(HARMFUL)
-    expect(textOf('article section')).toContain(HARMFUL)
+    expect(textOf('article article')).toContain(HARMFUL)
+    expect(textOf('ol')).toContain(HARMFUL)
   })
 
-  test('only the email with the question is shown until the person asks for the conversation', async () => {
+  test('the question is marked in the email', async () => {
     await openPage('computer')
-    expect(document.querySelector('article article')).toBeNull()
-    await click('Show the whole conversation (1 email)')
-    expect(textOf('article article')).toContain(anna.address)
+    expect(textOf('article article mark')).toBe(PRICE)
   })
 
-  test('a reply says for whom it is and that AI wrote it', async () => {
+  test('a draft says why, for whom it is and that AI wrote it', async () => {
     await openPage('computer')
-    expect(textOf('article section h3')).toBe('Written by AI. Check it before you copy.')
-    expect(textOf('article section')).toContain(anna.address)
-    expect(textOf('article')).toContain('Copy it, send it from your mail, then mark it here.')
+    expect(document.body.textContent).toContain('The price list has it.')
+    expect(textOf('ol li')).toContain(anna.address)
+    expect(document.body.textContent).toContain('Written by AI. Nothing is sent. Check it before you send it.')
   })
 
-  test('asking first shows whom to ask, then what to tell the person who waits', async () => {
+  test('a message says who gets a copy and which words asked for it, above its text', async () => {
+    const copyTo = { name: 'Eva Lund', address: 'eva@client-a.example' }
+    const wish = { words: `Please copy Eva ${HARMFUL}`, laterWords: [] }
+    answers[DRAFTS_PATH] = {
+      ...drafts,
+      drafts: drafts.drafts.map((draft) => ({
+        ...draft,
+        messages: draft.messages.map((message) => ({ ...message, copyTo, wish })),
+      })),
+    }
     await openPage('computer')
-    await openRow(1)
-    const cards = [...document.querySelectorAll('article section')].map((card) => card.textContent ?? '')
-    expect(textOf('article')).toContain('Clara plans the visit.')
-    expect(cards).toHaveLength(2)
-    expect(cards[0]).toContain('First, ask Clara Voss')
-    expect(cards[1]).toContain('Then, tell Paul Lind')
-    expect(textOf('article')).toContain('Copy both, send them from your mail, then mark it here.')
+    const message = textOf('ol li')
+    const copyNote = `Copy to: Eva Lund (eva@client-a.example), who wrote: “Please copy Eva ${HARMFUL}”`
+    expect(message).toContain(copyNote)
+    expect(message.indexOf(copyNote)).toBeLessThan(message.indexOf('Hello Anna'))
+    expect(document.querySelector('img')).toBeNull()
   })
 
-  test('a question without a draft says that nothing is prepared, and for whom the reply is', async () => {
+  test('a question without a draft says that nothing is prepared', async () => {
     await openPage('computer')
     await openRow(2)
     expect(openQuestion()).toBe(FENCE)
-    expect(textOf('article section h3')).toBe('Nothing prepared. Write this reply yourself.')
-    expect(textOf('article section')).toContain(paul.address)
-    expect(textOf('article section button')).toBe('')
+    expect(document.body.textContent).toContain('No reply is prepared for this question')
   })
 
   test('an unclear question says why a person must look', async () => {
@@ -254,12 +262,24 @@ describe('emails and prepared messages', () => {
     expect(textOf('article')).toContain('It is not clear if this was answered.')
   })
 
-  test('the facts name their sources, and the passages open when the person asks', async () => {
+  test.each([
+    ['no-preference', 'smooth'],
+    ['reduce', 'auto'],
+  ] as const)('opened sources move into view, with reduced motion %s', async (preference, behavior) => {
+    browser.settings.device.prefersReducedMotion = preference
+    await openPage('computer')
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    await click('Show the sources (1)')
+    expect(scroll.mock.calls).toEqual([[{ block: 'nearest', behavior }]])
+    expect(scroll.mock.contexts[0]).toMatchObject({ textContent: expect.stringContaining('100 euros') })
+  })
+
+  test('sources stay closed until the person asks for them', async () => {
     await openPage('computer')
     expect(document.body.textContent).not.toContain('100 euros')
-    await click('Facts taken from: Price list, 1 November')
+    await click('Show the sources (1)')
     expect(document.body.textContent).toContain('Total: 100 euros.')
-    expect(findButton('Facts taken from: Price list, 1 November').getAttribute('aria-expanded')).toBe('true')
+    expect(findButton('Hide the sources (1)').getAttribute('aria-expanded')).toBe('true')
   })
 })
 
@@ -274,7 +294,7 @@ describe('copying a message', () => {
       copied.push((await (await item?.getType('text/plain'))?.text()) ?? '')
     })
     await openPage('computer')
-    await click('Copy message to Anna Roth')
+    await click('Copy: message to Anna Roth')
     expect(copied).toEqual([`Hello Anna,\n${HARMFUL}`])
     expect(findButton('Copied: message to Anna Roth').textContent).toContain('Copied')
   })
@@ -282,68 +302,86 @@ describe('copying a message', () => {
   test('never claims success when the browser refuses', async () => {
     copyWith(() => Promise.reject(new Error('refused')))
     await openPage('computer')
-    await click('Copy message to Anna Roth')
-    expect(findButton('Copy message to Anna Roth')).toBeDefined()
-    expect(textOf('section [role="status"]')).toBe('This browser did not allow copying. Select the text and copy it yourself.')
-    expect(document.querySelector('section [role="status"]')?.classList).not.toContain('sr-only')
+    await click('Copy: message to Anna Roth')
+    expect(findButton('Copy: message to Anna Roth')).toBeDefined()
+    expect(textOf('ol [role="status"]')).toBe('This browser did not allow copying. Select the text and copy it yourself.')
+    expect(document.querySelector('ol [role="status"]')?.classList).not.toContain('sr-only')
   })
 })
 
-describe('marking a question', () => {
-  test('leaves one line in its place, opens the next one, and undo brings it back', async () => {
+describe('clearing a question', () => {
+  test('opens the next one, and undo brings it back', async () => {
     await openPage('computer')
-    await click('Mark as replied')
-    expect(summary()).toBe('2 questions are waiting')
-    expect(textOf('section ul li')).toBe('Marked as replied: Anna Roth, Solar AUndo')
+    await click('Mark as answered')
     expect(openQuestion()).toBe(VISIT)
     expect(document.activeElement?.id).toBe('question-title')
     await click('Undo')
     expect(openQuestion()).toBe(PRICE)
-    expect(document.body.textContent).not.toContain('Marked as replied')
+    expect(document.body.textContent).not.toContain('Marked as answered')
   })
 
-  test('as asked takes one click and moves it to the people we wait for', async () => {
+  test('waiting on the person who must be asked first takes one click', async () => {
     await openPage('computer')
-    await openRow(1)
-    await click('Mark as asked')
-    await click('Waiting on someone (1)')
-    expect(rows()).toEqual(['15 days. When is the visit? Paul Lind, Solar A. Waiting on Clara Voss.'])
+    await click('Mark as answered')
+    await click('Mark as waiting on Clara Voss')
+    await click('Waiting on someone1')
+    expect(rows()).toEqual(['Paul Lind, Solar A, 15 days. When is the visit? Waiting on Clara Voss.'])
   })
 
-  test('“No reply needed” clears it', async () => {
+  test('the person can name someone else', async () => {
     await openPage('computer')
-    await click('No reply needed')
-    await click('Cleared (1)')
-    expect(rows()).toEqual(['18 days. What does it cost? Anna Roth, Solar A. No reply needed.'])
+    await click('Waiting on someone')
+    await saveName('Tom Falk')
+    expect(document.body.textContent).toContain('Waiting on Tom Falk')
+    expect(openQuestion()).toBe(VISIT)
+  })
+
+  test('the form starts with the present name', async () => {
+    localStorage.setItem(MARKS_KEY, JSON.stringify({ [idOf(PRICE)]: { kind: 'waiting', on: 'Tom Falk' } }))
+    await openPage('computer')
+    await click('Waiting on someone1')
+    await click('Change the name')
+    expect(findField().value).toBe('Tom Falk')
+  })
+
+  test('a name of only spaces is not saved, and the form says what is missing', async () => {
+    await openPage('computer')
+    await click('Waiting on someone')
+    await saveName('   ')
+    expect(openQuestion()).toBe(PRICE)
+    expect(textOf('form [role="alert"]')).toBe('Write the name of the person.')
+    expect(document.activeElement).toBe(findField())
   })
 
   test('“Not a question” clears it, and “Put back” opens it again', async () => {
     await openPage('computer')
     await click('Not a question')
     expect(openQuestion()).toBe(VISIT)
-    await click('Cleared (1)')
-    expect(rows()).toEqual(['18 days. What does it cost? Anna Roth, Solar A. Not a question.'])
+    await click('Cleared1')
+    expect(rows()).toEqual(['Anna Roth, Solar A, 18 days. What does it cost? Not a question.'])
     await click('Put back')
-    await click('Open (3)')
+    await click('Open3')
     expect(rows()).toHaveLength(3)
   })
 
   test('a question that waits can be put back', async () => {
     await openPage('computer')
-    await openRow(1)
-    await click('Mark as asked')
-    await click('Waiting on someone (1)')
+    await click('Waiting on someone')
+    await saveName('Tom Falk')
+    await click('Waiting on someone1')
     await click('Put back')
-    await click('Open (3)')
+    await click('Open3')
     expect(rows()).toHaveLength(3)
   })
 
-  test('undo stays until the next change', async () => {
+  test('undo stays until the person closes it', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await openPage('computer')
-    await click('Mark as replied')
+    await click('Mark as answered')
     await vi.advanceTimersByTimeAsync(60_000)
     expect(findButton('Undo')).toBeDefined()
+    await click('Close this message')
+    expect(() => findButton('Undo')).toThrow()
     expect(openQuestion()).toBe(VISIT)
   })
 
@@ -359,7 +397,7 @@ describe('marking a question', () => {
 
   test('is remembered the next time the page opens', async () => {
     await openPage('computer')
-    await click('Mark as replied')
+    await click('Mark as answered')
     page.unmount()
     await openPage('computer')
     expect(rows()).toHaveLength(2)
@@ -371,7 +409,7 @@ describe('marking a question', () => {
       throw new Error('blocked')
     })
     await openPage('computer')
-    await click('Mark as replied')
+    await click('Mark as answered')
     expect(document.body.textContent).toContain('Your choices are not saved')
     expect(openQuestion()).toBe(VISIT)
   })
@@ -395,10 +433,10 @@ describe('when the browser does not allow saving', () => {
     save.mockImplementation(() => {
       throw new Error('full')
     })
-    await click('Mark as replied')
+    await click('Mark as answered')
     expect(document.body.textContent).toContain(NOTE)
     save.mockRestore()
-    await click('Mark as asked')
+    await click('Mark as waiting on Clara Voss')
     expect(document.body.textContent).not.toContain(NOTE)
   })
 })
@@ -408,46 +446,46 @@ describe('choosing a project', () => {
     answers[LIST_PATH] = listOfTwoProjects
   })
 
-  const chooseProject = async (name: string) => {
-    const select = document.querySelector('select')
-    if (!select) throw new Error('No list of projects')
-    select.selectedIndex = [...select.options].findIndex(({ text }) => text.includes(name))
-    select.dispatchEvent(new Event('change'))
-    await flushPromises()
-  }
-
-  test.each(['computer', 'tablet'] as const)('on a %s shows its questions, also the next time the page opens', async (screen) => {
-    await openPage(screen)
-    await chooseProject('Wind B')
-    expect(summary()).toBe('1 question is waiting in Wind B')
+  test('in the rail shows its questions, also the next time the page opens', async () => {
+    await openPage('computer')
+    await click('Wind B1')
+    expect(textOf('h1')).toBe('1 person is waiting in Wind B')
     expect(openQuestion()).toBe(CRANE)
     page.unmount()
-    await openPage(screen)
-    expect(summary()).toBe('1 question is waiting in Wind B')
+    await openPage('computer')
+    expect(textOf('h1')).toBe('1 person is waiting in Wind B')
+  })
+
+  test('on a smaller screen works with the list of projects', async () => {
+    await openPage('tablet')
+    const select = document.querySelector('select')
+    if (!select) throw new Error('No list of projects')
+    select.selectedIndex = [...select.options].findIndex(({ text }) => text.includes('Wind B'))
+    select.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(textOf('h1')).toBe('1 person is waiting in Wind B')
   })
 })
 
 describe('finding a question', () => {
-  test('the filter shows one kind of preparation', async () => {
+  test('the down key opens the next question', async () => {
     await openPage('computer')
-    await click('Ask first (1)')
-    expect(rows()).toEqual(['15 days. When is the visit? Paul Lind, Solar A. Ask first.'])
+    document.querySelector<HTMLElement>('[role="option"]')?.focus()
+    await press('ArrowDown')
+    expect(openQuestion()).toBe(VISIT)
   })
 
-  test('“Nothing prepared” also shows the questions that have no draft', async () => {
+  test('the filter shows one next step', async () => {
     await openPage('computer')
-    await click('Nothing prepared (1)')
-    expect(rows()).toHaveLength(1)
-    expect(openQuestion()).toBe(FENCE)
+    await click('Ask first1')
+    expect(rows()).toEqual(['Paul Lind, Solar A, 15 days. When is the visit? Ask Clara Voss first.'])
   })
 
-  test('an empty filter leads back to all open questions', async () => {
+  test('an empty view leads back to the open questions', async () => {
     await openPage('computer')
-    await click('Mark as replied')
-    await click('Not a question')
-    await click('Reply ready (0)')
-    expect(rows()).toEqual([])
-    await click('Show all open questions')
-    expect(openQuestion()).toBe(FENCE)
+    await click('Cleared0')
+    expect(textOf('h1')).toBe('No question is cleared')
+    await click('Show open questions')
+    expect(openQuestion()).toBe(PRICE)
   })
 })

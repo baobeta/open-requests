@@ -1,14 +1,11 @@
+import type { NextStep } from './draft.ts'
 import type { ListItem, OpenList } from './list.ts'
-import { changeMark, readMarks, writeMarks, type Mark, type Marks } from './marks.ts'
+import { changeMark, readMarks, readPersonName, writeMarks, type Mark, type Marks } from './marks.ts'
 import { findDraft, type PageDrafts } from './pageDrafts.ts'
 
 export type ViewName = 'open' | 'waiting' | 'cleared' | 'not-checked'
 
-export const PREPARED_STEPS = ['reply', 'ask', 'nothing'] as const
-
-export type PreparedStep = (typeof PREPARED_STEPS)[number]
-
-export type StepFilter = 'all' | PreparedStep
+export type StepFilter = 'all' | NextStep
 
 export type Place = { view: ViewName; project: string | null; step: StepFilter }
 
@@ -21,6 +18,8 @@ export type CopyResult = { requestId: string; messageId: MessageId; outcome: 'co
 export type PageState = Place & {
   marks: Marks
   selectedId: string | null
+  isNaming: boolean
+  isNameMissing: boolean
   lastChange: LastChange | null
   copyResults: CopyResult[]
 }
@@ -29,7 +28,7 @@ export type PageContext = { list: OpenList; drafts: PageDrafts; isWide: boolean 
 
 export type SavedChoices = { marks: string | null; project: string | null }
 
-export type QuestionAction = { kind: 'mark'; mark: Mark } | { kind: 'put-back' }
+export type QuestionAction = { kind: 'mark'; mark: Mark } | { kind: 'put-back' } | { kind: 'name-person' }
 
 const viewOfMark = (mark: Mark | null | undefined): ViewName => {
   if (!mark) return 'open'
@@ -38,18 +37,13 @@ const viewOfMark = (mark: Mark | null | undefined): ViewName => {
 
 const isInProject = (item: ListItem, project: string | null): boolean => project === null || item.project === project
 
-export const preparedStepOf = (drafts: PageDrafts, itemId: string): PreparedStep => {
-  const nextStep = findDraft(drafts, itemId)?.nextStep
-  return nextStep === undefined || nextStep === 'person' ? 'nothing' : nextStep
-}
-
 export const questionsAt = (
   { list, drafts }: PageContext,
   marks: Marks,
   { view, project, step }: Place,
 ): ListItem[] => {
   const hasChosenStep = ({ id }: ListItem): boolean =>
-    view !== 'open' || step === 'all' || preparedStepOf(drafts, id) === step
+    view !== 'open' || step === 'all' || findDraft(drafts, id)?.nextStep === step
   return list.items
     .filter((item) => viewOfMark(marks[item.id]) === view && isInProject(item, project) && hasChosenStep(item))
     .toSorted((first, second) => second.daysWaiting - first.daysWaiting)
@@ -61,7 +55,7 @@ export const visibleRowIds = (context: PageContext, state: PageState): string[] 
     : questionsAt(context, state.marks, state).map(({ id }) => id)
 
 export const selectRow = (state: PageState, rowId: string | null): PageState =>
-  rowId === state.selectedId ? state : { ...state, selectedId: rowId, copyResults: [] }
+  rowId === state.selectedId ? state : { ...state, selectedId: rowId, isNaming: false, copyResults: [] }
 
 export const fitToScreen = (context: PageContext, state: PageState): PageState => {
   const rowIds = visibleRowIds(context, state)
@@ -76,6 +70,8 @@ export const openPage = (context: PageContext, saved: SavedChoices): PageState =
     step: 'all',
     marks: readMarks(saved.marks),
     selectedId: null,
+    isNaming: false,
+    isNameMissing: false,
     lastChange: null,
     copyResults: [],
   })
@@ -94,6 +90,12 @@ export const chooseProject = (context: PageContext, state: PageState, project: s
 
 export const closeQuestion = ({ isWide }: PageContext, state: PageState): PageState =>
   isWide ? state : selectRow(state, null)
+
+export const startNaming = (state: PageState): PageState => ({ ...state, isNaming: true, isNameMissing: false })
+
+export const stopNaming = (state: PageState): PageState => ({ ...state, isNaming: false })
+
+export const dismissNotice = (state: PageState): PageState => ({ ...state, lastChange: null })
 
 export const rememberCopy = (state: PageState, copyResult: CopyResult): PageState => {
   if (state.selectedId !== copyResult.requestId) return state
@@ -115,6 +117,7 @@ export const changeQuestion = (
   const changed: PageState = {
     ...state,
     marks: changeMark(state.marks, itemId, mark),
+    isNaming: false,
     lastChange: { itemId, previousMark: state.marks[itemId] ?? null },
   }
   const staysInList = visibleRowIds(context, changed).includes(itemId)
@@ -132,14 +135,20 @@ export const takeAction = (context: PageContext, state: PageState, action: Quest
       return changeQuestion(context, state, question.id, action.mark)
     case 'put-back':
       return changeQuestion(context, state, question.id, null)
+    case 'name-person':
+      return startNaming(state)
   }
 }
 
-const marksBeforeLastChange = ({ marks, lastChange }: PageState): Marks =>
-  lastChange ? changeMark(marks, lastChange.itemId, lastChange.previousMark) : marks
-
-export const rowIdsBeforeLastChange = (context: PageContext, state: PageState): string[] =>
-  visibleRowIds(context, { ...state, marks: marksBeforeLastChange(state) })
+export const savePerson = (context: PageContext, state: PageState, writtenName: string): PageState => {
+  const question = findSelectedQuestion(context, state)
+  const name = readPersonName(writtenName)
+  if (!question) return state
+  if (name === null) return { ...state, isNameMissing: true }
+  const mark = state.marks[question.id]
+  if (mark?.kind === 'waiting' && mark.on === name) return stopNaming(state)
+  return changeQuestion(context, state, question.id, { kind: 'waiting', on: name })
+}
 
 const findPlaceShowing = (context: PageContext, state: PageState, item: ListItem): Place => {
   const view = viewOfMark(state.marks[item.id])
@@ -150,9 +159,15 @@ const findPlaceShowing = (context: PageContext, state: PageState, item: ListItem
 }
 
 export const undoLastChange = (context: PageContext, state: PageState): PageState => {
-  const item = context.list.items.find(({ id }) => id === state.lastChange?.itemId)
-  if (!item) return state
-  const undone: PageState = { ...state, marks: marksBeforeLastChange(state), lastChange: null }
+  const { lastChange } = state
+  const item = context.list.items.find(({ id }) => id === lastChange?.itemId)
+  if (!lastChange || !item) return state
+  const undone: PageState = {
+    ...state,
+    marks: changeMark(state.marks, item.id, lastChange.previousMark),
+    isNaming: false,
+    lastChange: null,
+  }
   return selectRow({ ...undone, ...findPlaceShowing(context, undone, item) }, item.id)
 }
 

@@ -15,6 +15,9 @@ export const focusListTitle = () => focusTitle(LIST_TITLE_ID)
 
 export const focusQuestionTitle = () => focusTitle(QUESTION_TITLE_ID)
 
+const isFormCancelled = (now: PageState, before: PageState) =>
+  before.isNaming && !now.isNaming && now.marks === before.marks && now.selectedId === before.selectedId
+
 const hasLostFocus = () => document.activeElement === null || document.activeElement === document.body
 
 export const useSteadyFocus = (state: Readonly<Ref<PageState>>, isWide: Readonly<Ref<boolean>>) => {
@@ -22,7 +25,9 @@ export const useSteadyFocus = (state: Readonly<Ref<PageState>>, isWide: Readonly
 
   watch(
     state,
-    ({ selectedId }) => {
+    (now, before) => {
+      if (isFormCancelled(now, before)) return
+      const { selectedId } = now
       if (selectedId === null) {
         if (isWide.value && hasLostFocus()) focusListTitle()
         return

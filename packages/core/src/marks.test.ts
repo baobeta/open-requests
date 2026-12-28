@@ -37,7 +37,7 @@ test('adds, replaces and removes a mark without changing the old marks', () => {
 
 test('says what each mark means', () => {
   expect(Object.values(marks).map(describeMark)).toEqual([
-    'Replied',
+    'Answered',
     'Waiting on Tom Falk',
     'Not a question',
     'No reply needed',

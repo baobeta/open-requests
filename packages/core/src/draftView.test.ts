@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { viewDraftsNote, viewPrepared } from './draftView.ts'
-import type { PageDraft } from './pageDrafts.ts'
+import { describeNextStep, viewDraft, viewDraftsNote, viewEarlierDraft } from './draftView.ts'
+import type { PageDraft, PageDraftMessage, PageDrafts } from './pageDrafts.ts'
 
 const anna = { name: 'Anna Roth', address: 'anna@client-a.example' }
 const toAnna = { ...anna, copyTo: null, wish: null, isAnswer: true, text: 'Hello Anna,\n\nwe asked Joris.' }
@@ -16,170 +16,176 @@ const reply: PageDraft = {
   reason: 'The report has the final depth',
 }
 const ask: PageDraft = { ...reply, nextStep: 'ask', messages: [toAnna, toJoris] }
-const person: PageDraft = { ...reply, nextStep: 'person', messages: [], sources: [], reason: 'Only you can set the price' }
+const person: PageDraft = { ...reply, nextStep: 'person', messages: [], sources: [] }
 
-const view = (draft: PageDraft | undefined) => viewPrepared(draft, anna, [])
+const drafts: PageDrafts = {
+  outcome: 'read',
+  drafts: [reply],
+  unlistedCount: 0,
+  roles: [{ address: 'joris@pipe-planning.example', role: 'outside partner' }],
+}
+const view = (draft: PageDraft) => viewDraft(draft, drafts, [])
 
-describe('a reply that is ready', () => {
-  test('is one card with everything that is needed to send it', () => {
-    expect(view(reply)).toMatchObject({
-      intro: null,
-      cards: [
-        {
-          kind: 'written-by-ai',
-          note: 'Written by AI. Check it before you copy.',
-          step: null,
-          receiver: 'Anna Roth',
-          address: 'anna@client-a.example',
-          text: 'Hello Anna,\n\nwe asked Joris.',
-          copyNote: '',
-          messageId: 'answer',
-          copy: { text: 'Copy message', label: 'Copy message to Anna Roth', status: '', outcome: null },
-        },
-      ],
-    })
+describe('the next step', () => {
+  test.each([
+    [reply, 'Reply is ready', 'The reply to Anna Roth is ready'],
+    [ask, 'Ask Joris Maas first', 'Ask Joris Maas first, then tell Anna Roth'],
+    [person, 'You decide', 'You decide'],
+  ])('is said in plain words, with a kind for its colour', (draft, sign, title) => {
+    expect(describeNextStep(draft)).toBe(sign)
+    expect(view(draft)).toMatchObject({ kind: draft.nextStep, title })
   })
 
-  test('does not repeat the address when the name is not known, but can still be copied', () => {
-    const { address } = anna
-    const [card] = view({ ...reply, messages: [{ ...toAnna, name: address }] }).cards
-    expect(card).toMatchObject({ receiver: address, address: '', messageId: 'answer', copy: { outcome: null } })
+  test('still makes sense when a person is missing', () => {
+    expect(describeNextStep({ ...ask, messages: [toAnna] })).toBe('Ask someone else first')
+    expect(view({ ...ask, messages: [toJoris] }).title).toBe('Ask Joris Maas first')
+    expect(view({ ...reply, messages: [] }).title).toBe('Reply is ready')
   })
 })
 
-describe('a question where someone else must be asked first', () => {
-  test('says why, and has two steps: first the person who can help, then the person who asked', () => {
-    expect(view(ask)).toMatchObject({
-      intro: 'The report has the final depth.',
-      cards: [
-        { kind: 'written-by-ai', step: 'First, ask Joris Maas', receiver: 'Joris Maas', text: 'Hello Joris' },
-        { kind: 'written-by-ai', step: 'Then, tell Anna Roth', receiver: 'Anna Roth' },
-      ],
-    })
-  })
-
-  test('has no steps when the person who can help is missing', () => {
-    expect(view({ ...ask, messages: [toAnna] }).cards).toMatchObject([{ step: null, receiver: 'Anna Roth' }])
+describe('a draft of a question that is already waiting or cleared', () => {
+  test.each([
+    [reply, 'Message to Anna Roth'],
+    [ask, 'Messages to Joris Maas and Anna Roth'],
+    [person, 'This needed your decision'],
+  ])('no longer sounds like something to do', (draft, title) => {
+    expect(viewEarlierDraft(draft, drafts, [])).toEqual({ ...view(draft), label: 'Prepared earlier', title })
   })
 })
 
-describe('a question with nothing prepared', () => {
-  const nothingPrepared = {
-    kind: 'nothing-prepared',
-    note: 'Nothing prepared. Write this reply yourself.',
-    step: null,
-    receiver: 'Anna Roth',
-    address: 'anna@client-a.example',
-    copyNote: '',
-    messageId: null,
-    copy: null,
-  }
-
-  test('shows who gets the reply and why nothing was prepared', () => {
-    expect(view(person)).toEqual({
-      intro: null,
-      cards: [{ ...nothingPrepared, text: 'Only you can set the price.' }],
-      sources: null,
-    })
+describe('the messages', () => {
+  test('are two numbered steps: first the person who can help, then the person who asked', () => {
+    expect(view(ask).messages).toMatchObject([
+      { stepNumber: 1, heading: 'To Joris Maas' },
+      { stepNumber: 2, heading: 'To Anna Roth' },
+    ])
   })
 
-  test('says what to do when there is no draft', () => {
-    expect(view(undefined)).toEqual({
-      intro: null,
-      cards: [
-        {
-          ...nothingPrepared,
-          text: 'No reply was prepared for this question. Read the email and answer it yourself.',
-        },
-      ],
-      sources: null,
-    })
+  test('a single reply has no number', () => {
+    expect(view(reply).messages).toMatchObject([{ stepNumber: null, heading: 'To Anna Roth' }])
   })
 
-  test('does not repeat the address when the name is not known', () => {
-    const { address } = anna
-    const { cards } = viewPrepared(undefined, { name: address, address }, [])
-    expect(cards).toMatchObject([{ receiver: address, address: '' }])
+  test('show the role when it is known, and the address', () => {
+    expect(view(ask).messages.map(({ details }) => details)).toEqual([
+      'outside partner, joris@pipe-planning.example',
+      'anna@client-a.example',
+    ])
   })
+
+  test('do not repeat the address when the name is not known', () => {
+    const { address } = toAnna
+    expect(view({ ...reply, messages: [{ ...toAnna, name: address }] }).messages).toMatchObject([
+      { heading: `To ${address}`, details: '' },
+    ])
+  })
+
+  test('keep their line breaks', () => {
+    expect(view(reply).messages[0]?.text).toBe('Hello Anna,\n\nwe asked Joris.')
+  })
+})
+
+describe('a message with somebody in copy', () => {
+  const copyNoteOf = (wish: PageDraftMessage['wish']) =>
+    view({ ...reply, messages: [{ ...toJoris, isAnswer: true, copyTo: anna, wish }] }).messages[0]?.copyNote
+
+  test('says who gets the copy and which words asked for it', () => {
+    expect(copyNoteOf({ words: 'Please answer Joris directly.', laterWords: [] })).toBe(
+      'Copy to: Anna Roth (anna@client-a.example), who wrote: “Please answer Joris directly.”',
+    )
+  })
+
+  test('shows what the person wrote later, and asks to check the receiver', () => {
+    expect(copyNoteOf({ words: 'Please answer Joris.', laterWords: ['Joris is away.'] })).toBe(
+      'Copy to: Anna Roth (anna@client-a.example), who wrote: “Please answer Joris.” Later they wrote: “Joris is away.” Check who should get this message.',
+    )
+  })
+
+  test('asks to check the receiver when the words were not found', () => {
+    expect(copyNoteOf(null)).toContain('Check who should get this message.')
+  })
+
+  test('says nothing about a copy when nobody gets one', () => {
+    expect(view(reply).messages[0]?.copyNote).toBe('')
+  })
+})
+
+test('shows the reason', () => {
+  expect(view(reply).reason).toBe('The report has the final depth.')
 })
 
 describe('the sources', () => {
-  test('are named in one line and can be read in full', () => {
+  test('are behind a button that says how many there are', () => {
     expect(view(reply).sources).toEqual({
-      label: 'Facts taken from: Borehole test, 13 November',
+      showLabel: 'Show the sources (1)',
+      hideLabel: 'Hide the sources (1)',
       list: [{ title: 'Borehole test', day: '13 November 2026', passages: [depth] }],
     })
   })
 
-  test('are separated in the line when there are several', () => {
-    const email = { title: 'Email from Sanne de Wit', day: '2026-12-21', passages: [depth] }
-    expect(view({ ...reply, sources: [...reply.sources, email] }).sources?.label).toBe(
-      'Facts taken from: Borehole test, 13 November; Email from Sanne de Wit, 21 December',
-    )
+  test('have no button when there are none', () => {
+    expect(view(person).sources).toBeNull()
   })
 
-  test('have no line when there are none', () => {
-    expect(view({ ...reply, sources: [] }).sources).toBeNull()
+  test.each([
+    [null, ''],
+    ['no day', ''],
+  ])('with the day %s show no day', (day, shown) => {
+    const draft = { ...reply, sources: [{ title: 'Note', day, passages: [depth] }] }
+    expect(view(draft).sources?.list[0]?.day).toBe(shown)
   })
+})
 
-  test.each([null, 'no day'])('with the day %s show no day', (day) => {
-    const { sources } = view({ ...reply, sources: [{ title: 'Note', day, passages: [depth] }] })
-    expect(sources).toMatchObject({ label: 'Facts taken from: Note', list: [{ day: '' }] })
-  })
+test.each([reply, ask])('says under a message that AI wrote it, that nothing is sent and that it must be checked', (draft) => {
+  expect(view(draft).note).toBe('Written by AI. Nothing is sent. Check it before you send it.')
+})
+
+test('says nothing about sending when there is no message', () => {
+  expect(view(person).note).toBe('Written by AI. Nothing is sent. Read the emails before you decide.')
 })
 
 describe('copying', () => {
   const copied = { requestId: 'a', messageId: 'question' as const, outcome: 'copied' as const }
 
   test('says who the message is for before and after', () => {
-    expect(viewPrepared(ask, anna, [copied]).cards.map(({ copy }) => copy)).toEqual([
+    expect(viewDraft(ask, drafts, [copied]).messages).toMatchObject([
       {
-        text: 'Copied',
-        label: 'Copied: message to Joris Maas',
-        status: 'Copied: message to Joris Maas',
-        outcome: 'copied',
+        copyText: 'Copied',
+        copyLabel: 'Copied: message 1 to Joris Maas',
+        copyStatus: 'Copied: message 1 to Joris Maas',
+        copyOutcome: 'copied',
       },
-      { text: 'Copy message', label: 'Copy message to Anna Roth', status: '', outcome: null },
+      { copyText: 'Copy', copyLabel: 'Copy: message 2 to Anna Roth', copyStatus: '', copyOutcome: null },
     ])
   })
 
-  test('is found by the kind of message, also when no address is shown', () => {
-    const draft = { ...ask, messages: [toAnna, { ...toJoris, name: toJoris.address }] }
-    const { cards } = viewPrepared(draft, anna, [copied])
-    expect(cards.map(({ copy }) => copy?.outcome)).toEqual(['copied', null])
+  test('has no number in its name when there is only one message', () => {
+    expect(view(reply).messages[0]?.copyLabel).toBe('Copy: message to Anna Roth')
   })
 
-  test('says who gets a copy and which words asked for it', () => {
-    const copyTo = { name: 'Eva Lund', address: 'eva@client-a.example' }
-    const wish = { words: 'please copy Eva', laterWords: [] }
-    const [card] = view({ ...reply, messages: [{ ...toAnna, copyTo, wish }] }).cards
-    expect(card?.copyNote).toBe('Copy to: Eva Lund (eva@client-a.example), who wrote: “please copy Eva”')
+  test('tells two messages to the same person apart', () => {
+    const answerToJoris = { ...toJoris, copyTo: anna, isAnswer: true }
+    const { messages } = viewDraft({ ...ask, messages: [answerToJoris, toJoris] }, drafts, [{ ...copied, messageId: 'answer' }])
+    expect(messages).toMatchObject([
+      { messageId: 'question', copyLabel: 'Copy: message 1 to Joris Maas' },
+      { messageId: 'answer', copyLabel: 'Copied: message 2 to Joris Maas' },
+    ])
   })
 
-  test('asks to check the receiver when the words that name a copy were not found', () => {
-    const copyTo = { name: 'Eva Lund', address: 'eva@client-a.example' }
-    const [card] = view({ ...reply, messages: [{ ...toAnna, copyTo }] }).cards
-    expect(card?.copyNote).toContain('Check who should get this message.')
-  })
-
-  test('shows both messages as copied when both were copied', () => {
-    const { cards } = viewPrepared(ask, anna, [copied, { ...copied, messageId: 'answer' }])
-    expect(cards.map(({ copy }) => copy?.text)).toEqual(['Copied', 'Copied'])
+  test('shows both steps as copied when both were copied', () => {
+    const { messages } = viewDraft(ask, drafts, [copied, { ...copied, messageId: 'answer' }])
+    expect(messages.map(({ copyText }) => copyText)).toEqual(['Copied', 'Copied'])
   })
 
   test('says what to do when the browser blocks it', () => {
-    const { cards } = viewPrepared(reply, anna, [{ ...copied, messageId: 'answer', outcome: 'failed' }])
-    expect(cards[0]?.copy).toEqual({
-      text: 'Copy message',
-      label: 'Copy message to Anna Roth',
-      status: 'This browser did not allow copying. Select the text and copy it yourself.',
-      outcome: 'failed',
-    })
+    const { messages } = viewDraft(reply, drafts, [{ ...copied, messageId: 'answer', outcome: 'failed' }])
+    expect(messages).toMatchObject([
+      { copyText: 'Copy', copyStatus: expect.stringContaining('Select the text'), copyOutcome: 'failed' },
+    ])
   })
 
   test('does not confirm a message to the same person about another question', () => {
-    const { cards } = viewPrepared(ask, anna, [{ ...copied, requestId: 'b' }])
-    expect(cards.map(({ copy }) => copy?.outcome)).toEqual([null, null])
+    const { messages } = viewDraft(ask, drafts, [{ ...copied, requestId: 'b' }])
+    expect(messages).toMatchObject([{ copyText: 'Copy', copyStatus: '' }, { copyText: 'Copy' }])
   })
 })
 

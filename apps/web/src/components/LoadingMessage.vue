@@ -14,7 +14,7 @@ useFocus(tryAgainButton, { initialValue: true })
 
 <template>
   <main class="grid min-h-dvh place-items-center p-6">
-    <div class="max-w-md rounded-lg border border-line bg-surface px-8 py-7" :role="isLoading ? 'status' : 'alert'">
+    <div class="max-w-md rounded-xl border border-line bg-surface px-8 py-7" :role="isLoading ? 'status' : 'alert'">
       <h1 class="flex items-center gap-2.5 text-heading font-bold">
         <LoaderCircle v-if="isLoading" class="text-action motion-safe:animate-spin" :size="22" aria-hidden="true" />
         {{ message.title }}

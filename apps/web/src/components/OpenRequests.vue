@@ -5,21 +5,29 @@ import type { Component } from 'vue'
 import type { PageDrafts } from '@open-requests/core/pageDrafts'
 import type { PageList } from '@open-requests/core/pageList'
 import { useQuestionList } from '../composables/useQuestionList.ts'
-import ChangedLine from './ChangedLine.vue'
-import PageHeader from './PageHeader.vue'
+import OriginNotes from './OriginNotes.vue'
+import PageBar from './PageBar.vue'
+import PageRail from './PageRail.vue'
 import QuestionDetail from './QuestionDetail.vue'
 import QuestionDialog from './QuestionDialog.vue'
 import QuestionList from './QuestionList.vue'
+import UndoToast from './UndoToast.vue'
 
 const { list, drafts } = defineProps<{ list: PageList; drafts: PageDrafts }>()
 
-const { view, isWide, copy, returnToList, chooseView, chooseProject, chooseStep, goTo, select, close, act, undo } =
-  useQuestionList(list, drafts)
+const {
+  view, isWide, hasRail, copy, returnToList, chooseView, chooseProject, chooseStep, goTo, select, close, act,
+  stopNaming, savePerson, undo, dismissNotice,
+} = useQuestionList(list, drafts)
 
+const [DefineLastChange, LastChange] = createReusableTemplate()
 const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component }>()
 </script>
 
 <template>
+  <DefineLastChange>
+    <UndoToast v-if="view.notice" :notice="view.notice" @undo="undo" @dismiss="dismissNotice" />
+  </DefineLastChange>
   <DefineDetail v-slot="{ titleTag }">
     <QuestionDetail
       v-if="view.question"
@@ -27,38 +35,34 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
       :question="view.question"
       :title-tag="titleTag"
       @act="act"
-      @copy="(card) => view.question && copy(view.question.id, card)"
+      @stop-naming="stopNaming"
+      @save-person="savePerson"
+      @copy="(message) => view.question && copy(view.question.id, message)"
     />
   </DefineDetail>
-  <div class="mx-auto flex min-h-dvh max-w-384 flex-col px-4 pt-6 pb-5 md:px-8 md:pt-8 lg:px-12">
-    <PageHeader :view="view" @choose-view="chooseView" @choose-project="chooseProject" />
+  <div class="flex min-h-dvh flex-col md:h-dvh wide:grid wide:grid-cols-[15.25rem_minmax(0,1fr)]">
+    <PageRail v-if="hasRail" :view="view" @choose-view="chooseView" @choose-project="chooseProject" />
+    <PageBar v-else :view="view" :is-wide="isWide" @choose-view="chooseView" @choose-project="chooseProject" />
     <main
-      class="mt-6 flex-1"
-      :class="{ 'md:grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start md:gap-8 lg:gap-11': view.question && isWide }"
+      class="flex flex-1 flex-col md:min-h-0"
+      :class="{ 'md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] wide:grid-cols-[26.5rem_minmax(0,1fr)]': view.question && isWide }"
     >
-      <QuestionList
-        :view="view"
-        :class="{ 'max-w-4xl': !view.question }"
-        @choose-step="chooseStep"
-        @select="select"
-        @go-to="goTo"
-        @undo="undo"
-      />
-      <div
-        v-if="isWide && view.question"
-        class="-m-1 p-1 md:sticky md:top-5 md:max-h-[calc(100dvh-2.5rem)] md:overflow-y-auto md:overscroll-contain"
-      >
-        <OpenDetail />
+      <div class="flex min-w-0 flex-1 flex-col bg-ground md:min-h-0" :class="{ 'md:border-r md:border-line': view.question }">
+        <QuestionList :view="view" :is-wide="isWide" @choose-step="chooseStep" @select="select" @go-to="goTo" />
+        <div v-if="view.notice && (isWide || !view.question)" class="sticky bottom-0 p-3 md:max-w-106">
+          <LastChange />
+        </div>
       </div>
+      <OpenDetail v-if="isWide" />
     </main>
-    <footer class="mt-10 grid gap-0.5 text-caption text-quiet-ink">
-      <p v-for="sentence in view.footer" :key="sentence">{{ sentence }}</p>
+    <footer v-if="!hasRail" class="on-pine bg-pine px-4 py-2.5 md:px-5">
+      <OriginNotes :notes="view.origin" class="md:grid-cols-2" />
     </footer>
     <QuestionDialog v-if="!isWide" :question-id="view.question?.id ?? null" @close="close" @closed="returnToList">
       <template #notice>
-        <ChangedLine v-if="view.notice" :text="view.notice.text" class="mx-4 mb-3" @undo="undo" />
+        <div v-if="view.notice" class="px-3 pb-3"><LastChange /></div>
       </template>
-      <div class="px-4 pt-5 pb-8"><OpenDetail :title-tag="DialogTitle" /></div>
+      <OpenDetail :title-tag="DialogTitle" />
     </QuestionDialog>
   </div>
 </template>

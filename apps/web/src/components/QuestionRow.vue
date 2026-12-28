@@ -1,29 +1,22 @@
 <script setup lang="ts">
-import type { QuestionRow } from '@open-requests/core/pageView'
-import StepSign from './StepSign.vue'
+import type { RowView } from '@open-requests/core/pageView'
+import SignBadge from './SignBadge.vue'
 
-defineProps<{ row: QuestionRow }>()
+defineProps<{ row: RowView }>()
 </script>
 
 <template>
-  <span class="grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 lg:grid-cols-[3.75rem_minmax(0,1fr)_auto]">
-    <span v-if="row.wait" class="row-span-2 self-start lg:row-span-1 lg:self-center">
-      <span class="block text-count font-bold tabular-nums">{{ row.wait.amount }}</span>
-      <span class="block text-detail">{{ row.wait.unit }}</span>
+  <p class="flex items-baseline justify-between gap-4 text-caption text-quiet-ink">
+    <span class="min-w-0 wrap-anywhere">
+      <span class="font-semibold text-ink">{{ row.person }}</span
+      ><template v-if="row.project">, {{ row.project }}</template>
     </span>
-    <span class="col-start-2 min-w-0">
-      <span class="line-clamp-2 text-lead font-semibold wrap-anywhere first-letter:uppercase lg:line-clamp-1">
-        {{ row.question }}
-      </span>
-      <span class="block truncate text-quiet-ink">{{ row.person }}</span>
-      <span v-if="row.note" class="block text-detail font-semibold text-warning-ink">{{ row.note }}</span>
+    <span v-if="row.wait" class="shrink-0 font-semibold" :class="{ 'text-long-wait': row.isLongWait }">
+      {{ row.wait }}
     </span>
-    <StepSign v-if="row.status" :status="row.status" class="col-start-2 lg:col-start-3 lg:min-w-40" />
-    <span
-      class="col-span-full mt-1.5 block h-1 rounded-full"
-      :class="row.isSelected ? 'bg-action' : 'bg-wait-line'"
-      :style="{ width: `${row.waitShare * 100}%` }"
-      aria-hidden="true"
-    />
-  </span>
+  </p>
+  <p class="mt-0.5 line-clamp-3 font-medium wrap-anywhere first-letter:uppercase">{{ row.text }}</p>
+  <p v-if="row.signs.length > 0" class="mt-1.5 flex flex-wrap gap-1.5">
+    <SignBadge v-for="sign in row.signs" :key="sign.text" :sign="sign" />
+  </p>
 </template>

@@ -10,13 +10,15 @@ import {
   chooseStep,
   chooseView,
   closeQuestion,
+  dismissNotice,
   fitToScreen,
   goTo,
   openPage,
-  preparedStepOf,
   rememberCopy,
-  rowIdsBeforeLastChange,
+  savePerson,
   selectRow,
+  startNaming,
+  stopNaming,
   takeAction,
   undoLastChange,
   visibleRowIds,
@@ -54,10 +56,6 @@ const wide: PageContext = {
   },
   drafts: { outcome: 'read', drafts: [draft('b1', 'ask'), draft('a1', 'reply'), draft('a2', 'reply')], unlistedCount: 0 },
   isWide: true,
-}
-const withPersonDraft: PageContext = {
-  ...wide,
-  drafts: { outcome: 'read', drafts: [draft('b1', 'person'), draft('a1', 'reply'), draft('a2', 'ask')], unlistedCount: 0 },
 }
 const phone: PageContext = { ...wide, isWide: false }
 
@@ -129,22 +127,6 @@ describe('views and filters', () => {
     expect(visibleRowIds(wide, chooseStep(wide, state, 'all'))).toHaveLength(4)
   })
 
-  test('the filter for nothing prepared shows questions without a draft and questions that only a person can answer', () => {
-    expect(visibleRowIds(wide, chooseStep(wide, fresh, 'nothing'))).toEqual(['b2'])
-    expect(visibleRowIds(withPersonDraft, chooseStep(withPersonDraft, fresh, 'nothing'))).toEqual(['b1', 'b2'])
-  })
-
-  test('every question has exactly one prepared step', () => {
-    const steps = ['b1', 'a1', 'a2', 'b2'].map((id) => preparedStepOf(withPersonDraft.drafts, id))
-    expect(steps).toEqual(['nothing', 'reply', 'ask', 'nothing'])
-    expect(preparedStepOf({ outcome: 'broken', reason: 'Not a list' }, 'a1')).toBe('nothing')
-  })
-
-  test('a question that needs no reply is cleared', () => {
-    const state = mark(fresh, 'b1', { kind: 'no-reply-needed' })
-    expect(visibleRowIds(wide, chooseView(wide, state, 'cleared'))).toEqual(['b1'])
-  })
-
   test('the filter hides nothing in the other views and is still set when the person comes back', () => {
     const elsewhere = chooseView(wide, chooseStep(wide, sorted, 'reply'), 'cleared')
     expect(visibleRowIds(wide, elsewhere)).toEqual(['b2'])
@@ -164,7 +146,7 @@ describe('views and filters', () => {
   })
 
   test('several choices can change at once', () => {
-    const narrow = chooseStep(wide, chooseProject(wide, fresh, 'Solar A'), 'nothing')
+    const narrow = chooseStep(wide, chooseProject(wide, fresh, 'Solar A'), 'person')
     expect(narrow.selectedId).toBeNull()
     expect(goTo(wide, narrow, { project: null, step: 'all' })).toMatchObject({ project: null, step: 'all', selectedId: 'b1' })
   })
@@ -175,7 +157,6 @@ describe('after a change the next question opens', () => {
     ['answered', answered],
     ['waiting on someone', waiting],
     ['not a question', { kind: 'not-a-question' } as const],
-    ['no reply needed', { kind: 'no-reply-needed' } as const],
   ])('when it is %s', (_name, change) => {
     expect(mark(fresh, 'b1', change)).toMatchObject({ view: 'open', marks: { b1: change }, selectedId: 'a1' })
   })
@@ -213,10 +194,57 @@ describe('the actions of the open question', () => {
     expect(takeAction(wide, clearedView, { kind: 'put-back' }).marks).toEqual({})
   })
 
+  test('ask for a name', () => {
+    expect(takeAction(wide, fresh, { kind: 'name-person' })).toEqual({ ...fresh, isNaming: true })
+  })
+
   test('do nothing without an open question', () => {
     expect(takeAction(phone, freshOnPhone, { kind: 'mark', mark: answered })).toEqual(freshOnPhone)
     const unchecked = chooseView(wide, fresh, 'not-checked')
     expect(takeAction(wide, unchecked, { kind: 'mark', mark: answered })).toEqual(unchecked)
+  })
+})
+
+describe('naming the person', () => {
+  const waitingView = chooseView(wide, mark(fresh, 'b1', waiting), 'waiting')
+
+  test('saves the name without extra spaces and closes the form', () => {
+    const state = savePerson(wide, startNaming(fresh), '  Lea   Winter ')
+    expect(state).toMatchObject({ marks: { b1: { kind: 'waiting', on: 'Lea Winter' } }, isNaming: false })
+  })
+
+  test('changing the name keeps the question open on the screen', () => {
+    expect(savePerson(wide, startNaming(waitingView), 'Grid Desk')).toMatchObject({
+      marks: { b1: { kind: 'waiting', on: 'Grid Desk' } },
+      selectedId: 'b1',
+      isNaming: false,
+    })
+  })
+
+  test('saving the same name changes nothing, so undo still belongs to the last real change', () => {
+    expect(savePerson(wide, startNaming(waitingView), 'Tom Falk')).toEqual(waitingView)
+  })
+
+  test('undo closes the form, so an old name cannot be saved again', () => {
+    const changed = savePerson(wide, startNaming(waitingView), 'Lea Winter')
+    expect(undoLastChange(wide, startNaming(changed))).toMatchObject({ marks: { b1: waiting }, isNaming: false })
+  })
+
+  test('cancelling the form or opening another question closes the form', () => {
+    expect(stopNaming(startNaming(fresh))).toEqual(fresh)
+    expect(selectRow(startNaming(fresh), 'a1').isNaming).toBe(false)
+  })
+})
+
+describe('a name that is missing', () => {
+  const askedForName = startNaming(fresh)
+
+  test.each(['', '   '])('keeps the form open and says so for “%s”', (writtenName) => {
+    expect(savePerson(wide, askedForName, writtenName)).toEqual({ ...askedForName, isNameMissing: true })
+  })
+
+  test('is forgotten when the form opens again', () => {
+    expect(startNaming(stopNaming(savePerson(wide, askedForName, ' ')))).toEqual(askedForName)
   })
 })
 
@@ -246,7 +274,7 @@ describe('undo', () => {
 
   test('goes to all projects when the question is outside the chosen project, never to one that was not chosen', () => {
     const cleared = mark(chooseProject(wide, fresh, 'Solar A'), 'a1')
-    const elsewhere = chooseStep(wide, chooseProject(wide, cleared, 'Wind B'), 'ask')
+    const elsewhere = chooseStep(wide, chooseProject(wide, cleared, 'Wind B'), 'person')
     const undone = undoLastChange(wide, elsewhere)
     expect(undone).toMatchObject({ project: null, step: 'all', selectedId: 'a1' })
     expect(visibleRowIds(wide, undone)).toContain('a1')
@@ -264,22 +292,7 @@ describe('undo', () => {
   test('stays possible while the person looks at other questions', () => {
     const elsewhere = chooseView(wide, selectRow(mark(fresh, 'b1'), 'a2'), 'cleared')
     expect(elsewhere.lastChange).toEqual({ itemId: 'b1', previousMark: null })
-  })
-})
-
-describe('the rows before the last change', () => {
-  test('still have the marked question in its old place', () => {
-    const state = mark(fresh, 'a1')
-    expect(visibleRowIds(wide, state)).toEqual(['b1', 'a2', 'b2'])
-    expect(rowIdsBeforeLastChange(wide, state)).toEqual(['b1', 'a1', 'a2', 'b2'])
-  })
-
-  test('belong to the present view', () => {
-    expect(rowIdsBeforeLastChange(wide, chooseView(wide, mark(fresh, 'a1'), 'cleared'))).toEqual([])
-  })
-
-  test('are the present rows when nothing was changed', () => {
-    expect(rowIdsBeforeLastChange(wide, fresh)).toEqual(visibleRowIds(wide, fresh))
+    expect(dismissNotice(elsewhere)).toEqual({ ...elsewhere, lastChange: null })
   })
 })
 

@@ -7,13 +7,13 @@ defineProps<{ note: Note; isWarning?: boolean }>()
 
 <template>
   <div
-    class="flex gap-2.5 rounded-md border px-4 py-3 text-detail"
-    :class="isWarning ? 'border-warning-line bg-warning-ground' : 'border-line bg-surface'"
+    class="flex gap-2.5 rounded-lg border px-3.5 py-3 text-detail"
+    :class="isWarning ? 'border-decide-line bg-decide-ground' : 'border-line bg-surface'"
   >
     <component
       :is="isWarning ? TriangleAlert : Info"
       class="mt-0.5 shrink-0"
-      :class="isWarning ? 'text-warning-ink' : 'text-quiet-ink'"
+      :class="isWarning ? 'text-decide-ink' : 'text-quiet-ink'"
       :size="16"
       aria-hidden="true"
     />

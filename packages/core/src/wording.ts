@@ -5,9 +5,6 @@ export const formatDay = (date: string): string => formatDate(date, { day: 'nume
 
 export const formatDayWithYear = (date: string): string => `${formatDay(date)} ${formatDate(date, { year: 'numeric' })}`
 
-export const formatDayWithWeekday = (date: string): string =>
-  `${formatDate(date, { weekday: 'long' })} ${formatDay(date)}`
-
 export const formatFullDay = (date: string): string =>
   `${formatDate(date, { weekday: 'long' })} ${formatDayWithYear(date)}`
 

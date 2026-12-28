@@ -9,13 +9,13 @@ import {
   chooseView,
   goTo,
   openPage,
+  savePerson,
   selectRow,
+  startNaming,
   takeAction,
-  undoLastChange,
   type PageState,
-  type ViewName,
 } from './pageState.ts'
-import { viewPage, type PageMaterial, type QuestionRow } from './pageView.ts'
+import { viewPage, type PageMaterial } from './pageView.ts'
 import type { FinderAnswer, FoundQuestion, ThreadResult } from './questions.ts'
 
 const { mia, tom, anna, paul } = inventedPeople
@@ -67,11 +67,10 @@ const askJoris: PageDraft = {
     { name: 'Anna Roth', address: 'anna@client-a.example', copyTo: null, wish: null, isAnswer: true, text: 'Hello Anna' },
     { name: 'Joris Maas', address: 'joris@pipe-planning.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello Joris' },
   ],
-  sources: [{ title: 'Visit plan', day: '2026-11-04', passages: [] }],
+  sources: [],
   reason: 'Joris Maas plans the visit',
 }
 const replyToAnna: PageDraft = { ...askJoris, requestId: b, nextStep: 'reply', messages: askJoris.messages.slice(0, 1) }
-const decideYourself: PageDraft = { ...askJoris, requestId: c, nextStep: 'person', messages: [], reason: 'This is a promise' }
 const prepared = materialOf(list, {
   outcome: 'read',
   drafts: [askJoris, replyToAnna],
@@ -83,15 +82,12 @@ const prepared = materialOf(list, {
 })
 
 const answer = (state: PageState, id: string): PageState => changeQuestion(plain, state, id, { kind: 'answered' })
-const afterReload = (state: PageState): PageState =>
-  openPage(plain, { marks: JSON.stringify(state.marks), project: state.project })
 const waitOnTom = (state: PageState, id: string): PageState =>
   changeQuestion(plain, state, id, { kind: 'waiting', on: 'Tom Falk' })
-const questionRows = (material: PageMaterial, state: PageState): QuestionRow[] =>
-  viewPage(material, state).rows.filter((row) => row.kind === 'question')
+const rowIds = (state: PageState): string[] => viewPage(plain, state).rows.map(({ id }) => id)
 
-describe('the views and projects', () => {
-  test('are shown with their counts', () => {
+describe('the rail', () => {
+  test('shows the views with their counts', () => {
     const state = waitOnTom(answer(fresh, c), b)
     expect(viewPage(plain, state).views).toEqual([
       { view: 'open', label: 'Open', count: 1, isSelected: true },
@@ -108,18 +104,7 @@ describe('the views and projects', () => {
 
   test('has no view for unchecked threads when every thread was checked', () => {
     const material = materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-02'))]))
-    const state = chooseView(material, open(material), 'cleared')
-    expect(viewPage(material, state).views.map(({ view }) => view)).toEqual(['open', 'waiting', 'cleared'])
-  })
-
-  test('has no views as long as nothing is marked and every thread was checked', () => {
-    const material = materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-02'))]))
-    const [id = ''] = material.list.items.map((item) => item.id)
-    const start = open(material)
-    expect(viewPage(material, start).views).toEqual([])
-    expect(viewPage(material, chooseView(material, start, 'waiting')).views).toHaveLength(3)
-    const cleared = changeQuestion(material, start, id, { kind: 'no-reply-needed' })
-    expect(viewPage(material, cleared).views.map(({ count }) => count)).toEqual([0, 0, 1])
+    expect(viewPage(material, open(material)).views.map(({ view }) => view)).toEqual(['open', 'waiting', 'cleared'])
   })
 
   test('shows every project with its open questions', () => {
@@ -143,42 +128,68 @@ describe('the views and projects', () => {
     expect(viewPage(material, open(material)).projects).toEqual([])
   })
 
-  test('ends with what the app never does and where the list comes from', () => {
-    expect(viewPage(plain, fresh).footer).toEqual([
-      'This app never sends email. You copy the message and send it from your own mail.',
-      'Invented emails: 4 threads, as of 20 November.',
-      'Questions found by: Prepared answers. Known answers for trying this page, not an AI result.',
+  test('says that the emails are invented and the answers prepared', () => {
+    expect(viewPage(plain, fresh).origin).toEqual([
+      { title: 'Invented emails', text: '4 threads, as of 20 November.' },
+      { title: 'Questions found by: Prepared answers', text: 'Known answers for trying this page, not an AI result.' },
     ])
   })
 })
 
-describe('the top of the page', () => {
-  test('has the name of the page and says how many questions are waiting', () => {
+describe('the top of the list', () => {
+  test('counts people, questions and the longest wait', () => {
     expect(viewPage(plain, fresh)).toMatchObject({
-      title: 'Open requests',
-      summary: '3 questions are waiting',
+      title: '2 people are waiting',
+      detail: '3 questions, longest wait 18 days',
       tabTitle: '3 open | Open requests',
     })
   })
 
-  test('uses the singular for one question and names the chosen project', () => {
-    expect(viewPage(plain, chooseProject(plain, fresh, 'Wind B')).summary).toBe('1 question is waiting in Wind B')
+  test('says how many questions have no draft, so the counts of the filters add up', () => {
+    const start = open(prepared)
+    expect(viewPage(prepared, start).detail).toBe('3 questions, longest wait 18 days. 1 has no draft.')
+    const replies = materialOf(list, { outcome: 'read', drafts: [replyToAnna], unlistedCount: 0 })
+    expect(viewPage(replies, start).detail).toBe('3 questions, longest wait 18 days. 2 have no draft.')
+    expect(viewPage(prepared, chooseProject(prepared, start, 'Solar A')).detail).toBe('2 questions, longest wait 18 days')
+    expect(viewPage(prepared, chooseProject(prepared, start, 'Wind B')).detail).toBe('1 question, waiting for 1 day')
+  })
+
+  test('uses the singular for one person and one day', () => {
+    expect(viewPage(plain, chooseProject(plain, fresh, 'Wind B'))).toMatchObject({
+      title: '1 person is waiting in Wind B',
+      detail: '1 question, waiting for 1 day',
+    })
+  })
+
+  test('says it when all questions are from today', () => {
+    const material = materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-20'))]))
+    const view = viewPage(material, open(material))
+    expect(view.detail).toBe('1 question from today')
+    expect(view.rows).toMatchObject([{ wait: 'Today' }])
+    expect(view.question?.asker?.details).toBe('asked today in Solar A')
   })
 
   test('says when the project of a question is not known', () => {
     const material = materialOf(listOf([checked(ask('a', 'Lease', '2026-11-02'))]))
     const view = viewPage(material, chooseProject(material, open(material), 'Unsorted'))
-    expect(view.summary).toBe('1 question is waiting in unsorted emails')
-    expect(view.question?.details).toBe('Unsorted emails, asked on Monday 2 November')
+    expect(view.title).toBe('1 person is waiting in unsorted emails')
+    expect(view.question?.asker?.details).toBe('asked 18 days ago in unsorted emails')
   })
 
   test('says in every view what the person sees', () => {
     const state = waitOnTom(answer(fresh, c), a)
-    const summaryOf = (view: ViewName): string => viewPage(plain, chooseView(plain, state, view)).summary
-    expect(summaryOf('waiting')).toBe('1 question is waiting on someone')
-    expect(summaryOf('cleared')).toBe('1 question is cleared')
-    expect(summaryOf('not-checked')).toBe('1 thread could not be checked')
-    expect(viewPage(plain, chooseView(plain, state, 'cleared')).title).toBe('Open requests')
+    expect(viewPage(plain, chooseView(plain, state, 'waiting'))).toMatchObject({
+      title: '1 question is waiting on someone',
+      detail: 'Longest wait 18 days',
+    })
+    expect(viewPage(plain, chooseView(plain, state, 'cleared'))).toMatchObject({
+      title: '1 question is cleared',
+      detail: 'You can put a question back on the open list.',
+    })
+    expect(viewPage(plain, chooseView(plain, state, 'not-checked'))).toMatchObject({
+      title: '1 thread could not be checked',
+      detail: 'There may be open questions in here. Please read the emails yourself.',
+    })
   })
 })
 
@@ -190,19 +201,13 @@ describe('the filter for the next step', () => {
       { step: 'all', label: 'All', count: 3, isSelected: false },
       { step: 'reply', label: 'Reply ready', count: 1, isSelected: false },
       { step: 'ask', label: 'Ask first', count: 1, isSelected: true },
-      { step: 'nothing', label: 'Nothing prepared', count: 1, isSelected: false },
+      { step: 'person', label: 'You decide', count: 0, isSelected: false },
     ])
   })
 
   test('counts inside the chosen project', () => {
     const { steps } = viewPage(prepared, chooseProject(prepared, start, 'Wind B'))
-    expect(steps.map(({ count }) => count)).toEqual([1, 0, 0, 1])
-  })
-
-  test('counts a question that only a person can answer as nothing prepared', () => {
-    const material = materialOf(list, { outcome: 'read', drafts: [askJoris, decideYourself], unlistedCount: 0 })
-    const { steps } = viewPage(material, start)
-    expect(steps.map(({ count }) => count)).toEqual([3, 0, 1, 2])
+    expect(steps.map(({ count }) => count)).toEqual([1, 0, 0, 0])
   })
 
   test('is hidden without drafts, outside the open questions and when nothing is open', () => {
@@ -216,222 +221,129 @@ describe('the rows', () => {
   test('are one list with the longest wait first', () => {
     expect(viewPage(plain, fresh).rows).toEqual([
       {
-        kind: 'question',
         id: a,
-        wait: { amount: '18', unit: 'days' },
-        waitShare: 1,
-        question: VISIT,
-        person: 'Anna Roth, Solar A',
-        status: null,
-        note: '',
-        label: '18 days. When is the visit? Anna Roth, Solar A.',
+        person: 'Anna Roth',
+        project: 'Solar A',
+        wait: '18 days',
+        isLongWait: true,
+        text: VISIT,
+        signs: [],
+        label: 'Anna Roth, Solar A, 18 days. When is the visit?',
         isSelected: true,
       },
-      expect.objectContaining({ id: b, wait: { amount: '9', unit: 'days' }, waitShare: 0.5, isSelected: false }),
-      expect.objectContaining({ id: c, wait: { amount: '1', unit: 'day' }, waitShare: 1 / 18, person: 'Paul Lind, Wind B' }),
+      expect.objectContaining({ id: b, wait: '9 days', isLongWait: false, isSelected: false }),
+      expect.objectContaining({ id: c, person: 'Paul Lind', project: 'Wind B', wait: '1 day' }),
     ])
   })
 
-  test('compare the wait with the longest wait of the whole list, also in a project and after a change', () => {
-    const state = chooseProject(plain, answer(fresh, a), 'Wind B')
-    expect(questionRows(plain, state).map(({ waitShare }) => waitShare)).toEqual([1 / 18])
-  })
-
-  test.each(['2026-11-20', '2026-11-21'])('say that a question of %s is new, without a bar', (day) => {
-    const material = materialOf(listOf([checked(ask('a', 'Solar A', day))]))
-    const view = viewPage(material, open(material))
-    expect(view.rows).toMatchObject([{ wait: { amount: 'New', unit: 'today' }, waitShare: 0 }])
-    expect(view.question?.wait).toBe('New today')
-  })
-
-  test('say what is prepared, with a kind for its colour', () => {
-    expect(questionRows(prepared, open(prepared)).map(({ status }) => status)).toEqual([
-      { kind: 'ask', label: 'Ask first' },
-      { kind: 'reply', label: 'Reply ready' },
-      { kind: 'nothing', label: 'Nothing prepared' },
+  test('have a sign for the next step, with a kind for its colour', () => {
+    expect(viewPage(prepared, open(prepared)).rows.map(({ signs }) => signs)).toEqual([
+      [{ kind: 'ask', text: 'Ask Joris Maas first' }],
+      [{ kind: 'reply', text: 'Reply is ready' }],
+      [],
     ])
   })
 
-  test('have a name with every text of the row for people who listen to the page', () => {
-    expect(questionRows(prepared, open(prepared))[0]?.label).toBe(
-      '18 days. When is the visit? Anna Roth, Solar A. Ask first.',
+  test('have one sentence for people who listen to the page, with the next step at the end', () => {
+    expect(viewPage(prepared, open(prepared)).rows[0]?.label).toBe(
+      'Anna Roth, Solar A, 18 days. When is the visit? Ask Joris Maas first.',
     )
   })
 
-  test('say in the other views what happened instead of what is prepared', () => {
-    const state = changeQuestion(prepared, waitOnTom(open(prepared), a), b, { kind: 'no-reply-needed' })
+  test('say in the other views what happened instead of the next step', () => {
+    const state = changeQuestion(prepared, waitOnTom(open(prepared), a), b, { kind: 'not-a-question' })
     expect(viewPage(prepared, chooseView(prepared, state, 'waiting')).rows).toMatchObject([
-      { id: a, status: { kind: 'waiting', label: 'Waiting on Tom Falk' } },
+      { id: a, project: 'Solar A', isLongWait: true, signs: [{ kind: 'waiting', text: 'Waiting on Tom Falk' }] },
     ])
     expect(viewPage(prepared, chooseView(prepared, state, 'cleared')).rows).toMatchObject([
-      { id: b, status: { kind: 'cleared', label: 'No reply needed' } },
+      { id: b, isLongWait: false, signs: [{ kind: 'cleared', text: 'Not a question' }] },
     ])
   })
 
-  test('show a thread that could not be checked with its subject', () => {
+  test('show a thread that could not be checked with its subject and the reason', () => {
     expect(viewPage(plain, chooseView(plain, fresh, 'not-checked')).rows).toEqual([
       {
-        kind: 'question',
         id: 'x',
-        wait: null,
-        waitShare: 0,
-        question: 'Lease',
         person: 'Anna Roth',
-        status: { kind: 'check', label: 'Could not be checked' },
-        note: '',
-        label: 'Lease. Anna Roth. Could not be checked.',
+        project: '',
+        wait: '',
+        isLongWait: false,
+        text: 'Lease',
+        signs: [{ kind: 'check', text: 'Reason: refusal' }],
+        label: 'Anna Roth. Lease. Reason: refusal.',
         isSelected: true,
       },
     ])
   })
-})
 
-describe('a question that was just marked', () => {
-  const idsOf = (state: PageState): string[] => viewPage(plain, state).rows.map(({ id }) => id)
-
-  test.each([a, b, c])('stays in its old place as one line, and the next one opens', (id) => {
-    const state = answer(selectRow(fresh, id), id)
-    const { rows } = viewPage(plain, state)
-    expect(rows.map((row) => row.id)).toEqual([a, b, c])
-    expect(rows.filter(({ kind }) => kind === 'changed').map((row) => row.id)).toEqual([id])
-    expect(state.selectedId).not.toBe(id)
+  test('leave the list when the question is cleared', () => {
+    expect(rowIds(answer(fresh, a))).toEqual([b, c])
   })
-
-  test('says what was changed and for whom', () => {
-    const text = 'Marked as replied: Anna Roth, Solar A'
-    expect(viewPage(plain, answer(fresh, a)).rows[0]).toEqual({ kind: 'changed', id: a, text })
-    expect(viewPage(plain, answer(fresh, a)).notice).toEqual({ text })
-  })
-
-  test.each([
-    [{ kind: 'answered' } as const, 'Marked as replied'],
-    [{ kind: 'waiting', on: 'Tom Falk' } as const, 'Marked as asked'],
-    [{ kind: 'no-reply-needed' } as const, 'Marked as no reply needed'],
-    [{ kind: 'not-a-question' } as const, 'Marked as not a question'],
-  ])('with the mark %o says it in plain words', (mark, change) => {
-    expect(viewPage(plain, changeQuestion(plain, fresh, a, mark)).notice?.text).toBe(`${change}: Anna Roth, Solar A`)
-  })
-
-  test('leaves the list with the next change', () => {
-    expect(idsOf(answer(answer(fresh, a), b))).toEqual([b, c])
-  })
-
-  test('is a normal row again after undo', () => {
-    const undone = undoLastChange(plain, answer(fresh, a))
-    expect(viewPage(plain, undone)).toMatchObject({ notice: null, rows: [{ kind: 'question', id: a }, { id: b }, { id: c }] })
-  })
-
-  test('stays in the filter that showed it, and is not in a filter that did not', () => {
-    const replies = chooseStep(prepared, open(prepared), 'reply')
-    const marked = changeQuestion(prepared, replies, b, { kind: 'answered' })
-    expect(viewPage(prepared, marked)).toMatchObject({ rows: [{ kind: 'changed', id: b }], empty: null, question: null })
-    expect(viewPage(prepared, chooseStep(prepared, marked, 'ask')).rows).toMatchObject([{ kind: 'question', id: a }])
-  })
-
-  test('is a normal row in its new view, where the notice still offers undo', () => {
-    const view = viewPage(plain, chooseView(plain, answer(fresh, a), 'cleared'))
-    expect(view.rows).toMatchObject([{ kind: 'question', id: a }])
-    expect(view.notice).not.toBeNull()
-  })
-
-  test('leaves one line in the cleared view when it is put back', () => {
-    const cleared = chooseView(plain, answer(fresh, a), 'cleared')
-    const text = 'Back on the open list: Anna Roth, Solar A'
-    expect(viewPage(plain, changeQuestion(plain, cleared, a, null))).toMatchObject({
-      rows: [{ kind: 'changed', id: a, text }],
-      notice: { text },
-    })
-  })
-})
-
-test('there is no notice before the first change', () => {
-  expect(viewPage(plain, fresh).notice).toBeNull()
 })
 
 describe('the open question', () => {
-  test('says who asked, in which project and on which day', () => {
+  test('says who asked, their role, when and in which project, and then the question', () => {
     expect(viewPage(prepared, open(prepared)).question).toMatchObject({
       id: a,
-      title: 'Anna Roth',
-      details: 'Solar A, asked on Monday 2 November',
+      asker: { name: 'Anna Roth', details: 'client, asked 18 days ago in Solar A' },
+      title: VISIT,
+      status: null,
       warning: null,
     })
   })
 
-  test('says how long it waits, and which one waits longest of all open questions', () => {
-    const waitOf = (state: PageState) => viewPage(plain, state).question?.wait
-    expect(waitOf(fresh)).toBe('Waiting longest: 18 days')
-    expect(waitOf(selectRow(fresh, b))).toBe('Waiting 9 days')
-    expect(waitOf(chooseProject(plain, fresh, 'Wind B'))).toBe('Waiting 1 day')
-    expect(waitOf(answer(fresh, a))).toBe('Waiting longest: 9 days')
-  })
-
-  test('says what was marked instead of the wait', () => {
-    expect(viewPage(plain, chooseView(plain, answer(fresh, a), 'cleared')).question?.wait).toBe('Replied')
-    expect(viewPage(plain, chooseView(plain, waitOnTom(fresh, a), 'waiting')).question?.wait).toBe('Waiting on Tom Falk')
-  })
-
-  test('shows only the email with the question, with the question marked', () => {
-    expect(viewPage(prepared, open(prepared)).question?.email).toEqual({
-      id: 'a-1',
-      from: 'Anna Roth',
-      details: 'client, anna@client-a.example',
-      recipients: 'To Mia Berg, copied Tom Falk',
-      sentOn: 'Monday 2 November 2026',
-      isOutside: true,
-      body: { before: 'Hello Mia,\n', question: VISIT, after: '' },
+  test('says nothing about a role that is not known', () => {
+    expect(viewPage(prepared, selectRow(open(prepared), c)).question?.asker).toEqual({
+      name: 'Paul Lind',
+      details: 'asked 1 day ago in Wind B',
     })
   })
 
-  test('shows the two messages when someone else must be asked first', () => {
-    expect(viewPage(prepared, open(prepared)).question?.prepared).toMatchObject({
-      intro: 'Joris Maas plans the visit.',
-      cards: [{ step: 'First, ask Joris Maas' }, { step: 'Then, tell Anna Roth' }],
-      sources: { label: 'Facts taken from: Visit plan, 4 November' },
+  test('shows the next step, and says so when nothing is prepared', () => {
+    const state = open(prepared)
+    expect(viewPage(prepared, state).question?.nextStep).toMatchObject({
+      kind: 'ask',
+      label: 'Next step',
+      title: 'Ask Joris Maas first, then tell Anna Roth',
+      messages: [{ details: 'outside partner, joris@pipe-planning.example' }, { details: 'client, anna@client-a.example' }],
     })
-  })
-
-  test('shows one message when the reply is ready', () => {
-    expect(viewPage(prepared, selectRow(open(prepared), b)).question?.prepared).toMatchObject({
-      intro: null,
-      cards: [{ kind: 'written-by-ai', step: null, receiver: 'Anna Roth' }],
-    })
-  })
-
-  test.each([
-    ['there is no draft for it', prepared],
-    ['the page has no drafts at all', plain],
-  ])('shows who gets the reply when %s', (_name, material) => {
-    expect(viewPage(material, selectRow(open(material), c)).question?.prepared?.cards).toEqual([
-      {
-        kind: 'nothing-prepared',
-        note: 'Nothing prepared. Write this reply yourself.',
-        step: null,
-        receiver: 'Paul Lind',
-        address: paul.address,
-        text: 'No reply was prepared for this question. Read the email and answer it yourself.',
-        copyNote: '',
-        messageId: null,
-        copy: null,
+    expect(viewPage(prepared, state).question?.missingDraft).toBeNull()
+    expect(viewPage(prepared, selectRow(state, c)).question).toMatchObject({
+      nextStep: null,
+      missingDraft: {
+        title: 'No reply is prepared for this question',
+        text: 'Read the emails and answer it yourself.',
       },
-    ])
+    })
   })
 
-  test('keeps its messages when it is marked', () => {
-    const waiting = chooseView(prepared, waitOnTom(open(prepared), a), 'waiting')
-    expect(viewPage(prepared, waiting).question?.prepared?.cards).toHaveLength(2)
+  test('does not repeat that nothing is prepared when no question has a draft or the question is cleared', () => {
+    expect(viewPage(plain, fresh).question?.missingDraft).toBeNull()
     const cleared = chooseView(prepared, answer(open(prepared), c), 'cleared')
-    expect(viewPage(prepared, cleared).question?.prepared?.cards).toMatchObject([{ kind: 'nothing-prepared' }])
+    expect(viewPage(prepared, cleared).question).toMatchObject({ id: c, missingDraft: null })
   })
 
-  test('has the whole conversation behind a button, with the question marked in the right email', () => {
+  test('keeps its messages while it waits on someone, but no longer as something to do', () => {
+    const state = chooseView(prepared, waitOnTom(open(prepared), a), 'waiting')
+    expect(viewPage(prepared, state).question).toMatchObject({
+      status: 'Waiting on Tom Falk',
+      nextStep: { kind: 'ask', label: 'Prepared earlier', title: 'Messages to Joris Maas and Anna Roth' },
+    })
+  })
+
+  test('shows every email with the question marked in the right one', () => {
     expect(viewPage(prepared, open(prepared)).question?.conversation).toMatchObject({
-      showLabel: 'Show the whole conversation (2 emails)',
-      hideLabel: 'Hide the whole conversation (2 emails)',
-      isOpenAtFirst: false,
+      title: 'Email conversation (2)',
       subject: { before: 'Solar A', question: '', after: '' },
       emails: [
-        { from: 'Anna Roth', body: { question: VISIT } },
+        {
+          from: 'Anna Roth',
+          details: 'client, anna@client-a.example',
+          recipients: 'To Mia Berg, copied Tom Falk',
+          sentOn: 'Monday 2 November 2026',
+          isOutside: true,
+          body: { before: 'Hello Mia,\n', question: VISIT, after: '' },
+        },
         {
           from: 'Mia Berg',
           details: 'colleague, mia@firm.example',
@@ -442,50 +354,39 @@ describe('the open question', () => {
     })
   })
 
-  test('counts a conversation of one email in the singular', () => {
-    const single = makeCase('a', 'direct', 'Solar A', [{ day: '2026-11-02', from: anna, to: [mia], body: VISIT }])
-    const material = materialOf(listOf([checked(single)]))
-    expect(viewPage(material, open(material)).question?.conversation.showLabel).toBe(
-      'Show the whole conversation (1 email)',
-    )
-  })
-
   test('marks a question that is only in the subject line', () => {
     const subject = 'Can you send the yield report for Solar A?'
     const material = materialOf(listOf([checked(ask('a', subject, '2026-11-02'), { quote: subject })]))
-    const question = viewPage(material, open(material)).question
-    expect(question?.conversation.subject).toEqual({ before: '', question: subject, after: '' })
-    expect(question?.email?.body.question).toBe('')
+    const conversation = viewPage(material, open(material)).question?.conversation
+    expect(conversation?.subject).toEqual({ before: '', question: subject, after: '' })
+    expect(conversation?.emails[0]?.body.question).toBe('')
   })
 
   test('marks a question once when the subject repeats it', () => {
     const material = materialOf(listOf([checked(ask('a', VISIT, '2026-11-02'))]))
-    const question = viewPage(material, open(material)).question
-    expect(question?.conversation.subject.question).toBe('')
-    expect(question?.email?.body.question).toBe(VISIT)
+    const conversation = viewPage(material, open(material)).question?.conversation
+    expect(conversation?.subject.question).toBe('')
+    expect(conversation?.emails[0]?.body.question).toBe(VISIT)
   })
 
   test.each([
     ['unclear', { status: 'unclear' as const }, VISIT, 'It is not clear if this was answered.'],
     ['not in the email', { quote: 'Invented words' }, 'Invented words', 'The email does not contain “Invented words”'],
-  ])('says why a person must look when it is %s', (_name, change, question, reason) => {
+  ])('says why a person must look when it is %s', (_name, change, title, reason) => {
     const material = materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-02'), change)]))
     const view = viewPage(material, open(material))
-    expect(view.rows).toMatchObject([{ question, note: 'Check this', label: expect.stringMatching(/ Check this\.$/) }])
-    expect(view.question?.warning).toEqual({ title: 'Check this', text: expect.stringContaining(reason) })
+    expect(view.rows).toMatchObject([{ text: title, signs: [{ kind: 'check', text: 'Check this' }] }])
+    expect(view.question).toMatchObject({ title, warning: { title: 'Check this', text: expect.stringContaining(reason) } })
   })
 
-  test('is a thread with all its emails and nothing to clear when it could not be checked', () => {
+  test('is a thread without anything to clear when it could not be checked', () => {
     const view = viewPage(plain, chooseView(plain, fresh, 'not-checked'))
     expect(view.question).toMatchObject({
       id: 'x',
-      wait: null,
+      asker: null,
       title: 'Lease',
-      details: '',
       warning: { title: 'Could not be checked' },
-      email: null,
-      prepared: null,
-      conversation: { isOpenAtFirst: true },
+      nextStep: null,
       actions: null,
     })
     expect(view.question?.warning?.text).toContain('stays on the page')
@@ -503,37 +404,27 @@ test.each([
 })
 
 describe('the actions', () => {
-  const actionsOf = (state: PageState, material = prepared) => viewPage(material, state).question?.actions
+  const actionsOf = (state: PageState) => viewPage(prepared, state).question?.actions
   const labelsOf = (state: PageState) => {
     const actions = actionsOf(state)
     return { main: actions?.main.label, others: actions?.others.map(({ label }) => label) }
   }
   const start = open(prepared)
 
-  test('with a prepared reply say to copy it, send it and mark it as replied', () => {
-    expect(actionsOf(selectRow(start, b))).toEqual({
-      hint: 'Copy it, send it from your mail, then mark it here.',
-      main: { label: 'Mark as replied', action: { kind: 'mark', mark: { kind: 'answered' } }, isStrong: false },
-      others: [
-        { label: 'No reply needed', action: { kind: 'mark', mark: { kind: 'no-reply-needed' } } },
-        { label: 'Not a question', action: { kind: 'mark', mark: { kind: 'not-a-question' } } },
-      ],
-    })
-  })
-
-  test('with nothing prepared make the only big step a strong button', () => {
-    expect(actionsOf(selectRow(start, c))).toMatchObject({
-      hint: 'Reply in your mail, then mark it here.',
-      main: { label: 'Mark as replied', isStrong: true },
-      others: [{ label: 'No reply needed' }, { label: 'Not a question' }],
+  test.each([
+    ['a prepared reply', b],
+    ['no draft', c],
+  ])('with %s the main button marks it as answered', (_name, id) => {
+    expect(labelsOf(selectRow(start, id))).toEqual({
+      main: 'Mark as answered',
+      others: ['Not a question', 'Waiting on someone'],
     })
   })
 
   test('when someone else must be asked, one click sets it to waiting on that person', () => {
-    expect(actionsOf(start)).toMatchObject({
-      hint: 'Copy both, send them from your mail, then mark it here.',
-      main: { label: 'Mark as asked', isStrong: false },
-      others: [{ label: 'No reply needed' }, { label: 'Not a question' }],
+    expect(labelsOf(start)).toEqual({
+      main: 'Mark as waiting on Joris Maas',
+      others: ['Not a question', 'Waiting on someone else', 'Mark as answered'],
     })
     const action = actionsOf(start)?.main.action
     expect(action && takeAction(prepared, start, action)).toMatchObject({
@@ -542,33 +433,57 @@ describe('the actions', () => {
     })
   })
 
-  test('when nobody is named who can be asked, the question is marked as replied', () => {
-    const onlyAnna = { ...askJoris, messages: askJoris.messages.slice(0, 1) }
-    const material = materialOf(list, { outcome: 'read', drafts: [onlyAnna], unlistedCount: 0 })
-    expect(actionsOf(open(material), material)).toMatchObject({
-      hint: 'Copy it, send it from your mail, then mark it here.',
-      main: { label: 'Mark as replied', isStrong: false },
-    })
-  })
-
-  test('a question that waits can be answered or put back', () => {
+  test('a question that waits can be answered, put back or get another name', () => {
     expect(labelsOf(chooseView(prepared, waitOnTom(start, a), 'waiting'))).toEqual({
-      main: 'Mark as replied',
-      others: ['No reply needed', 'Not a question', 'Put back'],
+      main: 'Mark as answered',
+      others: ['Not a question', 'Change the name', 'Put back'],
     })
   })
 
   test('a cleared question can be put back', () => {
-    expect(actionsOf(chooseView(prepared, answer(start, a), 'cleared'))).toEqual({
+    const state = chooseView(prepared, answer(start, a), 'cleared')
+    expect(viewPage(prepared, state).question?.status).toBe('Answered')
+    expect(actionsOf(state)).toEqual({
       hint: 'Is this question still open?',
-      main: { label: 'Put back', action: { kind: 'put-back' }, isStrong: false },
+      main: { label: 'Put back', action: { kind: 'put-back' } },
       others: [],
     })
   })
+
+  test('a question that was once marked as needing no reply is cleared and can be put back', () => {
+    const saved = JSON.stringify({ [a]: { kind: 'no-reply-needed' } })
+    const state = chooseView(prepared, openPage(prepared, { marks: saved, project: null }), 'cleared')
+    expect(viewPage(prepared, state).rows).toMatchObject([{ id: a, signs: [{ kind: 'cleared', text: 'No reply needed' }] }])
+    expect(labelsOf(state)).toEqual({ main: 'Put back', others: [] })
+  })
+
+  test('the form starts with the present name, and empty when there is none', () => {
+    expect(viewPage(prepared, start).question?.naming).toBeNull()
+    expect(viewPage(prepared, startNaming(start)).question?.naming).toEqual({
+      label: 'Who are you waiting for?',
+      name: '',
+      problem: null,
+    })
+    const waiting = startNaming(chooseView(prepared, waitOnTom(start, a), 'waiting'))
+    expect(viewPage(prepared, waiting).question?.naming?.name).toBe('Tom Falk')
+  })
+
+  test('the form says what is missing when the name is empty', () => {
+    const state = savePerson(prepared, startNaming(start), '  ')
+    expect(viewPage(prepared, state).question?.naming?.problem).toBe('Write the name of the person.')
+  })
+})
+
+test('repeats what was changed and for which question', () => {
+  expect(viewPage(plain, fresh).notice).toBeNull()
+  expect(viewPage(plain, answer(fresh, a)).notice).toEqual({ change: 'Marked as answered', question: VISIT })
+  expect(viewPage(plain, waitOnTom(fresh, a)).notice).toEqual({ change: 'Waiting on Tom Falk', question: VISIT })
+  expect(viewPage(plain, changeQuestion(plain, fresh, a, { kind: 'not-a-question' })).notice?.change).toBe('Marked as not a question')
+  expect(viewPage(plain, changeQuestion(plain, answer(fresh, a), a, null)).notice?.change).toBe('Back on the open list')
 })
 
 describe('an empty view says what it means and what to do next', () => {
-  const allDone = afterReload([a, b, c].reduce(answer, fresh))
+  const allDone = [a, b, c].reduce(answer, fresh)
   const follow = (material: PageMaterial, state: PageState): PageState => {
     const place = viewPage(material, state).empty?.action?.place
     return place ? goTo(material, state, place) : state
@@ -581,7 +496,7 @@ describe('an empty view says what it means and what to do next', () => {
   test('no question with this next step', () => {
     const state = chooseStep(prepared, chooseProject(prepared, open(prepared), 'Wind B'), 'reply')
     expect(viewPage(prepared, state)).toMatchObject({
-      summary: '1 question is waiting in Wind B',
+      title: '1 person is waiting in Wind B',
       question: null,
       empty: {
         text: 'No reply is ready here. There is still 1 open question without this filter.',
@@ -591,18 +506,11 @@ describe('an empty view says what it means and what to do next', () => {
     expect(follow(prepared, state)).toMatchObject({ step: 'all', project: 'Wind B', selectedId: c })
   })
 
-  test('every question here has something prepared', () => {
-    const material = materialOf(list, { outcome: 'read', drafts: [replyToAnna, askJoris], unlistedCount: 0 })
-    const state = chooseStep(material, chooseProject(material, open(material), 'Solar A'), 'nothing')
-    expect(viewPage(material, state).empty?.text).toBe(
-      'Every question here has something prepared. There are still 2 open questions without this filter.',
-    )
-  })
-
   test('nothing left in this project', () => {
-    const state = chooseProject(plain, afterReload(answer(fresh, c)), 'Wind B')
+    const state = chooseProject(plain, answer(fresh, c), 'Wind B')
     expect(viewPage(plain, state)).toMatchObject({
-      summary: 'Nothing is left to answer in Wind B',
+      title: 'Nothing is left to answer in Wind B',
+      detail: '',
       empty: { text: 'Other projects still have 2 open questions.', action: { label: 'Show all projects' } },
     })
     expect(follow(plain, state)).toMatchObject({ project: null, selectedId: a })
@@ -610,7 +518,7 @@ describe('an empty view says what it means and what to do next', () => {
 
   test('nothing left at all, but a thread could not be checked', () => {
     expect(viewPage(plain, allDone)).toMatchObject({
-      summary: 'Nothing is left to answer',
+      title: 'Nothing is left to answer',
       empty: {
         text: '1 thread could not be checked. There may be open questions in it.',
         action: { label: 'Read what could not be checked' },
@@ -622,8 +530,7 @@ describe('an empty view says what it means and what to do next', () => {
   test('nothing left at all, but someone else still has to answer', () => {
     const material = materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-02'))]))
     const [id = ''] = material.list.items.map((item) => item.id)
-    const marks = JSON.stringify({ [id]: { kind: 'waiting', on: 'Tom Falk' } })
-    const state = openPage(material, { marks, project: null })
+    const state = changeQuestion(material, open(material), id, { kind: 'waiting', on: 'Tom Falk' })
     expect(viewPage(material, state).empty).toMatchObject({
       text: '1 question is waiting on someone. Ask again if the answer takes too long.',
       action: { label: 'Show who we are waiting for' },
@@ -634,7 +541,7 @@ describe('an empty view says what it means and what to do next', () => {
   test('everything cleared', () => {
     const material = materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-02'))]))
     const [id = ''] = material.list.items.map((item) => item.id)
-    const state = openPage(material, { marks: JSON.stringify({ [id]: { kind: 'answered' } }), project: null })
+    const state = changeQuestion(material, open(material), id, { kind: 'answered' })
     expect(viewPage(material, state).empty?.text).toBe('You cleared 1 question. If that was a mistake, you can put it back.')
     expect(follow(material, state)).toMatchObject({ view: 'cleared', selectedId: id })
   })
@@ -643,7 +550,7 @@ describe('an empty view says what it means and what to do next', () => {
     const nothing: FinderAnswer = { outcome: 'checked', found: [] }
     const allChecked = materialOf(listOf([answeredWith(ask('a', 'Solar A', '2026-11-02'), nothing)]))
     expect(viewPage(allChecked, open(allChecked))).toMatchObject({
-      summary: 'No open questions were found',
+      title: 'No open questions were found',
       empty: { text: '1 thread was checked. You have nothing to do here.', action: null },
     })
     const partly = materialOf(
@@ -662,7 +569,7 @@ describe('an empty view says what it means and what to do next', () => {
       listOf([answeredWith(ask('a', 'Solar A', '2026-11-02'), { outcome: 'failed', reason: 'no key' })]),
     )
     expect(viewPage(broken, open(broken))).toMatchObject({
-      summary: 'The emails could not be checked',
+      title: 'The emails could not be checked',
       empty: { action: { place: { view: 'not-checked' } } },
     })
   })
@@ -670,9 +577,9 @@ describe('an empty view says what it means and what to do next', () => {
   test('nobody to wait for', () => {
     const state = chooseView(plain, fresh, 'waiting')
     expect(viewPage(plain, state)).toMatchObject({
-      summary: 'No question is waiting on someone',
+      title: 'No question is waiting on someone',
       empty: {
-        text: 'Questions that you mark as asked move here. They stay until you have the answer.',
+        text: 'Do you need an answer from someone else first? Open the question and choose “Waiting on someone”. It then moves here.',
         action: { label: 'Show open questions' },
       },
     })
@@ -681,18 +588,18 @@ describe('an empty view says what it means and what to do next', () => {
 
   test('nothing cleared yet', () => {
     expect(viewPage(plain, chooseView(plain, fresh, 'cleared'))).toMatchObject({
-      summary: 'No question is cleared',
+      title: 'No question is cleared',
       empty: {
-        text: 'Questions that you mark as replied, no reply needed or not a question move here. You can put them back.',
+        text: 'Questions that you mark as “answered” or “not a question” move here. You can put them back.',
         action: { label: 'Show open questions' },
       },
     })
   })
 
   test('nothing here in this project, but in another one', () => {
-    const state = chooseView(plain, chooseProject(plain, afterReload(answer(fresh, a)), 'Wind B'), 'cleared')
+    const state = chooseView(plain, chooseProject(plain, answer(fresh, a), 'Wind B'), 'cleared')
     expect(viewPage(plain, state)).toMatchObject({
-      summary: 'No question is cleared in Wind B',
+      title: 'No question is cleared in Wind B',
       empty: { text: 'Other projects have 1 question here.', action: { label: 'Show all projects' } },
     })
     expect(follow(plain, state)).toMatchObject({ view: 'cleared', project: null, selectedId: a })

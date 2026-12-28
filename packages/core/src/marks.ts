@@ -36,7 +36,7 @@ export const changeMark = (marks: Marks, itemId: string, mark: Mark | null): Mar
 export const describeMark = (mark: Mark): string => {
   switch (mark.kind) {
     case 'answered':
-      return 'Replied'
+      return 'Answered'
     case 'waiting':
       return `Waiting on ${mark.on}`
     case 'not-a-question':
