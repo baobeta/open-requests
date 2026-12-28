@@ -12,6 +12,7 @@ import type { Store } from './store.ts'
 import { hashThread } from './threadHash.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
+const PEOPLE_AT_ONCE = 8
 const EARLIER = '2026-11-12T09:00:00.000Z'
 const LATER = '2026-11-12T09:05:00.000Z'
 const REFUSED_BY_A_CHECK = '23514'
@@ -49,16 +50,20 @@ const makeDraft = (requestId: string, reason = 'It needs a decision'): Draft => 
   reason,
 })
 
-export const testStore = (name: string, openDatabase: () => Database): void => {
+type DatabasesOfTwoPrograms = { database: Database; databaseOfOther: Database }
+
+export const testStore = (name: string, openDatabases: () => DatabasesOfTwoPrograms): void => {
   describe(name, { timeout: LONGEST_TEST_IN_MILLISECONDS }, () => {
-    const database = openDatabase()
+    const { database, databaseOfOther } = openDatabases()
     let mailboxId = ''
     let store: Store
+    let storeOfOther: Store
     beforeEach(() => {
       mailboxId = randomUUID()
       store = createStore(database, mailboxId)
+      storeOfOther = createStore(databaseOfOther, mailboxId)
     })
-    afterAll(() => database.close())
+    afterAll(() => Promise.all([...new Set([database, databaseOfOther])].map((opened) => opened.close())))
 
     const askDatabase = async <Answer>(
       ask: (queries: OpenedDatabase['queries']) => Promise<Answer>,
@@ -118,18 +123,27 @@ export const testStore = (name: string, openDatabase: () => Database): void => {
     })
 
     test.each([0, 1])(
-      'of two people who saw version %i at the same time, only the first one wins',
+      'of many people who saw version %i at the same time, only the first one wins',
       async (seenVersion) => {
+        const { questionId } = answer()
         if (seenVersion === 1) await store.changeMark(answer({ mark: { kind: 'no-reply-needed' } }))
-        const outcomes = await Promise.all([
-          store.changeMark(answer({ seenVersion })),
-          createStore(database, mailboxId).changeMark(answer({ mark: { kind: 'not-a-question' }, seenVersion })),
-        ])
-        expect(outcomes.map(({ outcome }) => outcome).toSorted()).toEqual(['conflict', 'saved'])
-        const [first, second] = outcomes
-        if (first.outcome === 'failed' || second.outcome === 'failed') throw new Error('A mark was not saved')
-        expect(first.saved).toEqual(second.saved)
-        expect(await store.readMarks()).toEqual({ outcome: 'read', marks: { [answer().questionId]: first.saved } })
+        const outcomes = await Promise.all(
+          Array.from({ length: PEOPLE_AT_ONCE }, (_, index) =>
+            (index % 2 === 0 ? store : storeOfOther).changeMark(
+              answer({ mark: { kind: 'waiting', on: `Person ${index}` }, seenVersion }),
+            ),
+          ),
+        )
+        const winners = outcomes.filter(({ outcome }) => outcome === 'saved')
+        expect(winners).toHaveLength(1)
+        const [winner] = winners
+        if (winner?.outcome !== 'saved') throw new Error('No mark was saved')
+        const { saved } = winner
+        expect(saved.version).toBe(seenVersion + 1)
+        expect(outcomes.filter((outcome) => outcome !== winner)).toEqual(
+          Array.from({ length: PEOPLE_AT_ONCE - 1 }, () => ({ outcome: 'conflict', saved })),
+        )
+        expect(await store.readMarks()).toEqual({ outcome: 'read', marks: { [questionId]: saved } })
       },
     )
 
@@ -200,10 +214,9 @@ export const testStore = (name: string, openDatabase: () => Database): void => {
 
     test('loses no draft when two programs save many at once', async () => {
       const requestIds = Array.from({ length: 20 }, (_, index) => `request ${index}`)
-      const otherStore = createStore(database, mailboxId)
       const saved = await Promise.all(
         requestIds.map((requestId, index) =>
-          (index % 2 === 0 ? store : otherStore).saveDraft(makeDraft(requestId), EARLIER),
+          (index % 2 === 0 ? store : storeOfOther).saveDraft(makeDraft(requestId), EARLIER),
         ),
       )
       expect(saved).toEqual(requestIds.map(() => ({ outcome: 'saved' })))

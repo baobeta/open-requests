@@ -9,6 +9,7 @@
   "scripts": {
     "prepare": "vp config --no-agent",
     "verify": "vp check --deny-warnings && vp run -r --cache typecheck && vp run -r --cache test",
+    "store-check": "vp run @open-requests/store#check-on-server",
     "cases": "vp run @open-requests/cli#cases",
     "score": "vp run @open-requests/cli#score",
     "list": "vp run @open-requests/cli#list",

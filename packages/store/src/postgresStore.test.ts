@@ -8,7 +8,10 @@ import { openDatabase, openInMemoryDatabase } from './openDatabase.ts'
 import { createStore } from './postgresStore.ts'
 import { testStore } from './storeTests.ts'
 
-testStore('an in-process database', openInMemoryDatabase)
+testStore('an in-process database', () => {
+  const database = openInMemoryDatabase()
+  return { database, databaseOfOther: database }
+})
 
 test('reading from a folder without a database finds nothing, and creates nothing', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'open-requests-no-store-'))
