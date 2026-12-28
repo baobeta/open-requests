@@ -32,6 +32,7 @@ import {
   type ViewName,
 } from '@open-requests/core/pageState'
 import { viewPage, type PageMaterial } from '@open-requests/core/pageView'
+import { chooseTimeZone } from '@open-requests/core/wording'
 import { useBackButton } from './useBackButton.ts'
 import { useCopy } from './useCopy.ts'
 import type { PageData } from './usePageData.ts'
@@ -44,7 +45,7 @@ import { useSteadyFocus } from './useSteadyFocus.ts'
 const PAUSE_BETWEEN_CLOCK_TIMES_IN_MILLISECONDS = 60_000
 const SHORTEST_TIME_BETWEEN_ACTIONS_IN_MILLISECONDS = 500
 
-const readTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone
+const readTimeZone = (): string => chooseTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone)
 
 const ignoreDoubleClick = <Arguments extends unknown[]>(act: (...parts: Arguments) => void) =>
   useThrottleFn(act, SHORTEST_TIME_BETWEEN_ACTIONS_IN_MILLISECONDS, false)

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
+  chooseTimeZone,
   countOf,
   describeSince,
   describeWhen,
@@ -93,4 +94,15 @@ describe('days are those of the person who looks', () => {
 
 test('a question over two lines is shown on one line', () => {
   expect(onOneLine(' When is\n  the visit? ')).toBe('When is the visit?')
+})
+
+test.each([
+  ['Europe/Berlin', 'Europe/Berlin'],
+  ['UTC', 'UTC'],
+  ['Etc/Unknown', 'UTC'],
+  ['', 'UTC'],
+  [undefined, 'UTC'],
+])('days are shown for the time zone %s of the browser in %s, and never break the page', (named, chosen) => {
+  expect(chooseTimeZone(named)).toBe(chosen)
+  expect(formatDay('2026-12-28T12:00:00Z', chooseTimeZone(named))).toBe('28 December')
 })

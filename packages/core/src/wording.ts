@@ -2,6 +2,17 @@ export type Clock = { now: Date; timeZone: string }
 
 const DAY_WITHOUT_TIME = /^\d{4}-\d{2}-\d{2}$/
 
+const TIME_ZONE_WITHOUT_AN_OWN_ONE = 'UTC'
+
+export const chooseTimeZone = (named: string | undefined): string => {
+  if (named === undefined) return TIME_ZONE_WITHOUT_AN_OWN_ONE
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: named }).resolvedOptions().timeZone
+  } catch {
+    return TIME_ZONE_WITHOUT_AN_OWN_ONE
+  }
+}
+
 const formatDate = (date: string, timeZone: string, options: Intl.DateTimeFormatOptions): string =>
   new Intl.DateTimeFormat('en-GB', { ...options, timeZone: DAY_WITHOUT_TIME.test(date) ? 'UTC' : timeZone }).format(
     new Date(date),
