@@ -22,6 +22,7 @@ import {
   rememberCopy,
   savePerson,
   selectRow,
+  showQuestion,
   startNaming,
   stopNaming,
   takeAction,
@@ -470,5 +471,26 @@ describe('a new list while the page is open', () => {
   test('brings the saved choices with it', () => {
     const after = adoptList(withNewQuestion, fresh, { outcome: 'read', marks: { c1: save(waiting) } })
     expect(after.marks).toEqual({ c1: waiting })
+  })
+})
+
+describe('going to another question of the same conversation', () => {
+  test('opens it in the list where the person is', () => {
+    expect(showQuestion(wide, fresh, 'a2')).toMatchObject({ view: 'open', step: 'all', selectedId: 'a2' })
+  })
+
+  test('drops the filter only when it would hide the question', () => {
+    const replies = chooseStep(wide, fresh, 'reply')
+    expect(showQuestion(wide, replies, 'a2')).toMatchObject({ step: 'reply', selectedId: 'a2' })
+    expect(showQuestion(wide, replies, 'b1')).toMatchObject({ step: 'all', selectedId: 'b1' })
+  })
+
+  test('leaves the cleared list, because the question is open', () => {
+    const cleared = chooseView(wide, mark(fresh, 'a1'), 'cleared')
+    expect(showQuestion(wide, cleared, 'a2')).toMatchObject({ view: 'open', selectedId: 'a2' })
+  })
+
+  test('does nothing for a question that is gone', () => {
+    expect(showQuestion(wide, fresh, 'gone')).toBe(fresh)
   })
 })

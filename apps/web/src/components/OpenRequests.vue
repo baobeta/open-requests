@@ -27,6 +27,7 @@ const {
   chooseStep,
   goTo,
   select,
+  showQuestion,
   close,
   act,
   stopNaming,
@@ -57,6 +58,7 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
       @stop-naming="stopNaming"
       @save-person="savePerson"
       @copy="(message) => view.question && copy(view.question.id, message)"
+      @show-question="showQuestion"
     />
   </DefineDetail>
   <PageFrame :view="view" @choose-view="chooseView" @choose-project="chooseProject">

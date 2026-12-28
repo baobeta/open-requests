@@ -78,6 +78,8 @@ export type ActionView = { label: string; action: QuestionAction }
 
 export type ActionsView = { hint: string; main: ActionView; others: ActionView[] }
 
+export type OtherQuestionsView = { title: string; questions: { id: string; text: string }[] }
+
 export type QuestionView = {
   id: string
   asker: { name: string; details: string } | null
@@ -87,7 +89,12 @@ export type QuestionView = {
   warning: Note | null
   nextStep: DraftView | null
   missingDraft: Note | null
-  conversation: { title: string; subject: MarkedText; emails: EmailView[] }
+  conversation: {
+    title: string
+    subject: MarkedText
+    otherQuestions: OtherQuestionsView | null
+    emails: EmailView[]
+  }
   actions: ActionsView | null
   naming: { label: string; name: string; problem: string | null } | null
 }
@@ -473,14 +480,31 @@ const viewSubject = ({ id, emails: [firstEmail] }: Thread, item: ListItem | unde
   return splitAtQuote(subject, isAskedInFirstEmail && !isMarkedInBody ? item.quote : '')
 }
 
+const viewOtherQuestions = (
+  item: ListItem,
+  material: PageMaterial,
+  { marks }: PageState,
+): OtherQuestionsView | null => {
+  const others = questionsAt(material, marks, { view: 'open', project: null, step: 'all' }).filter(
+    ({ id, threadId }) => threadId === item.threadId && id !== item.id,
+  )
+  if (others.length === 0) return null
+  return {
+    title: `This conversation has ${countOf(others.length, 'more open question')}`,
+    questions: others.map(({ id, quote }) => ({ id, text: writeTitle(quote) })),
+  }
+}
+
 const viewConversation = (
   thread: Thread,
   item: ListItem | undefined,
-  drafts: PageDrafts,
+  material: PageMaterial,
+  state: PageState,
 ): QuestionView['conversation'] => ({
   title: `Email conversation (${thread.emails.length})`,
   subject: viewSubject(thread, item),
-  emails: thread.emails.map((email) => viewEmail(email, item, drafts)),
+  otherQuestions: item ? viewOtherQuestions(item, material, state) : null,
+  emails: thread.emails.map((email) => viewEmail(email, item, material.drafts)),
 })
 
 const describeWarning = ({ quote, needsPersonToCheck, isConfirmed }: ListItem): Note | null => {
@@ -531,13 +555,9 @@ const describeAsker = (item: ListItem, thread: Thread, { list, drafts }: PageMat
   }
 }
 
-const viewQuestion = (
-  item: ListItem,
-  thread: Thread,
-  material: PageMaterial,
-  { marks, isChangedByOthers, isNaming, isNameMissing, copyResults }: PageState,
-): QuestionView => {
+const viewQuestion = (item: ListItem, thread: Thread, material: PageMaterial, state: PageState): QuestionView => {
   const { drafts } = material
+  const { marks, isChangedByOthers, isNaming, isNameMissing, copyResults } = state
   const mark = marks[item.id]
   const draft = findDraft(drafts, item.id)
   const viewDraftNow = mark ? viewEarlierDraft : viewDraft
@@ -550,7 +570,7 @@ const viewQuestion = (
     warning: describeWarning(item),
     nextStep: draft ? viewDraftNow(draft, drafts, copyResults) : null,
     missingDraft: !draft && !mark && hasAnyDraft(drafts) ? NO_REPLY_PREPARED : null,
-    conversation: viewConversation(thread, item, drafts),
+    conversation: viewConversation(thread, item, material, state),
     actions: viewActions(mark, draft, isNaming),
     naming: isNaming
       ? {
@@ -562,7 +582,12 @@ const viewQuestion = (
   }
 }
 
-const viewUncheckedThread = (thread: Thread, reason: string, drafts: PageDrafts): QuestionView => ({
+const viewUncheckedThread = (
+  thread: Thread,
+  reason: string,
+  material: PageMaterial,
+  state: PageState,
+): QuestionView => ({
   id: thread.id,
   asker: null,
   title: thread.emails[0]?.subject ?? thread.id,
@@ -574,19 +599,19 @@ const viewUncheckedThread = (thread: Thread, reason: string, drafts: PageDrafts)
   },
   nextStep: null,
   missingDraft: null,
-  conversation: viewConversation(thread, undefined, drafts),
+  conversation: viewConversation(thread, undefined, material, state),
   actions: null,
   naming: null,
 })
 
 const viewSelected = (material: PageMaterial, state: PageState): QuestionView | null => {
-  const { list, drafts } = material
+  const { list } = material
   const item = list.items.find(({ id }) => id === state.selectedId)
   const unchecked = list.notChecked.find(({ threadId }) => threadId === state.selectedId)
   const thread = list.threads.find(({ id }) => id === (item?.threadId ?? unchecked?.threadId))
   if (!thread) return null
   if (item) return viewQuestion(item, thread, material, state)
-  return unchecked ? viewUncheckedThread(thread, unchecked.reason, drafts) : null
+  return unchecked ? viewUncheckedThread(thread, unchecked.reason, material, state) : null
 }
 
 const describeChange = (mark: Mark | undefined): string => {

@@ -7,6 +7,7 @@ import { QUESTION_TITLE_ID } from '../composables/useSteadyFocus.ts'
 import EmailConversation from './EmailConversation.vue'
 import NextStepCard from './NextStepCard.vue'
 import NoteBox from './NoteBox.vue'
+import OtherQuestions from './OtherQuestions.vue'
 import QuestionActions from './QuestionActions.vue'
 
 const { titleTag = 'h2' } = defineProps<{ question: QuestionView; titleTag?: Component | string }>()
@@ -15,6 +16,7 @@ const emit = defineEmits<{
   stopNaming: []
   savePerson: [name: string]
   copy: [message: DraftMessageView]
+  showQuestion: [questionId: string]
 }>()
 </script>
 
@@ -50,6 +52,11 @@ const emit = defineEmits<{
           @copy="(message) => emit('copy', message)"
         />
         <NoteBox v-if="question.missingDraft" :note="question.missingDraft" />
+        <OtherQuestions
+          v-if="question.conversation.otherQuestions"
+          :others="question.conversation.otherQuestions"
+          @show="(questionId) => emit('showQuestion', questionId)"
+        />
         <EmailConversation :conversation="question.conversation" />
       </div>
     </div>

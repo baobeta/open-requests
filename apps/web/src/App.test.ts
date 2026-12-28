@@ -872,3 +872,22 @@ describe('finding a question', () => {
     expect(openQuestion()).toBe(PRICE)
   })
 })
+
+describe('a conversation with more than one question', () => {
+  const { thread } = makeCase('both', 'direct', 'Solar A', [
+    { day: '2026-11-18', from: anna, to: [mia], body: `${VISIT}\n${FENCE}` },
+  ])
+  const found = [VISIT, FENCE].map((quote) => ({ emailId: 'both-1', quote, status: 'open' as const }))
+
+  test.each(['computer', 'phone'] as const)('on a %s one click opens the other question', async (screen) => {
+    answers[LIST_PATH] = listOf([{ thread, answer: { outcome: 'checked', found } }])
+    await openPage(screen)
+    await openRow(0)
+    expect(document.body.textContent).toContain('This conversation has 1 more open question')
+    findButton(FENCE).focus()
+    await click(FENCE)
+    expect(openQuestion()).toBe(FENCE)
+    expect(textOf('article article mark')).toBe(FENCE)
+    expect(document.activeElement?.id).toBe('question-title')
+  })
+})

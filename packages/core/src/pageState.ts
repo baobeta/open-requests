@@ -180,6 +180,11 @@ const findPlaceShowing = (context: PageContext, state: PageState, item: ListItem
   return isShown ? place : { ...place, step: 'all' }
 }
 
+export const showQuestion = (context: PageContext, state: PageState, itemId: string): PageState => {
+  const item = context.list.items.find(({ id }) => id === itemId)
+  return item ? selectRow({ ...state, ...findPlaceShowing(context, state, item) }, item.id) : state
+}
+
 export const undoLastChange = (context: PageContext, state: PageState): PageState => {
   const lastChange = state.changes.at(-1)
   const item = context.list.items.find(({ id }) => id === lastChange?.itemId)

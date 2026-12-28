@@ -900,3 +900,38 @@ describe('a list that did not load', () => {
     expect(describeListProblem(answer, { account, hasList: false }).help).toBeNull()
   })
 })
+
+describe('other questions of the same conversation', () => {
+  const FENCE = 'How high is the fence?'
+  const ROAD = 'is the road\nready?'
+  const { thread } = makeCase('m', 'direct', 'Solar A', [
+    { day: '2026-11-11', from: anna, to: [mia], body: `${VISIT}\n${FENCE}\n${ROAD}` },
+  ])
+  const found = [VISIT, FENCE, ROAD].map((quote): FoundQuestion => ({ emailId: 'm-1', quote, status: 'open' }))
+  const material = materialOf(
+    listOf([{ thread, answer: { outcome: 'checked', found } }, checked(ask('b', 'Solar A', '2026-11-02'))]),
+  )
+  const idOf = (quote: string): string =>
+    material.list.items.find((item) => item.threadId === 'm' && item.quote === quote)?.id ?? ''
+  const state = selectRow(open(material), idOf(VISIT))
+  const othersOf = (now: PageState) => viewPage(material, now).question?.conversation.otherQuestions
+
+  test('are named above the emails, so one reply can answer all of them', () => {
+    expect(othersOf(state)).toEqual({
+      title: 'This conversation has 2 more open questions',
+      questions: [
+        { id: idOf(FENCE), text: FENCE },
+        { id: idOf(ROAD), text: 'Is the road ready?' },
+      ],
+    })
+  })
+
+  test('are left out when they are answered', () => {
+    const answered = changeQuestion(material, state, idOf(FENCE), { kind: 'answered' })
+    expect(othersOf(selectRow(answered, idOf(VISIT)))?.title).toBe('This conversation has 1 more open question')
+  })
+
+  test('are not mentioned when there are none', () => {
+    expect(viewPage(plain, selectRow(fresh, a)).question?.conversation.otherQuestions).toBeNull()
+  })
+})
