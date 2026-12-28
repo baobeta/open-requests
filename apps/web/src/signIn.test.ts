@@ -328,6 +328,7 @@ describe('a person who signed in', () => {
     expect(text()).toContain('Sign in again')
     expect(text()).toContain(VISIT)
     expect(findSignIn()).not.toBeNull()
+    expect(text()).not.toContain('Try again')
     await openMenu()
     expect(findByName('Check for new email').getAttribute('aria-disabled')).toBe('true')
   })

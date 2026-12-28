@@ -21,6 +21,15 @@ test('the work for one person runs one after the other', async () => {
   expect(events).toEqual(['first starts', 'first ends', 'second starts', 'second ends'])
 })
 
+test('whoever asks after the first work ended still waits for the second', async () => {
+  const { events, work } = prepare()
+  const first = work('mia', 'first')
+  const second = work('mia', 'second')
+  await first
+  await Promise.all([second, work('mia', 'third')])
+  expect(events.slice(2)).toEqual(['second starts', 'second ends', 'third starts', 'third ends'])
+})
+
 test('nobody waits for the work of another person', async () => {
   const { events, work } = prepare()
   await Promise.all([work('mia', 'first'), work('tom', 'second')])

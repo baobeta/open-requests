@@ -65,3 +65,37 @@ Each task starts with a failing test. `vp run verify` passes before every commit
 | Many people at the same minute | Each first job gets a random offset inside the interval. The offset comes in as an argument. |
 | A person signs in again during a check | The check uses the token it read at the start. A refused token ends the job without a retry. |
 | Background reading surprises people | The sign-in screen and the menu say that emails are checked every 15 minutes, and "Delete my emails and sign out" stops it. |
+
+## Results (29 December 2026)
+
+A new email reached the open page without a click. In the trial with a 1-minute interval this took 49 seconds, the open question stayed selected, and the new one was in the list. All of this was tested with the invented Google. No real Google call and no paid run was made.
+
+| Check | Result |
+| --- | --- |
+| `vp run verify` | 5,601 tests pass. Before this phase's second half: 5,487 |
+| `vp run store-check` with a real Postgres | 104 tests pass. Before: 92 |
+| Page in Chrome at 1440, 1024 and 390 | Sign-in screen at 1440 and 390, list and menu at all three, the note about a failed check at 1440 and 390 |
+
+**What differs from the plan**
+
+- **The 14 days count from the last sign-in,** not from the last time the page was open.
+- **Every check also asks for the list of threads,** not only for the changes. A thread that lost the label is then never missed. A check without news costs 12 units instead of 2. The column `label_id` is not needed any more and stays empty.
+- **The list is not checked by the worker.** The worker fetches and saves the emails. The questions are found when the page asks for the list.
+- **"Checked 4 minutes ago" stands beside the title of the list and in the menu,** not in the top bar.
+- **The open page asks once a minute,** and only while somebody uses it. After 5 minutes without use it stops, so a session can still end.
+- **Signing out does not stop the checks.** Deleting does, and so do 14 days without a sign-in. The page says so before the sign-in.
+
+**Decisions about money**
+
+- Claude checks real emails only with `FINDER` and `AI_LIMIT_PER_PERSON_AND_DAY` together. A model without a known price is refused at the start.
+- The cost of each check is saved as soon as Claude has answered. When it cannot be saved, nothing more is checked in that run.
+- The requests of one person take turns, so the list, the replies and the choices never pay for the same conversation twice.
+
+**Still open**
+
+- **Real Google.** Its list may be a little behind its changes, and only a real mailbox can show that. The invented Google does not know the limit of 30 days.
+- **A first fetch that takes longer than 8 minutes never ends.** It starts again from the beginning each time.
+- **A worker that is killed** leaves "Checking now" on the page for up to 10 minutes.
+- **A problem that only the firm or Google can solve** stops the checks, but the menu still says that emails are checked every 15 minutes. The note above the list names the problem.
+- **The limit for Claude can be passed** by the cost of up to 5 conversations that are checked at the same moment. Deleting everything and signing in again starts the day at zero.
+- **Prices are written in the code** and must be compared with the current ones before Claude is used for real emails.
