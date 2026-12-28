@@ -14,6 +14,9 @@ export default defineConfig({
     categories: { correctness: 'error' },
     rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
   },
+  staged: {
+    '*': 'vp check --fix --deny-warnings',
+  },
   run: {
     tasks: {
       start: {
