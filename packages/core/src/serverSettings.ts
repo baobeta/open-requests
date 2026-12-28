@@ -44,7 +44,11 @@ const PROBLEM_OF_PUBLIC_ADDRESS = `PUBLIC_ADDRESS must be a scheme, a host and a
 
 const LOGGING_OF_GOOGLE = 'GOOGLE_SDK_NODE_LOGGING'
 
-const PROBLEM_OF_LOGGING = `${LOGGING_OF_GOOGLE} must not be set, because the library of Google would then print the sign-in of every person`
+const PROBLEM_OF_LOGGING_OF_GOOGLE = `${LOGGING_OF_GOOGLE} must not be set, because the library of Google would then print the sign-in of every person`
+
+const LOGGING_OF_CLAUDE = 'ANTHROPIC_LOG'
+
+const PROBLEM_OF_LOGGING_OF_CLAUDE = `${LOGGING_OF_CLAUDE} must not be set, because the library of Claude would then print the emails of people`
 
 const PROBLEM_OF_SIGN_IN_ADDRESSES = 'SIGN_IN_ADDRESSES must be email addresses and nothing else, separated by commas'
 
@@ -87,14 +91,19 @@ const PROBLEM_OF_MISSING_AI_LIMIT =
 
 const PROBLEM_OF_PRICE = `The price of the model in FINDER is not known, so no limit could work. Use ${MODELS_WITH_PRICE.join(', ')}`
 
+const CREDENTIALS_OF_CLAUDE = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']
+
+const PROBLEM_OF_MISSING_CREDENTIAL = 'A Claude model in FINDER needs ANTHROPIC_API_KEY, and it is not set'
+
 const PROBLEM_OF_FINDER = 'FINDER must be rules or the name of a Claude model'
 
-type AiSettings = { finder: string; limitForPerson: string; limitForEverybody: string }
+type AiSettings = { finder: string; limitForPerson: string; limitForEverybody: string; hasCredential: boolean }
 
 const readAiFinder = ({
   finder,
   limitForPerson,
   limitForEverybody,
+  hasCredential,
 }: AiSettings): { aiFinder: AiFinder | null } | { problem: string } => {
   const { kind } = readFinderChoice(finder)
   if (finder !== '' && kind !== 'rules' && kind !== 'claude') return { problem: PROBLEM_OF_FINDER }
@@ -113,9 +122,10 @@ const readAiFinder = ({
   if (kind !== 'claude') return { aiFinder: null }
   const price = findPriceOfModel(finder)
   if (price === null) return { problem: PROBLEM_OF_PRICE }
-  return centsPerPersonAndDay === null || centsPerDay === null
-    ? { problem: PROBLEM_OF_MISSING_AI_LIMIT }
-    : { aiFinder: { finder, price, centsPerPersonAndDay, centsPerDay } }
+  if (centsPerPersonAndDay === null || centsPerDay === null) return { problem: PROBLEM_OF_MISSING_AI_LIMIT }
+  return hasCredential
+    ? { aiFinder: { finder, price, centsPerPersonAndDay, centsPerDay } }
+    : { problem: PROBLEM_OF_MISSING_CREDENTIAL }
 }
 
 const readList = (text: string): string[] =>
@@ -157,13 +167,16 @@ export const readServerSettings = (
   const label = read('GMAIL_LABEL')
   const firmDomain = read('FIRM_DOMAIN').toLowerCase() || null
   const checkEveryMinutes = readMinutesBetweenChecks(read('CHECK_EVERY_MINUTES') || String(DEFAULT_CHECK_EVERY_MINUTES))
+  const isFreeFinderWished = wishedFinder === FREE_FINDER
   const chosenFinder = readAiFinder({
     finder: read('FINDER'),
     limitForPerson: read('AI_LIMIT_PER_PERSON_AND_DAY'),
     limitForEverybody: read('AI_LIMIT_PER_DAY'),
+    hasCredential: isFreeFinderWished || CREDENTIALS_OF_CLAUDE.some((name) => read(name) !== ''),
   })
   const problems = [
-    read(LOGGING_OF_GOOGLE) === '' ? null : PROBLEM_OF_LOGGING,
+    read(LOGGING_OF_GOOGLE) === '' ? null : PROBLEM_OF_LOGGING_OF_GOOGLE,
+    read(LOGGING_OF_CLAUDE) === '' ? null : PROBLEM_OF_LOGGING_OF_CLAUDE,
     publicAddress === null ? PROBLEM_OF_PUBLIC_ADDRESS : null,
     KEY_OF_32_BYTES.test(tokenKey) ? null : describeWrongKey('TOKEN_KEY'),
     tokenKeyBefore === null || KEY_OF_32_BYTES.test(tokenKeyBefore) ? null : describeWrongKey('TOKEN_KEY_BEFORE'),
@@ -187,7 +200,7 @@ export const readServerSettings = (
       label,
       firmDomain,
       checkEveryMinutes,
-      aiFinder: wishedFinder === FREE_FINDER ? null : chosenFinder.aiFinder,
+      aiFinder: isFreeFinderWished ? null : chosenFinder.aiFinder,
     },
   }
 }

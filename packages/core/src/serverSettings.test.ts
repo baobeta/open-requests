@@ -191,9 +191,19 @@ test('a server with a sign-in does not start when the library of Google would pr
   expect(readServerSettings({ ...complete, GOOGLE_SDK_NODE_LOGGING: ' ' }, 4310)).toMatchObject({ outcome: 'read' })
 })
 
+test('a server with a sign-in does not start when the library of Claude would print the emails', () => {
+  const reason = readReason({ ANTHROPIC_LOG: 'debug' })
+  expect(reason).toMatch(/^ANTHROPIC_LOG must not be set.*emails/)
+  expect(reason).not.toContain('debug')
+  expect(readServerSettings({ ...complete, ANTHROPIC_LOG: ' ' }, PORT)).toMatchObject({ outcome: 'read' })
+})
+
 describe('the finder for the emails of people', () => {
+  const CREDENTIAL = 'invented-credential'
+  const withKey = { ...complete, ANTHROPIC_API_KEY: CREDENTIAL }
+
   const readFinder = (change: Record<string, string>) => {
-    const read = readServerSettings({ ...complete, ...change }, PORT)
+    const read = readServerSettings({ ...withKey, ...change }, PORT)
     return read.outcome === 'read' ? read.settings.aiFinder : read.reason
   }
 
@@ -248,10 +258,25 @@ describe('the finder for the emails of people', () => {
   })
 
   test('is the free one when the command asks for the word rules, whatever the settings say', () => {
-    const paid = { ...complete, FINDER: 'claude-haiku-5-5', ...limits }
+    const paid = { ...withKey, FINDER: 'claude-haiku-5-5', ...limits }
     const chosen = { outcome: 'read', settings: { aiFinder: { finder: 'claude-haiku-5-5' } } }
     expect(readServerSettings(paid, PORT, 'rules')).toMatchObject({ outcome: 'read', settings: { aiFinder: null } })
     expect(readServerSettings(paid, PORT, undefined)).toMatchObject(chosen)
+  })
+
+  test('is refused without a key for Claude, because then no conversation could be checked', () => {
+    const paid = { ...complete, FINDER: 'claude-haiku-5-5', ...limits }
+    const missing = failed('^A Claude model in FINDER needs ANTHROPIC_API_KEY')
+    expect(readServerSettings(paid, PORT)).toEqual(missing)
+    expect(readServerSettings({ ...paid, ANTHROPIC_API_KEY: ' ', ANTHROPIC_AUTH_TOKEN: '' }, PORT)).toEqual(missing)
+    expect(readServerSettings({ ...paid, ANTHROPIC_AUTH_TOKEN: CREDENTIAL }, PORT)).toMatchObject({ outcome: 'read' })
+    expect(readServerSettings(paid, PORT, 'rules')).toMatchObject({ outcome: 'read', settings: { aiFinder: null } })
+  })
+
+  test('is read without repeating the key anywhere', () => {
+    const paid = { ...withKey, FINDER: 'claude-haiku-5-5' }
+    expect(JSON.stringify(readServerSettings({ ...paid, ...limits }, PORT))).not.toContain(CREDENTIAL)
+    expect(JSON.stringify(readServerSettings(paid, PORT))).not.toContain(CREDENTIAL)
   })
 
   test.each(['prepared', 'ruels'])('is refused when it is not one for real emails: %s', (finder) => {

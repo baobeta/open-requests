@@ -92,6 +92,16 @@ const INVENTED_SETTINGS = {
   GMAIL_LABEL: 'Clients',
 }
 const PAID_FINDER = { FINDER: 'claude-haiku-5-5', AI_LIMIT_PER_PERSON_AND_DAY: '1', AI_LIMIT_PER_DAY: '1' }
+
+test(
+  'a paid finder without a key for Claude is refused before anything starts',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  () => {
+    const answer = start(['--mailbox', 'gmail'], { ...INVENTED_SETTINGS, ...PAID_FINDER })
+    expectOneLine(answer, 'A Claude model in FINDER needs ANTHROPIC_API_KEY')
+  },
+)
+
 const NO_SERVER_ANSWERS_HERE = 'postgres://some-user:some-password@127.0.0.1:1/nowhere'
 
 const findFreePort = async (): Promise<number> => {
