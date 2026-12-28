@@ -8,6 +8,16 @@ export const formatDayWithYear = (date: string): string => `${formatDay(date)} $
 export const formatFullDay = (date: string): string =>
   `${formatDate(date, { weekday: 'long' })} ${formatDayWithYear(date)}`
 
+const DATE_FOR_COMPUTERS = /\b\d{4}-\d{2}-\d{2}\b/g
+
+const isRealDay = (date: string): boolean => {
+  const time = Date.parse(date)
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(date)
+}
+
+export const writeDatesInWords = (text: string): string =>
+  text.replace(DATE_FOR_COMPUTERS, (date) => (isRealDay(date) ? formatDay(date) : date))
+
 export const quoted = (words: string): string => `“${words}”`
 
 export const TRY_AGAIN_OR_TELL = 'Try again in a moment. If this stays, tell the person who runs this tool'

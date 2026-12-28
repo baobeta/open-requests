@@ -9,7 +9,7 @@ import {
   type PageDraftSource,
 } from './pageDrafts.ts'
 import type { CopyResult, MessageId } from './pageState.ts'
-import { countOf, endWithFullStop, formatDayWithYear, joinDetails, quoted } from './wording.ts'
+import { countOf, endWithFullStop, formatDayWithYear, joinDetails, quoted, writeDatesInWords } from './wording.ts'
 
 export type DraftMessageView = {
   messageId: MessageId
@@ -144,7 +144,7 @@ export const viewDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: Cop
     kind: draft.nextStep,
     label: NEXT_STEP,
     title: describeTitle(draft),
-    reason: endWithFullStop(draft.reason),
+    reason: endWithFullStop(writeDatesInWords(draft.reason)),
     messages: putHelpersFirst(draft).map((message, index) =>
       viewMessage(message, {
         stepNumber: draft.nextStep === 'ask' ? index + 1 : null,

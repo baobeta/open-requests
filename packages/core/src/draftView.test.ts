@@ -118,6 +118,7 @@ describe('a message with somebody in copy', () => {
 
 test('shows the reason', () => {
   expect(view(reply).reason).toBe('The report has the final depth.')
+  expect(view({ ...reply, reason: 'The note of 2026-10-30 has it' }).reason).toBe('The note of 30 October has it.')
 })
 
 describe('the sources', () => {
