@@ -22,7 +22,7 @@ const NOT_INSIDE_WORD_AFTER = '(?![\\p{L}\\p{N}]|[.,]\\d)'
 
 const makeComparable = (written: string): ComparableText => {
   const letters = [...written.matchAll(LETTER_WITH_ACCENTS)].flatMap(({ 0: letter, index }) =>
-    [...withPlainQuotationMarks(letter).toLowerCase().replace(/\s/g, ' ')].flatMap((character) =>
+    Array.from(withPlainQuotationMarks(letter).toLowerCase().replace(/\s/g, ' ')).flatMap((character) =>
       Array.from({ length: character.length }, (_, unit) => ({
         unit: character.charAt(unit),
         start: index,

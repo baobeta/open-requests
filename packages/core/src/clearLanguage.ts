@@ -14,7 +14,7 @@ const SIGNS_OF_LANGUAGES = LANGUAGES.map((language) => ({
   ownWords: SMALL_WORDS[language].filter((word) =>
     LANGUAGES.every((other) => other === language || !SMALL_WORDS[other].includes(word)),
   ),
-  ownLetters: [...(LETTERS_OF_ONE_LANGUAGE[language] ?? '')],
+  ownLetters: Array.from(LETTERS_OF_ONE_LANGUAGE[language] ?? ''),
 }))
 
 const WORDS_OF_ONLY_OTHER_LANGUAGES = SMALL_WORDS_OF_OTHER_LANGUAGES.flat().filter((word) =>

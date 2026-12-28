@@ -133,3 +133,9 @@ test.each([
   expect(findPassages(text, 'fence costs').length).toBeGreaterThan(0)
   expect(performance.now() - start).toBeLessThan(1000)
 })
+
+test('a quote after an emoji and an accented letter is marked at the right place', () => {
+  expect(findPassages('Merci 👍 André. Is the café site ready?', 'Is the café site ready?')).toEqual([
+    { before: 'Merci 👍 André. ', question: 'Is the café site ready?', after: '' },
+  ])
+})
