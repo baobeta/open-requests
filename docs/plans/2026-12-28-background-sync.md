@@ -72,14 +72,16 @@ A new email reached the open page without a click. In the trial with a 1-minute 
 
 | Check | Result |
 | --- | --- |
-| `vp run verify` | 5,601 tests pass. Before this phase's second half: 5,487 |
-| `vp run store-check` with a real Postgres | 104 tests pass. Before: 92 |
-| Page in Chrome at 1440, 1024 and 390 | Sign-in screen at 1440 and 390, list and menu at all three, the note about a failed check at 1440 and 390 |
+| `vp run verify` | 5,701 tests pass after the fix round. Before it: 5,601. Before this phase's second half: 5,487 |
+| `vp run store-check` with a real Postgres | 110 tests pass after the fix round. Before it: 104. Before this phase's second half: 92 |
+| Page in Chrome, the builder | Sign-in screen at 1440 and 390, the list at 1440, 1024 and 390, the menu at 1024 and 390, the note about a failed check at 1440 and 390. The builder did not see the menu at 1440 |
+| Page in Chrome, the coordinator | The menu at 1440 on 29 December. It is fine |
+| Page in Chrome after the fix round | Sign-in screen, list, menu and the note about new questions at 1440, 1024 and 500, the notes at the bottom also at 768. The menu text after the checks stopped was not seen, only tested |
 
 **What differs from the plan**
 
 - **The 14 days count from the last sign-in,** not from the last time the page was open.
-- **Every check also asks for the list of threads,** not only for the changes. A thread that lost the label is then never missed. A check without news costs 12 units instead of 2. The column `label_id` is not needed any more and stays empty.
+- **Every check also asks for the list of threads,** not only for the changes. A thread that lost the label is then never missed. A check without news costs 12 units instead of 2. The column `label_id` was not needed any more and is removed.
 - **The list is not checked by the worker.** The worker fetches and saves the emails. The questions are found when the page asks for the list.
 - **"Checked 4 minutes ago" stands beside the title of the list and in the menu,** not in the top bar.
 - **The open page asks once a minute,** and only while somebody uses it. After 5 minutes without use it stops, so a session can still end.
@@ -87,15 +89,45 @@ A new email reached the open page without a click. In the trial with a 1-minute 
 
 **Decisions about money**
 
-- Claude checks real emails only with `FINDER` and `AI_LIMIT_PER_PERSON_AND_DAY` together. A model without a known price is refused at the start.
+- Claude checks real emails only with `FINDER`, `AI_LIMIT_PER_PERSON_AND_DAY` and `AI_LIMIT_PER_DAY` together. `--finder rules` turns it off for one start. A model without a known price is refused at the start.
 - The cost of each check is saved as soon as Claude has answered. When it cannot be saved, nothing more is checked in that run.
 - The requests of one person take turns, so the list, the replies and the choices never pay for the same conversation twice.
 
-**Still open**
+**What the fix round changed**
 
-- **Real Google.** Its list may be a little behind its changes, and only a real mailbox can show that. The invented Google does not know the limit of 30 days.
+Two independent reviews and a check in the browser found nothing critical or high. S is the security review, C the code review, U the check in the browser.
+
+| Finding | What is different now |
+| --- | --- |
+| C-M1 | `--finder rules` wins over the setting `FINDER` |
+| C-M2 | An answer of Claude that cost money but cannot be used is kept, and is not paid again on the same day |
+| S-M1 | One limit per day for everybody together, `AI_LIMIT_PER_DAY`. It belongs to no person, so a deletion does not start it again |
+| S-M2 | A call that breaks off counts with the highest possible price, and is not repeated by itself |
+| S-L2 | The text of an error of the finder reaches neither the page nor the log |
+| C-M3 | The page says so when nobody checks the emails. A stopped check is asked again for the person who waits |
+| C-M4, C-L4 | Tests for who checks the emails and for starting and stopping the real programs, each with a time limit |
+| S-L1 | A check stops within a few seconds when its job is gone, for example after a deletion |
+| S-L3, C-L2 | The 5 minutes also count after a change of the label. The question every 2 seconds stops when nobody uses the page |
+| S-L5 | A planned check that is late by one interval waits no longer than an asked one |
+| C-L5 | Two decisions moved from the shell to the core |
+| S-L6, C-L1 | The sign-in screen and the menu say that fetched emails stay stored. The menu says why the checks have stopped and what to do |
+| C-L3 | Control and C stops the programs after 10 seconds at the latest |
+| Small | Migration 0005 removes `label_id`. A wrong limit or a wrong model name is refused at the start |
+| U1 | Days, today and yesterday are those of the person who looks. A date without a time stays as it is |
+| U2 | A note above the list counts new questions, and "Show" opens them one by one. A new list does not move the list or the focus any more |
+| U3 | "Checked just now. The next check can start in 5 minutes" instead of "You can check again in 5 minutes" |
+| U4 | The notes at the bottom wrap |
+| U5 | The line about the browser above is corrected |
+| S-L4 | Accepted, and said in the README: each deletion with a new sign-in costs a full fetch |
+
+**Open on purpose**
+
 - **A first fetch that takes longer than 8 minutes never ends.** It starts again from the beginning each time.
 - **A worker that is killed** leaves "Checking now" on the page for up to 10 minutes.
-- **A problem that only the firm or Google can solve** stops the checks, but the menu still says that emails are checked every 15 minutes. The note above the list names the problem.
-- **The limit for Claude can be passed** by the cost of up to 5 conversations that are checked at the same moment. Deleting everything and signing in again starts the day at zero.
+- **The limits for Claude can be passed** by the cost of up to 5 conversations of a person that are checked at the same moment.
+- **A late result can replace a newer one** of the same conversation.
+- **A broken call counts as expensive also when it cost nothing,** for example with a wrong key. With an expensive model, one or two such errors can use up the day.
+- **After 10 seconds, stopping the program can cut off a running call of Claude.** Its cost is then not counted.
+- **After a long break, a person who clicks waits** behind the late checks of the others.
+- **Real Google.** Its list may be a little behind its changes, and only a real mailbox can show that. The invented Google does not know the limit of 30 days.
 - **Prices are written in the code** and must be compared with the current ones before Claude is used for real emails.

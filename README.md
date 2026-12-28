@@ -187,7 +187,8 @@ The emails of each person are checked every 15 minutes, or as often as `CHECK_EV
 - **For whom:** for people who signed in within the last 14 days and are in `SIGN_IN_ADDRESSES`. Whoever comes back later signs in, and the checks go on.
 - **How a person stops it:** with "Delete my emails and sign out". Signing out does not stop it. Without a new sign-in it ends after 14 days, and the emails that were fetched stay in the database. The sign-in screen and the menu say this too.
 - **When a check fails,** the tool tries again after 1, 2, 4, 8 and 16 minutes, and then at the usual time. The page keeps the earlier list and shows a quiet note with "Try again". When only a person can solve the problem, for example because Google ended the permission, the checks stop until that person signs in again or a try with the button works. The menu then says so, with the reason and what to do.
-- **After you change a setting,** start the page and the worker again.
+- **After you change a setting or update this tool,** start the page and the worker again.
+- **After a deletion** the next sign-in fetches everything again, so each "delete and sign in" costs a full fetch at Google.
 
 **With Claude instead of the word rules,** each conversation is checked once, when a person opens the list, and again only after it changed. So the first list can take some minutes. One limit counts for each person and one for everybody together, on each day in UTC. When one of them is reached, the other conversations are listed as not checked until the next day. An answer of Claude that cannot be used costs money too, so that conversation is not checked again on the same day. When a request breaks off and its cost is not known, the highest possible price is counted. Up to 5 conversations of a person are checked at the same time, so the cost can go over the limit by the price of those. The prices are in `packages/core/src/aiSpending.ts`. Compare them with the current prices of Anthropic before you use this.
 
@@ -302,7 +303,7 @@ Gmail is connected already: see [Your own Gmail](#your-own-gmail). For another m
 1. Write another `Mailbox`, as in `apps/server/src/personMailbox.ts`, which makes one for each person who is signed in. It needs a name, the list of projects, their files and contacts, the role of each outside person, the current time and `readThreads`, which returns threads in the format of `packages/core/src/mail.ts`. Give it read-only access to the mailbox.
 
    A role is an address with one of the words in `packages/core/src/roles.ts`, such as client, bank or outside partner. `packages/cases/src/projectRoles.ts` is an example. Everybody with an address of the firm is a colleague without an entry. For an address without a role, Claude is told "not known" and may use only the name.
-2. Give it a name in `packages/core/src/mailboxChoice.ts` and open it in `openMailbox` in `packages/mailbox/src/mailbox.ts` and in `apps/server/src/startCommand.ts`. `apps/cli/src/agentCommand.ts` still uses the invented emails.
+2. Give it a name in `packages/core/src/mailboxChoice.ts` and open it in `openMailbox` in `packages/mailbox/src/mailbox.ts` and in `apps/server/src/startPage.ts`. `apps/cli/src/agentCommand.ts` still uses the invented emails.
 3. Mark who belongs to the firm: the owner of the mailbox has `isOwn: true`, and `markColleagues` in `packages/core/src/colleagues.ts` marks everybody with an address of the firm. Everyone else counts as outside.
 4. Bodies must be plain text. `packages/core/src/htmlText.ts` turns HTML into text, and `packages/core/src/quotedEmails.ts` removes repeated emails.
 
