@@ -35,6 +35,10 @@ export default defineConfig({
         command: 'node --env-file-if-exists=.env apps/worker/src/workerCommand.ts',
         cache: false,
       },
+      migrate: {
+        command: 'node --env-file-if-exists=.env packages/store/src/migrateCommand.ts',
+        cache: false,
+      },
       'sign-in-trial': {
         command: 'node apps/server/src/signInTrialCommand.ts',
         dependsOn: ['@open-requests/web#build'],

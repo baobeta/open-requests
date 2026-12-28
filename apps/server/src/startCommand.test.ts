@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 import { CHECKS_NEED_WORKER } from '@open-requests/core/mailboxCheck'
+import { startFakePostgres } from '@open-requests/store/fakePostgres'
 
 const LONGEST_TEST_IN_MILLISECONDS = 30_000
 const LONGEST_RUN_IN_MILLISECONDS = 20_000
@@ -125,15 +126,19 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
   })
   afterEach(() => rm(folder, { recursive: true }))
 
-  const runUntilStopped = async (address: string, signal: 'SIGINT' | 'SIGTERM') => {
-    const port = await findFreePort()
+  const startReal = (address: string, port: number, mailbox: string) => {
     const code = `import { startPage } from './src/startPage.ts'; await startPage(${JSON.stringify(folder)})`
-    const options = ['--mailbox', 'gmail', '--finder', 'rules', '--port', String(port)]
-    const program = spawn(process.execPath, ['--input-type=module', '--eval', code, '--', ...options], {
+    const options = ['--mailbox', mailbox, '--finder', 'rules', '--port', String(port)]
+    return spawn(process.execPath, ['--input-type=module', '--eval', code, '--', ...options], {
       env: chooseEnvironment({ ...INVENTED_SETTINGS, ...PAID_FINDER, DATABASE_URL: address }),
       timeout: LONGEST_RUN_IN_MILLISECONDS,
       killSignal: 'SIGKILL',
     })
+  }
+
+  const runUntilStopped = async (address: string, signal: 'SIGINT' | 'SIGTERM') => {
+    const port = await findFreePort()
+    const program = startReal(address, port, 'gmail')
     let printed = ''
     program.stdout.on('data', (text: Buffer) => (printed += text.toString()))
     program.stderr.on('data', (text: Buffer) => (printed += text.toString()))
@@ -143,6 +148,19 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
     const [exitCode] = await once(program, 'exit')
     return { printed, exitCode, page: await page.text() }
   }
+
+  test.each(['gmail', 'invented'])('does not start on a database that is behind (%s)', async (mailbox) => {
+    const server = await startFakePostgres({ lastMigration: 0 })
+    const program = startReal(server.address, await findFreePort(), mailbox)
+    let printed = ''
+    let complained = ''
+    program.stdout.on('data', (text: Buffer) => (printed += text.toString()))
+    program.stderr.on('data', (text: Buffer) => (complained += text.toString()))
+    const [exitCode] = await once(program, 'close')
+    server.close()
+    expect({ exitCode, printed }).toEqual({ exitCode: 1, printed: '' })
+    expect(complained).toMatch(/^The database is behind this program by \d+ migrations\.[^\n]+vp run migrate[^\n]+\n$/)
+  })
 
   test('checks the emails itself with a database in a folder, uses the free finder that was asked for, and ends', async () => {
     const run = await runUntilStopped(pathToFileURL(join(folder, 'database')).href, 'SIGINT')

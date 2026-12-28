@@ -1,10 +1,13 @@
+import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
-import { expect, test, vi } from 'vite-plus/test'
+import { Client } from 'pg'
+import { beforeAll, expect, test, vi } from 'vite-plus/test'
 import { makeCase } from '@open-requests/core/case'
 import { chooseDatabase } from '@open-requests/core/databaseChoice'
 import { testJobs } from './jobTests.ts'
-import { openDatabase, useAndRelease, type Database } from './openDatabase.ts'
+import { listKnownMigrations } from './migrate.ts'
+import { migratePostgres, openDatabase, useAndRelease, type Database } from './openDatabase.ts'
 import { testPeople } from './peopleTests.ts'
 import { createJobs } from './postgresJobs.ts'
 import { createPeople } from './postgresPeople.ts'
@@ -12,6 +15,7 @@ import { createStore } from './postgresStore.ts'
 import { testStore } from './storeTests.ts'
 
 const PROGRAMS_AT_ONCE = 8
+const LONGEST_RUN_IN_MILLISECONDS = 20_000
 const NOW = '2026-11-12T09:00:00.000Z'
 
 const readServerAddress = (): string => {
@@ -23,6 +27,11 @@ const readServerAddress = (): string => {
 
 const openOnServer = (address = readServerAddress()): Database =>
   openDatabase({ outcome: 'chosen', kind: 'postgres', address })
+
+beforeAll(async () => {
+  const migrated = await migratePostgres(readServerAddress())
+  if (migrated.outcome === 'failed') throw new Error(migrated.reason)
+})
 
 testStore('a Postgres server', () => ({ database: openOnServer(), databaseOfOther: openOnServer() }))
 testPeople('people on a Postgres server', () => ({ database: openOnServer(), databaseOfOther: openOnServer() }))
@@ -53,7 +62,7 @@ test('a worker takes the next job at once while another one is still taking the 
   await Promise.all([database.close(), databaseOfOther.close()])
 })
 
-test('many programs that start at once on an empty database all come up', async () => {
+const createEmptyDatabase = async (): Promise<string> => {
   const name = `empty-${randomUUID()}`
   const server = openOnServer()
   const opened = await server.open()
@@ -62,11 +71,66 @@ test('many programs that start at once on an empty database all come up', async 
   await server.close()
   const address = new URL(readServerAddress())
   address.pathname = name
-  const programs = Array.from({ length: PROGRAMS_AT_ONCE }, () => openOnServer(address.href))
-  const openings = await Promise.all(programs.map((program) => program.open()))
-  for (const opening of openings) if (opening.outcome === 'opened') await opening.release()
-  await Promise.all(programs.map((program) => program.close()))
-  expect(openings.map(({ outcome }) => outcome)).toEqual(programs.map(() => 'opened'))
+  return address.href
+}
+
+const listTables = async (address: string): Promise<string[]> => {
+  const client = new Client({ connectionString: address })
+  await client.connect()
+  const { rows } = await client.query(
+    "select table_name as name from information_schema.tables where table_schema in ('public', 'drizzle')",
+  )
+  await client.end()
+  return rows.map(({ name }) => name)
+}
+
+test('a program that opens an empty database refuses it, and creates nothing in it', async () => {
+  const address = await createEmptyDatabase()
+  const database = openOnServer(address)
+  expect(await database.readState()).toEqual({ outcome: 'behind', missingCount: listKnownMigrations().length })
+  expect(await database.open()).toEqual({ outcome: 'failed', reason: expect.stringContaining('vp run migrate') })
+  await database.close()
+  expect(await listTables(address)).toEqual([])
+})
+
+test('many programs that migrate an empty database at once all succeed, and only one of them does the work', async () => {
+  const address = await createEmptyDatabase()
+  const migrated = await Promise.all(Array.from({ length: PROGRAMS_AT_ONCE }, () => migratePostgres(address)))
+  const nothingAdded = { outcome: 'migrated', addedCount: 0 }
+  expect(migrated.filter(({ outcome }) => outcome === 'migrated')).toHaveLength(PROGRAMS_AT_ONCE)
+  expect(migrated).toContainEqual({ outcome: 'migrated', addedCount: listKnownMigrations().length })
+  expect(migrated.filter((one) => one.outcome === 'migrated' && one.addedCount === 0)).toEqual(
+    Array.from({ length: PROGRAMS_AT_ONCE - 1 }, () => nothingAdded),
+  )
+  const database = openOnServer(address)
+  expect(await database.readState()).toEqual({ outcome: 'current' })
+  await database.close()
+})
+
+test('the command creates the tables, and has nothing to do the second time', async () => {
+  const environment = { ...process.env, DATABASE_URL: await createEmptyDatabase() }
+  const migrate = () =>
+    spawnSync(process.execPath, ['src/migrateCommand.ts'], {
+      encoding: 'utf8',
+      timeout: LONGEST_RUN_IN_MILLISECONDS,
+      env: environment,
+    })
+  expect(migrate()).toMatchObject({ status: 0, stdout: expect.stringContaining('were added'), stderr: '' })
+  expect(migrate()).toMatchObject({ status: 0, stdout: 'The database was up to date already\n', stderr: '' })
+})
+
+test('a database where only the last migration is missing is refused too', async () => {
+  const address = await createEmptyDatabase()
+  await migratePostgres(address)
+  const client = new Client({ connectionString: address })
+  await client.connect()
+  await client.query('delete from drizzle.__drizzle_migrations where created_at = $1', [
+    Math.max(...listKnownMigrations()),
+  ])
+  await client.end()
+  const database = openOnServer(address)
+  expect(await database.readState()).toEqual({ outcome: 'behind', missingCount: 1 })
+  await database.close()
 })
 
 test('a connection that the server ends in the middle of a change does not stop the program', async () => {

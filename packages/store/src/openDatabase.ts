@@ -10,10 +10,16 @@ import { migrate as migrateFolder } from 'drizzle-orm/pglite/migrator'
 import { Pool } from 'pg'
 import type { Failure } from '@open-requests/core/commandResult'
 import type { DatabaseChoice } from '@open-requests/core/databaseChoice'
-import { describeBlockedLock, describeBusyDatabase, describeUnopenedDatabase } from '@open-requests/core/storeFailure'
+import { findOldDatabase, type MigrationState } from '@open-requests/core/migrations'
+import {
+  describeBlockedLock,
+  describeBusyDatabase,
+  describeFailedMigration,
+  describeUnopenedDatabase,
+} from '@open-requests/core/storeFailure'
 import { nameCause } from './errorCause.ts'
 import { takeLock } from './fileLock.ts'
-import { runMigrations } from './migrate.ts'
+import { GENERATED_MIGRATIONS, migrateAlone, readMigrationState } from './migrate.ts'
 
 export const DATABASE_FOLDER = fileURLToPath(new URL('../../../data/database', import.meta.url))
 
@@ -22,6 +28,8 @@ const FILE_OF_EVERY_DATABASE = 'PG_VERSION'
 const LONGEST_WAIT_FOR_OTHERS_IN_MILLISECONDS = 30_000
 const LONGEST_WAIT_FOR_SERVER_IN_MILLISECONDS = 10_000
 const LONGEST_WAIT_FOR_ANSWER_IN_MILLISECONDS = 30_000
+const LONGEST_MIGRATION_IN_MILLISECONDS = 600_000
+const CURRENT: MigrationState = { outcome: 'current' }
 
 export type Queries = PgDatabase<PgQueryResultHKT>
 
@@ -32,16 +40,17 @@ type LentConnection<Asked extends Queries = Queries> = {
 
 type Connections = {
   borrow: () => Promise<LentConnection>
-  migrate: () => Promise<void>
+  prepare: (queries: Queries) => Promise<MigrationState>
   close: () => Promise<void>
 }
 
-export type OpenedDatabase = LentConnection & { outcome: 'opened'; migrate: Connections['migrate'] }
+export type OpenedDatabase = LentConnection & { outcome: 'opened' }
 
 export type Database = {
   isFolder: boolean
   exists: () => Promise<boolean | Failure>
   open: () => Promise<OpenedDatabase | Failure>
+  readState: () => Promise<MigrationState | Failure>
   close: () => Promise<void>
 }
 
@@ -60,30 +69,43 @@ export const useAndRelease = async <Asked extends Queries, Answer>(
   }
 }
 
-const keepOpen = ({ borrow, migrate, close }: Connections): Database => {
-  let migration: Promise<void> | null = null
+const keepOpen = ({ borrow, prepare, close }: Connections): Database => {
+  let preparation: Promise<MigrationState | Failure> | null = null
+  const readState = async (): Promise<MigrationState | Failure> => {
+    try {
+      return await useAndRelease(await borrow(), prepare)
+    } catch (error) {
+      return describeUnopenedDatabase(nameCause(error))
+    }
+  }
+  const readStateUntilCurrent = async (): Promise<MigrationState | Failure> => {
+    const state = await readState()
+    if (state.outcome !== 'current') preparation = null
+    return state
+  }
+  const findProblem = async (): Promise<Failure | null> => {
+    preparation ??= readStateUntilCurrent()
+    const state = await preparation
+    return state.outcome === 'failed' ? state : findOldDatabase(state)
+  }
   return {
     isFolder: false,
     exists: async () => true,
     open: async () => {
+      const problem = await findProblem()
+      if (problem !== null) return problem
       try {
-        migration ??= migrate()
-        await migration
-      } catch (error) {
-        migration = null
-        return describeUnopenedDatabase(nameCause(error))
-      }
-      try {
-        return { outcome: 'opened', migrate, ...(await borrow()) }
+        return { outcome: 'opened', ...(await borrow()) }
       } catch (error) {
         return describeUnopenedDatabase(nameCause(error))
       }
     },
+    readState,
     close,
   }
 }
 
-const openPostgres = (address: string, longestWaitForAnswer: number): Database => {
+const connectToPostgres = (address: string, longestWaitForAnswer: number) => {
   const pool = new Pool({
     connectionString: address,
     connectionTimeoutMillis: LONGEST_WAIT_FOR_SERVER_IN_MILLISECONDS,
@@ -94,21 +116,32 @@ const openPostgres = (address: string, longestWaitForAnswer: number): Database =
   const continueWithoutLostConnection = (): void => {}
   pool.on('error', continueWithoutLostConnection)
   pool.on('connect', (client) => client.on('error', continueWithoutLostConnection))
-  const borrow = async () => {
-    const client = await pool.connect()
-    return {
-      queries: connectToServer(client),
-      release: async (problem?: unknown) => client.release(problem !== undefined),
-    }
-  }
-  return keepOpen({
-    borrow,
-    migrate: () =>
-      runMigrations(async (migrations) =>
-        useAndRelease(await borrow(), (queries) => migrateServer(queries, migrations)),
-      ),
+  return {
+    borrow: async () => {
+      const client = await pool.connect()
+      return {
+        queries: connectToServer(client),
+        release: async (problem?: unknown) => client.release(problem !== undefined),
+      }
+    },
     close: () => pool.end(),
-  })
+  }
+}
+
+export type Migrated = { outcome: 'migrated'; addedCount: number }
+
+export const migratePostgres = async (address: string): Promise<Migrated | Failure> => {
+  const { borrow, close } = connectToPostgres(address, LONGEST_MIGRATION_IN_MILLISECONDS)
+  try {
+    const addedCount = await useAndRelease(await borrow(), (queries) =>
+      migrateAlone(queries, () => migrateServer(queries, GENERATED_MIGRATIONS)),
+    )
+    return { outcome: 'migrated', addedCount }
+  } catch (error) {
+    return describeFailedMigration(nameCause(error))
+  } finally {
+    await close()
+  }
 }
 
 const connectInProcess = (folder?: string) => {
@@ -116,14 +149,21 @@ const connectInProcess = (folder?: string) => {
   const queries = connectToFolder(client)
   return {
     queries,
-    migrate: () => runMigrations((migrations) => migrateFolder(queries, migrations)),
+    migrate: () => migrateFolder(queries, GENERATED_MIGRATIONS),
     close: () => client.close(),
   }
 }
 
 export const openInMemoryDatabase = (): Database => {
   const { queries, migrate, close } = connectInProcess()
-  return keepOpen({ borrow: async () => ({ queries, release: async () => {} }), migrate, close })
+  return keepOpen({
+    borrow: async () => ({ queries, release: async () => {} }),
+    prepare: async () => {
+      await migrate()
+      return CURRENT
+    },
+    close,
+  })
 }
 
 const openFolderAlone = async (folder: string, longestWait: number): Promise<OpenedDatabase | Failure> => {
@@ -145,7 +185,7 @@ const openFolderAlone = async (folder: string, longestWait: number): Promise<Ope
     }
     try {
       await migrate()
-      return { outcome: 'opened', queries, migrate, release }
+      return { outcome: 'opened', queries, release }
     } catch (error) {
       await close()
       throw error
@@ -167,26 +207,38 @@ const openFolder = (folder: string, longestWait: number): Database => {
     const finished = await unused
     if (finished?.outcome === 'opened') await finished.release()
   }
+  const exists = async (): Promise<boolean | Failure> => {
+    try {
+      await access(join(folder, FILE_OF_EVERY_DATABASE))
+      return true
+    } catch (error) {
+      const cause = nameCause(error)
+      return cause === 'ENOENT' ? false : describeUnopenedDatabase(cause)
+    }
+  }
+  const open = async (): Promise<OpenedDatabase | Failure> => {
+    userCount += 1
+    shared ??= openFolderAlone(folder, longestWait).catch((error: unknown) =>
+      describeUnopenedDatabase(nameCause(error)),
+    )
+    const opened = await shared
+    if (opened.outcome === 'opened') return { ...opened, release }
+    await release()
+    return opened
+  }
   return {
     isFolder: true,
-    exists: async () => {
-      try {
-        await access(join(folder, FILE_OF_EVERY_DATABASE))
-        return true
-      } catch (error) {
-        const cause = nameCause(error)
-        return cause === 'ENOENT' ? false : describeUnopenedDatabase(cause)
-      }
-    },
-    open: async () => {
-      userCount += 1
-      shared ??= openFolderAlone(folder, longestWait).catch((error: unknown) =>
+    exists,
+    open,
+    readState: async () => {
+      const found = await exists()
+      if (found === false) return CURRENT
+      if (found !== true) return found
+      const opened = await open()
+      if (opened.outcome === 'failed') return opened
+      return useAndRelease(opened, readMigrationState).catch((error: unknown) =>
         describeUnopenedDatabase(nameCause(error)),
       )
-      const opened = await shared
-      if (opened.outcome === 'opened') return { ...opened, release }
-      await release()
-      return opened
     },
     close: async () => {},
   }
@@ -201,7 +253,7 @@ export const openDatabase = (
 ): Database => {
   switch (choice.kind) {
     case 'postgres':
-      return openPostgres(choice.address, longestWaitForAnswer)
+      return keepOpen({ ...connectToPostgres(choice.address, longestWaitForAnswer), prepare: readMigrationState })
     case 'other-folder':
       return openFolder(resolve(fileURLToPath(choice.address)), longestWaitForOthers)
     case 'data-folder':

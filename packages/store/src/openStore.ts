@@ -22,12 +22,18 @@ const useDatabase = <Opened>(
 }
 
 export const openStore = (environment: Record<string, string | undefined>, mailbox: MailboxKind) =>
-  useDatabase(environment, (database) => ({ outcome: 'opened', store: createStore(database, mailbox) }))
+  useDatabase(environment, (database) => ({
+    outcome: 'opened',
+    isFolder: database.isFolder,
+    readState: database.readState,
+    store: createStore(database, mailbox),
+  }))
 
 export const openPeople = (environment: Record<string, string | undefined>) =>
   useDatabase(environment, (database) => ({
     outcome: 'opened',
     isFolder: database.isFolder,
+    readState: database.readState,
     people: createPeople(database),
     jobs: createJobs(database),
   }))

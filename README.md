@@ -31,7 +31,9 @@ Open the address that the terminal prints, normally http://127.0.0.1:4310. Press
 | `file:///full/path/to/folder` | In another folder, without a server. Never use a shared folder |
 | `postgres://user:password@host/name?sslmode=verify-full` | On a Postgres server, so several people see the same choices |
 
-A server on another computer must use `sslmode=verify-full`, or the tool refuses the address. A server on this computer needs no `sslmode`. The tool creates its tables itself, so the Postgres user needs the right to create a schema and tables in that database. The simplest is a user who owns the database.
+A server on another computer must use `sslmode=verify-full`, or the tool refuses the address. A server on this computer needs no `sslmode`. The simplest Postgres user is one who owns the database, because the next command creates a schema and tables.
+
+**With a Postgres server, run `vp run migrate` once before the first start, and again after each update of this tool.** It creates or changes the tables. Stop the page and the worker for this time. They refuse to start on a database that is behind, and say so. A database in a folder needs no command: it updates itself when the tool opens it.
 
 **If you used this tool before it had a database,** run `vp run import-files` once. It copies your old drafts into the database. Emails that an earlier version fetched are not used any more: see [Your own Gmail](#your-own-gmail).
 
@@ -46,6 +48,7 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run start --finder claude-haiku-5-5` | Shows the page with a Claude model. Checks only threads that are new or changed since the last check | **Paid** |
 | `vp run start --mailbox gmail` | Shows the page with a sign-in. Each person sees their own Gmail, checked with the word rules. See [Your own Gmail](#your-own-gmail) | Free, unless you set `FINDER` and its limits. With `--finder rules` it is always free |
 | `vp run worker` | Checks the emails of everybody who signed in, in the background. Needed only with a Postgres server: see [Checking in the background](#checking-in-the-background) | Free |
+| `vp run migrate` | Brings the tables on the Postgres server in `DATABASE_URL` up to date. Run it before the first start and after each update. Running it again changes nothing | Free |
 | `vp run start --port 4311` | Uses another port | Free |
 | `vp run dev` | Shows the page with hot reload while you change it. Takes the data from a running `vp run start`, normally at port 4310. For another port: `DATA_PORT=4311 vp run dev` | Free |
 | `vp run list` | Prints the list in the terminal, found by the word rules. Reads the invented emails only | Free |
@@ -188,7 +191,7 @@ The emails of each person are checked every 15 minutes, or as often as `CHECK_EV
 - **For whom:** for people who signed in within the last 14 days and are in `SIGN_IN_ADDRESSES`. Whoever comes back later signs in, and the checks go on.
 - **How a person stops it:** with "Delete my emails and sign out". Signing out does not stop it. Without a new sign-in it ends after 14 days, and the emails that were fetched stay in the database. The sign-in screen and the menu say this too.
 - **When a check fails,** the tool tries again after 1, 2, 4, 8 and 16 minutes, and then at the usual time. The page keeps the earlier list and shows a quiet note with "Try again". When only a person can solve the problem, for example because Google ended the permission, the checks stop until that person signs in again or a try with the button works. The menu then says so, with the reason and what to do.
-- **After you change a setting or update this tool,** start the page and the worker again.
+- **After you change a setting or update this tool,** start the page and the worker again. After an update with a Postgres server, run `vp run migrate` between stopping and starting them.
 - **After a deletion** the next sign-in fetches everything again, so each "delete and sign in" costs a full fetch at Google.
 
 **With Claude instead of the word rules,** each conversation is checked once, when a person opens the list, and again only after it changed. So the first list can take some minutes. One limit counts for each person and one for everybody together, on each day in UTC. When one of them is reached, the other conversations are listed as not checked until the next day.

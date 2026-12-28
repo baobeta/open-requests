@@ -8,7 +8,7 @@ import type { MarkChange } from '@open-requests/core/markChange'
 import type { Mark } from '@open-requests/core/marks'
 import type { StoredCheck } from '@open-requests/core/threadChecks'
 import { hashQuestion, hashThread } from './hashes.ts'
-import type { Database, OpenedDatabase, Queries } from './openDatabase.ts'
+import type { Database, Queries } from './openDatabase.ts'
 import { createStore } from './postgresStore.ts'
 import type { Store } from './store.ts'
 import { draft as draftTable, mark as markTable, thread as threadTable, threadCheck as checkTable } from './tables.ts'
@@ -75,23 +75,20 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
     })
     afterAll(() => Promise.all([...new Set([database, databaseOfOther])].map((opened) => opened.close())))
 
-    const askDatabase = async <Answer>(
-      ask: (queries: Queries, migrate: OpenedDatabase['migrate']) => Promise<Answer>,
-    ): Promise<Answer> => {
+    const askDatabase = async <Answer>(ask: (queries: Queries) => Promise<Answer>): Promise<Answer> => {
       const opened = await database.open()
       if (opened.outcome === 'failed') throw new Error(opened.reason)
       try {
-        return await ask(opened.queries, opened.migrate)
+        return await ask(opened.queries)
       } finally {
         await opened.release()
       }
     }
 
-    test('has every table once, also after the migrations ran twice', async () => {
-      const tables = await askDatabase(async (queries, migrate) => {
-        await migrate()
-        return queries.select().from(listedTables).where(eq(listedTables.schema, 'public'))
-      })
+    test('has every table', async () => {
+      const tables = await askDatabase(async (queries) =>
+        queries.select().from(listedTables).where(eq(listedTables.schema, 'public')),
+      )
       expect(tables.map((table) => table.name).toSorted()).toEqual([
         'draft',
         'gmail_connection',

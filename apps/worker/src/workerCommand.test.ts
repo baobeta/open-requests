@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { expect, test } from 'vite-plus/test'
+import { startFakePostgres } from '@open-requests/store/fakePostgres'
 
 const LONGEST_TEST_IN_MILLISECONDS = 30_000
 const LONGEST_RUN_IN_MILLISECONDS = 20_000
@@ -45,6 +46,24 @@ test.each([
     expect(stderr).toContain(words)
     expect(stderr.trim().split('\n')).toHaveLength(1)
     expect(stderr).not.toMatch(SECRETS)
+  },
+)
+
+test(
+  'the worker does not start on a database that is behind, and names the command that helps',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  async () => {
+    const server = await startFakePostgres({ lastMigration: 0 })
+    const worker = spawn(process.execPath, COMMAND, {
+      ...TIME_LIMIT,
+      env: chooseEnvironment({ DATABASE_URL: server.address }),
+    })
+    let complained = ''
+    worker.stderr.on('data', (text: Buffer) => (complained += text.toString()))
+    const [exitCode] = await once(worker, 'close')
+    server.close()
+    expect(exitCode).toBe(1)
+    expect(complained).toMatch(/^The database is behind this program by \d+ migrations\.[^\n]+vp run migrate[^\n]+\n$/)
   },
 )
 

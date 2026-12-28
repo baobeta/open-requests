@@ -36,6 +36,11 @@ const chooseFolder = (): DatabaseChoice => ({
 })
 const openFolder = (): Database => openDatabase(chooseFolder())
 
+test('a folder without a database counts as up to date, and is not created by the question', async () => {
+  expect(await openFolder().readState()).toEqual({ outcome: 'current' })
+  expect(await readdir(directory)).toEqual([])
+})
+
 const countMarks = async (database: Database): Promise<number> => {
   const opened = await database.open()
   if (opened.outcome === 'failed') throw new Error(opened.reason)

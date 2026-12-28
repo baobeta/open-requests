@@ -29,6 +29,9 @@ export const TOKEN_NOT_OPENED: Failure = failed(
 export const describeUnopenedDatabase = (cause: string): Failure =>
   failed(`The database could not be opened (${cause})`)
 
+export const describeFailedMigration = (cause: string): Failure =>
+  failed(`The database could not be migrated (${cause}). A half-done migration is undone, so the command can run again`)
+
 export const nameRemovalFile = (lockName: string): string => `${lockName}.removal`
 
 export const describeBusyDatabase = (lockName: string): Failure =>

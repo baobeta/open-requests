@@ -1,4 +1,5 @@
 import { WORKER_RUNS } from '@open-requests/core/mailboxCheck'
+import { findOldDatabase } from '@open-requests/core/migrations'
 import { readWorkerSettings } from '@open-requests/core/serverSettings'
 import { createGmailReader } from '@open-requests/gmail/googleClient'
 import { openPeople } from '@open-requests/store/openStore'
@@ -17,6 +18,8 @@ const read = readWorkerSettings(process.env, { tokenKeyFile: await readTokenKeyF
 if (read.outcome === 'failed') stop(read.reason)
 const opened = openPeople(process.env)
 if (opened.outcome === 'failed') stop(opened.reason)
+const oldDatabase = findOldDatabase(await opened.readState())
+if (oldDatabase !== null) stop(oldDatabase.reason)
 
 const { settings } = read
 const { people, jobs } = opened
