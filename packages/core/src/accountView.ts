@@ -105,7 +105,7 @@ const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore, leftOu
         ]
       : []),
     ...(leftOutCount > 0
-      ? [`${countOf(leftOutCount, 'thread')} could not be read. “${CHECK_FOR_NEW_EMAIL}” tries it again.`]
+      ? [`${countOf(leftOutCount, 'thread')} could not be read. “${CHECK_FOR_NEW_EMAIL}” tries again.`]
       : []),
   ]
   return [

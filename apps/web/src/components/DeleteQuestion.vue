@@ -34,7 +34,7 @@ const reportClosed = (event: Event) => {
     <AlertDialogPortal>
       <AlertDialogOverlay class="fixed inset-0 z-20 bg-pine/40" />
       <AlertDialogContent
-        class="fixed top-1/2 left-1/2 z-30 w-md max-w-[calc(100vw-2rem)] -translate-1/2 rounded-xl border border-strong-line bg-surface px-6 py-5 shadow-floating"
+        class="fixed top-1/2 left-1/2 z-30 w-md max-w-[calc(100vw-2rem)] -translate-1/2 rounded-xl border border-strong-line bg-surface px-6 py-5 shadow-floating outline-none"
         @escape-key-down="stayWhileDeleting"
         @close-auto-focus="reportClosed"
       >

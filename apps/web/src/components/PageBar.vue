@@ -11,6 +11,7 @@ const emit = defineEmits<{ chooseView: [view: ViewName]; chooseProject: [project
 <template>
   <header
     class="on-pine flex flex-wrap items-center gap-x-5 gap-y-1.5 bg-pine px-4 pt-2.5 text-pine-ink md:px-5 md:py-2"
+    :class="{ 'pb-2.5': !view }"
   >
     <p class="text-lead font-bold text-surface">{{ PAGE_NAME }}</p>
     <ProjectSelect
