@@ -39,6 +39,7 @@ Run them inside `open-requests/`.
 | `npm run -s score -- --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
 | `npm run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
 | `npm run agent-score` | Tests the agent on 25 invented requests and saves the result in `results/`. `-- --runs 3` costs three times as much | **Paid** |
+| `npm run -s agent-score -- --set unseen` | Does the same with the 24 requests in `unseen/`, which nobody used while building the agent. After a change to the agent because of them, they are no longer unseen | **Paid** |
 | `npm run -s mcp` | Starts the MCP server. Claude Code or Claude Desktop normally does this for you | Free |
 | `npm run -s cases` | Prints the invented emails and their known answers | Free |
 | `npm run typecheck && npm test` | Checks the code. Run it before every commit | Free |
