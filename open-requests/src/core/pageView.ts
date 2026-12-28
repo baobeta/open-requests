@@ -1,123 +1,341 @@
-import { describeNextStep, viewDraft, viewDraftsNote, type DraftsNote, type DraftView } from './draftView.ts'
-import type { FinderDescription } from './finder.ts'
+import { NEXT_STEPS, type NextStep } from './draft.ts'
+import { describeNextStep, viewDraft, viewDraftsNote, type DraftView, type Note } from './draftView.ts'
 import { splitAtQuote, type MarkedText } from './highlight.ts'
 import { UNSORTED, type ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
-import { describeMark, type Mark } from './marks.ts'
-import { NO_DRAFTS, type PageDraft, type PageDrafts } from './pageDrafts.ts'
+import { describeMark, readPersonName, type Mark } from './marks.ts'
+import { findDraft, findHelper, findRoleOnPage, type PageDraft, type PageDrafts } from './pageDrafts.ts'
 import type { PageList } from './pageList.ts'
-import { itemsInProject, longestWait, openItems, sortForPage, visibleItems, type PageState } from './pageState.ts'
-import { endWithFullStop, formatDay, formatFullDay, quoted } from './wording.ts'
+import {
+  questionsAt,
+  type PageContext,
+  type PageState,
+  type Place,
+  type QuestionAction,
+  type StepFilter,
+  type ViewName,
+} from './pageState.ts'
+import { countOf, endWithFullStop, formatDay, formatFullDay, joinDetails, onOneLine, quoted } from './wording.ts'
+
+export type PageMaterial = PageContext & { list: PageList }
+
+type Choice = { label: string; count: number; isSelected: boolean }
+
+export type ViewChoice = Choice & { view: ViewName }
+
+export type StepChoice = Choice & { step: StepFilter }
+
+export type ProjectChoice = Choice & { project: string | null }
+
+export type Sign = { kind: NextStep | 'check' | 'waiting' | 'cleared'; text: string }
 
 export type RowView = {
   id: string
-  askedBy: string
-  question: string
+  person: string
   project: string
   wait: string
-  shareOfLongestWait: number
   isLongWait: boolean
-  note: string | null
-  draftSign: string | null
+  text: string
+  signs: Sign[]
   isSelected: boolean
 }
 
 export type EmailView = {
   id: string
   from: string
-  address: string
+  details: string
   recipients: string
   sentOn: string
   isOutside: boolean
   body: MarkedText
 }
 
-export type Warning = { title: string; text: string }
+export type ActionView = { label: string; action: QuestionAction }
 
-export type ThreadView = {
+export type ActionsView = { hint: string; main: ActionView; others: ActionView[] }
+
+export type QuestionView = {
   id: string
-  subject: MarkedText
-  summary: string | null
-  warning: Warning | null
-  waitsOn: string
-  canBeCleared: boolean
-  emails: EmailView[]
-  draft: DraftView | null
+  asker: { name: string; details: string } | null
+  title: string
+  status: string | null
+  warning: Note | null
+  nextStep: DraftView | null
+  conversation: { title: string; subject: MarkedText; emails: EmailView[] }
+  actions: ActionsView | null
+  naming: { label: string; name: string } | null
 }
+
+export type EmptyView = { text: string; action: { label: string; place: Partial<Place> } | null }
 
 export type PageView = {
-  headline: string
+  tabTitle: string
+  views: ViewChoice[]
+  projects: ProjectChoice[]
+  origin: Note[]
+  notes: Note[]
+  title: string
   detail: string
-  finder: FinderDescription
-  origin: string
-  draftsNote: DraftsNote | null
-  today: string
-  earliestDay: string
-  projectChoices: { project: string | null; label: string }[]
-  groups: { project: string; rows: RowView[] }[]
-  waiting: RowView[]
-  cleared: { id: string; askedBy: string; question: string; note: string }[]
-  notChecked: { id: string; subject: string; reason: string; isSelected: boolean }[]
-  thread: ThreadView | null
+  steps: StepChoice[]
+  rows: RowView[]
+  empty: EmptyView | null
+  question: QuestionView | null
   notice: { change: string; question: string } | null
-  emptyMessage: string | null
-  canShowAllProjects: boolean
 }
 
+export const LOADING: Note = {
+  title: 'Checking the emails',
+  text: 'This can take a minute. The list opens by itself.',
+}
+
+export const LOADING_FAILED: Note = {
+  title: 'The list did not load',
+  text: 'Make sure that “npm start” is still running in the terminal, then try again.',
+}
+
+const NOT_SAVED: Note = {
+  title: 'Your choices are not saved',
+  text: 'This browser blocks saving, so they are lost when you close the page.',
+}
+
+const PAGE_NAME = 'Open requests'
 const LONG_WAIT_DAYS = 14
 const CHECK_THIS = 'Check this'
+const COULD_NOT_BE_CHECKED = 'Could not be checked'
 
-const count = (amount: number, singular: string, plural = `${singular}s`): string =>
-  `${amount} ${amount === 1 ? singular : plural}`
-
-const describeWait = (daysWaiting: number): string => (daysWaiting < 1 ? 'Today' : count(daysWaiting, 'day'))
-
-const describeQuestion = ({ quote, isConfirmed }: ListItem): string => (isConfirmed ? quoted(quote) : quote)
-
-const describeWarning = ({ quote, needsPersonToCheck, isConfirmed }: ListItem): Warning | null => {
-  if (!needsPersonToCheck) return null
-  return {
-    title: CHECK_THIS,
-    text: isConfirmed
-      ? 'It is not clear if this was answered. Read the replies and decide.'
-      : `The email does not contain ${quoted(quote)} in these exact words. Read the thread to see what was really asked.`,
-  }
+const VIEW_LABELS: Record<ViewName, string> = {
+  open: 'Open',
+  waiting: 'Waiting on someone',
+  cleared: 'Cleared',
+  'not-checked': COULD_NOT_BE_CHECKED,
 }
 
-type FindDraft = (requestId: string) => PageDraft | undefined
+const STEP_LABELS: Record<StepFilter, string> = {
+  all: 'All',
+  reply: 'Reply ready',
+  ask: 'Ask first',
+  person: 'You decide',
+}
 
-type RowSettings = { longestDays: number; selectedId: string | null; findDraft: FindDraft }
+const NOTHING_FOR_STEP: Record<NextStep, string> = {
+  reply: 'No reply is ready here.',
+  ask: 'There is no question here where you must ask someone first.',
+  person: 'There is no question here that you must decide.',
+}
 
-const signOf = (draft: PageDraft | undefined): string | null => (draft ? describeNextStep(draft) : null)
+const longestWait = (items: ListItem[]): number =>
+  items.reduce((longest, { daysWaiting }) => Math.max(longest, daysWaiting), 0)
 
-const viewRow = (
-  item: ListItem,
-  note: string | null,
-  { longestDays, selectedId, findDraft }: RowSettings,
-): RowView => ({
+const describePlace = (project: string): string => (project === UNSORTED ? 'in unsorted emails' : `in ${project}`)
+
+const addPlace = (text: string, project: string | null): string =>
+  project === null ? text : `${text} ${describePlace(project)}`
+
+const countAt = (material: PageMaterial, { marks }: PageState, place: Place): number =>
+  place.view === 'not-checked' ? material.list.notChecked.length : questionsAt(material, marks, place).length
+
+const viewViews = (material: PageMaterial, state: PageState): ViewChoice[] => {
+  const views: ViewName[] = ['open', 'waiting', 'cleared']
+  const shownViews: ViewName[] = material.list.notChecked.length > 0 ? [...views, 'not-checked'] : views
+  return shownViews.map((view) => ({
+    view,
+    label: VIEW_LABELS[view],
+    count: countAt(material, state, { view, project: state.project, step: 'all' }),
+    isSelected: view === state.view,
+  }))
+}
+
+const viewProjects = (material: PageMaterial, state: PageState): ProjectChoice[] => {
+  const projects = [...new Set(material.list.items.map(({ project }) => project))].toSorted(
+    (first, second) =>
+      Number(first === UNSORTED) - Number(second === UNSORTED) || first.localeCompare(second, 'en', { numeric: true }),
+  )
+  if (projects.length < 2) return []
+  return [null, ...projects].map((project) => ({
+    project,
+    label: project ?? 'All projects',
+    count: countAt(material, state, { view: 'open', project, step: 'all' }),
+    isSelected: project === state.project,
+  }))
+}
+
+const viewSteps = (material: PageMaterial, state: PageState): StepChoice[] => {
+  const { drafts } = material
+  const hasDrafts = drafts.outcome === 'read' && drafts.drafts.length > 0
+  const { view, project } = state
+  if (view !== 'open' || !hasDrafts || countAt(material, state, { view, project, step: 'all' }) === 0) return []
+  return (['all', ...NEXT_STEPS] as const).map((step) => ({
+    step,
+    label: STEP_LABELS[step],
+    count: countAt(material, state, { view, project, step }),
+    isSelected: step === state.step,
+  }))
+}
+
+const signsOf = (item: ListItem, mark: Mark | undefined, draft: PageDraft | undefined): Sign[] => {
+  const check: Sign[] = item.needsPersonToCheck ? [{ kind: 'check', text: CHECK_THIS }] : []
+  if (mark) return [{ kind: mark.kind === 'waiting' ? 'waiting' : 'cleared', text: describeMark(mark) }, ...check]
+  return draft ? [{ kind: draft.nextStep, text: describeNextStep(draft) }, ...check] : check
+}
+
+const viewQuestionRow = (item: ListItem, { drafts }: PageMaterial, { marks, selectedId, view }: PageState): RowView => ({
   id: item.id,
-  askedBy: item.askedBy,
-  question: describeQuestion(item),
+  person: item.askedBy,
   project: item.project,
-  wait: describeWait(item.daysWaiting),
-  shareOfLongestWait: Math.max(0, item.daysWaiting) / Math.max(1, longestDays),
-  isLongWait: item.daysWaiting >= LONG_WAIT_DAYS,
-  note,
-  draftSign: signOf(findDraft(item.id)),
+  wait: item.daysWaiting < 1 ? 'Today' : countOf(item.daysWaiting, 'day'),
+  isLongWait: view !== 'cleared' && item.daysWaiting >= LONG_WAIT_DAYS,
+  text: onOneLine(item.quote),
+  signs: signsOf(item, marks[item.id], findDraft(drafts, item.id)),
   isSelected: item.id === selectedId,
 })
 
+const viewUncheckedRows = ({ notChecked, threads }: PageList, { selectedId }: PageState): RowView[] =>
+  notChecked.map(({ threadId, subject, reason }) => ({
+    id: threadId,
+    person: threads.find(({ id }) => id === threadId)?.emails[0]?.from.name ?? '',
+    project: '',
+    wait: '',
+    isLongWait: false,
+    text: subject,
+    signs: [{ kind: 'check', text: `Reason: ${reason}` }],
+    isSelected: threadId === selectedId,
+  }))
+
+const viewRows = (material: PageMaterial, state: PageState): RowView[] =>
+  state.view === 'not-checked'
+    ? viewUncheckedRows(material.list, state)
+    : questionsAt(material, state.marks, state).map((item) => viewQuestionRow(item, material, state))
+
+const countPeople = (items: ListItem[], threads: Thread[]): number => {
+  const emails = new Map(threads.flatMap((thread) => thread.emails).map((email) => [email.id, email]))
+  return new Set(items.map(({ emailId, askedBy }) => emails.get(emailId)?.from.address.toLowerCase() ?? askedBy)).size
+}
+
+const describeOpenDetail = (items: ListItem[]): string => {
+  const questions = countOf(items.length, 'question')
+  const days = longestWait(items)
+  if (days < 1) return `${questions} from today`
+  return items.length === 1
+    ? `${questions}, waiting for ${countOf(days, 'day')}`
+    : `${questions}, longest wait ${countOf(days, 'day')}`
+}
+
+const describeNothingOpen = ({ items, notChecked, threadCount }: PageList, project: string | null): string => {
+  if (items.length > 0) return addPlace('Nothing is left to answer', project)
+  return threadCount > 0 && notChecked.length === threadCount
+    ? 'The emails could not be checked'
+    : 'No open questions were found'
+}
+
+type Heading = { title: string; detail: string }
+
+const describeHeading = ({ list }: PageMaterial, items: ListItem[], { view, project }: PageState): Heading => {
+  const amount = items.length
+  switch (view) {
+    case 'open':
+      return amount === 0
+        ? { title: describeNothingOpen(list, project), detail: '' }
+        : {
+            title: addPlace(`${countOf(countPeople(items, list.threads), 'person is', 'people are')} waiting`, project),
+            detail: describeOpenDetail(items),
+          }
+    case 'waiting':
+      return amount === 0
+        ? { title: addPlace('No question is waiting on someone', project), detail: '' }
+        : {
+            title: addPlace(`${countOf(amount, 'question is', 'questions are')} waiting on someone`, project),
+            detail: longestWait(items) < 1 ? 'Asked today' : `Longest wait ${countOf(longestWait(items), 'day')}`,
+          }
+    case 'cleared':
+      return amount === 0
+        ? { title: addPlace('No question is cleared', project), detail: '' }
+        : {
+            title: addPlace(`${countOf(amount, 'question is', 'questions are')} cleared`, project),
+            detail: 'You can put a question back on the open list.',
+          }
+    case 'not-checked':
+      return {
+        title: `${countOf(list.notChecked.length, 'thread')} could not be checked`,
+        detail: 'There may be open questions in here. Please read the emails yourself.',
+      }
+  }
+}
+
+type CountEverywhere = (view: ViewName) => number
+
+const describeNothingLeft = ({ threadCount, notChecked }: PageList, countEverywhere: CountEverywhere): EmptyView => {
+  const waiting = countEverywhere('waiting')
+  const cleared = countEverywhere('cleared')
+  if (notChecked.length > 0)
+    return {
+      text: `${countOf(notChecked.length, 'thread')} could not be checked. There may be open questions in ${notChecked.length === 1 ? 'it' : 'them'}.`,
+      action: { label: 'Read what could not be checked', place: { view: 'not-checked' } },
+    }
+  if (waiting > 0)
+    return {
+      text: `${countOf(waiting, 'question is', 'questions are')} waiting on someone. Ask again if the answer takes too long.`,
+      action: { label: 'Show who we are waiting for', place: { view: 'waiting', project: null } },
+    }
+  if (cleared > 0)
+    return {
+      text: `You cleared ${countOf(cleared, 'question')}. If that was a mistake, you can put ${cleared === 1 ? 'it' : 'them'} back.`,
+      action: { label: 'Show cleared questions', place: { view: 'cleared', project: null } },
+    }
+  return { text: `${countOf(threadCount, 'thread was', 'threads were')} checked. You have nothing to do here.`, action: null }
+}
+
+const SHOW_ALL_PROJECTS = { label: 'Show all projects', place: { project: null, step: 'all' } } as const
+
+const describeEmptyOpen = (
+  material: PageMaterial,
+  openHere: number,
+  { step }: PageState,
+  countEverywhere: CountEverywhere,
+): EmptyView => {
+  if (openHere > 0 && step !== 'all')
+    return {
+      text: `${NOTHING_FOR_STEP[step]} There ${openHere === 1 ? 'is' : 'are'} still ${countOf(openHere, 'open question')} without this filter.`,
+      action: { label: 'Show all open questions', place: { step: 'all' } },
+    }
+  const openElsewhere = countEverywhere('open')
+  return openElsewhere > 0
+    ? { text: `Other projects still have ${countOf(openElsewhere, 'open question')}.`, action: SHOW_ALL_PROJECTS }
+    : describeNothingLeft(material.list, countEverywhere)
+}
+
+const HOW_QUESTIONS_MOVE_HERE: Record<Exclude<ViewName, 'open'>, string> = {
+  waiting:
+    'Do you need an answer from someone else first? Open the question and choose “Waiting on someone”. It then moves here.',
+  cleared: 'Questions that you mark as “answered” or “not a question” move here. You can put them back.',
+  'not-checked': 'Every thread was checked.',
+}
+
+const viewEmpty = (material: PageMaterial, state: PageState, itemsHere: ListItem[]): EmptyView => {
+  const { view } = state
+  const countEverywhere: CountEverywhere = (counted) =>
+    countAt(material, state, { view: counted, project: null, step: 'all' })
+  if (view === 'open') return describeEmptyOpen(material, itemsHere.length, state, countEverywhere)
+  const countInAllProjects = countEverywhere(view)
+  if (countInAllProjects > 0)
+    return { text: `Other projects have ${countOf(countInAllProjects, 'question')} here.`, action: SHOW_ALL_PROJECTS }
+  const showOpen = { label: 'Show open questions', place: { view: 'open' } } as const
+  return { text: HOW_QUESTIONS_MOVE_HERE[view], action: countEverywhere('open') > 0 ? showOpen : null }
+}
+
 const nameList = (people: Person[]): string => people.map(({ name }) => name).join(', ')
 
-const viewEmail = (email: Email, item: ListItem | undefined): EmailView => ({
-  id: email.id,
-  from: email.from.name,
-  address: email.from.address,
-  recipients: `To ${nameList(email.to)}${email.cc.length > 0 ? `, copied ${nameList(email.cc)}` : ''}`,
-  sentOn: formatFullDay(email.sentAt),
-  isOutside: isOutside(email.from),
-  body: splitAtQuote(email.body, item?.emailId === email.id ? item.quote : ''),
-})
+const viewEmail = (email: Email, item: ListItem | undefined, drafts: PageDrafts): EmailView => {
+  const { name, address } = email.from
+  return {
+    id: email.id,
+    from: name,
+    details: joinDetails(findRoleOnPage(drafts, address), address),
+    recipients: `To ${nameList(email.to)}${email.cc.length > 0 ? `, copied ${nameList(email.cc)}` : ''}`,
+    sentOn: formatFullDay(email.sentAt),
+    isOutside: isOutside(email.from),
+    body: splitAtQuote(email.body, item?.emailId === email.id ? item.quote : ''),
+  }
+}
 
 const viewSubject = ({ id, emails: [firstEmail] }: Thread, item: ListItem | undefined): MarkedText => {
   const subject = firstEmail?.subject ?? id
@@ -126,170 +344,149 @@ const viewSubject = ({ id, emails: [firstEmail] }: Thread, item: ListItem | unde
   return splitAtQuote(subject, isAskedInFirstEmail && !isMarkedInBody ? item.quote : '')
 }
 
-const describePlace = (project: string): string => (project === UNSORTED ? 'in unsorted emails' : `in ${project}`)
-
-const summarizeQuestion = ({ askedBy, daysWaiting, project }: ListItem, mark: Mark | undefined): string => {
-  const asked = daysWaiting < 1 ? 'today' : `${count(daysWaiting, 'day')} ago`
-  return `Asked by ${askedBy} ${asked} ${describePlace(project)}${mark ? `. ${describeMark(mark)}` : ''}`
-}
-
-const viewQuestionThread = (
+const viewConversation = (
   thread: Thread,
-  item: ListItem,
-  mark: Mark | undefined,
-  draft: DraftView | null,
-): ThreadView => ({
-  id: item.id,
+  item: ListItem | undefined,
+  drafts: PageDrafts,
+): QuestionView['conversation'] => ({
+  title: `Email conversation (${thread.emails.length})`,
   subject: viewSubject(thread, item),
-  summary: summarizeQuestion(item, mark),
-  warning: describeWarning(item),
-  waitsOn: mark?.kind === 'waiting' ? mark.on : '',
-  canBeCleared: true,
-  emails: thread.emails.map((email) => viewEmail(email, item)),
-  draft,
+  emails: thread.emails.map((email) => viewEmail(email, item, drafts)),
 })
 
-const viewUncheckedThread = (thread: Thread, reason: string): ThreadView => ({
+const describeWarning = ({ quote, needsPersonToCheck, isConfirmed }: ListItem): Note | null => {
+  if (!needsPersonToCheck) return null
+  return {
+    title: CHECK_THIS,
+    text: isConfirmed
+      ? 'It is not clear if this was answered. Read the replies and decide.'
+      : `The email does not contain ${quoted(quote)} in these exact words. Read the emails to see what was really asked.`,
+  }
+}
+
+const MARK_AS_ANSWERED: ActionView = { label: 'Mark as answered', action: { kind: 'mark', mark: { kind: 'answered' } } }
+const NOT_A_QUESTION: ActionView = { label: 'Not a question', action: { kind: 'mark', mark: { kind: 'not-a-question' } } }
+const PUT_BACK: ActionView = { label: 'Put back', action: { kind: 'put-back' } }
+
+const namePerson = (label: string): ActionView => ({ label, action: { kind: 'name-person' } })
+
+const viewActions = (mark: Mark | undefined, draft: PageDraft | undefined): ActionsView => {
+  const hint = 'Finished with this question?'
+  if (mark?.kind === 'waiting')
+    return { hint, main: MARK_AS_ANSWERED, others: [NOT_A_QUESTION, namePerson('Change the name'), PUT_BACK] }
+  if (mark) return { hint: 'Is this question still open?', main: PUT_BACK, others: [] }
+  const helper = draft ? findHelper(draft) : undefined
+  const helperName = readPersonName(helper?.name ?? '')
+  if (helperName === null)
+    return { hint, main: MARK_AS_ANSWERED, others: [NOT_A_QUESTION, namePerson('Waiting on someone')] }
+  const waitForHelper: Mark = { kind: 'waiting', on: helperName }
+  return {
+    hint: 'Did you send the messages?',
+    main: { label: describeMark(waitForHelper), action: { kind: 'mark', mark: waitForHelper } },
+    others: [NOT_A_QUESTION, namePerson('Waiting on someone else'), MARK_AS_ANSWERED],
+  }
+}
+
+const describeAsker = (item: ListItem, thread: Thread, drafts: PageDrafts): QuestionView['asker'] => {
+  const address = thread.emails.find(({ id }) => id === item.emailId)?.from.address
+  const asked = item.daysWaiting < 1 ? 'asked today' : `asked ${countOf(item.daysWaiting, 'day')} ago`
+  return {
+    name: item.askedBy,
+    details: joinDetails(address ? findRoleOnPage(drafts, address) : null, `${asked} ${describePlace(item.project)}`),
+  }
+}
+
+const viewQuestion = (
+  item: ListItem,
+  thread: Thread,
+  drafts: PageDrafts,
+  { marks, isNaming, copyResults }: PageState,
+): QuestionView => {
+  const mark = marks[item.id]
+  const draft = findDraft(drafts, item.id)
+  return {
+    id: item.id,
+    asker: describeAsker(item, thread, drafts),
+    title: onOneLine(item.quote),
+    status: mark ? describeMark(mark) : null,
+    warning: describeWarning(item),
+    nextStep: draft ? viewDraft(draft, drafts, copyResults) : null,
+    conversation: viewConversation(thread, item, drafts),
+    actions: viewActions(mark, draft),
+    naming: isNaming ? { label: 'Who are you waiting for?', name: mark?.kind === 'waiting' ? mark.on : '' } : null,
+  }
+}
+
+const viewUncheckedThread = (thread: Thread, reason: string, drafts: PageDrafts): QuestionView => ({
   id: thread.id,
-  subject: viewSubject(thread, undefined),
-  summary: null,
+  asker: null,
+  title: thread.emails[0]?.subject ?? thread.id,
+  status: null,
   warning: {
-    title: 'Could not be checked',
+    title: COULD_NOT_BE_CHECKED,
     text: `Any question in this thread is missing from the list, so please read it yourself. It stays on the page until a new check works. Reason: ${endWithFullStop(reason)}`,
   },
-  waitsOn: '',
-  canBeCleared: false,
-  emails: thread.emails.map((email) => viewEmail(email, undefined)),
-  draft: null,
+  nextStep: null,
+  conversation: viewConversation(thread, undefined, drafts),
+  actions: null,
+  naming: null,
 })
 
-const viewThread = (
-  { items, notChecked, threads }: PageList,
-  { selectedId, marks, copyResult }: PageState,
-  findDraft: FindDraft,
-): ThreadView | null => {
-  const item = items.find(({ id }) => id === selectedId)
-  const unchecked = notChecked.find(({ threadId }) => threadId === selectedId)
-  const thread = threads.find(({ id }) => id === (item?.threadId ?? unchecked?.threadId))
+const viewSelected = ({ list, drafts }: PageMaterial, state: PageState): QuestionView | null => {
+  const item = list.items.find(({ id }) => id === state.selectedId)
+  const unchecked = list.notChecked.find(({ threadId }) => threadId === state.selectedId)
+  const thread = list.threads.find(({ id }) => id === (item?.threadId ?? unchecked?.threadId))
   if (!thread) return null
-  if (item) {
-    const draft = findDraft(item.id)
-    return viewQuestionThread(thread, item, marks[item.id], draft ? viewDraft(draft, copyResult) : null)
+  if (item) return viewQuestion(item, thread, drafts, state)
+  return unchecked ? viewUncheckedThread(thread, unchecked.reason, drafts) : null
+}
+
+const describeChange = (mark: Mark | undefined): string => {
+  switch (mark?.kind) {
+    case undefined:
+      return 'Back on the open list'
+    case 'waiting':
+      return describeMark(mark)
+    case 'answered':
+      return 'Marked as answered'
+    case 'not-a-question':
+      return 'Marked as not a question'
   }
-  return unchecked ? viewUncheckedThread(thread, unchecked.reason) : null
 }
 
-const countPeople = (items: ListItem[], threads: Thread[]): number => {
-  const emails = new Map(threads.flatMap((thread) => thread.emails).map((email) => [email.id, email]))
-  return new Set(items.map(({ emailId, askedBy }) => emails.get(emailId)?.from.address.toLowerCase() ?? askedBy)).size
-}
-
-const describeOpen = (open: ListItem[]): string => {
-  const questions = count(open.length, 'question')
-  if (longestWait(open) < 1) return `${questions} from today`
-  const days = count(longestWait(open), 'day')
-  return open.length === 1 ? `${questions}, waiting for ${days}` : `${questions}, longest wait ${days}`
-}
-
-const describeDetail = (open: ListItem[], waitingCount: number, clearedCount: number): string => {
-  const cleared = clearedCount > 0 ? `${count(clearedCount, 'question')} cleared` : ''
-  const counted = open.length > 0 ? describeOpen(open) : cleared
-  if (waitingCount === 0) return counted
-  if (counted === '') return `${count(waitingCount, 'question is', 'questions are')} waiting on someone`
-  return `${counted}. ${waitingCount} waiting on someone`
-}
-
-const hasCheckedNothing = ({ notChecked, threadCount }: PageList): boolean =>
-  threadCount > 0 && notChecked.length === threadCount
-
-const describeHeadline = (list: PageList, open: ListItem[], project: string | null): string => {
-  const place = project === null ? '' : ` ${describePlace(project)}`
-  const people = countPeople(open, list.threads)
-  if (people > 0) return `${count(people, 'person is', 'people are')} waiting for your answer${place}`
-  if (hasCheckedNothing(list)) return 'The emails could not be checked'
-  const nothingLeft = `Nothing is left to answer${place}`
-  const unchecked = list.notChecked.length
-  if (project !== null || unchecked === 0) return nothingLeft
-  return `${nothingLeft}, but ${count(unchecked, 'thread')} could not be checked`
-}
-
-const describeEmpty = (list: PageList, openEverywhere: number): string | null => {
-  if (hasCheckedNothing(list))
-    return 'Not one thread could be checked, so there may be open questions. The reasons are below.'
-  if (openEverywhere > 0) return `Other projects still have ${count(openEverywhere, 'question')}.`
-  if (list.items.length > 0) return null
-  return `No open questions were found in ${count(list.threadCount - list.notChecked.length, 'checked thread')}.`
-}
-
-const viewProjectChoices = (items: ListItem[], marks: PageState['marks']): PageView['projectChoices'] => {
-  const projects = [...new Set(items.map(({ project }) => project))].toSorted((first, second) =>
-    first.localeCompare(second, 'en', { numeric: true }),
-  )
-  if (projects.length < 2) return []
-  const countOpen = (project: string | null): number => openItems(itemsInProject(items, project), marks).length
-  return [
-    { project: null, label: `All projects (${countOpen(null)})` },
-    ...projects.map((project) => ({ project, label: `${project} (${countOpen(project)})` })),
-  ]
-}
-
-const viewNotice = (items: ListItem[], { lastChange, marks }: PageState): PageView['notice'] => {
+const viewNotice = ({ items }: PageList, { lastChange, marks }: PageState): PageView['notice'] => {
   const item = items.find(({ id }) => id === lastChange?.itemId)
-  if (!item) return null
-  const mark = marks[item.id]
-  return { change: mark ? describeMark(mark) : 'Back on the list', question: describeQuestion(item) }
+  return item ? { change: describeChange(marks[item.id]), question: onOneLine(item.quote) } : null
 }
 
-const createFindDraft = (drafts: PageDrafts): FindDraft => {
-  const draftsByRequest = new Map(
-    drafts.outcome === 'read' ? drafts.drafts.map((draft) => [draft.requestId, draft]) : [],
-  )
-  return (requestId) => draftsByRequest.get(requestId)
+const startWithCapital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
+
+const describeOrigin = ({ mailboxName, threadCount, checkedAt, finder }: PageList): Note[] => [
+  { title: startWithCapital(mailboxName), text: `${countOf(threadCount, 'thread')}, as of ${formatDay(checkedAt)}.` },
+  { title: `Questions found by: ${finder.name}`, text: finder.note },
+]
+
+const viewNotes = ({ list, drafts }: PageMaterial, isSaved: boolean): Note[] => {
+  const draftsNote = list.items.length > 0 ? viewDraftsNote(drafts) : null
+  return [...(draftsNote ? [draftsNote] : []), ...(isSaved ? [] : [NOT_SAVED])]
 }
 
-export const viewPage = (list: PageList, state: PageState, drafts: PageDrafts = NO_DRAFTS): PageView => {
-  const { marks, project, projectOrder, selectedId } = state
-  const { open, waiting } = visibleItems(list, state)
-  const cleared = itemsInProject(sortForPage(list.items, projectOrder), project).filter(
-    ({ id }) => marks[id] && marks[id].kind !== 'waiting',
-  )
-  const openEverywhere = openItems(list.items, marks).length
-  const longestDays = longestWait(list.items)
-  const findDraft = createFindDraft(drafts)
-  const rowSettings: RowSettings = { longestDays, selectedId, findDraft }
+export const viewPage = (material: PageMaterial, state: PageState, isSaved = true): PageView => {
+  const { list } = material
+  const itemsHere = questionsAt(material, state.marks, { ...state, step: 'all' })
+  const rows = viewRows(material, state)
+  const openEverywhere = countAt(material, state, { view: 'open', project: null, step: 'all' })
   return {
-    headline: describeHeadline(list, open, project),
-    detail: describeDetail(open, waiting.length, cleared.length),
-    finder: list.finder,
-    origin: `${count(list.threadCount, 'thread')} of ${list.mailboxName}, as of ${formatDay(list.checkedAt)}`,
-    draftsNote: list.items.length > 0 ? viewDraftsNote(drafts) : null,
-    today: `Today, ${formatDay(list.checkedAt)}`,
-    earliestDay: longestDays < 1 ? '' : `${count(longestDays, 'day')} ago`,
-    projectChoices: viewProjectChoices(list.items, marks),
-    groups: [...Map.groupBy(open, (item) => item.project)].map(([name, projectItems]) => ({
-      project: name,
-      rows: projectItems.map((item) => viewRow(item, item.needsPersonToCheck ? CHECK_THIS : null, rowSettings)),
-    })),
-    waiting: waiting.map((item) => {
-      const mark = marks[item.id]
-      const person = mark?.kind === 'waiting' ? mark.on : ''
-      return viewRow(item, `${item.project}, waiting on ${person}`, rowSettings)
-    }),
-    cleared: cleared.flatMap((item) => {
-      const mark = marks[item.id]
-      if (!mark) return []
-      const note = `${item.project}, ${describeMark(mark).toLowerCase()}`
-      return [{ id: item.id, askedBy: item.askedBy, question: describeQuestion(item), note }]
-    }),
-    notChecked: list.notChecked.map(({ threadId, subject, reason }) => ({
-      id: threadId,
-      subject,
-      reason,
-      isSelected: threadId === selectedId,
-    })),
-    thread: viewThread(list, state, findDraft),
-    notice: viewNotice(list.items, state),
-    emptyMessage: open.length === 0 ? describeEmpty(list, openEverywhere) : null,
-    canShowAllProjects: open.length === 0 && openEverywhere > 0,
+    tabTitle: `${openEverywhere} open | ${PAGE_NAME}`,
+    views: viewViews(material, state),
+    projects: viewProjects(material, state),
+    origin: describeOrigin(list),
+    notes: viewNotes(material, isSaved),
+    ...describeHeading(material, itemsHere, state),
+    steps: viewSteps(material, state),
+    rows,
+    empty: rows.length === 0 ? viewEmpty(material, state, itemsHere) : null,
+    question: viewSelected(material, state),
+    notice: viewNotice(list, state),
   }
 }
