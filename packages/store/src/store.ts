@@ -14,6 +14,7 @@ export type Store = {
   saveCheck: (check: StoredCheck) => Promise<Saved | Failure>
   readDrafts: () => Promise<SavedDrafts>
   saveDraft: (draft: Draft, savedAt: string) => Promise<SavedDraft>
+  addMissingDrafts: (drafts: Draft[], savedAt: string) => Promise<(Saved & { addedCount: number }) | Failure>
   readMarks: () => Promise<{ outcome: 'read'; marks: SavedMarks } | Failure>
   changeMark: (change: MarkChange) => Promise<MarkOutcome | Failure>
   close: () => Promise<void>

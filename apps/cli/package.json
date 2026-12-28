@@ -9,6 +9,7 @@
     "list": "node --env-file-if-exists=../../.env src/listCommand.ts",
     "gmail-connect": "node --env-file-if-exists=../../.env src/gmailConnectCommand.ts",
     "gmail-fetch": "node --env-file-if-exists=../../.env src/gmailFetchCommand.ts",
+    "import-files": "node --env-file-if-exists=../../.env src/importFilesCommand.ts",
     "agent": "node --env-file-if-exists=../../.env src/agentCommand.ts",
     "agent-score": "node --env-file-if-exists=../../.env src/agentScoreCommand.ts",
     "typecheck": "tsc --noEmit",

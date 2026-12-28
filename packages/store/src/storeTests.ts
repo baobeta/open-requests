@@ -219,6 +219,15 @@ export const testStore = (name: string, openDatabases: () => DatabasesOfTwoProgr
       })
     })
 
+    test('adding drafts never replaces one that is already there', async () => {
+      await store.saveDraft(makeDraft('a', 'Newer'), LATER)
+      const drafts = [makeDraft('a', 'Older'), makeDraft('b')]
+      expect(await store.addMissingDrafts(drafts, EARLIER)).toEqual({ outcome: 'saved', addedCount: 1 })
+      expect(await store.readDrafts()).toEqual({ outcome: 'read', drafts: [makeDraft('b'), makeDraft('a', 'Newer')] })
+      expect(await store.addMissingDrafts(drafts, LATER)).toEqual({ outcome: 'saved', addedCount: 0 })
+      expect(await store.addMissingDrafts([], LATER)).toEqual({ outcome: 'saved', addedCount: 0 })
+    })
+
     test('a draft with messages and sources comes back unchanged', async () => {
       const draft: Draft = {
         requestId: 'a',

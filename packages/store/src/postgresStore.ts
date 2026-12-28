@@ -1,5 +1,6 @@
 import type { Kysely, Transaction } from 'kysely'
 import type { Failure } from '@open-requests/core/commandResult'
+import type { Draft } from '@open-requests/core/draft'
 import type { Thread } from '@open-requests/core/mail'
 import {
   completeChange,
@@ -34,6 +35,13 @@ const writeMark = ({ mark, version, changedAt }: SavedMark) => {
   const { kind, waitingOn } = writeMarkColumns(mark)
   return { kind, waiting_on: waitingOn, version, changed_at: changedAt }
 }
+
+const writeDraft = (draft: Draft, savedAt: string) => ({
+  question_key: hashQuestion(draft.requestId),
+  question_id: draft.requestId,
+  content: JSON.stringify(draft),
+  saved_at: savedAt,
+})
 
 const useAndRelease = async <Answer>(
   { queries, release }: OpenedDatabase,
@@ -171,15 +179,30 @@ export const createStore = (database: Database, mailboxId: string): Store => {
     },
     saveDraft: (draft, savedAt) =>
       ask('draft', async (queries) => {
-        const entry = { content: JSON.stringify(draft), saved_at: savedAt }
-        const key = { mailbox_id: mailboxId, question_key: hashQuestion(draft.requestId) }
+        const entry = writeDraft(draft, savedAt)
         await queries
           .insertInto('draft')
-          .values({ ...key, question_id: draft.requestId, ...entry })
+          .values({ mailbox_id: mailboxId, ...entry })
           .onConflict((conflict) => conflict.columns(['mailbox_id', 'question_key']).doUpdateSet(entry))
           .execute()
         return { outcome: 'saved' }
       }),
+    addMissingDrafts: (drafts, savedAt) =>
+      ask('draft', (queries) =>
+        queries.transaction().execute(async (transaction) => {
+          const added = []
+          for (const draft of drafts) {
+            const rows = await transaction
+              .insertInto('draft')
+              .values({ mailbox_id: mailboxId, ...writeDraft(draft, savedAt) })
+              .onConflict((conflict) => conflict.columns(['mailbox_id', 'question_key']).doNothing())
+              .returning('question_key')
+              .execute()
+            added.push(...rows)
+          }
+          return { outcome: 'saved', addedCount: added.length }
+        }),
+      ),
     readMarks: () =>
       readTable('mark', readMarkRows, (queries) =>
         queries

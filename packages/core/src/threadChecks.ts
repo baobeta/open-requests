@@ -88,10 +88,11 @@ export const readThreadRows = (rows: unknown[]): StoredThread[] => readableRows(
 
 export const readCheckRows = (rows: unknown[]): StoredCheck[] => readableRows(storedCheckSchema, rows)
 
-export const chooseThreadsToSave = (threads: HashedThread[], storedRows: unknown[]): HashedThread[] => {
-  const stored = readThreadRows(storedRows)
-  return threads.filter(
+export const findChangedThreads = (threads: HashedThread[], stored: StoredThread[]): HashedThread[] =>
+  threads.filter(
     ({ thread, contentHash }) =>
       !stored.some((known) => known.thread.id === thread.id && known.contentHash === contentHash),
   )
-}
+
+export const chooseThreadsToSave = (threads: HashedThread[], storedRows: unknown[]): HashedThread[] =>
+  findChangedThreads(threads, readThreadRows(storedRows))
