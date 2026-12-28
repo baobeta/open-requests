@@ -9,7 +9,9 @@ import {
   FETCH_PATH,
   LIST_PATH,
   MARKS_PATH,
+  OTHER_PERSON,
   SESSION_PATH,
+  SHOWN_PERSON_HEADER,
   SIGN_IN_PATH,
   SIGN_OUT_PATH,
 } from '@open-requests/core/localServer'
@@ -45,6 +47,7 @@ const listOf = (...quotes: string[]): PageList =>
 
 const signedIn = (mailbox: Partial<MailboxState> = {}): AccountAnswer => ({
   outcome: 'signed-in',
+  personId: 'id-of-mia',
   address: 'mia@firm.example',
   mailbox: {
     fetchedAt: '2026-11-20T09:00:00.000Z',
@@ -59,10 +62,12 @@ const signedIn = (mailbox: Partial<MailboxState> = {}): AccountAnswer => ({
 let page: VueWrapper
 let answers: Record<string, unknown>
 let asked: string[]
+let shownPersons: Record<string, string | null>
 
 const answerRequest = async (path: string, { method = 'GET', headers }: RequestInit = {}): Promise<Response> => {
   const request = method === 'GET' ? path : `${method} ${path}`
   asked.push(request)
+  shownPersons[request] = new Headers(headers).get(SHOWN_PERSON_HEADER)
   if (method !== 'GET' && new Headers(headers).get('Content-Type') !== 'application/json')
     return new Response('', { status: 415 })
   const answer = answers[request]
@@ -78,6 +83,13 @@ const openPage = async (screen: keyof typeof SCREENS = 'computer') => {
 
 const waitForThePage = async () => {
   await vi.advanceTimersByTimeAsync(LONGEST_PAUSE_BETWEEN_QUESTIONS)
+  await flushPromises()
+}
+
+const comeBackToTheWindow = async () => {
+  window.dispatchEvent(new Event('blur'))
+  await flushPromises()
+  window.dispatchEvent(new Event('focus'))
   await flushPromises()
 }
 
@@ -111,6 +123,7 @@ beforeEach(() => {
   localStorage.clear()
   history.replaceState(null, '', '/')
   asked = []
+  shownPersons = {}
   answers = {
     [SESSION_PATH]: signedIn(),
     [LIST_PATH]: listOf(VISIT),
@@ -283,6 +296,77 @@ describe('deleting the emails', () => {
     answers[`DELETE ${ACCOUNT_PATH}`] = { outcome: 'deleted', notice: 'Remove it at myaccount.google.com/permissions' }
     await choose('Delete and sign out')
     expect(text()).toContain('myaccount.google.com/permissions')
+  })
+})
+
+describe('when somebody else signed in in the same browser', () => {
+  const otherPerson = () => new Response(OTHER_PERSON.text, { status: OTHER_PERSON.status })
+
+  const signInAsTom = () => {
+    answers[SESSION_PATH] = { ...signedIn(), personId: 'id-of-tom', address: 'tom@firm.example' }
+    answers[LIST_PATH] = { ...listOf(FENCE), mailboxName: 'Gmail of tom@firm.example, label Clients' }
+  }
+
+  const expectPageOfTom = () => {
+    expect(text()).toContain('Somebody else signed in in this browser')
+    expect(findByName('tom@firm.example')).toBeTruthy()
+    expect(text()).toContain(FENCE)
+    expect(document.documentElement.outerHTML).not.toContain(VISIT)
+    expect(document.documentElement.outerHTML).not.toContain('mia@firm.example')
+  }
+
+  test('the page notices it when the person comes back to the window', async () => {
+    await openPage()
+    signInAsTom()
+    await comeBackToTheWindow()
+    expectPageOfTom()
+    expect(text()).not.toContain('Nothing was changed')
+  })
+
+  test('nothing is loaded again when it is still the same person', async () => {
+    await openPage()
+    await comeBackToTheWindow()
+    expect(countAsked(LIST_PATH)).toBe(1)
+    expect(text()).not.toContain('Somebody else')
+  })
+
+  test.each([
+    ['check for new email', `POST ${FETCH_PATH}`, ['Check for new email']],
+    ['sign out', `POST ${SIGN_OUT_PATH}`, ['Sign out']],
+    ['delete', `DELETE ${ACCOUNT_PATH}`, ['Delete my emails and sign out', 'Delete and sign out']],
+  ])('a click on “%s” does nothing to the other one, and the page says so', async (_name, request, clicks) => {
+    await openPage()
+    signInAsTom()
+    answers[request] = otherPerson()
+    await openMenu()
+    for (const click of clicks) await choose(click)
+    expect(countAsked(request)).toBe(1)
+    expectPageOfTom()
+    expect(text()).toContain('Nothing was changed')
+    expect(text()).not.toMatch(/You are still signed in|were not deleted|No new email/)
+  })
+
+  test('a mark is not saved for the other one, and nothing of the first one stays', async () => {
+    await openPage()
+    signInAsTom()
+    answers[`PUT ${MARKS_PATH}`] = otherPerson()
+    await choose('Mark as answered')
+    expectPageOfTom()
+    expect(text()).not.toContain('Undo')
+  })
+
+  test('every request names the person whose page is shown', async () => {
+    await openPage()
+    answers[`PUT ${MARKS_PATH}`] = { outcome: 'failed', reason: 'The disk is full' }
+    await choose('Mark as answered')
+    for (const click of ['Check for new email', 'Sign out', 'Delete my emails and sign out']) {
+      await openMenu()
+      await choose(click)
+    }
+    await choose('Delete and sign out')
+    const { [SESSION_PATH]: _askedFirst, ...others } = shownPersons
+    expect(Object.keys(others)).toHaveLength(7)
+    expect(new Set(Object.values(others))).toEqual(new Set(['id-of-mia']))
   })
 })
 

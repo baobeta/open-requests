@@ -22,8 +22,10 @@ import {
   PLAIN_TEXT,
   refuseExpectation,
   refuseFailedAnswer,
+  refuseOtherPerson,
   SECURITY_HEADERS,
   SESSION_PATH,
+  SHOWN_PERSON_HEADER,
   SIGN_OUT_PATH,
   UNKNOWN_QUESTION,
   UNREADABLE_CHANGE,
@@ -75,9 +77,11 @@ export type PageServerWithSignInParts = CommonParts &
     people: People
   }
 
+type RefusedVisitor = { outcome: 'refused'; refusal: Refusal }
+
 type Access = {
   publicAddress: string | null
-  findVisitor: (request: FastifyRequest) => Promise<{ outcome: 'known' | 'no-session' } | Failure>
+  findVisitor: (request: FastifyRequest) => Promise<{ outcome: 'known' } | RefusedVisitor | Failure>
   openMailbox: (request: FastifyRequest) => ShownMailbox
 }
 
@@ -97,6 +101,11 @@ const describeRequest = ({
   contentType: headers['content-type'],
 })
 
+const readShownPerson = ({ headers }: FastifyRequest): string | undefined => {
+  const shown = headers[SHOWN_PERSON_HEADER]
+  return Array.isArray(shown) ? shown.join() : shown
+}
+
 const refuse = (reply: FastifyReply, { status, text }: Refusal): FastifyReply =>
   reply.code(status).headers(SECURITY_HEADERS).type(PLAIN_TEXT).send(text)
 
@@ -109,7 +118,7 @@ const refuseAfterFailure = async (
   { reportFailure, findVisitor }: FailureParts,
 ): Promise<FastifyReply> => {
   const visitor = await findVisitor(request)
-  if (visitor.outcome === 'no-session') return refuse(reply, NO_SESSION)
+  if (visitor.outcome === 'refused') return refuse(reply, visitor.refusal)
   reportFailure(describeFailedAnswer(request.routeOptions.url ?? UNKNOWN_ADDRESS, reason))
   return refuse(reply, refuseFailedAnswer(undefined))
 }
@@ -154,7 +163,7 @@ const createServer = (
     if (!needsSession(asked.path)) return
     const visitor = await findVisitor(request)
     if (visitor.outcome === 'failed') return refuseAfterFailure(request, reply, visitor, failureParts)
-    if (visitor.outcome === 'no-session') return refuse(reply, NO_SESSION)
+    if (visitor.outcome === 'refused') return refuse(reply, visitor.refusal)
   })
   server.setNotFoundHandler((_request, reply) => refuse(reply, NOT_FOUND))
   server.setErrorHandler((error, request, reply) => refuse(reply, answerError(error, request, true)))
@@ -195,8 +204,9 @@ const createServer = (
       if (read.outcome === 'failed') return refuseAfterFailure(request, reply, read, failureParts)
       if (!hasQuestion(read.list, wish.questionId)) return refuse(reply, UNKNOWN_QUESTION)
       const changed = await marks.changeMark({ ...wish, changedAt: readCurrentTime().toISOString() })
-      const isOvertaken = changed.outcome === 'failed' && (await findVisitor(request)).outcome === 'no-session'
-      return isOvertaken ? refuse(reply, NO_SESSION) : changed
+      if (changed.outcome !== 'failed') return changed
+      const visitor = await findVisitor(request)
+      return visitor.outcome === 'refused' ? refuse(reply, visitor.refusal) : changed
     },
   })
   return server
@@ -216,8 +226,6 @@ export const createPageServer = ({ list, ...parts }: PageServerParts): FastifyIn
 export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): FastifyInstance => {
   const { settings, reportFailure } = parts
   const sessions = createSessions(parts)
-  const { findVisitor } = sessions
-  const failureParts = { reportFailure, findVisitor }
   const fetches = createPersonFetches(parts)
   const people = new WeakMap<FastifyRequest, SignedInPerson>()
 
@@ -227,13 +235,20 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
     return person
   }
 
+  const findVisitor: Access['findVisitor'] = async (request) => {
+    const visitor = await sessions.findVisitor(request)
+    if (visitor.outcome === 'failed') return visitor
+    if (visitor.outcome === 'no-session') return { outcome: 'refused', refusal: NO_SESSION }
+    const refusal = refuseOtherPerson(request.method, readShownPerson(request), visitor.person.personId)
+    if (refusal) return { outcome: 'refused', refusal }
+    people.set(request, visitor.person)
+    return { outcome: 'known' }
+  }
+  const failureParts = { reportFailure, findVisitor }
+
   const server = createServer(parts, {
     publicAddress: settings.publicAddress,
-    findVisitor: async (request) => {
-      const visitor = await sessions.findVisitor(request)
-      if (visitor.outcome === 'known') people.set(request, visitor.person)
-      return visitor
-    },
+    findVisitor,
     openMailbox: (request) => openPersonMailbox(readPerson(request), parts),
   })
   server.addHook('onClose', fetches.waitForAll)
@@ -245,7 +260,7 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
     const { personId, address } = visitor.person
     const described = await fetches.describe(personId)
     if (described.outcome === 'failed') return refuseAfterFailure(request, reply, described, failureParts)
-    return { outcome: 'signed-in', address, mailbox: described.mailbox }
+    return { outcome: 'signed-in', personId, address, mailbox: described.mailbox }
   })
   server.post(FETCH_PATH, async (request, reply) => {
     const started = await fetches.start(readPerson(request).personId)

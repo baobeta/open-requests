@@ -33,7 +33,10 @@ const see = (answer: object | null, refusalCode: string | null = null, permissio
     NOW,
   )
 const seeMailbox = (change: object, refusalCode: string | null = null) =>
-  see({ outcome: 'signed-in', address: 'mia@firm.example', mailbox: { ...mailbox, ...change } }, refusalCode)
+  see(
+    { outcome: 'signed-in', personId: 'id-of-mia', address: 'mia@firm.example', mailbox: { ...mailbox, ...change } },
+    refusalCode,
+  )
 
 describe('what the page shows about the sign-in', () => {
   test.each([
@@ -104,6 +107,7 @@ describe('what the page shows about the sign-in', () => {
     expect(seeMailbox({})).toEqual({
       screen: 'list',
       account: {
+        personId: 'id-of-mia',
         address: 'mia@firm.example',
         status: 'Emails fetched 10 minutes ago',
         isFetching: false,

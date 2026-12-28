@@ -7,6 +7,7 @@ import { SIGN_IN_AGAIN } from './personFetch.ts'
 import { countOf, endWithFullStop } from './wording.ts'
 
 export type AccountView = {
+  personId: string
   address: string
   status: string
   isFetching: boolean
@@ -116,8 +117,9 @@ export const buildAccountView = ({ answer, isAnswered, message }: AccountState, 
   if (answer.outcome === 'no-sign-in-needed') return { screen: 'list', account: null }
   const messages = message === null ? [] : [{ ...message, text: endWithFullStop(message.text) }]
   if (answer.outcome === 'sign-in-needed') return { screen: 'sign-in', notes: messages }
-  const { address, mailbox } = answer
+  const { personId, address, mailbox } = answer
   const account: AccountView = {
+    personId,
     address,
     status: describeStatus(mailbox, now),
     isFetching: mailbox.isFetching,

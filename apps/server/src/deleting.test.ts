@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
-import { ACCOUNT_PATH, LIST_PATH, MARKS_PATH } from '@open-requests/core/localServer'
+import { ACCOUNT_PATH, LIST_PATH, MARKS_PATH, SHOWN_PERSON_HEADER } from '@open-requests/core/localServer'
 import { writeMarkWish } from '@open-requests/core/markMessages'
 import type { TestBrowser } from './testBrowser.ts'
 import { mia, openTestWorld, readAccount, readList, SESSION, tom, waitForFetch, type TestWorld } from './testWorld.ts'
@@ -74,6 +74,7 @@ test('deleting works also when Google cannot be reached, and says what is left t
 
 test('deleting works also when the saved token cannot be opened', async () => {
   const browser = await signInAndFetch()
+  const personId = await world.personIdOf(browser)
   await world.server.close()
   world.server = world.createServer({ tokenKey: Buffer.alloc(32, 9).toString('base64') })
   const answer = await world.server.inject({
@@ -85,6 +86,7 @@ test('deleting works also when the saved token cannot be opened', async () => {
       'sec-fetch-site': 'same-origin',
       'content-type': 'application/json',
       cookie: `${SESSION}=${browser.cookies.get(SESSION)}`,
+      [SHOWN_PERSON_HEADER]: personId,
     },
     payload: '{}',
   })

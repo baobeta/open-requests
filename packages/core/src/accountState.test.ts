@@ -14,6 +14,7 @@ import {
 
 const signedIn = (change: object = {}) => ({
   outcome: 'signed-in',
+  personId: 'id-of-mia',
   address: 'mia@firm.example',
   mailbox: {
     fetchedAt: '2026-11-20T09:00:00.000Z',
@@ -42,13 +43,35 @@ describe('the list', () => {
   })
 
   test('is loaded again when another person signed in with this browser', () => {
-    const other = answered({ ...signedIn(), address: 'tom@firm.example' })
+    const other = answered({ ...signedIn(), personId: 'id-of-tom' })
     expect(chooseListToLoad(other)).not.toBe(chooseListToLoad(answered(signedIn())))
   })
 
   test('is gone when the session ended', () => {
     expect(chooseListToLoad(endSession(answered(signedIn())))).toBeNull()
     expect(chooseListToLoad(answered({ outcome: 'sign-in-needed' }))).toBeNull()
+  })
+})
+
+describe('somebody else who signed in in the same browser', () => {
+  const tom = { ...signedIn(), personId: 'id-of-tom', address: 'tom@firm.example' }
+
+  test('is named, so nobody mistakes the new list for the own one', () => {
+    const { answer, message } = answered(tom, answered(signedIn()))
+    expect(answer).toMatchObject({ personId: 'id-of-tom' })
+    expect(message).toMatchObject({ title: expect.stringContaining('Somebody else signed in') })
+    expect(message?.text).toContain('tom@firm.example')
+    expect(message?.text).not.toContain('Nothing was changed by your last click')
+  })
+
+  test('is told together with the last click that changed nothing', () => {
+    const { message } = adoptAccount(answered(signedIn()), JSON.stringify(tom), true)
+    expect(message?.text).toContain('Nothing was changed by your last click')
+  })
+
+  test('is no news for the same person, or on the sign-in screen', () => {
+    expect(answered(signedIn({ hasMore: true }), answered(signedIn())).message).toBeNull()
+    expect(answered(tom, answered({ outcome: 'sign-in-needed' })).message).toBeNull()
   })
 })
 

@@ -4,11 +4,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/tes
 import { readAccountAnswer } from '@open-requests/core/accountMessages'
 import { makeCase } from '@open-requests/core/case'
 import {
+  ACCOUNT_PATH,
   DRAFTS_PATH,
+  FETCH_PATH,
   LIST_PATH,
   MARKS_PATH,
   SECURITY_HEADERS,
   SESSION_PATH,
+  SHOWN_PERSON_HEADER,
   SIGN_IN_ANSWER_PATH,
   SIGN_IN_PATH,
   SIGN_OUT_PATH,
@@ -428,6 +431,61 @@ describe('two people', () => {
     await browser.signIn()
     await waitForFetch(browser)
     expect(await readList(browser)).toMatchObject({ threadCount: 1, items: [{ quote: 'When is the visit of tom?' }] })
+  })
+
+  describe('in two windows of one browser, which share the session', () => {
+    const openWindowOfMiaWithSessionOfTom = async () => {
+      const windowOfMia = await signInAndFetch(mia)
+      const [question] = (await readList(windowOfMia)).items
+      const windowOfTom = await signInAndFetch(tom)
+      windowOfMia.cookies.set(SESSION, windowOfTom.cookies.get(SESSION) ?? '')
+      const { body } = writeMarkWish({ questionId: question?.id ?? '', mark: { kind: 'answered' }, seenVersion: 0 })
+      return { windowOfMia, windowOfTom, body }
+    }
+
+    test.each([
+      ['PUT', MARKS_PATH],
+      ['DELETE', MARKS_PATH],
+      ['POST', FETCH_PATH],
+      ['POST', SIGN_OUT_PATH],
+      ['DELETE', ACCOUNT_PATH],
+    ] as const)('%s %s of the window that shows the other person does nothing', async (method, path) => {
+      const { windowOfMia, windowOfTom, body } = await openWindowOfMiaWithSessionOfTom()
+      const requestsBefore = google.requests.length
+      const answer = await windowOfMia.send(path, { method, body })
+      expect(answer).toMatchObject({ statusCode: 409, body: 'Somebody else signed in in this browser' })
+      expect(google.requests).toHaveLength(requestsBefore)
+      expect((await readAccount(windowOfTom)).address).toBe(tom.address)
+      expect((await readList(windowOfTom)).items).toHaveLength(1)
+      expect(await readMarks(windowOfTom)).toEqual({})
+      expect(reported).toEqual([])
+    })
+
+    test('the list of one is never read as the list of the other', async () => {
+      const { windowOfMia } = await openWindowOfMiaWithSessionOfTom()
+      const personId = await world.personIdOf(await signInAndFetch(mia))
+      for (const url of [LIST_PATH, DRAFTS_PATH, MARKS_PATH]) {
+        const headers = {
+          host: '127.0.0.1:4310',
+          cookie: `${SESSION}=${windowOfMia.cookies.get(SESSION)}`,
+          [SHOWN_PERSON_HEADER]: personId,
+        }
+        expect(await world.server.inject({ url, headers })).toMatchObject({ statusCode: 409 })
+      }
+    })
+
+    test('the window works again as soon as it shows the person who is signed in', async () => {
+      const { windowOfMia } = await openWindowOfMiaWithSessionOfTom()
+      await windowOfMia.showPersonOfSession()
+      expect(await windowOfMia.send(SIGN_OUT_PATH, { method: 'POST' })).toMatchObject({ statusCode: 200 })
+    })
+  })
+
+  test('a change without the person that the page shows is refused', async () => {
+    const browser = await signInAndFetch(mia)
+    const answer = await browser.send(ACCOUNT_PATH, { method: 'DELETE', headers: { [SHOWN_PERSON_HEADER]: '' } })
+    expect(answer).toMatchObject({ statusCode: 409 })
+    expect((await readList(browser)).items).toHaveLength(1)
   })
 
   test('have colleagues only by the setting', async () => {

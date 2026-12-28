@@ -12,6 +12,7 @@ import {
   readPort,
   refuseExpectation,
   refuseFailedAnswer,
+  refuseOtherPerson,
   SECURITY_HEADERS,
   SESSION_PATH,
   SIGN_IN_ANSWER_PATH,
@@ -241,6 +242,25 @@ describe('a page that needs a sign-in', () => {
 
   test.each(['same-origin', 'none', undefined])('starts a sign-in when the browser says %s', (fetchSite) => {
     expect(chooseRefusal({ ...ask, path: SIGN_IN_PATH, fetchSite }, signedOut)).toBeNull()
+  })
+})
+
+describe('a request of a window that shows another person than the one who is signed in now', () => {
+  test.each(['PUT', 'POST', 'DELETE'])('is refused when it changes something with %s', (method) => {
+    expect(refuseOtherPerson(method, 'id-of-mia', 'id-of-tom')).toMatchObject({ status: 409 })
+    expect(refuseOtherPerson(method, undefined, 'id-of-tom')).toMatchObject({ status: 409 })
+    expect(refuseOtherPerson(method, '', 'id-of-tom')).toMatchObject({ status: 409 })
+    expect(refuseOtherPerson(method, 'id-of-tom', 'id-of-tom')).toBeNull()
+  })
+
+  test.each(['GET', 'HEAD'])('is refused when it reads with %s, but reading needs no person', (method) => {
+    expect(refuseOtherPerson(method, 'id-of-mia', 'id-of-tom')).toMatchObject({ status: 409 })
+    expect(refuseOtherPerson(method, undefined, 'id-of-tom')).toBeNull()
+    expect(refuseOtherPerson(method, 'id-of-tom', 'id-of-tom')).toBeNull()
+  })
+
+  test('is not told whose window it should be', () => {
+    expect(JSON.stringify(refuseOtherPerson('PUT', 'id-of-mia', 'id-of-tom'))).not.toMatch(/id-of/)
   })
 })
 

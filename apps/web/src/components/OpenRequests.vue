@@ -3,6 +3,7 @@ import { createReusableTemplate } from '@vueuse/core'
 import { DialogTitle } from 'reka-ui'
 import { toRef, type Component } from 'vue'
 import type { PageData } from '../composables/usePageData.ts'
+import type { ShownPerson } from '../composables/useServer.ts'
 import { useQuestionList } from '../composables/useQuestionList.ts'
 import ConflictToast from './ConflictToast.vue'
 import OriginNotes from './OriginNotes.vue'
@@ -13,7 +14,7 @@ import QuestionDialog from './QuestionDialog.vue'
 import QuestionList from './QuestionList.vue'
 import UndoToast from './UndoToast.vue'
 
-const props = defineProps<{ data: PageData }>()
+const props = defineProps<{ personId: ShownPerson; data: PageData }>()
 
 const {
   view,
@@ -34,7 +35,7 @@ const {
   keepTheirs,
   chooseMine,
   dismissNotice,
-} = useQuestionList(toRef(props, 'data'))
+} = useQuestionList(props.personId, toRef(props, 'data'))
 
 const [DefineLastChange, LastChange] = createReusableTemplate()
 const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component }>()

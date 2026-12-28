@@ -13,6 +13,8 @@ export type SignInInAddress = { refusal: string | null; permission: string | nul
 
 export type AccountState = { answer: AccountAnswer | null; isAnswered: boolean; message: Note | null }
 
+type SignedInAnswer = Extract<AccountAnswer, { outcome: 'signed-in' }>
+
 const LIST_OF_INVENTED_EMAILS = 'invented emails'
 const TRY_AGAIN = 'The server did not answer. Try again in a moment'
 
@@ -23,6 +25,11 @@ const SESSION_ENDED: Note = {
   title: 'You are signed out',
   text: 'A sign-in ends after some time without use. Sign in again to see your list',
 }
+
+const describeOtherPerson = (address: string, wasClickRefused: boolean): Note => ({
+  title: 'Somebody else signed in in this browser',
+  text: `This page now shows the emails of ${address}${wasClickRefused ? '. Nothing was changed by your last click' : ''}`,
+})
 
 const describeFailedAction = (title: string): Note => ({ title, text: TRY_AGAIN })
 
@@ -39,11 +46,17 @@ export const startAccount = (signIn: SignInInAddress): AccountState => ({
   message: describeRefusalAtStart(signIn),
 })
 
-export const adoptAccount = (state: AccountState, text: string | null): AccountState => ({
-  ...state,
-  answer: readAccountAnswer(text ?? '') ?? state.answer,
-  isAnswered: true,
-})
+const isOtherPerson = (before: AccountAnswer | null, now: AccountAnswer): now is SignedInAnswer =>
+  before?.outcome === 'signed-in' && now.outcome === 'signed-in' && before.personId !== now.personId
+
+export const adoptAccount = (state: AccountState, text: string | null, wasClickRefused = false): AccountState => {
+  const answer = readAccountAnswer(text ?? '')
+  if (answer === null) return { ...state, isAnswered: true }
+  const message = isOtherPerson(state.answer, answer)
+    ? describeOtherPerson(answer.address, wasClickRefused)
+    : state.message
+  return { answer, isAnswered: true, message }
+}
 
 export const endSession = (state: AccountState): AccountState =>
   state.answer?.outcome === 'signed-in' ? { ...state, answer: SIGN_IN_NEEDED, message: SESSION_ENDED } : state
@@ -85,7 +98,7 @@ export const chooseListToLoad = ({ answer }: AccountState): string | null => {
     case 'no-sign-in-needed':
       return LIST_OF_INVENTED_EMAILS
     case 'signed-in':
-      return answer.mailbox.fetchedAt === null ? null : `${answer.address} ${answer.mailbox.fetchedAt}`
+      return answer.mailbox.fetchedAt === null ? null : `${answer.personId} ${answer.mailbox.fetchedAt}`
     default:
       return null
   }

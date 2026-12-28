@@ -9,6 +9,7 @@ export const SIGN_IN_ANSWER_PATH = '/api/sign-in/answer'
 export const SIGN_OUT_PATH = '/api/sign-out'
 export const FETCH_PATH = '/api/fetch'
 export const ACCOUNT_PATH = '/api/account'
+export const SHOWN_PERSON_HEADER = 'x-shown-person'
 export const LARGEST_CHANGE_IN_BYTES = 65_536
 
 export const PLAIN_TEXT = 'text/plain; charset=utf-8'
@@ -62,11 +63,13 @@ export type PageRequest = {
 
 export type SignInState = { publicAddress: string; hasSession: boolean }
 
-export type Refusal = { status: 400 | 401 | 403 | 404 | 405 | 413 | 415 | 417 | 500; text: string }
+export type Refusal = { status: 400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 417 | 500; text: string }
 
 export const NOT_FOUND: Refusal = { status: 404, text: 'Not found' }
 
 export const NO_SESSION: Refusal = { status: 401, text: 'Sign in first' }
+
+export const OTHER_PERSON: Refusal = { status: 409, text: 'Somebody else signed in in this browser' }
 
 export const UNREADABLE_CHANGE: Refusal = { status: 400, text: 'This change of a mark is not complete or not known' }
 
@@ -126,6 +129,15 @@ export const chooseRefusal = (request: PageRequest, signIn: SignInState | null =
   if (!LOCAL_HOST.test(request.host ?? '')) return { status: 403, text: 'This page only answers on this computer' }
   if (READING_METHODS.includes(request.method)) return null
   return changesMark(request) ? refuseChange(request) : { status: 405, text: 'This page is read-only' }
+}
+
+export const refuseOtherPerson = (
+  method: string,
+  shownPersonId: string | undefined,
+  signedInPersonId: string,
+): Refusal | null => {
+  const isUnnamedReading = READING_METHODS.includes(method) && shownPersonId === undefined
+  return isUnnamedReading || shownPersonId === signedInPersonId ? null : OTHER_PERSON
 }
 
 export const refuseExpectation = (request: PageRequest, publicAddress: string | null = null): Refusal =>

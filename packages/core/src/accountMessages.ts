@@ -14,7 +14,7 @@ const mailboxSchema = z.object({
 const accountAnswerSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('no-sign-in-needed') }),
   z.object({ outcome: z.literal('sign-in-needed') }),
-  z.object({ outcome: z.literal('signed-in'), address: z.string(), mailbox: mailboxSchema }),
+  z.object({ outcome: z.literal('signed-in'), personId: z.string(), address: z.string(), mailbox: mailboxSchema }),
 ])
 
 export type MailboxState = z.infer<typeof mailboxSchema>

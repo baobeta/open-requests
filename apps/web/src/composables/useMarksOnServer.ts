@@ -9,14 +9,15 @@ import {
   type MarksOnPage,
   type MarkToSend,
 } from '@open-requests/core/pageMarks'
-import { askServer, sendChange } from './useServer.ts'
+import { askServer, sendChange, type ShownPerson } from './useServer.ts'
 
-const sendMark = async ({ itemId, ...wish }: MarkToSend) =>
-  readMarkAnswer(await sendChange(MARKS_PATH, writeMarkWish({ questionId: itemId, ...wish })))
+const sendMark = async (personId: ShownPerson, { itemId, ...wish }: MarkToSend) =>
+  readMarkAnswer(await sendChange(MARKS_PATH, personId, writeMarkWish({ questionId: itemId, ...wish })))
 
-const loadMarks = async () => readLoadedMarks(await askServer(MARKS_PATH))
+const loadMarks = async (personId: ShownPerson) => readLoadedMarks(await askServer(MARKS_PATH, personId))
 
 export const useMarksOnServer = (
+  personId: ShownPerson,
   page: Readonly<Ref<MarksOnPage>>,
   change: (decide: (page: MarksOnPage) => MarksOnPage) => void,
 ) => {
@@ -26,12 +27,12 @@ export const useMarksOnServer = (
 
   const loadAndShow = async () => {
     mustLoad = false
-    const loaded = await loadMarks()
+    const loaded = await loadMarks(personId)
     change((current) => adoptLoadedMarks(current, loaded))
   }
 
   const sendAndShow = async (mark: MarkToSend) => {
-    const answer = await sendMark(mark)
+    const answer = await sendMark(personId, mark)
     change((current) => adoptAnswer(current, mark, answer))
   }
 

@@ -216,16 +216,17 @@ describe('the key of the sealed token', () => {
     world.server = world.createServer(change)
   }
 
-  const comeBack = (old: TestBrowser): TestBrowser => {
+  const comeBack = async (old: TestBrowser): Promise<TestBrowser> => {
     const browser = createTestBrowser(world.server)
     for (const [name, value] of old.cookies) browser.cookies.set(name, value)
+    await browser.showPersonOfSession()
     return browser
   }
 
   test('can be changed: the token is sealed again at the next fetch', async () => {
     const old = await signInAndFetch()
     await useServerWith({ tokenKey: NEW_KEY, tokenKeyBefore: testSettings.tokenKey })
-    const browser = comeBack(old)
+    const browser = await comeBack(old)
     world.passMinutes(6)
     expect(await startFetch(browser)).toEqual({ outcome: 'started' })
     expect((await waitForFetch(browser)).mailbox).toMatchObject({ problem: null, needsSignIn: false })
@@ -240,7 +241,7 @@ describe('the key of the sealed token', () => {
   test('that is lost asks for a new sign-in', async () => {
     const old = await signInAndFetch()
     await useServerWith({ tokenKey: NEW_KEY, tokenKeyBefore: null })
-    const browser = comeBack(old)
+    const browser = await comeBack(old)
     world.passMinutes(6)
     await startFetch(browser)
     expect((await waitForFetch(browser)).mailbox).toMatchObject({

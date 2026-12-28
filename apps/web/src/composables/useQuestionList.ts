@@ -31,11 +31,12 @@ import { viewPage, type PageMaterial } from '@open-requests/core/pageView'
 import { useCopy } from './useCopy.ts'
 import type { PageData } from './usePageData.ts'
 import { useMarksOnServer } from './useMarksOnServer.ts'
+import type { ShownPerson } from './useServer.ts'
 import { useSavedChoices } from './useSavedChoices.ts'
 import { useScreenSize } from './useScreenSize.ts'
 import { useSteadyFocus } from './useSteadyFocus.ts'
 
-export const useQuestionList = (data: Readonly<Ref<PageData>>) => {
+export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageData>>) => {
   const { isWide, hasRail } = useScreenSize()
   const { marksInBrowser, project: savedProject, isProjectSaved } = useSavedChoices()
   const copyText = useCopy()
@@ -67,7 +68,7 @@ export const useQuestionList = (data: Readonly<Ref<PageData>>) => {
     },
     { immediate: true },
   )
-  useMarksOnServer(state, (decide) => change((now, current) => adoptMarks(now, current, decide(current))))
+  useMarksOnServer(personId, state, (decide) => change((now, current) => adoptMarks(now, current, decide(current))))
   watch(
     () => state.value.project,
     (project) => {

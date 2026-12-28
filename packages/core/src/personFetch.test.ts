@@ -80,6 +80,7 @@ describe('what the page learns about the mailbox', () => {
   test('can be read by the page', () => {
     const answer = {
       outcome: 'signed-in',
+      personId: 'id-of-mia',
       address: 'mia@firm.example',
       mailbox: describeMailbox(connection, failedAt('10:00:00')),
     }
