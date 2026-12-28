@@ -15,13 +15,14 @@ export type PersonMailboxParts = {
   people: Pick<People, 'readMailbox' | 'storeOf' | 'spendingOf'>
   settings: Pick<ServerSettings, 'label' | 'firmDomain' | 'aiFinder'>
   readCurrentTime: () => Date
+  reportFailure: (description: string) => void
   takeTurn: TakeTurn
   makeFinder?: typeof createFinder
 }
 
 export const openPersonMailbox = (
   { personId, address }: SignedInPerson,
-  { people, settings, readCurrentTime, takeTurn, makeFinder = createFinder }: PersonMailboxParts,
+  { people, settings, readCurrentTime, reportFailure, takeTurn, makeFinder = createFinder }: PersonMailboxParts,
 ): ShownMailbox => {
   const store = people.storeOf(personId)
   const material = { projects: [], files: [], contacts: [], roles: [] }
@@ -51,7 +52,7 @@ export const openPersonMailbox = (
         }
   }
 
-  const checkParts: CheckParts = { store, readCurrentTime, log: () => {}, areThreadsSaved: true }
+  const checkParts: CheckParts = { store, readCurrentTime, log: () => {}, reportFailure, areThreadsSaved: true }
 
   const checkWith = async (finder: string, parts: CheckParts): ReturnType<ShownMailbox['readList']> => {
     const read = await readThreads()

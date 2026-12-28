@@ -29,6 +29,7 @@ await runCommand(async (): Promise<CommandResult> => {
     store,
     readCurrentTime: () => new Date(),
     log: console.error,
+    reportFailure: console.error,
   })
   await store.close()
   if (checked.outcome === 'failed') return checked

@@ -18,6 +18,7 @@ export type StorageParts = {
   store: Store
   readCurrentTime: () => Date
   log: (message: string) => void
+  reportFailure: (message: string) => void
   areThreadsSaved?: boolean
 }
 
@@ -25,10 +26,11 @@ export const checkOnlyNewThreads = async (
   threads: Thread[],
   finder: FinderChoice,
   findQuestions: QuestionFinder,
-  { store, readCurrentTime, log, areThreadsSaved = false }: StorageParts,
+  { store, readCurrentTime, log, reportFailure, areThreadsSaved = false }: StorageParts,
 ): Promise<{ outcome: 'checked'; results: ThreadResult[] } | Failure> => {
   const storedFinder = nameStoredFinder(finder)
-  if (storedFinder === null) return { outcome: 'checked', results: await checkThreads(threads, findQuestions) }
+  if (storedFinder === null)
+    return { outcome: 'checked', results: await checkThreads(threads, findQuestions, reportFailure) }
 
   if (!areThreadsSaved) {
     const savedThreads = await store.saveThreads(threads, readCurrentTime().toISOString())
@@ -64,7 +66,7 @@ export const checkOnlyNewThreads = async (
     if (saved.outcome === 'failed') reasonsNotSaved.push(saved.reason)
     return result
   }
-  const newResults = await checkThreads(toCheck, checkOnce)
+  const newResults = await checkThreads(toCheck, checkOnce, reportFailure)
   const [firstReason] = reasonsNotSaved
   if (firstReason !== undefined) log(describeUnsavedChecks(reasonsNotSaved.length, firstReason))
   return { outcome: 'checked', results: sortLikeThreads([...known, ...newResults], threads) }

@@ -40,7 +40,12 @@ if (saved.outcome === 'broken') stop(describeBrokenDrafts(saved.reason))
 
 const { files, contacts, roles, readNow } = inventedMailbox
 const readCurrentTime = (): Date => new Date()
-const checked = await checkMailbox(inventedMailbox, values.finder, { store, readCurrentTime, log: console.log })
+const checked = await checkMailbox(inventedMailbox, values.finder, {
+  store,
+  readCurrentTime,
+  log: console.log,
+  reportFailure: console.error,
+})
 if (checked.outcome === 'failed') stop(checked.reason)
 const { list: requests } = checked
 const choice = chooseRequests(requests.items, saved.drafts, { project, request, limit, again })

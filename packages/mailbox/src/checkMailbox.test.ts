@@ -37,6 +37,7 @@ const prepareCheck = (store: Store, answer: QuestionFinder = findOneQuestion, ch
     store,
     readCurrentTime: () => new Date('2026-12-28T10:00:00Z'),
     log: (message) => logs.push(message),
+    reportFailure: (message) => logs.push(message),
     makeFinder: () => findQuestions,
     ...change,
   }
@@ -61,6 +62,7 @@ test('builds the list of a mailbox and logs only counts', async () => {
     store: createStore(databaseThatMustStayClosed, 'invented'),
     readCurrentTime: () => new Date(),
     log: (message) => logs.push(message),
+    reportFailure: (message) => logs.push(message),
   })
   if (checked.outcome === 'failed') throw new Error(checked.reason)
   const { list } = checked

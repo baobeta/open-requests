@@ -105,7 +105,12 @@ const startWithoutSignIn = async (finder: string): Promise<void> => {
   })
   await startOrStop(server, `http://${LOCAL_ADDRESS}:${port}`)
   try {
-    const checked = await checkMailbox(inventedMailbox, finder, { store, readCurrentTime, log: console.log })
+    const checked = await checkMailbox(inventedMailbox, finder, {
+      store,
+      readCurrentTime,
+      log: console.log,
+      reportFailure: console.error,
+    })
     if (checked.outcome === 'failed') throw new Error(checked.reason)
     checkedMail.resolve(checked.list)
   } catch (error) {

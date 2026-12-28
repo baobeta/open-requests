@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import { AI_LIMIT_REACHED, nameDayOfSpending, type AiFinder } from '@open-requests/core/aiSpending'
 import { DRAFTS_PATH, LIST_PATH } from '@open-requests/core/localServer'
+import { THREAD_NOT_CHECKED } from '@open-requests/core/threadChecks'
 import type { FinderAnswer } from '@open-requests/core/questions'
 import type { createFinder } from '@open-requests/mailbox/finders'
 import type { People } from '@open-requests/store/people'
@@ -67,6 +68,16 @@ test('who deletes everything and signs in again cannot spend more than the limit
   expect(personId).not.toBe(paid.personId)
   expect((await readList(browser)).notChecked).toMatchObject([{ reason: AI_LIMIT_REACHED.reason }])
   expect(askClaude).not.toHaveBeenCalled()
+  await server.close()
+})
+
+test('when Claude cannot be asked, neither the page nor the log repeats what the library says', async () => {
+  const { browser, askClaude, server } = await signInWith(world.people, { aiFinder })
+  askClaude.mockRejectedValue(Object.assign(new Error('Secret words of the library'), { status: 500 }))
+  const list = await readList(browser)
+  expect(list.notChecked).toMatchObject([{ reason: THREAD_NOT_CHECKED.reason }])
+  expect(JSON.stringify([list, world.reported])).not.toContain('Secret words')
+  expect(world.reported).toContain('A conversation could not be checked (500)')
   await server.close()
 })
 

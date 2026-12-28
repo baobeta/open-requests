@@ -28,7 +28,7 @@ const findQuestions = createFinder(values.finder, ({ input, output }) => {
 
 const runs = []
 for (let run = 1; run <= runCount; run += 1) {
-  const results = await checkThreads(threads, findQuestions)
+  const results = await checkThreads(threads, findQuestions, console.error)
   const score = scoreCases(cases, results)
   runs.push({ score, answers: results.map(({ thread, answer }) => ({ caseId: thread.id, answer })) })
   console.log(`\nRun ${run}: ${values.finder} on ${cases.length} ${values.set} threads\n${reportScore(score)}`)

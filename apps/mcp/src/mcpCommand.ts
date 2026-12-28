@@ -20,7 +20,7 @@ try {
   if (storage.outcome === 'failed') throw new Error(storage.reason)
   const { store } = storage
   const readCurrentTime = (): Date => new Date()
-  const checked = await checkMailbox(opened.mailbox, choice.finder, { store, readCurrentTime, log })
+  const checked = await checkMailbox(opened.mailbox, choice.finder, { store, readCurrentTime, log, reportFailure: log })
   if (checked.outcome === 'failed') throw new Error(checked.reason)
   const { files, contacts, roles } = opened.mailbox
   const server = createRequestServer({

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { nameDayOfSpending } from './aiSpending.ts'
 import { CLAUDE_INSTRUCTIONS_VERSION } from './claudePrompt.ts'
+import type { Failure } from './commandResult.ts'
 import type { FinderChoice } from './finder.ts'
 import type { Person, Thread } from './mail.ts'
 import { threadSchema } from './pageList.ts'
@@ -86,6 +87,13 @@ export const describeReusedChecks = (knownCount: number, newCount: number): stri
 
 export const describeUnsavedChecks = (count: number, reason: string): string =>
   `${countOf(count, 'result')} could not be saved and must be paid again at the next start. ${reason}`
+
+export const THREAD_NOT_CHECKED: Failure = {
+  outcome: 'failed',
+  reason: 'This conversation could not be checked. Open the page again in some minutes to try once more',
+}
+
+export const reportFailedCheck = (cause: string): string => `A conversation could not be checked (${cause})`
 
 const storedThreadSchema = z.object({ thread: threadSchema, contentHash: z.string(), fetchedAt: storedTimeSchema })
 
