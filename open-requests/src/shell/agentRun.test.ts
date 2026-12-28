@@ -1,9 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { expect, test, vi } from 'vite-plus/test'
-import { inventedPeople, makeCase } from '../core/case.ts'
-import type { Draft } from '../core/draft.ts'
-import { buildList } from '../core/list.ts'
-import { replaceDraft } from '../core/savedDrafts.ts'
+import { inventedPeople, makeCase } from '@open-requests/core/case'
+import type { Draft } from '@open-requests/core/draft'
+import { buildList } from '@open-requests/core/list'
+import { replaceDraft } from '@open-requests/core/savedDrafts'
 import { prepareDrafts } from './agentRun.ts'
 import type { DraftStore } from './draftStore.ts'
 

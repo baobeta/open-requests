@@ -1,5 +1,5 @@
-import type { Thread } from '../core/mail.ts'
-import type { FinderAnswer, ThreadResult } from '../core/questions.ts'
+import type { Thread } from '@open-requests/core/mail'
+import type { FinderAnswer, ThreadResult } from '@open-requests/core/questions'
 
 export type QuestionFinder = (thread: Thread) => Promise<FinderAnswer>
 

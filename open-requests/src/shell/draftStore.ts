@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import type { Draft } from '../core/draft.ts'
+import type { Draft } from '@open-requests/core/draft'
 import {
   readSavedDrafts,
   replaceDraft,
   writeSavedDrafts,
   type SavedDraft,
   type SavedDrafts,
-} from '../core/savedDrafts.ts'
+} from '@open-requests/core/savedDrafts'
 import { takeLock } from './fileLock.ts'
 
 export const DRAFTS_FILE = fileURLToPath(new URL('../../drafts/drafts.json', import.meta.url))

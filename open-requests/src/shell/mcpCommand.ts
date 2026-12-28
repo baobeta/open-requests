@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { chooseMailbox, DEFAULT_MAILBOX } from '../core/mailboxChoice.ts'
+import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import { checkMailbox } from './checkMailbox.ts'
 import { createDraftStore, DRAFTS_FILE } from './draftStore.ts'
 import { openMailbox } from './fetchedMailbox.ts'

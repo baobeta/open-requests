@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import type { CommandResult, Failure } from '../core/commandResult.ts'
-import { writeFetchedMail } from '../core/fetchedMail.ts'
+import type { CommandResult, Failure } from '@open-requests/core/commandResult'
+import { writeFetchedMail } from '@open-requests/core/fetchedMail'
 import {
   describeFetchedMail,
   readFetchWish,
@@ -9,7 +9,7 @@ import {
   UNKNOWN_GMAIL_ANSWER,
   type FetchOptions,
   type FetchWish,
-} from '../core/gmailFetch.ts'
+} from '@open-requests/core/gmailFetch'
 import {
   askToSignIn,
   CONNECTED,
@@ -18,8 +18,8 @@ import {
   readSavedToken,
   writeSavedToken,
   type GoogleClient,
-} from '../core/gmailSignIn.ts'
-import { convertGmailThreads, countEmails } from '../core/gmailThread.ts'
+} from '@open-requests/core/gmailSignIn'
+import { convertGmailThreads, countEmails } from '@open-requests/core/gmailThread'
 import {
   describeGoogleProblem,
   MOST_PAUSES_IN_A_ROW,
@@ -27,7 +27,7 @@ import {
   PAUSE_IN_MINUTES,
   PAUSE_NOTICE,
   type GoogleProblem,
-} from '../core/googleProblem.ts'
+} from '@open-requests/core/googleProblem'
 import { decodeBody, readGoogleProblem, type GmailReader, type SignIn } from './googleClient.ts'
 import { readMailFile, writeMailFile } from './mailFiles.ts'
 import { awaitRedirect } from './signInRedirect.ts'

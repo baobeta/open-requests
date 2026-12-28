@@ -1,9 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { prepareAnswer } from '../cases/prepared.ts'
-import { claudeAnswerSchema, describeThread, readClaudeReply, SYSTEM_PROMPT } from '../core/claudePrompt.ts'
-import { describeUnknownFinder, readFinderChoice } from '../core/finder.ts'
-import { findWithWordRules } from '../core/wordRules.ts'
+import { claudeAnswerSchema, describeThread, readClaudeReply, SYSTEM_PROMPT } from '@open-requests/core/claudePrompt'
+import { describeUnknownFinder, readFinderChoice } from '@open-requests/core/finder'
+import { findWithWordRules } from '@open-requests/core/wordRules'
 import type { QuestionFinder } from './checkThreads.ts'
 
 export type TokensUsed = { input: number; output: number }

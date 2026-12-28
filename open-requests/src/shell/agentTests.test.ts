@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
-import { AGENT_PROMPT } from '../core/agentPrompt.ts'
-import { scoreAgent, type AgentAnswer } from '../core/agentScore.ts'
-import { checkDraft, draftSchema, findPersonWhoAsked, findWishBehind } from '../core/draft.ts'
-import { ownWordsOf } from '../core/ownWords.ts'
-import { findDraftContext } from '../core/requestTools.ts'
-import { containsWords } from '../core/words.ts'
+import { AGENT_PROMPT } from '@open-requests/core/agentPrompt'
+import { scoreAgent, type AgentAnswer } from '@open-requests/core/agentScore'
+import { checkDraft, draftSchema, findPersonWhoAsked, findWishBehind } from '@open-requests/core/draft'
+import { ownWordsOf } from '@open-requests/core/ownWords'
+import { findDraftContext } from '@open-requests/core/requestTools'
+import { containsWords } from '@open-requests/core/words'
 import { AGENT_TESTS, readTestOfParts } from './agentTests.ts'
 
 const known = await AGENT_TESTS.known!()

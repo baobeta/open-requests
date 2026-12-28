@@ -1,4 +1,4 @@
-import { inventedPeople, makeCase, type Case } from '../core/case.ts'
+import { inventedPeople, makeCase, type Case } from '@open-requests/core/case'
 import { languageCases } from './practiceLanguages.ts'
 import { mailShapeCases } from './practiceMailShapes.ts'
 import { replyCases } from './practiceReplies.ts'

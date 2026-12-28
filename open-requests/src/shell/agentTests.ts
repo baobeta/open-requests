@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { agentCases } from '../cases/agentCases.ts'
 import { practiceCases } from '../cases/practice.ts'
-import { joinAgentTests, readAgentTest, type AgentTest } from '../core/agentTest.ts'
-import { buildList } from '../core/list.ts'
+import { joinAgentTests, readAgentTest, type AgentTest } from '@open-requests/core/agentTest'
+import { buildList } from '@open-requests/core/list'
 import { inventedMailbox } from './mailbox.ts'
 
 const CHECKED_PARTS = ['u', 'v']

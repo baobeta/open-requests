@@ -2,7 +2,7 @@ import { join, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, lazyPlugins } from 'vite-plus'
-import { DEFAULT_PORT, LOCAL_ADDRESS } from './src/core/localServer.ts'
+import { DEFAULT_PORT, LOCAL_ADDRESS } from '@open-requests/core/localServer'
 
 const PAGE_FOLDER = join('src', 'shell', 'page')
 const FOLDERS_FOR_THE_PAGE = ['src', 'node_modules'].map((folder) => resolve(import.meta.dirname, folder))

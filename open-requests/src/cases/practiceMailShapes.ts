@@ -1,4 +1,4 @@
-import { inventedPeople, makeCase, type Case } from '../core/case.ts'
+import { inventedPeople, makeCase, type Case } from '@open-requests/core/case'
 
 const { mia, tom, jana, anna, paul, lena, luc, carmen, sanne, nora, viktor, greta, newsletter, grid, office } = inventedPeople
 

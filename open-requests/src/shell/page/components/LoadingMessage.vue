@@ -2,7 +2,7 @@
 import { LoaderCircle } from '@lucide/vue'
 import { useFocus } from '@vueuse/core'
 import { useTemplateRef } from 'vue'
-import type { Note } from '../../../core/draftView.ts'
+import type { Note } from '@open-requests/core/draftView'
 import PageButton from './PageButton.vue'
 
 defineProps<{ message: Note; isLoading?: boolean }>()

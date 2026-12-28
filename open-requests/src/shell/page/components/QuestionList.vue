@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Place, StepFilter } from '../../../core/pageState.ts'
-import type { PageView } from '../../../core/pageView.ts'
+import type { Place, StepFilter } from '@open-requests/core/pageState'
+import type { PageView } from '@open-requests/core/pageView'
 import EmptyMessage from './EmptyMessage.vue'
 import NoteBox from './NoteBox.vue'
 import QuestionRows from './QuestionRows.vue'

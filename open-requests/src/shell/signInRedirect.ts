@@ -1,9 +1,9 @@
 import { once } from 'node:events'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import type { Failure } from '../core/commandResult.ts'
-import { readRedirect, RETURN_TO_TERMINAL, SIGN_IN_TOOK_TOO_LONG } from '../core/gmailSignIn.ts'
-import { LOCAL_ADDRESS, NOT_FOUND, PLAIN_TEXT, SECURITY_HEADERS } from '../core/localServer.ts'
+import type { Failure } from '@open-requests/core/commandResult'
+import { readRedirect, RETURN_TO_TERMINAL, SIGN_IN_TOOK_TOO_LONG } from '@open-requests/core/gmailSignIn'
+import { LOCAL_ADDRESS, NOT_FOUND, PLAIN_TEXT, SECURITY_HEADERS } from '@open-requests/core/localServer'
 
 export type SignInAnswer = { outcome: 'code'; code: string } | Failure
 

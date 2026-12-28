@@ -1,4 +1,4 @@
-import type { PersonRole, Role } from '../core/roles.ts'
+import type { PersonRole, Role } from '@open-requests/core/roles'
 
 const giveRole = (role: Role, ...addresses: string[]): PersonRole[] => addresses.map((address) => ({ address, role }))
 

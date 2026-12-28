@@ -1,10 +1,10 @@
 import { demoProjects, demoToday } from '../cases/demo.ts'
 import { projectContacts, projectFiles } from '../cases/projectFiles.ts'
 import { projectRoles } from '../cases/projectRoles.ts'
-import type { Project } from '../core/list.ts'
-import type { Thread } from '../core/mail.ts'
-import type { Contact, ProjectFile } from '../core/projectFiles.ts'
-import type { PersonRole } from '../core/roles.ts'
+import type { Project } from '@open-requests/core/list'
+import type { Thread } from '@open-requests/core/mail'
+import type { Contact, ProjectFile } from '@open-requests/core/projectFiles'
+import type { PersonRole } from '@open-requests/core/roles'
 import { readCaseSet } from './caseSets.ts'
 
 export type Mailbox = {

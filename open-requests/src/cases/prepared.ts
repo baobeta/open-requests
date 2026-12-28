@@ -1,4 +1,4 @@
-import type { FinderAnswer } from '../core/questions.ts'
+import type { FinderAnswer } from '@open-requests/core/questions'
 import { practiceCases } from './practice.ts'
 
 const plannedProblems: Record<string, FinderAnswer> = {

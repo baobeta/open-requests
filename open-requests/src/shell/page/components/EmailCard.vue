@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EmailView } from '../../../core/pageView.ts'
+import type { EmailView } from '@open-requests/core/pageView'
 import MarkedText from './MarkedText.vue'
 
 defineProps<{ email: EmailView }>()

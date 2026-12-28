@@ -1,5 +1,5 @@
-import { inventedPeople } from '../core/case.ts'
-import type { Contact, ProjectFile } from '../core/projectFiles.ts'
+import { inventedPeople } from '@open-requests/core/case'
+import type { Contact, ProjectFile } from '@open-requests/core/projectFiles'
 
 const { viktor, grid } = inventedPeople
 

@@ -1,5 +1,5 @@
 import { watch, type Ref } from 'vue'
-import type { PageState } from '../../../core/pageState.ts'
+import type { PageState } from '@open-requests/core/pageState'
 
 export const LIST_TITLE_ID = 'list-title'
 export const QUESTION_TITLE_ID = 'question-title'

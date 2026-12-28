@@ -1,4 +1,4 @@
-import type { Project } from '../core/list.ts'
+import type { Project } from '@open-requests/core/list'
 
 export const demoToday = new Date('2026-11-20T09:00:00Z')
 

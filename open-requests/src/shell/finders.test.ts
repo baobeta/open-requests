@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { expect, test, vi } from 'vite-plus/test'
-import { inventedPeople, makeCase } from '../core/case.ts'
+import { inventedPeople, makeCase } from '@open-requests/core/case'
 import { createClaudeFinder, createFinder } from './finders.ts'
 
 const { mia, anna } = inventedPeople

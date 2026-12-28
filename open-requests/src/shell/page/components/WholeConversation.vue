@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown } from '@lucide/vue'
 import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui'
-import type { QuestionView } from '../../../core/pageView.ts'
+import type { QuestionView } from '@open-requests/core/pageView'
 import EmailCard from './EmailCard.vue'
 import MarkedText from './MarkedText.vue'
 

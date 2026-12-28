@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, expect, test } from 'vite-plus/test'
-import type { Draft } from '../core/draft.ts'
+import type { Draft } from '@open-requests/core/draft'
 import { createDraftStore } from './draftStore.ts'
 
 const makeDraft = (requestId: string, reason = 'It needs a decision'): Draft => ({

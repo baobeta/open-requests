@@ -1,9 +1,9 @@
 import { useTitle } from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
-import type { MessageCard } from '../../../core/draftView.ts'
-import { writeMarks } from '../../../core/marks.ts'
-import type { PageDrafts } from '../../../core/pageDrafts.ts'
-import type { PageList } from '../../../core/pageList.ts'
+import type { MessageCard } from '@open-requests/core/draftView'
+import { writeMarks } from '@open-requests/core/marks'
+import type { PageDrafts } from '@open-requests/core/pageDrafts'
+import type { PageList } from '@open-requests/core/pageList'
 import {
   adoptSavedMarks,
   chooseProject,
@@ -22,8 +22,8 @@ import {
   type QuestionAction,
   type StepFilter,
   type ViewName,
-} from '../../../core/pageState.ts'
-import { viewPage, type PageMaterial } from '../../../core/pageView.ts'
+} from '@open-requests/core/pageState'
+import { viewPage, type PageMaterial } from '@open-requests/core/pageView'
 import { useCopy } from './useCopy.ts'
 import { useSavedChoices } from './useSavedChoices.ts'
 import { useScreenSize } from './useScreenSize.ts'

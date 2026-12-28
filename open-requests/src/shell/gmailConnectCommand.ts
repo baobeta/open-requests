@@ -1,4 +1,4 @@
-import { LONGEST_SIGN_IN_IN_MINUTES } from '../core/gmailSignIn.ts'
+import { LONGEST_SIGN_IN_IN_MINUTES } from '@open-requests/core/gmailSignIn'
 import { runCommand } from './commandOutput.ts'
 import { connectGmail, MILLISECONDS_PER_MINUTE } from './gmailConnection.ts'
 import { createSignIn } from './googleClient.ts'

@@ -1,7 +1,7 @@
 import { gmail } from '@googleapis/gmail'
 import { CodeChallengeMethod, OAuth2Client, type OAuth2ClientOptions } from 'google-auth-library'
-import { GMAIL_READ_ONLY_SCOPE, type GoogleClient } from '../core/gmailSignIn.ts'
-import type { GoogleProblem } from '../core/googleProblem.ts'
+import { GMAIL_READ_ONLY_SCOPE, type GoogleClient } from '@open-requests/core/gmailSignIn'
+import type { GoogleProblem } from '@open-requests/core/googleProblem'
 
 export type StartedSignIn = { address: string; exchangeCode: (code: string) => Promise<unknown> }
 

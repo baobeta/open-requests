@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MarkedText } from '../../../core/highlight.ts'
+import type { MarkedText } from '@open-requests/core/highlight'
 
 defineProps<{ text: MarkedText }>()
 </script>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RowView } from '../../../core/pageView.ts'
+import type { RowView } from '@open-requests/core/pageView'
 import ChangedLine from './ChangedLine.vue'
 import QuestionRow from './QuestionRow.vue'
 

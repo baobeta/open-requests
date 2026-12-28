@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RowStatus } from '../../../core/pageView.ts'
+import type { RowStatus } from '@open-requests/core/pageView'
 
 defineProps<{ status: RowStatus }>()
 

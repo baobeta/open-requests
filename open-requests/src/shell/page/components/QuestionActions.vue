@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { QuestionAction } from '../../../core/pageState.ts'
-import type { ActionsView } from '../../../core/pageView.ts'
+import type { QuestionAction } from '@open-requests/core/pageState'
+import type { ActionsView } from '@open-requests/core/pageView'
 import PageButton from './PageButton.vue'
 
 defineProps<{ actions: ActionsView }>()

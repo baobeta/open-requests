@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import { computed } from 'vue'
-import type { StepFilter } from '../../../core/pageState.ts'
-import type { StepChoice } from '../../../core/pageView.ts'
+import type { StepFilter } from '@open-requests/core/pageState'
+import type { StepChoice } from '@open-requests/core/pageView'
 
 const { steps } = defineProps<{ steps: StepChoice[] }>()
 const emit = defineEmits<{ choose: [step: StepFilter] }>()

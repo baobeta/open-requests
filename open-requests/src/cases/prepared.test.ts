@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { checkQuestions } from '../core/questions.ts'
+import { checkQuestions } from '@open-requests/core/questions'
 import { practiceCases } from './practice.ts'
 import { prepareAnswer } from './prepared.ts'
 

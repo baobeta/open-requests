@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import type { MessageCard as MessageCardView } from '../../../core/draftView.ts'
-import type { QuestionAction } from '../../../core/pageState.ts'
-import type { QuestionView } from '../../../core/pageView.ts'
+import type { MessageCard as MessageCardView } from '@open-requests/core/draftView'
+import type { QuestionAction } from '@open-requests/core/pageState'
+import type { QuestionView } from '@open-requests/core/pageView'
 import { QUESTION_TITLE_ID } from '../composables/useSteadyFocus.ts'
 import FactSources from './FactSources.vue'
 import MarkedText from './MarkedText.vue'

@@ -1,4 +1,4 @@
-import type { CommandResult } from '../core/commandResult.ts'
+import type { CommandResult } from '@open-requests/core/commandResult'
 
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 

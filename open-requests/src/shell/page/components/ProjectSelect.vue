@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown } from '@lucide/vue'
 import { computed, useId } from 'vue'
-import type { ProjectChoice } from '../../../core/pageView.ts'
+import type { ProjectChoice } from '@open-requests/core/pageView'
 
 const { projects } = defineProps<{ projects: ProjectChoice[] }>()
 const emit = defineEmits<{ choose: [project: string | null] }>()

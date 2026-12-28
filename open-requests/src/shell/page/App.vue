@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick } from 'vue'
-import { LOADING, LOADING_FAILED } from '../../core/pageView.ts'
+import { LOADING, LOADING_FAILED } from '@open-requests/core/pageView'
 import LoadingMessage from './components/LoadingMessage.vue'
 import OpenRequests from './components/OpenRequests.vue'
 import { usePageData } from './composables/usePageData.ts'

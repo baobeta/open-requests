@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Info, TriangleAlert } from '@lucide/vue'
-import type { Note } from '../../../core/draftView.ts'
+import type { Note } from '@open-requests/core/draftView'
 
 defineProps<{ note: Note; isWarning?: boolean }>()
 </script>

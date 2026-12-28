@@ -1,8 +1,8 @@
 import { expect, test } from 'vite-plus/test'
 import { practiceCases } from '../cases/practice.ts'
-import { inventedPeople, makeCase, type Case, type ExpectedQuestion, type Kind } from './case.ts'
-import type { FoundQuestion, ThreadResult } from './questions.ts'
-import { reasonsGateFails, scoreCases, sharedWordRatio, type Score } from './score.ts'
+import { inventedPeople, makeCase, type Case, type ExpectedQuestion, type Kind } from '@open-requests/core/case'
+import type { FoundQuestion, ThreadResult } from '@open-requests/core/questions'
+import { reasonsGateFails, scoreCases, sharedWordRatio, type Score } from '@open-requests/core/score'
 
 const { mia, anna } = inventedPeople
 const COST = 'What is the grid connection cost?'

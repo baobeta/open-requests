@@ -1,8 +1,8 @@
 import { useFetch } from '@vueuse/core'
 import { computed } from 'vue'
-import { DRAFTS_PATH, LIST_PATH } from '../../../core/localServer.ts'
-import { readPageDrafts } from '../../../core/pageDrafts.ts'
-import { readPageList } from '../../../core/pageList.ts'
+import { DRAFTS_PATH, LIST_PATH } from '@open-requests/core/localServer'
+import { readPageDrafts } from '@open-requests/core/pageDrafts'
+import { readPageList } from '@open-requests/core/pageList'
 
 export const usePageData = () => {
   const listAnswer = useFetch(LIST_PATH).text()

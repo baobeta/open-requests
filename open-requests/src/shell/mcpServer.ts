@@ -1,10 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
-import { checkDraft, draftSchema } from '../core/draft.ts'
-import type { OpenList } from '../core/list.ts'
-import type { Thread } from '../core/mail.ts'
-import type { Contact, ProjectFile } from '../core/projectFiles.ts'
+import { checkDraft, draftSchema } from '@open-requests/core/draft'
+import type { OpenList } from '@open-requests/core/list'
+import type { Thread } from '@open-requests/core/mail'
+import type { Contact, ProjectFile } from '@open-requests/core/projectFiles'
 import {
   describeDraftResult,
   describeFoundFiles,
@@ -12,8 +12,8 @@ import {
   describeRequest,
   findDraftContext,
   type ToolResult,
-} from '../core/requestTools.ts'
-import type { PersonRole } from '../core/roles.ts'
+} from '@open-requests/core/requestTools'
+import type { PersonRole } from '@open-requests/core/roles'
 import type { DraftStore } from './draftStore.ts'
 
 export type RequestServerParts = {

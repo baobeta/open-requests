@@ -1,5 +1,5 @@
-import { describeUnknownFinder, readFinderChoice } from '../core/finder.ts'
-import { buildPageList, type PageList } from '../core/pageList.ts'
+import { describeUnknownFinder, readFinderChoice } from '@open-requests/core/finder'
+import { buildPageList, type PageList } from '@open-requests/core/pageList'
 import { checkThreads } from './checkThreads.ts'
 import { createFinder, type TokensUsed } from './finders.ts'
 import type { Mailbox } from './mailbox.ts'

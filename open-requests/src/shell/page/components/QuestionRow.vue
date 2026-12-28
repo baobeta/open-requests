@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { QuestionRow } from '../../../core/pageView.ts'
+import type { QuestionRow } from '@open-requests/core/pageView'
 import StepSign from './StepSign.vue'
 
 defineProps<{ row: QuestionRow }>()

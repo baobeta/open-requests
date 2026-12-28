@@ -1,6 +1,6 @@
-import type { Failure } from '../core/commandResult.ts'
-import { nameGmailMailbox, readFetchedMail } from '../core/fetchedMail.ts'
-import type { MailboxKind } from '../core/mailboxChoice.ts'
+import type { Failure } from '@open-requests/core/commandResult'
+import { nameGmailMailbox, readFetchedMail } from '@open-requests/core/fetchedMail'
+import type { MailboxKind } from '@open-requests/core/mailboxChoice'
 import { inventedMailbox, type Mailbox } from './mailbox.ts'
 import { readMailFile, THREADS_FILE } from './mailFiles.ts'
 

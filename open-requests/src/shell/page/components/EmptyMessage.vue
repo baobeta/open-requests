@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Place } from '../../../core/pageState.ts'
-import type { EmptyView } from '../../../core/pageView.ts'
+import type { Place } from '@open-requests/core/pageState'
+import type { EmptyView } from '@open-requests/core/pageView'
 import PageButton from './PageButton.vue'
 
 defineProps<{ empty: EmptyView }>()

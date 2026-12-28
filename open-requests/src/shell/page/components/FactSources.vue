@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown } from '@lucide/vue'
 import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui'
-import type { SourcesView } from '../../../core/draftView.ts'
+import type { SourcesView } from '@open-requests/core/draftView'
 import MarkedText from './MarkedText.vue'
 
 defineProps<{ sources: SourcesView }>()

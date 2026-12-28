@@ -37,6 +37,7 @@
     "@googleapis/gmail": "catalog:",
     "@lucide/vue": "catalog:",
     "@modelcontextprotocol/sdk": "catalog:",
+    "@open-requests/core": "workspace:*",
     "@vueuse/core": "catalog:",
     "fastify": "catalog:",
     "google-auth-library": "catalog:",

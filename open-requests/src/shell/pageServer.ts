@@ -15,12 +15,12 @@ import {
   SECURITY_HEADERS,
   writeBrokenRequestAnswer,
   type Refusal,
-} from '../core/localServer.ts'
-import { buildPageDrafts, type PageDrafts } from '../core/pageDrafts.ts'
-import type { PageList } from '../core/pageList.ts'
-import type { Contact, ProjectFile } from '../core/projectFiles.ts'
-import type { PersonRole } from '../core/roles.ts'
-import type { SavedDrafts } from '../core/savedDrafts.ts'
+} from '@open-requests/core/localServer'
+import { buildPageDrafts, type PageDrafts } from '@open-requests/core/pageDrafts'
+import type { PageList } from '@open-requests/core/pageList'
+import type { Contact, ProjectFile } from '@open-requests/core/projectFiles'
+import type { PersonRole } from '@open-requests/core/roles'
+import type { SavedDrafts } from '@open-requests/core/savedDrafts'
 
 export type PageServerParts = {
   pageDirectory: string

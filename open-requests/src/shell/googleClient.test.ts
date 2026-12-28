@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { OAuth2Client } from 'google-auth-library'
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
-import { GMAIL_READ_ONLY_SCOPE } from '../core/gmailSignIn.ts'
+import { GMAIL_READ_ONLY_SCOPE } from '@open-requests/core/gmailSignIn'
 import { createGmailReader, createSignIn, decodeBody, readGoogleProblem } from './googleClient.ts'
 
 const client = { clientId: 'some-id', clientSecret: 'some-secret' }

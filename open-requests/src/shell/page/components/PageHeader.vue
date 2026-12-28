@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { ViewName } from '../../../core/pageState.ts'
-import type { PageView } from '../../../core/pageView.ts'
+import type { ViewName } from '@open-requests/core/pageState'
+import type { PageView } from '@open-requests/core/pageView'
 import { LIST_TITLE_ID } from '../composables/useSteadyFocus.ts'
 import ProjectSelect from './ProjectSelect.vue'
 

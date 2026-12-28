@@ -1,4 +1,4 @@
-import type { AgentCase, Spellings } from '../core/agentScore.ts'
+import type { AgentCase, Spellings } from '@open-requests/core/agentScore'
 
 type Facts = { mustMention: Spellings[]; mustNotMention?: Spellings[] }
 

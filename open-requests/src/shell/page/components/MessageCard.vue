@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MessageCard } from '../../../core/draftView.ts'
+import type { MessageCard } from '@open-requests/core/draftView'
 import PageButton from './PageButton.vue'
 
 defineProps<{ card: MessageCard }>()

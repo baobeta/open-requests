@@ -1,5 +1,5 @@
 import { useClipboardItems } from '@vueuse/core'
-import type { CopyResult } from '../../../core/pageState.ts'
+import type { CopyResult } from '@open-requests/core/pageState'
 
 export const useCopy = () => {
   const { copy, isSupported } = useClipboardItems()

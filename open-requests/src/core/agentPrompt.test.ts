@@ -1,8 +1,8 @@
 import { expect, test } from 'vite-plus/test'
 import { agentCases } from '../cases/agentCases.ts'
-import { AGENT_PROMPT, describeTask } from './agentPrompt.ts'
-import type { ListItem } from './list.ts'
-import { containsWords } from './words.ts'
+import { AGENT_PROMPT, describeTask } from '@open-requests/core/agentPrompt'
+import type { ListItem } from '@open-requests/core/list'
+import { containsWords } from '@open-requests/core/words'
 
 const request: ListItem = {
   id: 'a-1 what does the fence cost?',

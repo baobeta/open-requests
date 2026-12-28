@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Failure } from '../core/commandResult.ts'
-import { describeUnwrittenFile } from '../core/gmailSignIn.ts'
+import type { Failure } from '@open-requests/core/commandResult'
+import { describeUnwrittenFile } from '@open-requests/core/gmailSignIn'
 
 export const TOKEN_FILE = fileURLToPath(new URL('../../mail/gmail-token.json', import.meta.url))
 export const THREADS_FILE = fileURLToPath(new URL('../../mail/threads.json', import.meta.url))
