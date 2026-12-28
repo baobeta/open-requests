@@ -510,6 +510,10 @@ button.row[aria-expanded='true'] {
   grid-column: 1;
 }
 
+.draft-message header .draft-copy {
+  color: var(--ink);
+}
+
 .draft-message header [role='status'] {
   grid-column: 1 / -1;
   color: var(--ink);

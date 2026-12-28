@@ -3,7 +3,9 @@ import { changeMark, readMarks, type Mark, type Marks } from './marks.ts'
 
 export type LastChange = { itemId: string; previousMark: Mark | null }
 
-export type CopyResult = { requestId: string; address: string; outcome: 'copied' | 'failed' }
+export type MessageId = 'answer' | 'question'
+
+export type CopyResult = { requestId: string; messageId: MessageId; outcome: 'copied' | 'failed' }
 
 export type PageState = {
   marks: Marks

@@ -171,7 +171,7 @@ test('marks from another tab replace the marks here', () => {
 })
 
 describe('copying a draft', () => {
-  const copied = { requestId: 'b1', address: 'anna@client-a.example', outcome: 'copied' as const }
+  const copied = { requestId: 'b1', messageId: 'answer' as const, outcome: 'copied' as const }
   const selected = selectRow(fresh, 'b1')
 
   test('is remembered and does not clear the question', () => {

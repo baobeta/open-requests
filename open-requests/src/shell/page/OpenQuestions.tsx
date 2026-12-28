@@ -67,9 +67,9 @@ export const OpenQuestions = ({ list, drafts }: OpenQuestionsProps) => {
   const mark = (id: string, change: Mark | null) => changeState((current) => changeQuestion(list, current, id, change))
   const showProject = (name: string | null) => changeState((current) => chooseProject(list, current, name))
 
-  const copy = async (requestId: string, { address, text }: DraftMessageView) => {
+  const copy = async (requestId: string, { id, text }: DraftMessageView) => {
     const outcome = await copyText(text)
-    changeState((current) => rememberCopy(current, { requestId, address, outcome }))
+    changeState((current) => rememberCopy(current, { requestId, messageId: id, outcome }))
   }
 
   const { thread } = view

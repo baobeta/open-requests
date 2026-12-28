@@ -1,12 +1,14 @@
 import type { NextStep } from './draft.ts'
 import type { MarkedText } from './highlight.ts'
 import type { PageDraft, PageDraftMessage, PageDrafts, PageDraftSource } from './pageDrafts.ts'
-import type { CopyResult } from './pageState.ts'
-import { endWithFullStop, formatDayWithYear } from './wording.ts'
+import type { CopyResult, MessageId } from './pageState.ts'
+import { endWithFullStop, formatDayWithYear, quoted } from './wording.ts'
 
 export type DraftMessageView = {
+  id: MessageId
   receiver: string
   address: string
+  copyNote: string
   text: string
   copyLabel: string
   copyStatus: string
@@ -42,16 +44,26 @@ export const describeNextStep = ({ nextStep, messages }: PageDraft): string => {
     case 'reply':
       return 'Reply is ready'
     case 'ask':
-      return `Ask ${messages.find(({ hasAsked }) => !hasAsked)?.name ?? 'someone else'} first`
+      return `Ask ${messages.find(({ isAnswer }) => !isAnswer)?.name ?? 'someone else'} first`
     case 'person':
       return 'You decide'
   }
 }
 
-const viewMessage = ({ name, address, text }: PageDraftMessage, copyOutcome: CopyResult['outcome'] | null) => ({
-  receiver: name,
-  address,
-  text,
+const identifyMessage = ({ isAnswer }: PageDraftMessage): MessageId => (isAnswer ? 'answer' : 'question')
+
+const describeCopy = ({ copyTo, wish }: PageDraftMessage): string => {
+  if (copyTo === null) return ''
+  const note = `Copy to: ${copyTo.name} (${copyTo.address}), who asked for this`
+  return wish === null ? note : `${note}: ${quoted(wish)}`
+}
+
+const viewMessage = (message: PageDraftMessage, copyOutcome: CopyResult['outcome'] | null): DraftMessageView => ({
+  id: identifyMessage(message),
+  receiver: message.name,
+  address: message.address,
+  copyNote: describeCopy(message),
+  text: message.text,
   copyLabel: copyOutcome === 'copied' ? COPIED : 'Copy',
   copyStatus: copyOutcome === null ? '' : copyOutcome === 'copied' ? COPIED : COPY_FAILED,
   hasCopyFailed: copyOutcome === 'failed',
@@ -64,15 +76,17 @@ const viewSource = ({ title, day, passages }: PageDraftSource) => ({
 })
 
 export const viewDraft = (draft: PageDraft, copyResult: CopyResult | null): DraftView => {
-  const copyOutcomeOf = ({ address }: PageDraftMessage) =>
-    copyResult?.requestId === draft.requestId && copyResult.address === address ? copyResult.outcome : null
+  const copyOutcomeOf = (message: PageDraftMessage) =>
+    copyResult?.requestId === draft.requestId && copyResult.messageId === identifyMessage(message)
+      ? copyResult.outcome
+      : null
   return {
     nextStep: describeNextStep(draft),
     jumpLabel: `${describeNextStep(draft)}. ${draft.messages.length > 0 ? 'Show the draft' : 'Show why'}`,
     reason: endWithFullStop(draft.reason),
     note: NOTES[draft.nextStep],
     messages: draft.messages
-      .toSorted((first, second) => Number(first.hasAsked) - Number(second.hasAsked))
+      .toSorted((first, second) => Number(first.isAnswer) - Number(second.isAnswer))
       .map((message) => viewMessage(message, copyOutcomeOf(message))),
     sources: draft.sources.map(viewSource),
   }

@@ -33,8 +33,10 @@ const draft: DraftView = {
   note: 'AI wrote this and it was not sent.',
   messages: [
     {
+      id: 'answer',
       receiver: 'Anna Roth',
       address: 'anna@client-a.example',
+      copyNote: '',
       text: 'Hello Anna,\n\n<img src=x onerror=alert(1)>',
       copyLabel: 'Copied',
       copyStatus: 'Copied',
@@ -109,6 +111,15 @@ test('a draft shows its receiver, sources, reason and warning before the buttons
   for (const words of ['Anna Roth', 'anna@client-a.example', 'Schedule', 'We do not know if <mark>3 December</mark> is free.', draft.reason, draft.note])
     expect(page).toContain(words)
   expect(page.indexOf(draft.note)).toBeLessThan(page.indexOf('Not a question'))
+})
+
+test('the copy and the wish stand next to the receiver, above the text', () => {
+  const [message] = draft.messages
+  const copyNote = 'Copy to: Eva Lund (eva@client-a.example), who asked for this: “Send it to <b>Anna</b>”'
+  const page = showThread({ draft: { ...draft, messages: [{ ...message!, copyNote }] } })
+  expect(page).toContain('<p class="draft-copy">Copy to: Eva Lund (eva@client-a.example), who asked for this: “Send it to &lt;b&gt;Anna&lt;/b&gt;”</p>')
+  expect(page.indexOf('Copy to: Eva')).toBeLessThan(page.indexOf('Hello Anna'))
+  expect(showThread({ draft })).not.toContain('Copy to:')
 })
 
 test('a successful copy is only read aloud, and a failed copy is shown', () => {

@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest'
 import { describeNextStep, viewDraft, viewDraftsNote } from './draftView.ts'
 import type { PageDraft } from './pageDrafts.ts'
 
-const toAnna = { name: 'Anna Roth', address: 'anna@client-a.example', hasAsked: true, text: 'Hello Anna,\n\nwe asked Joris.' }
-const toJoris = { name: 'Joris Maas', address: 'joris@pipe-planning.example', hasAsked: false, text: 'Hello Joris' }
+const toAnna = { name: 'Anna Roth', address: 'anna@client-a.example', copyTo: null, wish: null, isAnswer: true, text: 'Hello Anna,\n\nwe asked Joris.' }
+const toJoris = { name: 'Joris Maas', address: 'joris@pipe-planning.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello Joris' }
 
 const depth = { before: '18 boreholes, each ', question: '140 metres', after: ' deep.' }
 
@@ -41,6 +41,26 @@ test('shows the message to the person who can help before the one to the client'
   expect(viewDraft(ask, null).messages.map(({ receiver }) => receiver)).toEqual(['Joris Maas', 'Anna Roth'])
 })
 
+describe('a message with somebody in copy', () => {
+  const copyTo = { name: 'Anna Roth', address: 'anna@client-a.example' }
+  const copyNoteOf = (wish: string | null) =>
+    viewDraft({ ...reply, messages: [{ ...toJoris, copyTo, wish, isAnswer: true }] }, null).messages[0]?.copyNote
+
+  test('says who is in copy and quotes the wish', () => {
+    expect(copyNoteOf('Please answer Joris directly.')).toBe(
+      'Copy to: Anna Roth (anna@client-a.example), who asked for this: “Please answer Joris directly.”',
+    )
+  })
+
+  test('says who is in copy when the wish can no longer be found', () => {
+    expect(copyNoteOf(null)).toBe('Copy to: Anna Roth (anna@client-a.example), who asked for this')
+  })
+
+  test('says nothing about a copy when there is none', () => {
+    expect(viewDraft(reply, null).messages[0]?.copyNote).toBe('')
+  })
+})
+
 test('keeps the line breaks of a message', () => {
   expect(viewDraft(reply, null).messages[0]?.text).toBe('Hello Anna,\n\nwe asked Joris.')
 })
@@ -72,7 +92,7 @@ describe('copying', () => {
     const { note } = viewDraft(draft, null)
     expect(note).toMatch(/copying sends nothing/i)
     expect(note).toMatch(/stays on the list/)
-    expect(viewDraft(draft, { requestId: 'a', address: toAnna.address, outcome: 'copied' }).note).toBe(note)
+    expect(viewDraft(draft, { requestId: 'a', messageId: 'answer', outcome: 'copied' }).note).toBe(note)
   })
 
   test('there is nothing about copying without a message', () => {
@@ -80,7 +100,7 @@ describe('copying', () => {
   })
 
   test('confirms only the message that was copied', () => {
-    const { messages } = viewDraft(ask, { requestId: 'a', address: toJoris.address, outcome: 'copied' })
+    const { messages } = viewDraft(ask, { requestId: 'a', messageId: 'question', outcome: 'copied' })
     expect(messages).toMatchObject([
       { copyLabel: 'Copied', copyStatus: 'Copied', hasCopyFailed: false },
       { copyLabel: 'Copy', copyStatus: '', hasCopyFailed: false },
@@ -88,14 +108,20 @@ describe('copying', () => {
   })
 
   test('says what to do when the browser blocks it', () => {
-    const { messages } = viewDraft(reply, { requestId: 'a', address: toAnna.address, outcome: 'failed' })
+    const { messages } = viewDraft(reply, { requestId: 'a', messageId: 'answer', outcome: 'failed' })
     expect(messages).toMatchObject([
       { copyLabel: 'Copy', copyStatus: expect.stringContaining('Select the text'), hasCopyFailed: true },
     ])
   })
 
+  test('confirms only one of two messages to the same person', () => {
+    const answerToJoris = { ...toJoris, copyTo: { name: toAnna.name, address: toAnna.address }, isAnswer: true }
+    const { messages } = viewDraft({ ...ask, messages: [answerToJoris, toJoris] }, { requestId: 'a', messageId: 'answer', outcome: 'copied' })
+    expect(messages.map(({ copyLabel }) => copyLabel)).toEqual(['Copy', 'Copied'])
+  })
+
   test('does not confirm a message to the same person about another question', () => {
-    const { messages } = viewDraft(reply, { requestId: 'b', address: toAnna.address, outcome: 'copied' })
+    const { messages } = viewDraft(reply, { requestId: 'b', messageId: 'answer', outcome: 'copied' })
     expect(messages).toMatchObject([{ copyLabel: 'Copy', copyStatus: '' }])
   })
 })
