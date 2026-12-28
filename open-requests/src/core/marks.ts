@@ -7,6 +7,7 @@ const markSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('answered') }),
   z.object({ kind: z.literal('waiting'), on: z.string().trim().min(1).max(LONGEST_PERSON_NAME) }),
   z.object({ kind: z.literal('not-a-question') }),
+  z.object({ kind: z.literal('no-reply-needed') }),
 ])
 
 const savedEntriesSchema = z.record(z.string(), z.unknown())
@@ -35,11 +36,13 @@ export const changeMark = (marks: Marks, itemId: string, mark: Mark | null): Mar
 export const describeMark = (mark: Mark): string => {
   switch (mark.kind) {
     case 'answered':
-      return 'Answered'
+      return 'Replied'
     case 'waiting':
       return `Waiting on ${mark.on}`
     case 'not-a-question':
       return 'Not a question'
+    case 'no-reply-needed':
+      return 'No reply needed'
   }
 }
 

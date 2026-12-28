@@ -33,7 +33,7 @@ const leaveFocusToPage = (event: Event) => {
 <template>
   <DialogRoot :open="questionId !== null" @update:open="emit('close')">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 bg-surface" />
+      <DialogOverlay class="fixed inset-0 bg-ground" />
       <DialogContent
         as-child
         :aria-describedby="undefined"
@@ -42,10 +42,10 @@ const leaveFocusToPage = (event: Event) => {
       >
         <div
           ref="content"
-          class="fixed inset-0 z-10 flex flex-col overflow-y-auto overscroll-contain bg-surface outline-none"
+          class="fixed inset-0 z-10 flex flex-col overflow-y-auto overscroll-contain bg-ground outline-none"
           @focusin="showKeyboardFocus"
         >
-          <div class="border-b border-line bg-surface">
+          <div>
             <button
               type="button"
               class="flex min-h-12 items-center gap-2 px-4 text-detail font-semibold text-action"

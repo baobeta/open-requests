@@ -6,7 +6,6 @@
   --breakpoint-*: initial;
   --breakpoint-md: 48rem;
   --breakpoint-lg: 62rem;
-  --breakpoint-wide: 73.75rem;
 
   --text-*: initial;
   --text-caption: 0.8125rem;
@@ -21,40 +20,31 @@
   --text-lead--line-height: 1.35;
   --text-heading: 1.375rem;
   --text-heading--line-height: 1.2;
-  --text-question: 1.5625rem;
-  --text-question--line-height: 1.25;
+  --text-question: 1.625rem;
+  --text-question--line-height: 1.2;
+  --text-count: 2rem;
+  --text-count--line-height: 1;
 
   --color-*: initial;
   --color-surface: #ffffff;
-  --color-ground: #f3f6f5;
-  --color-line: #dbe3e1;
-  --color-strong-line: #b7c5c2;
-  --color-ink: #16232b;
-  --color-quiet-ink: #55666d;
-  --color-pine: #12312c;
-  --color-pine-selected: #24564c;
-  --color-pine-line: #2b4f48;
-  --color-pine-ink: #cfe0db;
-  --color-pine-quiet-ink: #9dbab2;
-  --color-action: #0f6b5c;
-  --color-action-strong: #0b5648;
-  --color-long-wait: #b3261e;
-  --color-highlighter: #ffe08a;
-  --color-reply: #dcf0e9;
-  --color-reply-ground: #eef8f4;
-  --color-reply-line: #bfe0d5;
-  --color-reply-ink: #0b5648;
-  --color-ask: #e4ecfa;
-  --color-ask-ground: #eef3fc;
-  --color-ask-line: #c6d6f0;
-  --color-ask-ink: #24519c;
-  --color-decide: #fbecd0;
-  --color-decide-ground: #fdf6e8;
-  --color-decide-line: #eed7a8;
-  --color-decide-ink: #7a4a00;
-  --color-focus: var(--focus-color);
-
-  --shadow-floating: 0 10px 30px rgb(18 49 44 / 0.18);
+  --color-ground: #f2f4fa;
+  --color-line: #dde2ee;
+  --color-strong-line: #aeb7cf;
+  --color-ink: #151c33;
+  --color-quiet-ink: #4a546e;
+  --color-action: #2643b5;
+  --color-action-strong: #1b3291;
+  --color-selected: #dde3f6;
+  --color-wait-line: #6d83d8;
+  --color-badge: #aebdf2;
+  --color-highlighter: #b9c6f3;
+  --color-written-by-ai: #e7e4f8;
+  --color-written-by-ai-ink: #35248f;
+  --color-nothing-prepared: #d6dbe8;
+  --color-problem: #b3261e;
+  --color-warning-ground: #fdf6e8;
+  --color-warning-line: #eed7a8;
+  --color-warning-ink: #7a4a00;
 
   --animate-appear: appear 180ms ease-out;
 
@@ -69,10 +59,6 @@
 @custom-variant tall (@media (min-height: 32rem));
 
 @layer base {
-  :root {
-    --focus-color: var(--color-ask-ink);
-  }
-
   body {
     @apply bg-ground font-sans text-body text-ink antialiased;
   }
@@ -83,10 +69,6 @@
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-focus;
+    @apply outline-2 outline-offset-2 outline-action;
   }
-}
-
-@utility on-pine {
-  --focus-color: var(--color-surface);
 }

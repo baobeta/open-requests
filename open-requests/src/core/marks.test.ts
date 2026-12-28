@@ -5,6 +5,7 @@ const marks: Marks = {
   first: { kind: 'answered' },
   second: { kind: 'waiting', on: 'Tom Falk' },
   third: { kind: 'not-a-question' },
+  fourth: { kind: 'no-reply-needed' },
 }
 
 test('saved marks come back unchanged', () => {
@@ -28,14 +29,19 @@ test('drops only the broken marks', () => {
 
 test('adds, replaces and removes a mark without changing the old marks', () => {
   const before = structuredClone(marks)
-  expect(changeMark(marks, 'fourth', { kind: 'answered' })).toEqual({ ...marks, fourth: { kind: 'answered' } })
+  expect(changeMark(marks, 'fifth', { kind: 'answered' })).toEqual({ ...marks, fifth: { kind: 'answered' } })
   expect(changeMark(marks, 'first', { kind: 'not-a-question' }).first).toEqual({ kind: 'not-a-question' })
-  expect(changeMark(marks, 'first', null)).toEqual({ second: marks.second, third: marks.third })
+  expect(changeMark(marks, 'first', null)).toEqual({ second: marks.second, third: marks.third, fourth: marks.fourth })
   expect(marks).toEqual(before)
 })
 
 test('says what each mark means', () => {
-  expect(Object.values(marks).map(describeMark)).toEqual(['Answered', 'Waiting on Tom Falk', 'Not a question'])
+  expect(Object.values(marks).map(describeMark)).toEqual([
+    'Replied',
+    'Waiting on Tom Falk',
+    'Not a question',
+    'No reply needed',
+  ])
 })
 
 test.each([

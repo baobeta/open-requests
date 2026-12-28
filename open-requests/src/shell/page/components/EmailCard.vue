@@ -6,12 +6,9 @@ defineProps<{ email: EmailView }>()
 </script>
 
 <template>
-  <article
-    class="rounded-xl border px-4.5 py-3.5 wrap-anywhere"
-    :class="email.isOutside ? 'border-ground bg-ground' : 'border-line bg-surface'"
-  >
+  <article class="rounded-lg border border-line px-5 py-3.5" :class="{ 'bg-surface': !email.isOutside }">
     <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-      <h4 class="font-semibold">{{ email.from }}</h4>
+      <h3 class="font-semibold">{{ email.from }}</h3>
       <p class="text-caption text-quiet-ink">{{ email.sentOn }}</p>
     </div>
     <p class="text-caption text-quiet-ink">{{ email.details }}</p>

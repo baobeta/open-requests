@@ -15,19 +15,19 @@ const chosenProject = computed({
 
 <template>
   <div class="flex min-w-0 items-center gap-2">
-    <label :for="selectId" class="text-caption text-pine-quiet-ink max-md:sr-only">Project</label>
+    <label :for="selectId" class="sr-only">Project</label>
     <span class="relative min-w-0">
       <select
         :id="selectId"
         v-model="chosenProject"
-        class="min-h-11 w-full appearance-none truncate rounded-lg border border-pine-quiet-ink bg-pine py-1.5 pr-9 pl-3 text-field font-semibold text-surface md:min-h-9 md:text-detail"
+        class="min-h-11 w-full appearance-none truncate rounded-md border border-strong-line bg-surface py-1.5 pr-9 pl-3 text-field text-ink hover:border-quiet-ink md:min-h-9 md:text-detail"
       >
         <option v-for="{ project, label, count } in projects" :key="label" :value="project">
           {{ label }} ({{ count }})
         </option>
       </select>
       <ChevronDown
-        class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-surface"
+        class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-quiet-ink"
         :size="16"
         aria-hidden="true"
       />

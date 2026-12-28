@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { countOf, endWithFullStop, joinDetails, onOneLine } from './wording.ts'
+import { countOf, endWithFullStop, formatDayWithWeekday, joinDetails, onOneLine } from './wording.ts'
 
 test.each(['It is final', 'It is final.', ' It is final. ', 'It is final\n'])('a sentence ends with one full stop: "%s"', (text) => {
   expect(endWithFullStop(text)).toBe('It is final.')
@@ -26,6 +26,10 @@ test('details that are not known leave no empty place', () => {
   expect(joinDetails('supplier', 'service@filter-works.example')).toBe('supplier, service@filter-works.example')
   expect(joinDetails(null, 'service@filter-works.example')).toBe('service@filter-works.example')
   expect(joinDetails(null, '')).toBe('')
+})
+
+test('a day in this list has its weekday but no year', () => {
+  expect(formatDayWithWeekday('2026-12-10T09:00:00Z')).toBe('Thursday 10 December')
 })
 
 test('a question over two lines is shown on one line', () => {

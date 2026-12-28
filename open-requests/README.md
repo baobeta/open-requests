@@ -49,14 +49,16 @@ Run them inside `open-requests/`.
 
 ## The page
 
-1. **On the left** you choose what to see: open questions, questions waiting on someone, cleared questions, and threads that could not be checked. Below are the projects with their open questions. The bottom says where the emails come from and which finder made the list.
-2. **In the middle** is the list, with the longest wait first. The colour and the words under a question show the next step: "Reply is ready", "Ask Clara Voss first" or "You decide". The buttons above the list show only one of these. The line above the buttons says how many questions have no draft.
-3. **On the right** is the open question: who asked, the prepared next step or a note that nothing is prepared, and the emails with the question highlighted.
-4. The buttons at the bottom clear the question. The next one opens by itself. **Undo** stays until you use it, close it or clear another question. **Put back** returns an older question to the open list.
+1. **On the left** is the list, with the longest wait first. Each row shows the days waiting, the question, who asked and what is prepared: "Reply ready", "Ask first" or "Nothing prepared". The line under a row is longer when the wait is longer. The buttons above the list show only one of these kinds.
+2. **On the right** is the open question: who asked, the email with the question highlighted, and the prepared messages. "Ask first" has two messages: one for the person who has the answer, and one for the person who waits. "Nothing prepared" says why, and you write the reply yourself.
+3. **Copy message** puts one message on your clipboard. It sends nothing. You send it from your own mail and then mark the question: **Mark as replied**, **Mark as asked**, **No reply needed** or **Not a question**.
+4. A marked question stays in its place as one line with **Undo** until your next change. The next question opens by itself.
 
-On a smaller screen the left side becomes a bar at the top. On a phone the open question covers the list, and **Back to the list** closes it. With the keyboard, Tab goes from part to part, Up and Down move in the list, and Escape closes the question on a phone.
+After the first mark, the top of the page also offers the lists "Waiting on someone" and "Cleared". **Put back** returns a question from there to the open list. With several projects, the list at the top right shows one project. The bottom of the page says where the emails come from and which finder made the list.
 
-**Copy** puts one message on your clipboard. It sends nothing, and the question stays on the list until you clear it. "Show the sources" opens the lines that the draft is based on, with the quoted words marked, so you can see if a line says something else.
+On a phone the open question covers the list, and **Back to the list** closes it.
+
+"Facts taken from" names the sources of a prepared message. Click it to see the lines it is based on, with the quoted words marked. "Show the whole conversation" opens all emails of the thread.
 
 "Check this" means that a person must decide: it is unclear if the question was answered, or the quoted words are not in the email.
 
