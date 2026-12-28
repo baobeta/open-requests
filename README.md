@@ -44,11 +44,12 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run start` | Builds the page and shows it with prepared answers | Free |
 | `vp run start --finder rules` | Shows the page with the word rules | Free |
 | `vp run start --finder claude-haiku-5-5` | Shows the page with a Claude model. Checks only threads that are new or changed since the last check | **Paid** |
-| `vp run start --mailbox gmail` | Shows the page with a sign-in. Each person sees their own Gmail, checked with the word rules. See [Your own Gmail](#your-own-gmail) | Free |
+| `vp run start --mailbox gmail` | Shows the page with a sign-in. Each person sees their own Gmail, checked with the word rules. See [Your own Gmail](#your-own-gmail) | Free, unless you set `FINDER` and its limit |
+| `vp run worker` | Checks the emails of everybody who signed in, in the background. Needed only with a Postgres server: see [Checking in the background](#checking-in-the-background) | Free |
 | `vp run start --port 4311` | Uses another port | Free |
 | `vp run dev` | Shows the page with hot reload while you change it. Takes the data from a running `vp run start`, normally at port 4310. For another port: `DATA_PORT=4311 vp run dev` | Free |
 | `vp run list` | Prints the list in the terminal, found by the word rules. Reads the invented emails only | Free |
-| `vp run sign-in-trial` | Shows the page with a sign-in at an invented Google, at port 4312. It needs no settings, and nothing in it is real. Everything is deleted when you stop it | Free |
+| `vp run sign-in-trial` | Shows the page with a sign-in at an invented Google, at port 4312. It needs no settings, and nothing in it is real. The terminal also prints the address of a page with the button "A new email for Mia Berg arrives". The new question appears in the open page by itself, within about 2 minutes. Everything is deleted when you stop it | Free |
 | `vp run import-files` | Copies the drafts of an older version from `data/drafts/drafts.json` into the database. It never replaces newer drafts and never deletes the file, so you can run it again | Free |
 | `vp run score` | Compares the word rules with the known answers and saves the result in `apps/cli/results/` | Free |
 | `vp run score --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
@@ -64,7 +65,7 @@ Run them in the root of the repository. Options follow the name of the command, 
 
 A commit hook formats and lints the files you stage. `vp install` sets it up. It does not run the tests, so `vp run verify` stays your job.
 
-`vp run agent` and `vp run agent-score` always cost money. In the other commands, only a finder name that starts with `claude-` does. One run over the first 28 short threads with Claude Haiku 5.5 cost about half a US cent. Reloading the page costs nothing, and neither does a new start: the database keeps each result until the thread or the instructions for Claude change.
+`vp run agent` and `vp run agent-score` always cost money. In the other commands, only a finder name that starts with `claude-` does, as an option or in the setting `FINDER`. One run over the first 28 short threads with Claude Haiku 5.5 cost about half a US cent. Reloading the page costs nothing, and neither does a new start: the database keeps each result until the thread or the instructions for Claude change.
 
 ## The page
 
@@ -92,7 +93,7 @@ If the page says "Your choices are not saved", it also says why. They stay on th
 1. The mailbox hands over threads in one fixed format.
 2. A finder lists the questions in each thread: prepared answers, word rules or Claude.
 3. Fixed rules check that each quote is really in an email from outside the firm, find the project and count the days.
-4. The server gives the list to the page. It makes the list of the invented emails once, when it starts, and the list of a signed-in person from the database each time the page asks. It reads the saved drafts again each time the page loads. It only answers on this computer. Without a sign-in, the only thing that the page can change is the mark of a listed question, such as "answered". With a sign-in, it can also ask for new emails, sign out and delete the data of the person who is signed in.
+4. The server gives the list to the page. It makes the list of the invented emails once, when it starts, and the list of a signed-in person from the database each time the page asks. It reads the saved drafts again each time the page loads. It only answers on this computer. Without a sign-in, the only thing that the page can change is the mark of a listed question, such as "answered". With a sign-in, the emails are fetched in the background, and the page can also ask for new emails, sign out and delete the data of the person who is signed in.
 
 | Folder | Job |
 | --- | --- |
@@ -101,9 +102,11 @@ If the page says "Your choices are not saved", it also says why. They stay on th
 | `packages/store/` | Keeps emails, results, drafts, marks, people, sessions and the sealed Gmail permissions in the database. How to change a table: [its README](packages/store/README.md) |
 | `packages/gmail/` | Signs people in at Google, reads their threads and withdraws the permission. Also has the invented Google for the trial and the tests |
 | `packages/mailbox/` | Opens a mailbox and checks its threads with a finder: prepared answers, word rules or Claude |
+| `packages/sync/` | Checks the mailboxes in the background: takes the next one that is due, fetches what changed, saves it and plans the next check |
 | `packages/agent/` | The agent that prepares replies, and the request tools it uses |
 | `apps/web/` | The page, in Vue. `src/components/` only show values and report clicks. `src/composables/` connect the page with the browser |
-| `apps/server/` | Serves the page and its data, signs people in and fetches their emails |
+| `apps/server/` | Serves the page and its data, and signs people in. Without a Postgres server it also runs the checks in the background |
+| `apps/worker/` | Runs the checks in the background as its own program, for a Postgres server |
 | `apps/cli/` | The commands of the terminal, their saved `results/` and the `unseen/` test sets |
 | `apps/mcp/` | Starts the MCP server |
 | `tooling/code-rules/` | The test that checks the code rules |
@@ -148,6 +151,9 @@ To look at the sign-in first without a Google account, run `vp run sign-in-trial
 | `GMAIL_LABEL` | The name of the Gmail label. Only threads with this label are read, for everybody. After a change, the emails of the new label are fetched when a person opens the page |
 | `FIRM_DOMAIN` | Can be left out. The email domain of the firm, for example `firm.example`. People with such an address count as colleagues. Without it, everybody except the owner of the mailbox counts as outside. Never use a public domain such as gmail.com |
 | `PUBLIC_ADDRESS` | Can be left out. The address that people open, without a path, for example `http://localhost:4310`. Without it: `http://127.0.0.1` and the port. Only `localhost` and `127.0.0.1` can have `http` |
+| `CHECK_EVERY_MINUTES` | Can be left out. How often the emails of each person are checked in the background, from 5 to 1440 minutes. Without it: 15 |
+| `FINDER` | Leave it out for real emails until the list in [Before real email is used](#before-real-email-is-used) is done. The name of a Claude model, for example `claude-haiku-5-5`. **It then sends the emails of everybody who signs in to Claude, and costs money.** It works only together with the next setting |
+| `AI_LIMIT_PER_PERSON_AND_DAY` | The most that Claude may cost for one person on one day, in whole US cents from 1 to 1000. Without it, or without `FINDER`, the word rules check the emails |
 | `TOKEN_KEY_BEFORE` | Only while you change the key: see below |
 
 **Then use it.**
@@ -161,26 +167,43 @@ The menu with your address has three entries:
 
 | Entry | What it does |
 | --- | --- |
-| Check for new email | Fetches again, at most every 5 minutes. After a fetch that failed, you can try again after one minute. Nothing is fetched while you are away |
-| Sign out | Ends the session in this browser. Your emails and the permission stay, so the next sign-in is quick |
-| Delete my emails and sign out | Deletes your fetched emails, results, choices and the saved permission from the database, ends all your sessions, and withdraws the permission at Google. Your emails in Gmail stay as they are. What can stay for some time is explained below |
+| Check for new email | Checks now instead of at the next planned time, at most every 5 minutes. After a check that failed, you can try again after one minute |
+| Sign out | Ends the session in this browser. Your emails and the permission stay, so the next sign-in is quick. **Your emails are still checked in the background** |
+| Delete my emails and sign out | Deletes your fetched emails, results, choices and the saved permission from the database, ends all your sessions, stops the checks in the background, and withdraws the permission at Google. Your emails in Gmail stay as they are. What can stay for some time is explained below |
 
-A session ends after 60 minutes without use, and after 8 hours at the latest.
+A session ends after 60 minutes without use, and after 8 hours at the latest. An open page asks for news once a minute, which counts as use. It stops asking after 5 minutes without a movement of the mouse or a key, and while its window is hidden.
+
+### Checking in the background
+
+The emails of each person are checked every 15 minutes, or as often as `CHECK_EVERY_MINUTES` says. An open page shows new questions by itself.
+
+| Where the data is kept | What checks the emails |
+| --- | --- |
+| In a folder, which is the normal case | `vp run start --mailbox gmail` does it itself. Nothing is checked while it is stopped |
+| On a Postgres server | `vp run worker`, a second program that must run beside the page. It reads the same `.env` file. When it does not run, the page says after 5 minutes that a check has not started |
+
+- **What is checked:** only threads with the label. The tool asks Google which threads have the label now, and reads only those that are new or changed. The first time, after a change of the label and every 7 days, it reads everything again. A thread that lost the label, was deleted in Gmail or has no email in the last 30 days leaves the list and the database at the next check.
+- **For whom:** for people who signed in within the last 14 days and are in `SIGN_IN_ADDRESSES`. Whoever comes back later signs in, and the checks go on.
+- **How a person stops it:** with "Delete my emails and sign out". Signing out does not stop it. Without a new sign-in it ends after 14 days, and the emails that were fetched stay in the database. The sign-in screen and the menu say this too.
+- **When a check fails,** the tool tries again after 1, 2, 4, 8 and 16 minutes, and then at the usual time. The page keeps the earlier list and shows a quiet note with "Try again". When only a person can solve the problem, for example because Google ended the permission, the checks stop until that person signs in again or a try with the button works.
+- **After you change a setting,** start the page and the worker again.
+
+**With Claude instead of the word rules,** each conversation is checked once, when a person opens the list, and again only after it changed. So the first list can take some minutes. The limit counts for each person and each day in UTC. When it is reached, the other conversations are listed as not checked until the next day. Up to 5 conversations are checked at the same time, so the cost can go over the limit by the price of those. The prices are in `packages/core/src/aiSpending.ts`. Compare them with the current prices of Anthropic before you use this.
 
 **What you should know**
 
 - **It only reads.** The permission does not allow this tool to send, change or delete an email.
 - **The Gmail permission is sealed with `TOKEN_KEY`, but the emails are not encrypted.** They are readable text in the database. Everybody who can open the database can read the emails of all people. Everybody who has the database and the `.env` file can also read their Gmail.
-- **To change the key,** make a new one for `TOKEN_KEY`, put the old one into `TOKEN_KEY_BEFORE` and start the page again. The permission of a person is sealed with the new key when their emails are fetched the next time. Remove `TOKEN_KEY_BEFORE` when everybody has done that. A person who has not must sign in again.
+- **To change the key,** make a new one for `TOKEN_KEY`, put the old one into `TOKEN_KEY_BEFORE` and start the page again. The permission of a person is sealed with the new key when their emails are checked the next time. Remove `TOKEN_KEY_BEFORE` when that has happened for everybody. A person whose emails were not checked in the meantime must sign in again.
 - **If somebody else may have seen the key,** a new key alone does not help: with a copy of the database, the old key still opens the old Gmail permissions, and Google still accepts them. Do this in this order, and change the key last:
   1. Everybody who signed in chooses "Delete my emails and sign out". Whoever cannot do that removes the app in [their Google Account](https://myaccount.google.com/linkedapps). Only this ends the permission at Google.
   2. In the Google Cloud console, open Clients in Google Auth platform, make a new client secret, put it into `GOOGLE_CLIENT_SECRET` and delete the old secret there. Without the old secret, a stolen permission cannot be used.
   3. Make a new `TOKEN_KEY`, leave out `TOKEN_KEY_BEFORE` and start the page again. Then everybody signs in again.
-- **To stop somebody's access,** remove the address from `SIGN_IN_ADDRESSES` and start the page again. This does not delete the emails of that person. Ask the person to choose "Delete my emails and sign out" first.
+- **To stop somebody's access,** remove the address from `SIGN_IN_ADDRESSES` and start the page and the worker again. Then the emails of that person are not checked any more, but those that were fetched stay in the database until somebody deletes them. Ask the person to choose "Delete my emails and sign out" first.
 - **Deleted text can stay in files for some time.** "Delete my emails and sign out" removes everything of you from the tables. Without a Postgres server, the tool also writes the table files again without your data, but the log of the database in `data/database/pg_wal` can keep parts of it until new data overwrites them. On a Postgres server, the server decides when it overwrites the files. Backups keep what they have. To remove everything at once, see [Delete everything](#delete-everything).
-- **Nothing deletes old emails by itself.** Threads that lost the label are no longer shown, but stay in the database until the person deletes everything.
+- **Old emails leave the database only as long as the checks run.** Each check removes the threads that are not on the list any more. When the checks have stopped, for example 14 days after the last sign-in, everything from the last check stays until the person deletes it. Your choices stay too, with the text of the question.
 - **While the Google project is in Testing, Google ends the permission after 7 days.** Then the page asks the person to sign in again. The earlier emails stay on the list.
-- **The word rules are free and stay on this computer,** but they only notice question marks and count every later reply from inside as an answer. Real emails cannot be checked with Claude yet.
+- **The word rules are free and stay on this computer,** but they only notice question marks and count every later reply from inside as an answer. Claude can check real emails only when `FINDER` and `AI_LIMIT_PER_PERSON_AND_DAY` are both set. This was tested with an invented finder only, never with real emails or a paid run.
 - **Earlier emails that are repeated in a reply are left out.** This works for English, German, Dutch, French and Spanish mail programs. Text that somebody writes below the start of such a repeated email is lost too.
 - **Attachments are not read.** An email without readable text is left out, also when it is your answer. Its question then stays open.
 - **There are no projects, project files or prepared replies for real emails yet.** `vp run list`, `vp run agent` and the MCP server read the invented emails only.
@@ -290,10 +313,10 @@ Prepared answers only know the invented emails. For any other email they report 
 
 - [ ] The firm's IT and data protection contacts have approved it in writing.
 - [x] Claude passes the blind test in the plan: at least 95% of open questions caught, under 20% false alarms. Repeat it with a new hidden set after every change to the instructions or the model, and after a change to the answer check that could hide more questions.
-- [ ] Client emails are processed in the EU, under a contract that covers personal data. The direct Claude API used here is only for invented emails.
+- [ ] Client emails are processed in the EU, under a contract that covers personal data. The direct Claude API used here is only for invented emails, so leave out the setting `FINDER` until this is done.
 - [ ] The same is agreed for the drafts: `vp run agent` sends whole emails and project files to Claude, and so does the MCP server through Claude Code or Claude Desktop.
 - [ ] The agent passes its test in [its plan](docs/plans/2026-12-27-open-requests-agent.md). Repeat it after every change to its instructions or model.
-- [ ] It is agreed who may see the list and the drafts, and how long emails, results, drafts and saved choices are kept. Nothing deletes old emails yet: see [Delete everything](#delete-everything).
+- [ ] It is agreed who may see the list and the drafts, and how long emails, results, drafts and saved choices are kept. Nothing deletes the data of a person who stopped signing in: see [Delete everything](#delete-everything).
 - [ ] The disk of every computer with `data/` is encrypted, and so is the disk of the Postgres server. This tool only seals the Gmail permissions. Emails, addresses, drafts, choices and results are readable text in `data/database` or on the server. The folder `data/mail` of an earlier version is deleted.
 - [ ] Backups of `data/` and of the server are encrypted too, and the same people may open them.
 - [ ] `TOKEN_KEY` is kept apart from the database and from its backups. Whoever has the database and the `.env` file can read the Gmail of everybody who signed in.

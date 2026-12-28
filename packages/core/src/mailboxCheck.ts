@@ -99,7 +99,7 @@ const describeInterval = (minutes: number): string => {
 }
 
 export const describeBackgroundChecks = ({ checkEveryMinutes }: IntervalSetting): string =>
-  `Your emails are checked every ${describeInterval(checkEveryMinutes)} in the background, also after you sign out. Deleting your emails stops it, and so do ${countOf(DAYS_OF_CHECKS_AFTER_A_VISIT, 'day')} without a sign-in.`
+  `Your emails are checked every ${describeInterval(checkEveryMinutes)} in the background, also after you sign out. This stops when you delete your emails here, or after ${countOf(DAYS_OF_CHECKS_AFTER_A_VISIT, 'day')} without a sign-in.`
 
 export const planNextTry = (earlierTries: number, problem: ProblemOfCheck, now: Date): CheckPlan => {
   const pause = PAUSES_BEFORE_NEXT_TRY_IN_MINUTES[earlierTries]

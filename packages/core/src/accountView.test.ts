@@ -22,7 +22,7 @@ test.each(['', 'something-else', 'constructor', '__proto__', '<b>refused</b>'])(
 const emailUse = { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false }
 const SIGN_IN_NEEDED = { outcome: 'sign-in-needed', emailUse }
 const BACKGROUND =
-  'Your emails are checked every 15 minutes in the background, also after you sign out. Deleting your emails stops it, and so do 14 days without a sign-in.'
+  'Your emails are checked every 15 minutes in the background, also after you sign out. This stops when you delete your emails here, or after 14 days without a sign-in.'
 const NOW = new Date('2026-11-20T09:10:00.000Z')
 const mailbox = {
   fetchedAt: '2026-11-20T09:00:00.000Z',
