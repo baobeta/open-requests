@@ -1,0 +1,166 @@
+import { describe, expect, test } from 'vite-plus/test'
+import { readServerSettings } from './serverSettings.ts'
+
+const PORT = 4310
+const KEY = `${'A'.repeat(42)}E=`
+const EARLIER_KEY = `${'B'.repeat(42)}E=`
+const SECRET = 'some-secret'
+
+const complete = {
+  GOOGLE_CLIENT_ID: 'some-id',
+  GOOGLE_CLIENT_SECRET: SECRET,
+  TOKEN_KEY: KEY,
+  SIGN_IN_ADDRESSES: 'mia@firm.example',
+  GMAIL_LABEL: 'Clients',
+}
+
+const settings = {
+  client: { clientId: 'some-id', clientSecret: SECRET },
+  publicAddress: 'http://127.0.0.1:4310',
+  tokenKey: KEY,
+  tokenKeyBefore: null,
+  signInAddresses: ['mia@firm.example'],
+  label: 'Clients',
+  firmDomain: null,
+}
+
+const failed = (...words: string[]) => ({
+  outcome: 'failed',
+  reason: expect.stringMatching(new RegExp(words.join('.*'))),
+})
+
+const readReason = (change: Record<string, string | undefined>): string => {
+  const read = readServerSettings({ ...complete, ...change }, PORT)
+  if (read.outcome !== 'failed') throw new Error('These settings were accepted')
+  return read.reason
+}
+
+test('complete settings are read, and the page is on this computer without a public address', () => {
+  expect(readServerSettings(complete, PORT)).toEqual({ outcome: 'read', settings })
+})
+
+test('the settings that are not required are read too, without spaces around them', () => {
+  const environment = {
+    ...complete,
+    GOOGLE_CLIENT_ID: ' some-id ',
+    PUBLIC_ADDRESS: ' https://requests.firm.example ',
+    TOKEN_KEY_BEFORE: ` ${EARLIER_KEY} `,
+    SIGN_IN_ADDRESSES: ' Mia@Firm.example , tom@firm.example, ',
+    GMAIL_LABEL: ' Clients ',
+    FIRM_DOMAIN: ' Firm.example ',
+  }
+  expect(readServerSettings(environment, PORT)).toEqual({
+    outcome: 'read',
+    settings: {
+      ...settings,
+      publicAddress: 'https://requests.firm.example',
+      tokenKeyBefore: EARLIER_KEY,
+      signInAddresses: ['mia@firm.example', 'tom@firm.example'],
+      firmDomain: 'firm.example',
+    },
+  })
+})
+
+describe('a missing setting', () => {
+  test.each(Object.keys(complete))('%s is named, also when it is only spaces', (name) => {
+    expect(readServerSettings({ ...complete, [name]: undefined }, PORT)).toEqual(failed(`^${name} is missing`))
+    expect(readServerSettings({ ...complete, [name]: '  ' }, PORT)).toEqual(failed(`^${name} is missing`))
+  })
+
+  test('is named together with all the others', () => {
+    expect(readServerSettings({ GOOGLE_CLIENT_ID: 'some-id' }, PORT)).toEqual(
+      failed('^GOOGLE_CLIENT_SECRET, TOKEN_KEY, SIGN_IN_ADDRESSES and GMAIL_LABEL are missing'),
+    )
+  })
+
+  test('is also a list of addresses with only commas', () => {
+    expect(readReason({ SIGN_IN_ADDRESSES: ' , ,' })).toMatch(/^SIGN_IN_ADDRESSES is missing/)
+  })
+})
+
+describe('the public address', () => {
+  test.each([
+    ['https://requests.firm.example', 'https://requests.firm.example'],
+    ['https://requests.firm.example:8443', 'https://requests.firm.example:8443'],
+    ['http://localhost:4310', 'http://localhost:4310'],
+    ['http://127.0.0.1:5000', 'http://127.0.0.1:5000'],
+    ['https://localhost', 'https://localhost'],
+  ])('can be %s', (address, publicAddress) => {
+    expect(readServerSettings({ ...complete, PUBLIC_ADDRESS: address }, PORT)).toMatchObject({
+      settings: { publicAddress },
+    })
+  })
+
+  test.each([
+    ['HTTPS://Requests.Firm.example', 'https://requests.firm.example'],
+    ['https://requests.firm.example:443', 'https://requests.firm.example'],
+    ['http://localhost:80', 'http://localhost'],
+    ['https://localhost:80', 'https://localhost:80'],
+  ])('%s is written in the way a browser writes it', (address, publicAddress) => {
+    expect(readServerSettings({ ...complete, PUBLIC_ADDRESS: address }, PORT)).toMatchObject({
+      settings: { publicAddress },
+    })
+  })
+
+  test.each([
+    ['with a path', 'https://requests.firm.example/page'],
+    ['with a slash at the end', 'https://requests.firm.example/'],
+    ['with a question mark', 'https://requests.firm.example?page'],
+    ['with a user name', 'https://mia@requests.firm.example'],
+    ['with a password', 'https://mia:word@requests.firm.example'],
+    ['with http on another host', 'http://requests.firm.example'],
+    ['with http on a host that only starts like this computer', 'http://localhost.firm.example'],
+    ['with http on a user name that looks like this computer', 'http://localhost@firm.example'],
+    ['with http on another number', 'http://127.0.0.2'],
+    ['without a scheme', 'requests.firm.example'],
+    ['with another scheme', 'ftp://requests.firm.example'],
+    ['with an impossible port', 'https://requests.firm.example:70000'],
+    ['with an empty port', 'https://requests.firm.example:'],
+    ['with two addresses', 'https://a.example https://b.example'],
+    ['with an empty part', 'https://requests..example'],
+  ])('is refused %s', (_name, address) => {
+    expect(readServerSettings({ ...complete, PUBLIC_ADDRESS: address }, PORT)).toEqual(failed('^PUBLIC_ADDRESS'))
+  })
+})
+
+describe('the keys', () => {
+  test.each([
+    ['too short', 'c29tZSBrZXk='],
+    ['31 bytes long', `${'A'.repeat(41)}E==`],
+    ['33 bytes long', 'A'.repeat(44)],
+    ['written as hexadecimal numbers', 'ab'.repeat(32)],
+    ['written with a character that base64 does not have', `${'A'.repeat(41)}*E=`],
+    ['written with a last character that 32 bytes cannot have', `${'A'.repeat(42)}B=`],
+  ])('a key that is %s is refused, and the refusal does not repeat it', (_name, key) => {
+    expect(readReason({ TOKEN_KEY: key })).toMatch(/^TOKEN_KEY must be 32 random bytes as base64/)
+    expect(readReason({ TOKEN_KEY: key })).not.toContain(key)
+    expect(readReason({ TOKEN_KEY_BEFORE: key })).toMatch(/^TOKEN_KEY_BEFORE must be 32 random bytes as base64/)
+    expect(readReason({ TOKEN_KEY_BEFORE: key })).not.toContain(key)
+  })
+})
+
+test.each(['mia', 'mia@', '@firm.example', 'Mia Berg <mia@firm.example>', 'mia@firm', 'a@b.example;c@d.example'])(
+  'the list of people who may sign in cannot have "%s"',
+  (address) => {
+    const reason = readReason({ SIGN_IN_ADDRESSES: `tom@firm.example,${address}` })
+    expect(reason).toMatch(/^SIGN_IN_ADDRESSES/)
+    expect(reason).not.toContain(address)
+  },
+)
+
+test.each(['Cli"ents', 'Cli\\ents'])('the label cannot be %s', (label) => {
+  expect(readReason({ GMAIL_LABEL: label })).toMatch(/^GMAIL_LABEL must not contain/)
+})
+
+test.each(['@firm.example', 'mia@firm.example', 'firm', 'https://firm.example', '*.firm.example', 'firm.example.'])(
+  'the domain of the firm cannot be "%s"',
+  (domain) => {
+    expect(readReason({ FIRM_DOMAIN: domain })).toMatch(/^FIRM_DOMAIN/)
+  },
+)
+
+test('all wrong settings are named at once, and no value of a secret is repeated', () => {
+  const reason = readReason({ TOKEN_KEY: 'short-key', TOKEN_KEY_BEFORE: 'old-key', PUBLIC_ADDRESS: 'http://a.example' })
+  expect(reason).toMatch(/PUBLIC_ADDRESS.*TOKEN_KEY.*TOKEN_KEY_BEFORE/)
+  for (const value of ['short-key', 'old-key', SECRET]) expect(reason).not.toContain(value)
+})

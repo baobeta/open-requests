@@ -23,6 +23,12 @@ const failed = (reason: string): Failure => ({ outcome: 'failed', reason })
 
 const buildLabelQuery = (label: string): string => `label:"${label}" ${LAST_30_DAYS}`
 
+export const findLabelProblem = (setting: string, label: string): string | null => {
+  if (label === '') return `${setting} must not be empty`
+  if (label.includes('"')) return `${setting} must not contain a double quotation mark`
+  return label.includes('\\') ? `${setting} must not contain a backslash` : null
+}
+
 const readQuery = ({ query, label }: FetchOptions): { outcome: 'read'; query: string; label?: string } | Failure => {
   if (label === undefined) {
     return query?.trim() === ''
@@ -31,10 +37,8 @@ const readQuery = ({ query, label }: FetchOptions): { outcome: 'read'; query: st
   }
   if (query !== undefined) return failed('Use either --label or --query, not both')
   const name = label.trim()
-  if (name === '') return failed('--label must not be empty')
-  if (name.includes('"')) return failed('--label must not contain a double quotation mark')
-  if (name.includes('\\')) return failed('--label must not contain a backslash')
-  return { outcome: 'read', query: buildLabelQuery(name), label: name }
+  const problem = findLabelProblem('--label', name)
+  return problem === null ? { outcome: 'read', query: buildLabelQuery(name), label: name } : failed(problem)
 }
 
 export const readFetchWish = (options: FetchOptions): ({ outcome: 'read' } & FetchWish) | Failure => {
