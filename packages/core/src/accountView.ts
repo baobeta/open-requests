@@ -11,6 +11,7 @@ export type AccountView = {
   address: string
   status: string
   isFetching: boolean
+  isDeleting: boolean
   canFetch: boolean
   mustSignIn: boolean
   notes: Note[]
@@ -112,7 +113,7 @@ const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore }: Mail
   ]
 }
 
-export const buildAccountView = ({ answer, isAnswered, message }: AccountState, now: Date): ScreenView => {
+export const buildAccountView = ({ answer, isAnswered, isDeleting, message }: AccountState, now: Date): ScreenView => {
   if (answer === null) return { screen: isAnswered ? 'failed' : 'loading' }
   if (answer.outcome === 'no-sign-in-needed') return { screen: 'list', account: null }
   const messages = message === null ? [] : [{ ...message, text: endWithFullStop(message.text) }]
@@ -123,6 +124,7 @@ export const buildAccountView = ({ answer, isAnswered, message }: AccountState, 
     address,
     status: describeStatus(mailbox, now),
     isFetching: mailbox.isFetching,
+    isDeleting,
     canFetch: !mailbox.isFetching && !mailbox.needsSignIn,
     mustSignIn: mailbox.needsSignIn,
     notes: [...messages, ...describeMailboxNotes(mailbox)],
@@ -134,6 +136,11 @@ export const buildAccountView = ({ answer, isAnswered, message }: AccountState, 
 
 export const ABOUT_SIGN_IN =
   'Sign in to see who is waiting for your answer. This tool only reads your Gmail, and only the emails with one label.'
+
+export const DELETION_RUNS: Note = {
+  title: 'Your emails are being deleted',
+  text: 'This can take a few seconds. Then you are signed out by itself.',
+}
 
 export const DELETE_QUESTION: Note = {
   title: 'Delete everything and sign out?',

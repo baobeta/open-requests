@@ -11,11 +11,17 @@ import { endWithFullStop } from './wording.ts'
 
 export type SignInInAddress = { refusal: string | null; permission: string | null }
 
-export type AccountState = { answer: AccountAnswer | null; isAnswered: boolean; message: Note | null }
+export type AccountState = {
+  answer: AccountAnswer | null
+  isAnswered: boolean
+  isDeleting: boolean
+  message: Note | null
+}
 
 type SignedInAnswer = Extract<AccountAnswer, { outcome: 'signed-in' }>
 
 const LIST_OF_INVENTED_EMAILS = 'invented emails'
+const NOT_FETCHED = 'No new email was fetched'
 const TRY_AGAIN = 'The server did not answer. Try again in a moment'
 
 const EVERYTHING_ENDED = 'They are deleted from the database, and the permission of this tool at Google has ended'
@@ -48,39 +54,57 @@ const describeRefusalAtStart = ({ refusal, permission }: SignInInAddress): Note 
 export const startAccount = (signIn: SignInInAddress): AccountState => ({
   answer: null,
   isAnswered: false,
+  isDeleting: false,
   message: describeRefusalAtStart(signIn),
 })
 
 const isSignedIn = ({ answer }: AccountState): boolean => answer?.outcome === 'signed-in'
 
 export const endSession = (state: AccountState): AccountState =>
-  isSignedIn(state) ? { ...state, answer: SIGN_IN_NEEDED, message: SESSION_ENDED } : state
+  isSignedIn(state) ? { ...state, answer: SIGN_IN_NEEDED, isDeleting: false, message: SESSION_ENDED } : state
 
 const isOtherPerson = (before: AccountAnswer | null, now: AccountAnswer): now is SignedInAnswer =>
   before?.outcome === 'signed-in' && now.outcome === 'signed-in' && before.personId !== now.personId
 
+const isFetchNoteOver = ({ answer: before, message }: AccountState, now: AccountAnswer): boolean =>
+  message?.title === NOT_FETCHED &&
+  before?.outcome === 'signed-in' &&
+  now.outcome === 'signed-in' &&
+  (now.mailbox.isFetching || now.mailbox.fetchedAt !== before.mailbox.fetchedAt)
+
 export const adoptAccount = (state: AccountState, text: string | null, wasClickRefused = false): AccountState => {
   const answer = readAccountAnswer(text ?? '')
-  if (answer === null) return { ...state, isAnswered: true }
+  const isDeleting = state.isDeleting && !wasClickRefused
+  if (answer === null) return { ...state, isAnswered: true, isDeleting }
   if (isSignedIn(state) && answer.outcome === 'sign-in-needed') return endSession(state)
-  const message = isOtherPerson(state.answer, answer)
-    ? describeOtherPerson(answer.address, wasClickRefused)
-    : state.message
-  return { answer, isAnswered: true, message }
+  if (isOtherPerson(state.answer, answer))
+    return {
+      answer,
+      isAnswered: true,
+      isDeleting: false,
+      message: describeOtherPerson(answer.address, wasClickRefused),
+    }
+  return { answer, isAnswered: true, isDeleting, message: isFetchNoteOver(state, answer) ? null : state.message }
 }
+
+export const isFetchUnclear = ({ answer, message }: AccountState): boolean =>
+  answer?.outcome === 'signed-in' && !answer.mailbox.isFetching && message?.title === NOT_FETCHED
 
 export const adoptFetchStart = (state: AccountState, text: string | null): AccountState => {
   const { answer } = state
   if (answer?.outcome !== 'signed-in') return state
   const started = readFetchStart(text ?? '')
-  if (started === null) return { ...state, message: describeFailedAction('No new email was fetched') }
-  return started.outcome === 'started'
-    ? {
-        ...state,
-        answer: { ...answer, mailbox: { ...answer.mailbox, isFetching: true, problem: null } },
-        message: null,
-      }
-    : { ...state, message: { title: 'No new email was fetched', text: started.reason } }
+  if (started?.outcome === 'started')
+    return {
+      ...state,
+      answer: { ...answer, mailbox: { ...answer.mailbox, isFetching: true, problem: null } },
+      message: null,
+    }
+  if (answer.mailbox.isFetching) return state
+  return {
+    ...state,
+    message: started ? { title: NOT_FETCHED, text: started.reason } : describeFailedAction(NOT_FETCHED),
+  }
 }
 
 export const adoptSignOut = (state: AccountState, text: string | null): AccountState => {
@@ -90,15 +114,19 @@ export const adoptSignOut = (state: AccountState, text: string | null): AccountS
     : { ...state, message: describeFailedAction('You are still signed in') }
 }
 
+export const startDeletion = (state: AccountState): AccountState =>
+  isSignedIn(state) ? { ...state, isDeleting: true, message: null } : state
+
 export const adoptDeletion = (state: AccountState, text: string | null): AccountState => {
   const deleted = readDeletionAnswer(text ?? '')
   if (deleted === null) {
     const message = isSignedIn(state) ? describeFailedAction('Your emails were not deleted') : NOTHING_DELETED
-    return { ...state, message }
+    return { ...state, isDeleting: false, message }
   }
   return {
     ...state,
     answer: SIGN_IN_NEEDED,
+    isDeleting: false,
     message: {
       title: 'Your emails are deleted',
       text: `${endWithFullStop(deleted.notice ?? EVERYTHING_ENDED)} ${TRACES_CAN_STAY}`,

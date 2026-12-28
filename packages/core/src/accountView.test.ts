@@ -111,6 +111,7 @@ describe('what the page shows about the sign-in', () => {
         address: 'mia@firm.example',
         status: 'Emails fetched 10 minutes ago',
         isFetching: false,
+        isDeleting: false,
         canFetch: true,
         mustSignIn: false,
         notes: [],

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { LoaderCircle } from '@lucide/vue'
 import {
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -9,11 +9,24 @@ import {
   AlertDialogRoot,
   AlertDialogTitle,
 } from 'reka-ui'
-import { DELETE_QUESTION } from '@open-requests/core/accountView'
+import { computed } from 'vue'
+import { DELETE_QUESTION, DELETION_RUNS } from '@open-requests/core/accountView'
 import PageButton from './PageButton.vue'
 
 const isOpen = defineModel<boolean>({ required: true })
-const emit = defineEmits<{ confirm: [] }>()
+const { isDeleting } = defineProps<{ isDeleting: boolean }>()
+const emit = defineEmits<{ confirm: []; closed: [] }>()
+
+const message = computed(() => (isDeleting ? DELETION_RUNS : DELETE_QUESTION))
+
+const stayWhileDeleting = (event: Event) => {
+  if (isDeleting) event.preventDefault()
+}
+
+const reportClosed = (event: Event) => {
+  event.preventDefault()
+  emit('closed')
+}
 </script>
 
 <template>
@@ -22,16 +35,26 @@ const emit = defineEmits<{ confirm: [] }>()
       <AlertDialogOverlay class="fixed inset-0 z-20 bg-pine/40" />
       <AlertDialogContent
         class="fixed top-1/2 left-1/2 z-30 w-md max-w-[calc(100vw-2rem)] -translate-1/2 rounded-xl border border-strong-line bg-surface px-6 py-5 shadow-floating"
+        @escape-key-down="stayWhileDeleting"
+        @close-auto-focus="reportClosed"
       >
-        <AlertDialogTitle class="text-heading font-bold">{{ DELETE_QUESTION.title }}</AlertDialogTitle>
-        <AlertDialogDescription class="mt-2 text-quiet-ink">{{ DELETE_QUESTION.text }}</AlertDialogDescription>
-        <div class="mt-5 flex flex-wrap justify-end gap-2">
+        <div :role="isDeleting ? 'status' : undefined">
+          <AlertDialogTitle class="flex items-center gap-2.5 text-heading font-bold">
+            <LoaderCircle
+              v-if="isDeleting"
+              class="shrink-0 text-action motion-safe:animate-spin"
+              :size="22"
+              aria-hidden="true"
+            />
+            {{ message.title }}
+          </AlertDialogTitle>
+          <AlertDialogDescription class="mt-2 text-quiet-ink">{{ message.text }}</AlertDialogDescription>
+        </div>
+        <div v-if="!isDeleting" class="mt-5 flex flex-wrap justify-end gap-2">
           <AlertDialogCancel as-child>
             <PageButton kind="quiet">Keep everything</PageButton>
           </AlertDialogCancel>
-          <AlertDialogAction as-child>
-            <PageButton kind="danger" @click="emit('confirm')">Delete and sign out</PageButton>
-          </AlertDialogAction>
+          <PageButton kind="danger" @click="emit('confirm')">Delete and sign out</PageButton>
         </div>
       </AlertDialogContent>
     </AlertDialogPortal>

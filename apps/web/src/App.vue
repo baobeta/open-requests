@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { LOADING, SERVER_NOT_REACHED } from '@open-requests/core/pageView'
 import LoadingMessage from './components/LoadingMessage.vue'
 import MailboxPage from './components/MailboxPage.vue'
 import SignInScreen from './components/SignInScreen.vue'
 import { useAccount } from './composables/useAccount.ts'
+import { focusSignInTitle } from './composables/useSteadyFocus.ts'
 
 const { view, listToLoad, load, fetchEmails, signOut, deleteEverything } = useAccount()
 const mustFocusList = ref(false)
@@ -13,6 +14,14 @@ const tryAgain = async () => {
   mustFocusList.value = true
   await load()
 }
+
+watch(
+  () => view.value.screen,
+  (screen, screenBefore) => {
+    if (screen === 'sign-in' && screenBefore !== 'loading') focusSignInTitle()
+  },
+  { flush: 'post' },
+)
 
 void load()
 </script>

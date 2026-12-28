@@ -3,6 +3,7 @@ import type { PageState } from '@open-requests/core/pageState'
 
 export const LIST_TITLE_ID = 'list-title'
 export const QUESTION_TITLE_ID = 'question-title'
+export const SIGN_IN_TITLE_ID = 'sign-in-title'
 
 const findRow = (rowId: string | null) =>
   document.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(rowId ?? '')}"]`)
@@ -14,6 +15,8 @@ const focusTitle = (titleId: string) => focusWithoutScrolling(document.getElemen
 export const focusListTitle = () => focusTitle(LIST_TITLE_ID)
 
 export const focusQuestionTitle = () => focusTitle(QUESTION_TITLE_ID)
+
+export const focusSignInTitle = () => focusTitle(SIGN_IN_TITLE_ID)
 
 const isFormCancelled = (now: PageState, before: PageState) =>
   before.isNaming && !now.isNaming && now.marks === before.marks && now.selectedId === before.selectedId

@@ -6,9 +6,11 @@ import {
   adoptSignOut,
   chooseListToLoad,
   endSession,
+  isFetchUnclear,
   mustAskAgain,
   NOTHING_IN_ADDRESS,
   startAccount,
+  startDeletion,
   type AccountState,
 } from './accountState.ts'
 
@@ -25,6 +27,8 @@ const signedIn = (change: object = {}) => ({
     ...change,
   },
 })
+const STARTED = JSON.stringify({ outcome: 'started' })
+const NOT_STARTED = JSON.stringify({ outcome: 'not-started', reason: 'Too early' })
 const answered = (answer: object, before = startAccount(NOTHING_IN_ADDRESS)): AccountState =>
   adoptAccount(before, JSON.stringify(answer))
 
@@ -98,10 +102,64 @@ test('a page that never got an answer knows that it failed, and not only that it
 test('a started fetch shows at once, and one that was not started says why', () => {
   const started = adoptFetchStart(answered(signedIn()), JSON.stringify({ outcome: 'started' }))
   expect(mustAskAgain(started)).toBe(true)
-  const refused = adoptFetchStart(started, JSON.stringify({ outcome: 'not-started', reason: 'Too early' }))
+  const refused = adoptFetchStart(answered(signedIn()), NOT_STARTED)
   expect(refused.message).toMatchObject({ text: 'Too early' })
   expect(adoptFetchStart(refused, JSON.stringify({ outcome: 'started' })).message).toBeNull()
   expect(adoptFetchStart(answered(signedIn()), null).message).toMatchObject({ text: expect.stringContaining('again') })
+})
+
+describe('the note that no new email was fetched', () => {
+  const refused = adoptFetchStart(answered(signedIn()), NOT_STARTED)
+
+  test('does not come from a second click while the first one already fetches', () => {
+    const fetching = adoptFetchStart(answered(signedIn({ fetchedAt: null })), STARTED)
+    expect(adoptFetchStart(fetching, NOT_STARTED)).toEqual(fetching)
+    expect(adoptFetchStart(fetching, null)).toEqual(fetching)
+  })
+
+  test('goes when it turns out that a fetch runs, or that newer emails are there', () => {
+    expect(answered(signedIn(), refused).message).toEqual(refused.message)
+    expect(answered(signedIn({ isFetching: true }), refused).message).toBeNull()
+    expect(answered(signedIn({ fetchedAt: '2026-11-20T09:06:00.000Z' }), refused).message).toBeNull()
+  })
+
+  test('takes no other message with it', () => {
+    const failed = adoptSignOut(answered(signedIn()), null)
+    expect(answered(signedIn({ isFetching: true }), failed).message).toEqual(failed.message)
+  })
+
+  test('is checked with the server, unless the fetch certainly started', () => {
+    expect(isFetchUnclear(refused)).toBe(true)
+    expect(isFetchUnclear(adoptFetchStart(answered(signedIn()), null))).toBe(true)
+    expect(isFetchUnclear(adoptFetchStart(answered(signedIn()), STARTED))).toBe(false)
+    expect(isFetchUnclear(adoptFetchStart(endSession(answered(signedIn())), null))).toBe(false)
+  })
+})
+
+describe('deleting', () => {
+  const deleting = startDeletion(answered(signedIn()))
+  const deleted = JSON.stringify({ outcome: 'deleted', notice: null })
+
+  test('is known until the server answered, also when the page asks for the state meanwhile', () => {
+    expect(answered(signedIn()).isDeleting).toBe(false)
+    expect(deleting.isDeleting).toBe(true)
+    expect(answered(signedIn(), deleting).isDeleting).toBe(true)
+    expect(adoptDeletion(deleting, deleted).isDeleting).toBe(false)
+    expect(adoptDeletion(deleting, null)).toMatchObject({ isDeleting: false, answer: deleting.answer })
+  })
+
+  test('ends with the session, and when somebody else signed in', () => {
+    expect(endSession(deleting).isDeleting).toBe(false)
+    const tom = JSON.stringify({ ...signedIn(), personId: 'id-of-tom' })
+    expect(adoptAccount(deleting, tom, true).isDeleting).toBe(false)
+    expect(adoptAccount(deleting, null, true).isDeleting).toBe(false)
+  })
+
+  test('takes an older message away and starts only for a person who is signed in', () => {
+    expect(startDeletion(adoptSignOut(answered(signedIn()), null)).message).toBeNull()
+    const signedOut = answered({ outcome: 'sign-in-needed' })
+    expect(startDeletion(signedOut)).toEqual(signedOut)
+  })
 })
 
 test('signing out and deleting end on the sign-in screen, but not when the server did not do it', () => {

@@ -7,8 +7,10 @@ import {
   adoptSignOut,
   chooseListToLoad,
   endSession,
+  isFetchUnclear,
   mustAskAgain,
   startAccount,
+  startDeletion,
   type AccountState,
   type SignInInAddress,
 } from '@open-requests/core/accountState'
@@ -65,6 +67,17 @@ export const useAccount = () => {
     change((current) => adopt(current, text))
   }
 
+  const fetchEmails = async () => {
+    await send(FETCH_PATH, 'POST', adoptFetchStart)
+    if (isFetchUnclear(state.value)) await load()
+  }
+
+  const deleteEverything = async () => {
+    if (state.value.isDeleting) return
+    change(startDeletion)
+    await send(ACCOUNT_PATH, 'DELETE', adoptDeletion)
+  }
+
   onScopeDispose(onSessionEnd(() => change(endSession)).off)
   onScopeDispose(onOtherPerson(() => load(true)).off)
   watch(useWindowFocus(), (isUsed) => {
@@ -75,8 +88,8 @@ export const useAccount = () => {
     view: computed(() => buildAccountView(state.value, now.value)),
     listToLoad: computed(() => chooseListToLoad(state.value)),
     load: () => load(),
-    fetchEmails: () => send(FETCH_PATH, 'POST', adoptFetchStart),
+    fetchEmails,
     signOut: () => send(SIGN_OUT_PATH, 'POST', adoptSignOut),
-    deleteEverything: () => send(ACCOUNT_PATH, 'DELETE', adoptDeletion),
+    deleteEverything,
   }
 }

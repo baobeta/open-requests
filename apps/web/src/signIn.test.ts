@@ -61,6 +61,7 @@ const signedIn = (mailbox: Partial<MailboxState> = {}): AccountAnswer => ({
 
 let page: VueWrapper
 let answers: Record<string, unknown>
+let slowAnswers: Record<string, Promise<Response>>
 let asked: string[]
 let shownPersons: Record<string, string | null>
 
@@ -70,7 +71,7 @@ const answerRequest = async (path: string, { method = 'GET', headers }: RequestI
   shownPersons[request] = new Headers(headers).get(SHOWN_PERSON_HEADER)
   if (method !== 'GET' && new Headers(headers).get('Content-Type') !== 'application/json')
     return new Response('', { status: 415 })
-  const answer = answers[request]
+  const answer = slowAnswers[request] ? await slowAnswers[request] : answers[request]
   if (answer instanceof Response) return answer.clone()
   return answer === undefined ? new Response('', { status: 500 }) : new Response(JSON.stringify(answer))
 }
@@ -123,6 +124,7 @@ beforeEach(() => {
   localStorage.clear()
   history.replaceState(null, '', '/')
   asked = []
+  slowAnswers = {}
   shownPersons = {}
   answers = {
     [SESSION_PATH]: signedIn(),
@@ -151,6 +153,7 @@ describe('a person who is signed out', () => {
     expect(document.querySelector('h1')?.textContent).toContain('Open requests')
     expect(text()).toMatch(/only reads.*one label/)
     expect(asked).toEqual([SESSION_PATH])
+    expect(document.activeElement).toBe(document.body)
     expect(document.title).toBe('Open requests')
   })
 
@@ -234,6 +237,34 @@ describe('a person who signed in', () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('Fetched less than 5 minutes ago')
   })
 
+  test('sees that a fetch runs already, and the new list when it is done', async () => {
+    await openPage()
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Your emails are already being fetched' }
+    answers[SESSION_PATH] = signedIn({ isFetching: true })
+    await openMenu()
+    await choose('Check for new email')
+    expect(text()).not.toContain('No new email was fetched')
+    answers[SESSION_PATH] = signedIn({ fetchedAt: '2026-11-20T09:10:02.000Z' })
+    answers[LIST_PATH] = listOf(VISIT, FENCE)
+    await waitForThePage()
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
+  })
+
+  test('can click twice for the first fetch and still sees only that it runs', async () => {
+    answers[SESSION_PATH] = signedIn({ fetchedAt: null, problem: 'Google could not be reached' })
+    await openPage()
+    const button = findByName('Check for new email')
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'started' }
+    button.click()
+    answers[SESSION_PATH] = signedIn({ fetchedAt: null, isFetching: true })
+    await Promise.resolve()
+    answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Your emails are already being fetched' }
+    button.click()
+    await flushPromises()
+    expect(text()).toContain('Your emails are being fetched')
+    expect(text()).not.toContain('No new email was fetched')
+  })
+
   test('can sign in again when Google does not accept the sign-in any more, and keeps the earlier list', async () => {
     answers[SESSION_PATH] = signedIn({ needsSignIn: true })
     await openPage()
@@ -260,6 +291,7 @@ describe('a person who signed in', () => {
     await openMenu()
     await choose('Sign out')
     expect(findSignIn()).not.toBeNull()
+    expect(document.activeElement).toBe(document.querySelector('h1'))
     expect(document.documentElement.outerHTML).not.toContain(VISIT)
     expect(document.title).toBe('Open requests')
   })
@@ -361,8 +393,35 @@ describe('deleting the emails', () => {
     expect(countAsked(`DELETE ${ACCOUNT_PATH}`)).toBe(0)
     await choose('Keep everything')
     expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(document.activeElement).toBe(findByName('mia@firm.example'))
     expect(countAsked(`DELETE ${ACCOUNT_PATH}`)).toBe(0)
     expect(text()).toContain(VISIT)
+  })
+
+  test('goes back to the menu button with Escape', async () => {
+    await askToDelete()
+    await press(findByName('Keep everything'), 'Escape')
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(document.activeElement).toBe(findByName('mia@firm.example'))
+  })
+
+  test('shows that it runs, and cannot be started twice or left before the answer', async () => {
+    await askToDelete()
+    let answerDeletion: (answer: Response) => void = () => {}
+    slowAnswers[`DELETE ${ACCOUNT_PATH}`] = new Promise((resolve) => (answerDeletion = resolve))
+    await choose('Delete and sign out')
+    const question = document.querySelector('[role="alertdialog"]')
+    expect(question?.querySelector('[role="status"]')?.textContent).toContain('Your emails are being deleted')
+    expect([...(question?.querySelectorAll('button') ?? [])].filter((button) => !button.disabled)).toEqual([])
+    await press(question as HTMLElement, 'Escape')
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()
+    expect(countAsked(`DELETE ${ACCOUNT_PATH}`)).toBe(1)
+    answerDeletion(new Response('', { status: 500 }))
+    await flushPromises()
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(text()).toContain('Your emails were not deleted')
+    expect(text()).toContain(VISIT)
+    expect(document.activeElement).toBe(findByName('mia@firm.example'))
   })
 
   test('ends on the sign-in screen, which says what was done', async () => {
@@ -370,6 +429,7 @@ describe('deleting the emails', () => {
     await choose('Delete and sign out')
     expect(countAsked(`DELETE ${ACCOUNT_PATH}`)).toBe(1)
     expect(findSignIn()).not.toBeNull()
+    expect(document.activeElement).toBe(document.querySelector('h1'))
     expect(text()).toContain('Your emails are deleted')
     expect(document.documentElement.outerHTML).not.toContain(VISIT)
   })

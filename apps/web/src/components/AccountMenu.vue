@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown, CircleUser, LoaderCircle, LogOut, RefreshCw, Trash2 } from '@lucide/vue'
+import { unrefElement } from '@vueuse/core'
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -9,11 +10,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from 'reka-ui'
-import { ref } from 'vue'
+import { ref, useTemplateRef, watch } from 'vue'
 import { CHECK_FOR_NEW_EMAIL, DELETE_AND_SIGN_OUT, type AccountView } from '@open-requests/core/accountView'
 import DeleteQuestion from './DeleteQuestion.vue'
 
-defineProps<{ account: AccountView }>()
+const { account } = defineProps<{ account: AccountView }>()
 const emit = defineEmits<{ fetchEmails: []; signOut: []; deleteEverything: [] }>()
 
 const SPACE_TO_SCREEN_EDGE = 16
@@ -21,11 +22,22 @@ const ITEM_LOOK =
   'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-detail outline-none data-disabled:cursor-default data-disabled:text-quiet-ink data-highlighted:bg-reply md:min-h-9'
 
 const isAskingToDelete = ref(false)
+const menuButton = useTemplateRef('menu-button')
+
+watch(
+  () => account.isDeleting,
+  (isDeleting) => {
+    if (!isDeleting) isAskingToDelete.value = false
+  },
+)
+
+const focusMenuButton = () => unrefElement(menuButton)?.focus()
 </script>
 
 <template>
   <DropdownMenuRoot>
     <DropdownMenuTrigger
+      ref="menu-button"
       class="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg border border-pine-quiet-ink bg-pine px-3 text-left text-detail font-semibold text-surface md:min-h-9"
     >
       <component
@@ -62,5 +74,10 @@ const isAskingToDelete = ref(false)
       </DropdownMenuContent>
     </DropdownMenuPortal>
   </DropdownMenuRoot>
-  <DeleteQuestion v-model="isAskingToDelete" @confirm="emit('deleteEverything')" />
+  <DeleteQuestion
+    v-model="isAskingToDelete"
+    :is-deleting="account.isDeleting"
+    @confirm="emit('deleteEverything')"
+    @closed="focusMenuButton"
+  />
 </template>
