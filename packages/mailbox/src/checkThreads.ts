@@ -1,16 +1,13 @@
 import type { Thread } from '@open-requests/core/mail'
 import type { FinderAnswer, ThreadResult } from '@open-requests/core/questions'
 import { reportFailedCheck, THREAD_NOT_CHECKED } from '@open-requests/core/threadChecks'
-import { nameCause } from '@open-requests/store/errorCause'
+import { readFailedCall } from './failedCall.ts'
 
 export type QuestionFinder = (thread: Thread) => Promise<FinderAnswer>
 
 const THREADS_AT_ONCE = 5
 
 type ReportFailure = (line: string) => void
-
-const nameAnswerOfServer = (error: unknown): string | null =>
-  error instanceof Error && 'status' in error && typeof error.status === 'number' ? String(error.status) : null
 
 const checkThread = async (
   thread: Thread,
@@ -20,7 +17,7 @@ const checkThread = async (
   try {
     return { thread, answer: await findQuestions(thread) }
   } catch (error) {
-    reportFailure(reportFailedCheck(nameAnswerOfServer(error) ?? nameCause(error)))
+    reportFailure(reportFailedCheck(readFailedCall(error)))
     return { thread, answer: THREAD_NOT_CHECKED }
   }
 }

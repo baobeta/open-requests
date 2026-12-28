@@ -1,45 +1,81 @@
+import { AI_LIMIT_REACHED, nameDayOfSpending, type AiFinder, type TokensUsed } from '@open-requests/core/aiSpending'
 import {
-  AI_LIMIT_REACHED,
-  calculateCents,
-  mayCheckWithAi,
-  nameDayOfSpending,
-  SPENDING_NOT_SAVED,
-  type AiFinder,
-  type TokensUsed,
-} from '@open-requests/core/aiSpending'
-import { countMostTokens } from '@open-requests/core/claudePrompt'
-import type { Spending } from '@open-requests/store/people'
+  CLAUDE_NOT_REACHED,
+  correctReservedPrice,
+  decideAfterFailedCall,
+  planCall,
+  reportUncorrectedPrice,
+} from '@open-requests/core/claudeCall'
+import type { Thread } from '@open-requests/core/mail'
+import type { FinderAnswer } from '@open-requests/core/questions'
+import { reportFailedCheck } from '@open-requests/core/threadChecks'
+import type { HighestPrice, Spending } from '@open-requests/store/people'
+import { readFailedCall } from './failedCall.ts'
 import type { createFinder } from './finders.ts'
 
-export type AiBudget = { aiFinder: AiFinder; spending: Spending; readCurrentTime: () => Date }
+export type AiBudget = {
+  aiFinder: AiFinder
+  spending: Spending
+  readCurrentTime: () => Date
+  reportFailure: (line: string) => void
+}
 
 export const createLimitedFinder =
-  (makeFinder: typeof createFinder, { aiFinder, spending, readCurrentTime }: AiBudget): typeof createFinder =>
+  (
+    makeFinder: typeof createFinder,
+    { aiFinder, spending, readCurrentTime, reportFailure }: AiBudget,
+  ): typeof createFinder =>
   (finderName, reportTokens) => {
-    let isEveryCostSaved = true
+    const runningCalls = new Set<Promise<FinderAnswer>>()
+    let isClaudeReachable = true
+    let latestStart: Promise<unknown> = Promise.resolve()
 
-    const noteCost = async (day: string, tokens: TokensUsed): Promise<void> => {
-      reportTokens(tokens)
-      const cents = calculateCents(tokens, aiFinder.price)
-      const added = await spending.add({ day, finder: finderName, tokens, cents })
-      if (added.outcome === 'failed') isEveryCostSaved = false
+    const askWithReservation = async (thread: Thread, reserved: HighestPrice): Promise<FinderAnswer> => {
+      const used: TokensUsed[] = []
+      let isReservationKept = false
+      try {
+        if (!isClaudeReachable) return CLAUDE_NOT_REACHED
+        isReservationKept = true
+        return await makeFinder(finderName, (tokens) => used.push(tokens))(thread)
+      } catch (error) {
+        const failedCall = readFailedCall(error)
+        reportFailure(reportFailedCheck(failedCall))
+        const next = decideAfterFailedCall(failedCall)
+        isReservationKept = next.isReservationKept
+        if (!next.isClaudeReachable) isClaudeReachable = false
+        return next.answer
+      } finally {
+        const [tokens] = used
+        if (tokens) reportTokens(tokens)
+        const change = correctReservedPrice({ highestCents: reserved.cents, tokens, isReservationKept }, aiFinder.price)
+        const corrected = change && (await spending.add({ ...reserved, ...change }))
+        if (corrected?.outcome === 'failed') reportFailure(reportUncorrectedPrice(corrected))
+      }
+    }
+
+    const run = (thread: Thread, reserved: HighestPrice): Promise<FinderAnswer> => {
+      const call = askWithReservation(thread, reserved).finally(() => runningCalls.delete(call))
+      runningCalls.add(call)
+      return call
+    }
+
+    const start = async (thread: Thread): Promise<{ answer: FinderAnswer | Promise<FinderAnswer> }> => {
+      if (!isClaudeReachable) return { answer: CLAUDE_NOT_REACHED }
+      const plan = planCall(thread, aiFinder)
+      if (plan.outcome === 'failed') return { answer: plan }
+      const price = { day: nameDayOfSpending(readCurrentTime()), finder: finderName, cents: plan.highestCents }
+      const callsBefore = [...runningCalls]
+      const reserved = await spending.reserve(price, aiFinder)
+      if (reserved.outcome === 'reserved') return { answer: run(thread, price) }
+      if (reserved.outcome === 'failed') return { answer: reserved }
+      if (callsBefore.length === 0) return { answer: AI_LIMIT_REACHED }
+      await Promise.race(callsBefore)
+      return start(thread)
     }
 
     return async (thread) => {
-      if (!isEveryCostSaved) return SPENDING_NOT_SAVED
-      const day = nameDayOfSpending(readCurrentTime())
-      const spent = await spending.readCents(day)
-      if (spent.outcome === 'failed') return spent
-      if (!mayCheckWithAi(spent, aiFinder)) return AI_LIMIT_REACHED
-      const used: TokensUsed[] = []
-      const findQuestions = makeFinder(finderName, (tokens) => used.push(tokens))
-      try {
-        return await findQuestions(thread)
-      } catch (error) {
-        if (used.length === 0) used.push(countMostTokens(thread))
-        throw error
-      } finally {
-        for (const tokens of used) await noteCost(day, tokens)
-      }
+      const started = latestStart.then(() => start(thread))
+      latestStart = started.catch(() => {})
+      return (await started).answer
     }
   }

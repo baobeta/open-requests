@@ -1,4 +1,4 @@
-import type { SpentCents, TokensUsed } from '@open-requests/core/aiSpending'
+import type { AiLimits, SpentCents, TokensUsed } from '@open-requests/core/aiSpending'
 import type { Failure } from '@open-requests/core/commandResult'
 import type {
   GmailConnection,
@@ -20,7 +20,13 @@ export type SavedToken = { canOpen: (sealedToken: string, personId: string) => b
 
 export type CostOfCheck = { day: string; finder: string; tokens: TokensUsed; cents: number }
 
+export type HighestPrice = Pick<CostOfCheck, 'day' | 'finder' | 'cents'>
+
 export type Spending = {
+  reserve: (
+    price: HighestPrice,
+    limits: AiLimits,
+  ) => Promise<{ outcome: 'reserved' } | { outcome: 'limit-reached' } | Failure>
   readCents: (day: string) => Promise<({ outcome: 'read' } & SpentCents) | Failure>
   add: (cost: CostOfCheck) => Promise<Saved | Failure>
 }

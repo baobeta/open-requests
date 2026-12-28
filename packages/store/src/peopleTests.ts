@@ -36,6 +36,7 @@ const MUCH_LATER_THAN_ALL = '2026-11-12T09:06:00.000Z'
 const ONE_HOUR_LATER = '2026-11-12T10:00:00.000Z'
 const EIGHT_HOURS_LATER = '2026-11-12T17:00:00.000Z'
 const SHORTLY_BEFORE_THAT = '2026-11-12T16:59:00.000Z'
+const CALLERS_AT_ONCE = 100
 const REFUSED_WITHOUT_ITS_PERSON = '23503'
 const FINDER = 'claude-invented@1'
 
@@ -659,6 +660,88 @@ export const testPeople = (
       expect(rows).toEqual([
         { personId, day: TODAY, finder: FINDER, inputTokens: 8_000, outputTokens: 1_600, cents: 2 },
       ])
+    })
+
+    describe('money for a paid finder is reserved before it is spent', () => {
+      const limits = { centsPerPersonAndDay: 10, centsPerDay: 15 }
+      const RESERVED = { outcome: 'reserved' }
+      const LIMIT_REACHED = { outcome: 'limit-reached' }
+
+      test('until the next price does not fit into the limit of the person any more, for all finders together', async () => {
+        const day = '2026-12-01'
+        const spending = people.spendingOf(await signInSomebody())
+        expect(await spending.reserve({ day, finder: FINDER, cents: 4 }, limits)).toEqual(RESERVED)
+        expect(await spending.reserve({ day, finder: 'another-finder', cents: 4 }, limits)).toEqual(RESERVED)
+        expect(await spending.reserve({ day, finder: FINDER, cents: 2.01 }, limits)).toEqual(LIMIT_REACHED)
+        expect(await spending.readCents(day)).toEqual({ outcome: 'read', cents: 8, centsOfEverybody: 8 })
+        expect(await spending.reserve({ day, finder: FINDER, cents: 2 }, limits)).toEqual(RESERVED)
+        expect(await spending.reserve({ day: '2026-12-02', finder: FINDER, cents: 4 }, limits)).toEqual(RESERVED)
+      })
+
+      test('until the next price does not fit into the limit for everybody together', async () => {
+        const day = '2026-12-03'
+        const [first, second] = [await signInSomebody(), await signInSomebody()]
+        expect(await people.spendingOf(first).reserve({ day, finder: FINDER, cents: 10 }, limits)).toEqual(RESERVED)
+        const spending = peopleOfOther.spendingOf(second)
+        expect(await spending.reserve({ day, finder: FINDER, cents: 5.01 }, limits)).toEqual(LIMIT_REACHED)
+        expect(await spending.readCents(day)).toEqual({ outcome: 'read', cents: 0, centsOfEverybody: 10 })
+        expect(await spending.reserve({ day, finder: FINDER, cents: 5 }, limits)).toEqual(RESERVED)
+      })
+
+      test('and the reserved price is replaced by the real one', async () => {
+        const day = '2026-12-04'
+        const spending = people.spendingOf(await signInSomebody())
+        await spending.reserve({ day, finder: FINDER, cents: 9 }, limits)
+        await spending.add({ day, finder: FINDER, tokens: { input: 1_000, output: 200 }, cents: 1 - 9 })
+        expect(await spending.readCents(day)).toEqual({ outcome: 'read', cents: 1, centsOfEverybody: 1 })
+        expect(await spending.reserve({ day, finder: FINDER, cents: 9 }, limits)).toEqual(RESERVED)
+      })
+
+      test('never for a price that is not known', async () => {
+        const day = '2026-12-05'
+        const spending = people.spendingOf(await signInSomebody())
+        expect(await spending.reserve({ day, finder: FINDER, cents: Number.NaN }, limits)).toEqual(LIMIT_REACHED)
+      })
+
+      test('never for a person who is gone', async () => {
+        const day = '2026-12-06'
+        const [gone, staying] = [await signInSomebody(), await signInSomebody()]
+        await people.deletePerson(gone)
+        expect(await peopleOfOther.spendingOf(gone).reserve({ day, finder: FINDER, cents: 1 }, limits)).toEqual({
+          outcome: 'failed',
+          reason: expect.stringContaining('not connected'),
+        })
+        expect(await people.spendingOf(staying).readCents(day)).toMatchObject({ centsOfEverybody: 0 })
+      })
+
+      test('by many callers at once, and the sum never passes a limit, also while prices are corrected', async () => {
+        const day = '2026-12-07'
+        const [highestPrice, realPrice] = [0.7, 0.3]
+        const personIds = [await signInSomebody(), await signInSomebody(), await signInSomebody()]
+        const seen: { cents: number; centsOfEverybody: number }[] = []
+        const outcomes = await Promise.all(
+          Array.from({ length: CALLERS_AT_ONCE }, async (_, index) => {
+            const spending = (index % 2 === 0 ? people : peopleOfOther).spendingOf(personIds[index % 3] ?? '')
+            const reserved = await spending.reserve({ day, finder: FINDER, cents: highestPrice }, limits)
+            const read = await spending.readCents(day)
+            if (read.outcome === 'read') seen.push(read)
+            if (reserved.outcome === 'reserved' && index % 4 === 0)
+              await spending.add({ day, finder: FINDER, tokens: cost.tokens, cents: realPrice - highestPrice })
+            return { reserved: reserved.outcome, isCorrected: index % 4 === 0 }
+          }),
+        )
+        const paid = outcomes.filter(({ reserved }) => reserved === 'reserved')
+        const expected = paid.reduce((sum, { isCorrected }) => sum + (isCorrected ? realPrice : highestPrice), 0)
+        expect(seen).toHaveLength(CALLERS_AT_ONCE)
+        expect(Math.max(...seen.map(({ cents }) => cents))).toBeLessThanOrEqual(limits.centsPerPersonAndDay)
+        expect(Math.max(...seen.map(({ centsOfEverybody }) => centsOfEverybody))).toBeLessThanOrEqual(
+          limits.centsPerDay,
+        )
+        expect(outcomes.map(({ reserved }) => reserved)).toContain('limit-reached')
+        expect(paid.length).toBeGreaterThanOrEqual(Math.floor(limits.centsPerDay / highestPrice))
+        const end = await people.spendingOf(personIds[0] ?? '').readCents(day)
+        expect(end.outcome === 'read' && end.centsOfEverybody).toBeCloseTo(expected)
+      })
     })
 
     test('a value that the database cannot keep is a failure that does not repeat it', async () => {

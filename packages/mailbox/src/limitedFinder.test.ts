@@ -1,59 +1,98 @@
-import { expect, test, vi } from 'vite-plus/test'
-import { AI_LIMIT_REACHED, SPENDING_NOT_SAVED, type AiFinder } from '@open-requests/core/aiSpending'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
+import { AI_LIMIT_REACHED, type AiFinder } from '@open-requests/core/aiSpending'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
-import { countMostTokens } from '@open-requests/core/claudePrompt'
+import { CLAUDE_NOT_REACHED, CONVERSATION_REFUSED, CONVERSATION_TOO_LONG } from '@open-requests/core/claudeCall'
+import { LONGEST_CONVERSATION_IN_BYTES } from '@open-requests/core/claudePrompt'
 import type { FinderAnswer } from '@open-requests/core/questions'
+import { THREAD_NOT_CHECKED } from '@open-requests/core/threadChecks'
 import type { CostOfCheck, Spending } from '@open-requests/store/people'
+import { checkThreads } from './checkThreads.ts'
+import { refuseWith, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
+import { createFinderWithoutRetries } from './finders.ts'
 import { createLimitedFinder } from './limitedFinder.ts'
-import type { createFinder } from './finders.ts'
 
 const { mia, anna } = inventedPeople
-const makeThread = (id: string) =>
-  makeCase(id, 'direct', 'Visit', [{ day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit?' }]).thread
+const makeThread = (id: string, body = 'When is the visit?') =>
+  makeCase(id, 'direct', 'Visit', [{ day: '2026-11-02', from: anna, to: [mia], body }]).thread
+const makeThreads = (count: number) => Array.from({ length: count }, (_, index) => makeThread(`thread-${index + 1}`))
 const CHECKED: FinderAnswer = { outcome: 'checked', found: [] }
-const failed = { outcome: 'failed' as const, reason: 'The disk is full' }
+const DISK_IS_FULL = { outcome: 'failed' as const, reason: 'The disk is full' }
+const HIGHEST_CENTS = 4
+const REAL_CENTS = 1
+const REAL_TOKENS = { input: 10, output: 4_000 }
 const aiFinder: AiFinder = {
   finder: 'claude-invented',
-  price: { inputCentsPerMillion: 1_000_000, outputCentsPerMillion: 2_000_000, largeRequest: null },
+  price: { inputCentsPerMillion: 0, outputCentsPerMillion: 250, largeRequest: null },
   centsPerPersonAndDay: 10,
   centsPerDay: 100,
 }
-const PRICE_OF_ONE_CENT_PER_REPLY = { inputCentsPerMillion: 0, outputCentsPerMillion: 62.5, largeRequest: null }
-const TOKENS_FOR_FOUR_CENTS = { input: 2, output: 1 }
+const TODAY = '2026-11-12'
 
-const prepare = (
-  change: Partial<Spending> = {},
-  answer = async (): Promise<FinderAnswer> => CHECKED,
-  { usedTokens = [TOKENS_FOR_FOUR_CENTS], price = aiFinder.price } = {},
-) => {
-  let now = new Date('2026-11-12T23:00:00.000Z')
-  const costs: CostOfCheck[] = []
-  const reported: unknown[] = []
-  const askClaude = vi.fn(answer)
-  const makeFinder: typeof createFinder = (_name, reportTokens) => async () => {
-    usedTokens.forEach(reportTokens)
-    return askClaude()
+const createFakeSpending = (change: Partial<Spending>, spentByOthers: number) => {
+  const booked: Pick<CostOfCheck, 'day' | 'cents'>[] = []
+  const sumOf = (day: string) => booked.filter((entry) => entry.day === day).reduce((sum, { cents }) => sum + cents, 0)
+  const sums: number[] = []
+  const book = ({ day, cents }: Pick<CostOfCheck, 'day' | 'cents'>) => {
+    booked.push({ day, cents })
+    sums.push(sumOf(day))
   }
   const spending: Spending = {
-    readCents: async (day) => {
-      const cents = costs.filter((cost) => cost.day === day).reduce((sum, cost) => sum + cost.cents, 0)
-      return { outcome: 'read', cents, centsOfEverybody: cents }
+    readCents: async (day) => ({ outcome: 'read', cents: sumOf(day), centsOfEverybody: sumOf(day) + spentByOthers }),
+    reserve: async (price, { centsPerPersonAndDay, centsPerDay }) => {
+      const sum = sumOf(price.day) + price.cents
+      if (sum > centsPerPersonAndDay || sum + spentByOthers > centsPerDay) return { outcome: 'limit-reached' }
+      book(price)
+      return { outcome: 'reserved' }
     },
     add: async (cost) => {
-      costs.push(cost)
+      book(cost)
       return { outcome: 'saved' }
     },
     ...change,
   }
-  const check = createLimitedFinder(makeFinder, {
-    aiFinder: { ...aiFinder, price },
-    spending,
+  return { spending, sumOf, readHighestSum: () => Math.max(0, ...sums) }
+}
+
+type Parts = {
+  change?: Partial<Spending>
+  answer?: () => Promise<FinderAnswer>
+  usedTokens?: (typeof REAL_TOKENS)[]
+  spentByOthers?: number
+  makeFinder?: typeof createFinderWithoutRetries
+}
+
+const prepare = ({
+  change = {},
+  answer = async () => CHECKED,
+  usedTokens = [REAL_TOKENS],
+  spentByOthers = 0,
+  makeFinder,
+}: Parts = {}) => {
+  let now = new Date(`${TODAY}T23:00:00.000Z`)
+  const reportedTokens: unknown[] = []
+  const reported: string[] = []
+  const askClaude = vi.fn(answer)
+  const fakeFinder: typeof createFinderWithoutRetries = (_name, reportTokens) => async () => {
+    const found = await askClaude()
+    usedTokens.forEach(reportTokens)
+    return found
+  }
+  const money = createFakeSpending(change, spentByOthers)
+  const check = createLimitedFinder(makeFinder ?? fakeFinder, {
+    aiFinder,
+    spending: money.spending,
     readCurrentTime: () => now,
-  })(aiFinder.finder, (tokens) => reported.push(tokens))
+    reportFailure: (line) => reported.push(line),
+  })(aiFinder.finder, (tokens) => reportedTokens.push(tokens))
   return {
-    check: (id: string) => check(makeThread(id)),
-    costs,
+    ...money,
+    check,
+    checkAll: async (count: number) => {
+      const results = await checkThreads(makeThreads(count), check, (line) => reported.push(line))
+      return results.map(({ answer }) => answer)
+    },
     reported,
+    reportedTokens,
     askClaude,
     startNextDay: () => {
       now = new Date('2026-11-13T00:00:00.000Z')
@@ -61,59 +100,128 @@ const prepare = (
   }
 }
 
-test('every check with a paid finder is noted with its price', async () => {
-  const { check, costs, reported } = prepare()
-  expect(await check('a')).toEqual(CHECKED)
-  expect(costs).toEqual([{ day: '2026-11-12', finder: 'claude-invented', tokens: TOKENS_FOR_FOUR_CENTS, cents: 4 }])
-  expect(reported).toEqual([TOKENS_FOR_FOUR_CENTS])
+const breakAfterAnswer = (): Parts['makeFinder'] => (_name, reportTokens) => async () => {
+  reportTokens(REAL_TOKENS)
+  throw new Error('Not readable')
+}
+
+test('while Claude reads a conversation the highest possible price is counted, and afterwards the real one', async () => {
+  const seen: number[] = []
+  const prepared = prepare({
+    answer: async () => {
+      seen.push(prepared.sumOf(TODAY))
+      return CHECKED
+    },
+  })
+  expect(await prepared.check(makeThread('a'))).toEqual(CHECKED)
+  expect(seen).toEqual([HIGHEST_CENTS])
+  expect(prepared.sumOf(TODAY)).toBe(REAL_CENTS)
+  expect(prepared.reportedTokens).toEqual([REAL_TOKENS])
 })
 
-test('Claude is not asked any more when the limit of the day is reached, and again on the next day', async () => {
-  const { check, askClaude, startNextDay } = prepare()
-  for (const id of ['a', 'b', 'c']) expect(await check(id)).toEqual(CHECKED)
-  expect(await check('d')).toEqual(AI_LIMIT_REACHED)
-  expect(askClaude).toHaveBeenCalledTimes(3)
+test('many conversations at once never cost more than the limit of the day', async () => {
+  const { checkAll, readHighestSum, sumOf, askClaude } = prepare()
+  const answers = await checkAll(20)
+  expect(readHighestSum()).toBeLessThanOrEqual(aiFinder.centsPerPersonAndDay)
+  expect(sumOf(TODAY)).toBe(askClaude.mock.calls.length * REAL_CENTS)
+  expect(answers.slice(0, 7)).toEqual(Array.from({ length: 7 }, () => CHECKED))
+  expect(answers.slice(7)).toEqual(Array.from({ length: 13 }, () => AI_LIMIT_REACHED))
+})
+
+test('a conversation waits for the real price of the others instead of being called too expensive', async () => {
+  const { checkAll, askClaude } = prepare()
+  expect(await checkAll(5)).toEqual(Array.from({ length: 5 }, () => CHECKED))
+  expect(askClaude).toHaveBeenCalledTimes(5)
+})
+
+test('Claude is asked again on the next day', async () => {
+  const { check, checkAll, startNextDay } = prepare()
+  expect(await checkAll(8)).toContain(AI_LIMIT_REACHED)
   startNextDay()
-  expect(await check('d')).toEqual(CHECKED)
+  expect(await check(makeThread('a'))).toEqual(CHECKED)
 })
 
-test('Claude is not asked any more when all people together reached the limit of the day', async () => {
-  const { check, askClaude } = prepare({
-    readCents: async () => ({ outcome: 'read', cents: 0, centsOfEverybody: aiFinder.centsPerDay }),
-  })
-  expect(await check('a')).toEqual(AI_LIMIT_REACHED)
+test('Claude is not asked when all people together reached the limit of the day', async () => {
+  const { check, askClaude } = prepare({ spentByOthers: aiFinder.centsPerDay - HIGHEST_CENTS + 1 })
+  expect(await check(makeThread('a'))).toEqual(AI_LIMIT_REACHED)
   expect(askClaude).not.toHaveBeenCalled()
 })
 
-test('a check that failed after Claude answered is paid and noted too', async () => {
-  const { check, costs } = prepare({}, () => Promise.reject(new Error('Not readable')))
-  await expect(check('a')).rejects.toThrow('Not readable')
-  expect(costs).toHaveLength(1)
+test('a conversation that is too long is not sent and costs nothing', async () => {
+  const { check, askClaude, readHighestSum } = prepare()
+  expect(await check(makeThread('a', 'x'.repeat(LONGEST_CONVERSATION_IN_BYTES)))).toEqual(CONVERSATION_TOO_LONG)
+  expect(askClaude).not.toHaveBeenCalled()
+  expect(readHighestSum()).toBe(0)
 })
 
-test('a call that breaks off without telling its cost is noted with the highest possible cost', async () => {
-  const { check, costs, askClaude } = prepare({}, () => Promise.reject(new Error('No connection')), {
-    usedTokens: [],
-    price: PRICE_OF_ONE_CENT_PER_REPLY,
-  })
-  await expect(check('a')).rejects.toThrow('No connection')
-  expect(costs).toEqual([
-    { day: '2026-11-12', finder: 'claude-invented', tokens: countMostTokens(makeThread('a')), cents: 1 },
-  ])
-  for (let call = 2; call <= aiFinder.centsPerPersonAndDay; call += 1) await expect(check('a')).rejects.toThrow()
-  expect(await check('a')).toEqual(AI_LIMIT_REACHED)
-  expect(askClaude).toHaveBeenCalledTimes(aiFinder.centsPerPersonAndDay)
+test('a check that failed after Claude told its cost is counted with the real price', async () => {
+  const { check, sumOf, reported } = prepare({ makeFinder: breakAfterAnswer() })
+  expect(await check(makeThread('a'))).toEqual(THREAD_NOT_CHECKED)
+  expect(sumOf(TODAY)).toBe(REAL_CENTS)
+  expect(reported).toEqual(['A conversation could not be checked (unknown cause)'])
 })
 
-test('Claude is not asked when it is not known what was spent', async () => {
-  const { check, askClaude } = prepare({ readCents: async () => failed })
-  expect(await check('a')).toEqual(failed)
+test('Claude is not asked when the price could not be counted before', async () => {
+  const { check, askClaude } = prepare({ change: { reserve: async () => DISK_IS_FULL } })
+  expect(await check(makeThread('a'))).toEqual(DISK_IS_FULL)
   expect(askClaude).not.toHaveBeenCalled()
 })
 
-test('after a cost that could not be saved nothing else is checked, and the paid result is kept', async () => {
-  const { check, askClaude } = prepare({ add: async () => failed })
-  expect(await check('a')).toEqual(CHECKED)
-  expect(await check('b')).toEqual(SPENDING_NOT_SAVED)
-  expect(askClaude).toHaveBeenCalledTimes(1)
+test('when the real price cannot be saved the paid result is kept and the higher price stays', async () => {
+  const { check, sumOf, reported } = prepare({ change: { add: async () => DISK_IS_FULL } })
+  expect(await check(makeThread('a'))).toEqual(CHECKED)
+  expect(sumOf(TODAY)).toBe(HIGHEST_CENTS)
+  expect(reported).toEqual([expect.stringMatching(/highest possible price.*The disk is full/)])
+})
+
+describe('a failed call of the real library', () => {
+  let claude: FakeClaude
+  beforeEach(async () => {
+    claude = await startFakeClaude()
+    for (const [name, value] of Object.entries(claude.environment)) vi.stubEnv(name, value)
+  })
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    await claude.close()
+  })
+
+  const prepareLibrary = () => prepare({ makeFinder: createFinderWithoutRetries })
+
+  test.each([400, 413])('with the answer %i costs nothing, and the other conversations are sent', async (status) => {
+    claude.behavior.answer = refuseWith(status)
+    const { checkAll, sumOf, reported } = prepareLibrary()
+    expect(await checkAll(7)).toEqual(Array.from({ length: 7 }, () => CONVERSATION_REFUSED))
+    expect(claude.askedCount()).toBe(7)
+    expect(sumOf(TODAY)).toBe(0)
+    expect(reported.join()).not.toContain('Secret words')
+  })
+
+  test.each([401, 403, 429, 500, 529])(
+    'with the answer %i costs nothing, and the rest of this load is not sent',
+    async (status) => {
+      claude.behavior.answer = refuseWith(status)
+      const { checkAll, sumOf, reported } = prepareLibrary()
+      expect(await checkAll(67)).toEqual(Array.from({ length: 67 }, () => CLAUDE_NOT_REACHED))
+      expect(claude.askedCount()).toBeLessThanOrEqual(5)
+      expect(sumOf(TODAY)).toBe(0)
+      expect(reported).toContain(`A conversation could not be checked (${status})`)
+    },
+  )
+
+  test('without a connection costs nothing, and the rest of this load is not sent', async () => {
+    await claude.stopListening()
+    const { checkAll, sumOf, reported } = prepareLibrary()
+    expect(await checkAll(67)).toEqual(Array.from({ length: 67 }, () => CLAUDE_NOT_REACHED))
+    expect(sumOf(TODAY)).toBe(0)
+    expect(reported.length).toBeLessThanOrEqual(5)
+    expect(reported).toContain('A conversation could not be checked (ECONNREFUSED)')
+  })
+
+  test('that breaks off stays counted with the highest possible price', async () => {
+    claude.behavior.answer = 'cut-connection'
+    const { checkAll, sumOf } = prepareLibrary()
+    expect(await checkAll(3)).toEqual([THREAD_NOT_CHECKED, THREAD_NOT_CHECKED, AI_LIMIT_REACHED])
+    expect(claude.askedCount()).toBe(2)
+    expect(sumOf(TODAY)).toBe(2 * HIGHEST_CENTS)
+  })
 })

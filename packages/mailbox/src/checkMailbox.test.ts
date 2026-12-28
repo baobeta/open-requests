@@ -1,8 +1,9 @@
 import { afterAll, expect, test, vi } from 'vite-plus/test'
+import { CONVERSATION_REFUSED, CONVERSATION_TOO_LONG } from '@open-requests/core/claudeCall'
 import { CLAUDE_INSTRUCTIONS_VERSION } from '@open-requests/core/claudePrompt'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Thread } from '@open-requests/core/mail'
-import type { FinderAnswer } from '@open-requests/core/questions'
+import type { FailedAnswer, FinderAnswer } from '@open-requests/core/questions'
 import { openInMemoryDatabase, type Database } from '@open-requests/store/openDatabase'
 import { createStore } from '@open-requests/store/postgresStore'
 import type { Store } from '@open-requests/store/store'
@@ -170,7 +171,21 @@ test('a paid answer that cannot be used is stored, so the next read of the same 
   expect((await prepareCheck(store, findOneQuestion, tomorrow).check()).checkedIds).toEqual(['a'])
 })
 
-test('a failure that cost nothing is not stored', async () => {
+test.each<[string, FailedAnswer, string[]]>([
+  ['Claude refused', CONVERSATION_REFUSED, ['a']],
+  ['is too long', CONVERSATION_TOO_LONG, []],
+])('a conversation that %s is not looked at again today', async (_name, failure, askedTomorrow) => {
+  const store = createNewStore()
+  const answer: QuestionFinder = async (thread) => (thread.id === 'a' ? failure : findOneQuestion(thread))
+  await prepareCheck(store, answer).check()
+  const second = await prepareCheck(store).check()
+  expect(second.checkedIds).toEqual([])
+  expect(second.checked).toMatchObject({ list: { notChecked: [{ threadId: 'a', reason: failure.reason }] } })
+  const tomorrow = { readCurrentTime: () => new Date('2026-12-29T10:00:00Z') }
+  expect((await prepareCheck(store, findOneQuestion, tomorrow).check()).checkedIds).toEqual(askedTomorrow)
+})
+
+test('a failure that would not come again is not stored', async () => {
   const store = createNewStore()
   const answer: QuestionFinder = async () => ({ outcome: 'failed', reason: 'The limit is reached' })
   expect((await prepareCheck(store, answer).check()).checkedIds).toHaveLength(3)

@@ -75,7 +75,7 @@ export const openPersonMailbox = (
   }
 
   const checkWithAi = (aiFinder: AiFinder): ReturnType<ShownMailbox['readList']> => {
-    const budget = { aiFinder, spending: people.spendingOf(personId), readCurrentTime }
+    const budget = { aiFinder, spending: people.spendingOf(personId), readCurrentTime, reportFailure }
     const limited = { ...checkParts, makeFinder: createLimitedFinder(makeFinder, budget) }
     return takeTurn(personId, () => checkWith(aiFinder.finder, limited))
   }

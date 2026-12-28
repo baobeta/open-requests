@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
+import type { FastifyInstance } from 'fastify'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { AI_LIMIT_REACHED, nameDayOfSpending, type AiFinder } from '@open-requests/core/aiSpending'
+import { CLAUDE_NOT_REACHED } from '@open-requests/core/claudeCall'
 import { DRAFTS_PATH, LIST_PATH } from '@open-requests/core/localServer'
-import { THREAD_NOT_CHECKED } from '@open-requests/core/threadChecks'
 import type { FinderAnswer } from '@open-requests/core/questions'
+import { refuseWith, startFakeClaude, type FakeClaude } from '@open-requests/mailbox/fakeClaude'
 import type { createFinder } from '@open-requests/mailbox/finders'
 import type { People } from '@open-requests/store/people'
 import type { Store } from '@open-requests/store/store'
@@ -11,7 +13,7 @@ import { mia, openTestWorld, readList, STARTED_AT, waitForFetch, type TestWorld 
 
 const aiFinder: AiFinder = {
   finder: 'claude-haiku-5-5',
-  price: { inputCentsPerMillion: 1_000_000, outputCentsPerMillion: 0, largeRequest: null },
+  price: { inputCentsPerMillion: 0, outputCentsPerMillion: 250, largeRequest: null },
   centsPerPersonAndDay: 10,
   centsPerDay: 25,
 }
@@ -23,18 +25,24 @@ beforeEach(async () => {
 })
 afterEach(() => world.close())
 
-const signInWith = async (people: People, change: { aiFinder: AiFinder | null }) => {
-  const askClaude = vi.fn(async (): Promise<FinderAnswer> => ({ outcome: 'checked', found: [] }))
-  const makeFinder: typeof createFinder = (_name, reportTokens) => async () => {
-    reportTokens({ input: 4, output: 0 })
-    return askClaude()
-  }
-  const server = world.createServer(change, people, makeFinder)
+type Setting = { aiFinder: AiFinder | null }
+
+const signInAtServer = async (server: FastifyInstance) => {
   world.google.behavior.account = mia
   const browser = createTestBrowser(server)
   await browser.signIn()
   await waitForFetch(browser)
-  return { browser, askClaude, server, personId: await world.personIdOf(browser) }
+  return { browser, server, personId: await world.personIdOf(browser) }
+}
+
+const signInWith = async (people: People, change: Setting) => {
+  const askClaude = vi.fn(async (): Promise<FinderAnswer> => ({ outcome: 'checked', found: [] }))
+  const makeFinder: typeof createFinder = (_name, reportTokens) => async () => {
+    const found = await askClaude()
+    reportTokens({ input: 900, output: 4_000 })
+    return found
+  }
+  return { ...(await signInAtServer(world.createServer(change, people, makeFinder))), askClaude }
 }
 
 test('Claude checks each conversation once, also when the page asks for everything at the same time', async () => {
@@ -43,7 +51,7 @@ test('Claude checks each conversation once, also when the page asks for everythi
   expect(list.finder.name).toBe('Claude (claude-haiku-5-5)')
   expect(list.notChecked).toEqual([])
   expect(askClaude).toHaveBeenCalledTimes(1)
-  expect(await world.people.spendingOf(personId).readCents(TODAY)).toMatchObject({ outcome: 'read', cents: 4 })
+  expect(await world.people.spendingOf(personId).readCents(TODAY)).toMatchObject({ outcome: 'read', cents: 1 })
   await server.close()
 })
 
@@ -71,14 +79,43 @@ test('who deletes everything and signs in again cannot spend more than the limit
   await server.close()
 })
 
-test('when Claude cannot be asked, neither the page nor the log repeats what the library says', async () => {
-  const { browser, askClaude, server } = await signInWith(world.people, { aiFinder })
+test('when Claude cannot be asked, the page says so, and neither it nor the log repeats what the library says', async () => {
+  const { browser, askClaude, server, personId } = await signInWith(world.people, { aiFinder })
   askClaude.mockRejectedValue(Object.assign(new Error('Secret words of the library'), { status: 500 }))
   const list = await readList(browser)
-  expect(list.notChecked).toMatchObject([{ reason: THREAD_NOT_CHECKED.reason }])
+  expect(list.notChecked).toMatchObject([{ reason: CLAUDE_NOT_REACHED.reason }])
   expect(JSON.stringify([list, world.reported])).not.toContain('Secret words')
   expect(world.reported).toContain('A conversation could not be checked (500)')
+  expect(await world.people.spendingOf(personId).readCents(TODAY)).toMatchObject({ cents: 0, centsOfEverybody: 0 })
   await server.close()
+})
+
+describe('with the real library and an invented Claude', () => {
+  let claude: FakeClaude
+  beforeEach(async () => {
+    claude = await startFakeClaude()
+    for (const [name, value] of Object.entries(claude.environment)) vi.stubEnv(name, value)
+  })
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    await claude.close()
+  })
+
+  test('a conversation is checked, and its real price is counted', async () => {
+    const { browser, server, personId } = await signInAtServer(world.createServer({ aiFinder }))
+    expect((await readList(browser)).notChecked).toEqual([])
+    expect(claude.askedCount()).toBe(1)
+    expect(await world.people.spendingOf(personId).readCents(TODAY)).toMatchObject({ cents: expect.closeTo(0.02) })
+    await server.close()
+  })
+
+  test('a request that failed is not sent again by itself', async () => {
+    claude.behavior.answer = refuseWith(529)
+    const { browser, server } = await signInAtServer(world.createServer({ aiFinder }))
+    expect((await readList(browser)).notChecked).toMatchObject([{ reason: CLAUDE_NOT_REACHED.reason }])
+    expect(claude.askedCount()).toBe(1)
+    await server.close()
+  })
 })
 
 test('a check with Claude never writes emails that it read from the database', async () => {

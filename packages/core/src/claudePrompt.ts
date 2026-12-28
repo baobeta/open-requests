@@ -63,9 +63,29 @@ export const describeThread = ({ emails }: Thread): string =>
   )
 
 export const LONGEST_REPLY_IN_TOKENS = 16_000
+export const LONGEST_CONVERSATION_IN_BYTES = 80_000
+export const MOST_TOKENS_ADDED_BY_CLAUDE = 2_000
+
+const BYTES_BY_HIGHEST_LETTER = [
+  { below: 0x80, bytes: 1 },
+  { below: 0x800, bytes: 2 },
+  { below: 0x10000, bytes: 3 },
+]
+const MOST_BYTES_OF_A_LETTER = 4
+
+const countBytesOfLetter = (letter: string): number => {
+  const code = letter.codePointAt(0) ?? 0
+  return BYTES_BY_HIGHEST_LETTER.find(({ below }) => code < below)?.bytes ?? MOST_BYTES_OF_A_LETTER
+}
+
+export const countBytes = (text: string): number => {
+  let bytes = 0
+  for (const letter of text) bytes += countBytesOfLetter(letter)
+  return bytes
+}
 
 export const countMostTokens = (thread: Thread): TokensUsed => ({
-  input: SYSTEM_PROMPT.length + describeThread(thread).length,
+  input: countBytes(SYSTEM_PROMPT) + countBytes(describeThread(thread)) + MOST_TOKENS_ADDED_BY_CLAUDE,
   output: LONGEST_REPLY_IN_TOKENS,
 })
 

@@ -1,27 +1,29 @@
 import { z } from 'zod'
 import { nameDayOfSpending } from './aiSpending.ts'
-import { CLAUDE_INSTRUCTIONS_VERSION } from './claudePrompt.ts'
+import { CLAUDE_INSTRUCTIONS_VERSION, LONGEST_CONVERSATION_IN_BYTES } from './claudePrompt.ts'
 import type { Failure } from './commandResult.ts'
 import type { FinderChoice } from './finder.ts'
 import type { Person, Thread } from './mail.ts'
 import { threadSchema } from './pageList.ts'
-import type { FinderAnswer, ThreadResult } from './questions.ts'
+import type { CheckedAnswer, FinderAnswer, ThreadResult } from './questions.ts'
 import { readableRows, storedTimeSchema } from './storedRows.ts'
 import { countOf } from './wording.ts'
+
+export type FailedCall = { status: number | null; cause: string }
 
 export type HashedThread = { thread: Thread; contentHash: string }
 
 export type StoredThread = HashedThread & { fetchedAt: string }
 
-export type PaidAnswer =
-  | Extract<FinderAnswer, { outcome: 'checked' }>
-  | (Extract<FinderAnswer, { outcome: 'failed' }> & { isPaid: true })
+type SignThatItComesAgain = { isPaid: true } | { isRefused: true } | { wasLongerThanBytes: number }
+
+export type StoredAnswer = CheckedAnswer | (Failure & SignThatItComesAgain)
 
 export type StoredCheck = {
   threadId: string
   finder: string
   contentHash: string
-  result: PaidAnswer
+  result: StoredAnswer
   checkedAt: string
 }
 
@@ -48,11 +50,18 @@ export const listHashedText = ({ emails }: Thread): string =>
 export const nameStoredFinder = (choice: FinderChoice): string | null =>
   choice.kind === 'claude' ? `${choice.model}@${CLAUDE_INSTRUCTIONS_VERSION}` : null
 
-export const isPaidAnswer = (answer: FinderAnswer): answer is PaidAnswer =>
-  answer.outcome === 'checked' || answer.isPaid === true
+export const mustStore = (answer: FinderAnswer): answer is StoredAnswer =>
+  answer.outcome === 'checked' ||
+  answer.isPaid === true ||
+  answer.isRefused === true ||
+  answer.wasLongerThanBytes !== undefined
 
-const isStillUsed = ({ result, checkedAt }: StoredCheck, now: Date): boolean =>
-  result.outcome === 'checked' || nameDayOfSpending(new Date(checkedAt)) === nameDayOfSpending(now)
+const isStillUsed = ({ result, checkedAt }: StoredCheck, now: Date): boolean => {
+  if (result.outcome === 'checked') return true
+  return 'wasLongerThanBytes' in result
+    ? result.wasLongerThanBytes === LONGEST_CONVERSATION_IN_BYTES
+    : nameDayOfSpending(new Date(checkedAt)) === nameDayOfSpending(now)
+}
 
 export const chooseThreadsToCheck = (
   threads: HashedThread[],
@@ -93,25 +102,31 @@ export const THREAD_NOT_CHECKED: Failure = {
   reason: 'This conversation could not be checked. Open the page again in some minutes to try once more',
 }
 
-export const reportFailedCheck = (cause: string): string => `A conversation could not be checked (${cause})`
+export const reportFailedCheck = ({ status, cause }: FailedCall): string =>
+  `A conversation could not be checked (${status ?? cause})`
 
 const storedThreadSchema = z.object({ thread: threadSchema, contentHash: z.string(), fetchedAt: storedTimeSchema })
 
-const paidAnswerSchema: z.ZodType<PaidAnswer> = z.discriminatedUnion('outcome', [
+const describeFailedAnswer = <Sign extends z.ZodRawShape>(sign: Sign) =>
+  z.object({ outcome: z.literal('failed'), reason: z.string(), ...sign })
+
+const storedAnswerSchema: z.ZodType<StoredAnswer> = z.union([
   z.object({
     outcome: z.literal('checked'),
     found: z.array(
       z.object({ emailId: z.string(), quote: z.string(), status: z.enum(['open', 'answered', 'unclear']) }),
     ),
   }),
-  z.object({ outcome: z.literal('failed'), reason: z.string(), isPaid: z.literal(true) }),
+  describeFailedAnswer({ isPaid: z.literal(true) }),
+  describeFailedAnswer({ isRefused: z.literal(true) }),
+  describeFailedAnswer({ wasLongerThanBytes: z.number() }),
 ])
 
 const storedCheckSchema = z.object({
   threadId: z.string(),
   finder: z.string(),
   contentHash: z.string(),
-  result: paidAnswerSchema,
+  result: storedAnswerSchema,
   checkedAt: storedTimeSchema,
 })
 

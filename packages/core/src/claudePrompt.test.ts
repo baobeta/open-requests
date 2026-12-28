@@ -1,9 +1,11 @@
 import { expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from './case.ts'
 import {
+  countBytes,
   countMostTokens,
   describeThread,
   LONGEST_REPLY_IN_TOKENS,
+  MOST_TOKENS_ADDED_BY_CLAUDE,
   readClaudeReply,
   SYSTEM_PROMPT,
 } from './claudePrompt.ts'
@@ -182,14 +184,25 @@ test('accepts an answer that is quoted from later mail', () => {
   expect(statusWhenProvenBy('No', 'Visit', 'Is it still in November?', 'No', 'Any news?\n> No')).toBe('answered')
 })
 
-test('the highest possible cost of a check counts every character that is sent and the longest reply', () => {
+test.each([
+  ['a', 1],
+  ['é', 2],
+  ['問', 3],
+  ['👍', 4],
+  ['Fläche für 3 €', 18],
+])('the size of %s is counted in bytes, as it is sent', (text, bytes) => {
+  expect(countBytes(text)).toBe(bytes)
+  expect(countBytes(text)).toBe(Buffer.byteLength(text))
+})
+
+test('the highest possible cost of a check counts every byte that is sent and the longest reply', () => {
   const longer = {
     ...thread,
-    emails: thread.emails.map((email) => ({ ...email, body: `${email.body}${'x'.repeat(500)}` })),
+    emails: thread.emails.map((email) => ({ ...email, body: `${email.body}${'問'.repeat(500)}` })),
   }
   const { input, output } = countMostTokens(thread)
-  expect(input).toBeGreaterThan(SYSTEM_PROMPT.length)
-  expect(countMostTokens(longer).input).toBe(input + 500 * thread.emails.length)
+  expect(input).toBe(countBytes(SYSTEM_PROMPT) + countBytes(describeThread(thread)) + MOST_TOKENS_ADDED_BY_CLAUDE)
+  expect(countMostTokens(longer).input).toBe(input + 3 * 500 * thread.emails.length)
   expect(output).toBe(LONGEST_REPLY_IN_TOKENS)
 })
 

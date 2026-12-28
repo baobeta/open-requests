@@ -3,7 +3,6 @@ import {
   calculateCents,
   describeFinderOfPeople,
   findPriceOfModel,
-  mayCheckWithAi,
   nameDayOfSpending,
   type AiFinder,
 } from './aiSpending.ts'
@@ -16,23 +15,6 @@ const price = {
 const aiFinder: AiFinder = { finder: 'claude-invented', price, centsPerPersonAndDay: 20, centsPerDay: 50 }
 
 describe('the limit of a paid finder', () => {
-  test('lets a thread be checked until the money of the day is spent', () => {
-    expect(mayCheckWithAi({ cents: 0, centsOfEverybody: 0 }, aiFinder)).toBe(true)
-    expect(mayCheckWithAi({ cents: 19.99, centsOfEverybody: 19.99 }, aiFinder)).toBe(true)
-    expect(mayCheckWithAi({ cents: 20, centsOfEverybody: 20 }, aiFinder)).toBe(false)
-    expect(mayCheckWithAi({ cents: 20.01, centsOfEverybody: 20.01 }, aiFinder)).toBe(false)
-  })
-
-  test('stops everybody when the money for all people together is spent', () => {
-    expect(mayCheckWithAi({ cents: 0, centsOfEverybody: 49.99 }, aiFinder)).toBe(true)
-    expect(mayCheckWithAi({ cents: 0, centsOfEverybody: 50 }, aiFinder)).toBe(false)
-  })
-
-  test('stops everything when it is not known what was spent', () => {
-    expect(mayCheckWithAi({ cents: Number.NaN, centsOfEverybody: 0 }, aiFinder)).toBe(false)
-    expect(mayCheckWithAi({ cents: 0, centsOfEverybody: Number.NaN }, aiFinder)).toBe(false)
-  })
-
   test('starts again on the next day', () => {
     expect(nameDayOfSpending(new Date('2026-11-12T23:59:59.999Z'))).toBe('2026-11-12')
     expect(nameDayOfSpending(new Date('2026-11-13T00:00:00.000Z'))).toBe('2026-11-13')
@@ -59,6 +41,6 @@ describe('the price of a check', () => {
 test('the person who starts the page reads whether emails leave this computer, and what it can cost', () => {
   expect(describeFinderOfPeople(null)).toContain('free')
   expect(describeFinderOfPeople(aiFinder)).toMatch(
-    /sent to Claude \(claude-invented\).*at most about 20 US cents per person and day.*50 US cents per day/,
+    /sent to Claude \(claude-invented\).*at most 20 US cents per person and day.*at most 50 US cents per day.*highest possible price is counted before each check and corrected after it/,
   )
 })

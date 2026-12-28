@@ -1,5 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from './case.ts'
+import { LONGEST_CONVERSATION_IN_BYTES } from './claudePrompt.ts'
 import { markColleagues } from './colleagues.ts'
 import type { Thread } from './mail.ts'
 import {
@@ -8,11 +9,13 @@ import {
   describeReusedChecks,
   describeUnsavedChecks,
   listHashedText,
+  mustStore,
   nameStoredFinder,
   readCheckRows,
   readThreadRows,
   sortLikeThreads,
   THREAD_FORMAT_VERSION,
+  THREAD_NOT_CHECKED,
   type StoredCheck,
 } from './threadChecks.ts'
 
@@ -71,6 +74,31 @@ test('a failed answer that was paid is shown and not paid again on the same day'
   expect(choose(thread, NOW)).toEqual({ toCheck: [], known: [{ thread, answer: paidFailure }] })
   expect(choose(thread, NEXT_DAY)).toEqual({ toCheck: [thread], known: [] })
   expect(choose(threadWithReply, NOW)).toEqual({ toCheck: [threadWithReply], known: [] })
+})
+
+const refusal = { outcome: 'failed' as const, reason: 'Claude refused this conversation', isRefused: true as const }
+
+test('a conversation that Claude refused is not sent again on the same day', () => {
+  const choose = (now: Date) => chooseThreadsToCheck([hashed(thread)], [{ ...check, result: refusal }], FINDER, now)
+  expect(choose(NOW)).toEqual({ toCheck: [], known: [{ thread, answer: refusal }] })
+  expect(choose(NEXT_DAY)).toEqual({ toCheck: [thread], known: [] })
+})
+
+test('a conversation that is too long is not looked at again until it or the longest size changes', () => {
+  const tooLong = (bytes: number) => ({ outcome: 'failed' as const, reason: 'Too long', wasLongerThanBytes: bytes })
+  const choose = (wanted: Thread, bytes: number) =>
+    chooseThreadsToCheck([hashed(wanted)], [{ ...check, result: tooLong(bytes) }], FINDER, NEXT_DAY).toCheck
+  expect(choose(thread, LONGEST_CONVERSATION_IN_BYTES)).toEqual([])
+  expect(choose(threadWithReply, LONGEST_CONVERSATION_IN_BYTES)).toEqual([threadWithReply])
+  expect(choose(thread, LONGEST_CONVERSATION_IN_BYTES - 1)).toEqual([thread])
+})
+
+test('only answers that would come again are stored', () => {
+  expect(mustStore(result)).toBe(true)
+  expect(mustStore(paidFailure)).toBe(true)
+  expect(mustStore(refusal)).toBe(true)
+  expect(mustStore({ outcome: 'failed', reason: 'Too long', wasLongerThanBytes: 5 })).toBe(true)
+  expect(mustStore(THREAD_NOT_CHECKED)).toBe(false)
 })
 
 test('a good answer is never paid again, also not on a later day', () => {
@@ -137,8 +165,10 @@ test('reads threads and results from the rows of the database', () => {
     { thread, contentHash: 'x', fetchedAt: CHECKED_AT },
   ])
   expect(readCheckRows([{ ...check, checkedAt: time }])).toEqual([check])
-  const failedCheck = { ...check, result: paidFailure }
-  expect(readCheckRows([{ ...failedCheck, checkedAt: time }])).toEqual([failedCheck])
+  for (const failure of [paidFailure, refusal, { outcome: 'failed' as const, reason: 'Long', wasLongerThanBytes: 5 }]) {
+    const failedCheck = { ...check, result: failure }
+    expect(readCheckRows([{ ...failedCheck, checkedAt: time }])).toEqual([failedCheck])
+  }
 })
 
 test('a broken row counts as missing and does not hide the others', () => {

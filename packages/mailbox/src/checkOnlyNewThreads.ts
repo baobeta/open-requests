@@ -6,7 +6,7 @@ import {
   chooseThreadsToCheck,
   describeReusedChecks,
   describeUnsavedChecks,
-  isPaidAnswer,
+  mustStore,
   nameStoredFinder,
   sortLikeThreads,
 } from '@open-requests/core/threadChecks'
@@ -55,7 +55,7 @@ export const checkOnlyNewThreads = async (
     const [checkedByOther] = checkedByOthers
     if (checkedByOther) return checkedByOther.answer
     const result = await findQuestions(thread)
-    if (!isPaidAnswer(result)) return result
+    if (!mustStore(result)) return result
     const saved = await store.saveCheck({
       threadId: thread.id,
       finder: storedFinder,

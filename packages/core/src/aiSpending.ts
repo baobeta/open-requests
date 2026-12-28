@@ -6,7 +6,9 @@ type PricePerMillion = { inputCentsPerMillion: number; outputCentsPerMillion: nu
 
 export type AiPrice = PricePerMillion & { largeRequest: (PricePerMillion & { aboveInputTokens: number }) | null }
 
-export type AiFinder = { finder: string; price: AiPrice; centsPerPersonAndDay: number; centsPerDay: number }
+export type AiLimits = { centsPerPersonAndDay: number; centsPerDay: number }
+
+export type AiFinder = AiLimits & { finder: string; price: AiPrice }
 
 export type SpentCents = { cents: number; centsOfEverybody: number }
 
@@ -34,11 +36,6 @@ export const AI_LIMIT_REACHED: Failure = {
     'The limit for checks with Claude is reached for today. This conversation is checked when you open the page tomorrow',
 }
 
-export const SPENDING_NOT_SAVED: Failure = {
-  outcome: 'failed',
-  reason: 'The cost of the last check with Claude could not be saved, so no other conversation is checked now',
-}
-
 export const findPriceOfModel = (model: string): AiPrice | null => PRICES_OF_MODELS.get(model) ?? null
 
 export const calculateCents = ({ input, output }: TokensUsed, price: AiPrice): number => {
@@ -47,14 +44,9 @@ export const calculateCents = ({ input, output }: TokensUsed, price: AiPrice): n
   return (input * used.inputCentsPerMillion + output * used.outputCentsPerMillion) / TOKENS_PER_PRICE
 }
 
-export const mayCheckWithAi = (
-  { cents, centsOfEverybody }: SpentCents,
-  { centsPerPersonAndDay, centsPerDay }: Pick<AiFinder, 'centsPerPersonAndDay' | 'centsPerDay'>,
-): boolean => cents < centsPerPersonAndDay && centsOfEverybody < centsPerDay
-
 export const nameDayOfSpending = (now: Date): string => now.toISOString().slice(0, LENGTH_OF_A_DAY)
 
 export const describeFinderOfPeople = (aiFinder: AiFinder | null): string =>
   aiFinder === null
     ? 'The emails are checked with the word rules, which are free and stay on this computer'
-    : `The emails of everybody who signs in are sent to Claude (${aiFinder.finder}). This costs money, at most about ${aiFinder.centsPerPersonAndDay} US cents per person and day, and at most about ${aiFinder.centsPerDay} US cents per day for everybody together`
+    : `The emails of everybody who signs in are sent to Claude (${aiFinder.finder}). This costs money, at most ${aiFinder.centsPerPersonAndDay} US cents per person and day, and at most ${aiFinder.centsPerDay} US cents per day for everybody together. The highest possible price is counted before each check and corrected after it`

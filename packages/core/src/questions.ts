@@ -6,9 +6,17 @@ export type FoundQuestion = { emailId: string; quote: string; status: Status }
 
 export type CheckedQuestion = FoundQuestion & { needsPersonToCheck: boolean; isConfirmed: boolean }
 
-export type FinderAnswer =
-  | { outcome: 'checked'; found: FoundQuestion[] }
-  | { outcome: 'failed'; reason: string; isPaid?: true }
+export type CheckedAnswer = { outcome: 'checked'; found: FoundQuestion[] }
+
+export type FailedAnswer = {
+  outcome: 'failed'
+  reason: string
+  isPaid?: true
+  isRefused?: true
+  wasLongerThanBytes?: number
+}
+
+export type FinderAnswer = CheckedAnswer | FailedAnswer
 
 export type ThreadResult = { thread: Thread; answer: FinderAnswer }
 
