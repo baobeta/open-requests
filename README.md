@@ -52,16 +52,14 @@ Run them in the root of the repository. Options follow the name of the command, 
 
 ## The page
 
-1. **On the left** is the list, with the longest wait first. Each row shows the days waiting, the question, who asked and what is prepared: "Reply ready", "Ask first" or "Nothing prepared". The line under a row is longer when the wait is longer. The buttons above the list show only one of these kinds.
-2. **On the right** is the open question: who asked, the email with the question highlighted, and the prepared messages. "Ask first" has two messages: one for the person who has the answer, and one for the person who waits. "Nothing prepared" says why, and you write the reply yourself.
-3. **Copy message** puts one message on your clipboard. It sends nothing. You send it from your own mail and then mark the question: **Mark as replied**, **Mark as asked**, **No reply needed** or **Not a question**.
-4. A marked question stays in its place as one line with **Undo** until your next change. The next question opens by itself.
+1. **On the left** you choose what to see: open questions, questions waiting on someone, cleared questions, and threads that could not be checked. Below are the projects with their open questions. The bottom says where the emails come from and which finder made the list.
+2. **In the middle** is the list, with the longest wait first. The coloured sign under a question names the next step: "Reply is ready", "Ask Clara Voss first" or "You decide". The buttons above the list show only one of these. The line above the buttons says how many questions have no draft.
+3. **On the right** is the open question: who asked, the prepared next step or a note that nothing is prepared, and the emails with the question highlighted. "Ask first" has two numbered messages: one for the person who has the answer, and one for the person who waits.
+4. The buttons at the bottom clear the question: **Mark as answered**, **Waiting on someone** or **Not a question**. When you must ask somebody first, the main button already has the name, such as **Mark as waiting on Clara Voss**. The next question opens by itself. **Undo** stays until you use it, close it or change another question. **Put back** returns an older question to the open list.
 
-After the first mark, the top of the page also offers the lists "Waiting on someone" and "Cleared". **Put back** returns a question from there to the open list. With several projects, the list at the top right shows one project. The bottom of the page says where the emails come from and which finder made the list.
+On a smaller screen the left side becomes a bar at the top. On a phone the open question covers the list, and **Back to the list** closes it. With the keyboard, Tab goes from part to part, Up and Down move in the list, and Escape closes the question on a phone.
 
-On a phone the open question covers the list, and **Back to the list** closes it.
-
-"Facts taken from" names the sources of a prepared message. Click it to see the lines it is based on, with the quoted words marked. "Show the whole conversation" opens all emails of the thread.
+**Copy** puts one message on your clipboard. It sends nothing, and the question stays on the list until you clear it. When somebody else gets a copy, a line above the message says who, and quotes the words that asked for it. "Show the sources" opens the lines that the draft is based on, with the quoted words marked.
 
 "Check this" means that a person must decide: it is unclear if the question was answered, or the quoted words are not in the email.
 
@@ -130,7 +128,7 @@ vp run start --mailbox fetched
    | `--limit 100` | At most 100 threads. Without it: 50. The highest is 200 |
 
    Without `--label` and `--query` it looks in the whole mailbox of the last 30 days. Threads without an email in the last 30 days are not fetched. To go further back with a label, write `--query 'label:"Clients" newer_than:90d'`. Google allows about 50 threads per minute, so the command sometimes waits for a minute. Each run replaces the emails of the run before.
-3. `vp run start --mailbox fetched` shows the page with these emails. The bottom of the page names the label. `vp run list --mailbox fetched` prints the list in the terminal.
+3. `vp run start --mailbox fetched` shows the page with these emails. The page names the label above the number of threads. `vp run list --mailbox fetched` prints the list in the terminal.
 
 **What you should know**
 

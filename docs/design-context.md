@@ -1,6 +1,6 @@
 # Design context: Open requests
 
-Use this to design the app from zero. It says what the app must do, not how it must look. All people, projects and emails are invented.
+This describes what the app must do and how it looks today. Use it to change the design or to start a new one. All people, projects and emails are invented.
 
 ## The app in one sentence
 
@@ -57,10 +57,51 @@ More than half of the questions have **no prepared next step**. Then she reads t
 
 **Around it**
 
-- four lists: Open (55), Waiting on someone (0), Cleared (0), Could not be checked (0)
+- four lists: Open (54), Waiting on someone (0), Cleared (0), Could not be checked (1). The last one appears only when there are such threads
 - nine projects and "Unsorted", with 4 to 11 questions each, to filter by
-- a filter for the next step: All 55, Reply ready 11, Ask first 8, You decide 6
+- a filter for the next step: All 54, Reply ready 11, Ask first 8, You decide 6
 - a small note: the emails are invented, and AI can miss a question
+
+## How it looks today
+
+![The layout](plans/2026-12-28-vue-page.png)
+
+The picture is the aim. The page differs from it in small things: the lists on the left have icons, and only one button is green at a time.
+
+**Three parts on a laptop**
+
+| Part | What it shows |
+| --- | --- |
+| Rail on the left, dark green | The four lists and the projects, each with its count. The chosen one has a filled row. At the bottom, always in sight: where the emails come from and who found the questions |
+| List in the middle, light grey | "12 people are waiting", the number of questions, the longest wait, and the filter for the next step. Then one row for each question |
+| Open question on the right, white | Who asked, the question as the heading, the next step, the emails, and a bar with the buttons |
+
+**Colours have one meaning each, and a word always says the same**
+
+| Colour | Meaning |
+| --- | --- |
+| Green sign or card | Reply is ready |
+| Blue sign or card | Ask somebody first |
+| Amber sign, card or box | You decide, or check this |
+| Red number of days | Waiting for 14 days or longer |
+| Yellow behind words | The question in the email, or the quoted words in a source |
+| Filled green button | The one main button |
+
+**How it behaves**
+
+- The first question is open from the start. After a change, the next one opens.
+- A dark box at the bottom of the list says what was changed and offers Undo. It has no time limit.
+- "Waiting on someone" opens a small form for the name.
+- A question that waits or is cleared still shows its draft, now called "Prepared earlier".
+- When a message has somebody in copy, a line above the text says who and quotes the words that asked for it.
+- An empty list says what it means and offers one button for the next step.
+
+**Smaller screens**
+
+- From 768 to 1179 px the rail becomes a bar at the top. The list and the question stay side by side.
+- Below 768 px the question covers the list and has "Back to the list". No question opens by itself.
+
+The colours, sizes and font (Schibsted Grotesk) are in `apps/web/src/theme.css`. The reasons are in [the plan of the page](plans/2026-12-28-vue-page.md).
 
 ## Real text for your design
 
@@ -110,7 +151,7 @@ More than half of the questions have **no prepared next step**. Then she reads t
 
 ## Screens to design
 
-Design these first, for a laptop (1440 × 900) and a phone (390 × 844):
+For a new design, start with these, for a laptop (1440 × 900) and a phone (390 × 844):
 
 1. The list, with a "Reply ready" question open
 2. An "Ask first" question with two messages
@@ -129,7 +170,7 @@ Then these, if you have time:
 
 - **Nothing is sent by the app.** It must be clear that a message is only prepared.
 - **AI text is marked as AI text**, with the hint to check it before sending.
-- **The receiver is always easy to see**, because a message to the wrong person does harm. Soon a message can also go to somebody else, with the person who asked in copy.
+- **The receiver is always easy to see**, because a message to the wrong person does harm. A message can also go to somebody else, with the person who asked in copy.
 - **Undo** stays until she uses it or closes it.
 - **One main button** at a time.
 - Readable for everybody: text contrast of at least 4.5 to 1, buttons at least 44 px high on a phone, and never colour alone to show a meaning.
