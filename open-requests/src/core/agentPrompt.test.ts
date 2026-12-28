@@ -33,6 +33,17 @@ test('the agent learns that counted, listed and calculated numbers are refused',
   expect(sentence).toMatch(/number a list.*calculate.*every number.*material/)
 })
 
+test.each([
+  ['the roles come from read_request and are never guessed', /role.*read_request.*not known.*only the name/],
+  ['nobody becomes a client, a colleague or the owner of a committee by mistake', /client or colleague.*whose client or committee/],
+  ['the person who asked gets no time and no promise of one', /person who asked names no date, no deadline and no meeting.*arrives in time/],
+  ['the person who can help learns a deadline that is still ahead', /person who can help names a deadline that is still ahead/],
+  ['a task for the firm stays with the firm', /asked the firm to do something.*do not hand the task back/],
+  ['a late item gets an apology without a date', /late.*apologise to the person who asked.*without a date/],
+])('the agent learns that %s', (_name, rule) => {
+  expect(AGENT_PROMPT.split('\n').filter((line) => rule.test(line))).toHaveLength(1)
+})
+
 test('the task names the request, the question and the day', () => {
   const task = describeTask(request, new Date('2026-11-14T09:00:00Z'))
   expect(task).toContain('2026-11-14')
