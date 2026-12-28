@@ -226,6 +226,13 @@ describe('the finder for the emails of people', () => {
     )
   })
 
+  test('is the free one when the command asks for the word rules, whatever the settings say', () => {
+    const paid = { ...complete, FINDER: 'claude-haiku-5-5', AI_LIMIT_PER_PERSON_AND_DAY: '20' }
+    const chosen = { outcome: 'read', settings: { aiFinder: { finder: 'claude-haiku-5-5' } } }
+    expect(readServerSettings(paid, PORT, 'rules')).toMatchObject({ outcome: 'read', settings: { aiFinder: null } })
+    expect(readServerSettings(paid, PORT, undefined)).toMatchObject(chosen)
+  })
+
   test.each(['prepared', 'ruels'])('is refused when it is not one for real emails: %s', (finder) => {
     expect(readFinder({ FINDER: finder })).toMatch(/^FINDER must be rules or the name of a Claude model/)
   })

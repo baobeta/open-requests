@@ -41,7 +41,7 @@ const choice = chooseMailbox(values, 'prepared')
 if (choice.outcome === 'failed') stop(choice.reason)
 const port = readPort(values.port) ?? stop('--port must be a whole number from 1 to 65535')
 
-const signIn = choice.mailbox === 'gmail' ? readServerSettings(process.env, port) : null
+const signIn = choice.mailbox === 'gmail' ? readServerSettings(process.env, port, values.finder) : null
 if (signIn?.outcome === 'failed') stop(signIn.reason)
 
 if (!(await isPageBuilt(PAGE_DIRECTORY))) stop(PAGE_NOT_BUILT)

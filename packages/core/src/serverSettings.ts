@@ -4,6 +4,7 @@ import { readFinderChoice } from './finder.ts'
 import { findLabelProblem } from './gmailFetch.ts'
 import type { GoogleClient } from './gmailSignIn.ts'
 import { LOCAL_ADDRESS, readPort } from './localServer.ts'
+import { FREE_FINDER } from './mailboxChoice.ts'
 
 export type ServerSettings = {
   client: GoogleClient
@@ -109,6 +110,7 @@ const describeMissing = (names: string[]): string =>
 export const readServerSettings = (
   environment: Environment,
   port: number,
+  wishedFinder?: string,
 ): { outcome: 'read'; settings: ServerSettings } | Failure => {
   const read = (name: string): string => environment[name]?.trim() ?? ''
   const signInAddresses = readList(read('SIGN_IN_ADDRESSES'))
@@ -149,7 +151,7 @@ export const readServerSettings = (
       label,
       firmDomain,
       checkEveryMinutes,
-      aiFinder: chosenFinder.aiFinder,
+      aiFinder: wishedFinder === FREE_FINDER ? null : chosenFinder.aiFinder,
     },
   }
 }
