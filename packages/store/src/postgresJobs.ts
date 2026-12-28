@@ -51,13 +51,15 @@ const writeMail = async (
   personId: string,
   { threads, lastFetch, historyId, isFullFetch }: CheckedMail,
 ): Promise<void> => {
+  const allowed = await transaction
+    .update(gmailConnection)
+    .set({ lastFetch, historyId, ...(isFullFetch && { fullFetchAt: new Date(lastFetch.fetchedAt) }) })
+    .where(and(eq(gmailConnection.personId, personId), eq(gmailConnection.needsSignIn, false)))
+    .returning({ personId: gmailConnection.personId })
+  if (allowed.length === 0) return
   const mailboxId = nameMailboxOf(personId)
   await writeThreads(transaction, mailboxId, threads, lastFetch.fetchedAt)
   await removeOtherThreads(transaction, mailboxId, lastFetch.threadIds)
-  await transaction
-    .update(gmailConnection)
-    .set({ lastFetch, historyId, ...(isFullFetch && { fullFetchAt: new Date(lastFetch.fetchedAt) }) })
-    .where(eq(gmailConnection.personId, personId))
 }
 
 export const createJobs = (database: Database): Jobs => {

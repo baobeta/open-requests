@@ -304,6 +304,18 @@ export const testJobs = (
       expect(await jobs.finishJob(running, { nextDueAt: NEXT_CHECK, mail: makeMail(['a']) })).toEqual(SAVED)
     })
 
+    test('emails are not saved when the permission was withdrawn while they were read', async () => {
+      const personId = await planFor()
+      await jobs.finishJob(await take(), { nextDueAt: NOW, mail: makeMail(['a']) })
+      const running = await take()
+      await people.changeToken(personId, 'sealed', { needsSignIn: true })
+      const before = await readConnection(personId)
+      expect(await jobs.finishJob(running, { nextDueAt: NEXT_CHECK, mail: makeMail(['b']) })).toEqual(SAVED)
+      expect(await readThreadIds(personId)).toEqual(['a'])
+      expect(await readConnection(personId)).toEqual(before)
+      expect(await readJobs(personId)).toMatchObject([{ dueAt: new Date(NEXT_CHECK), lockedUntil: null }])
+    })
+
     test('a check that ends after its person was deleted writes nothing', async () => {
       const personId = await planFor()
       const running = await take()
