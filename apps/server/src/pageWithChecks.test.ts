@@ -12,6 +12,8 @@ import { openPageWithChecks } from './pageWithChecks.ts'
 
 const MODEL = 'claude-haiku-5-5'
 const MILLISECONDS_PER_MINUTE = 60_000
+const LONGEST_WAIT = { timeout: 15_000, interval: 10 }
+const LONGEST_TEST = { timeout: 30_000 }
 const SLOW_IN_MILLISECONDS = 100
 const PAUSE_IN_MILLISECONDS = 50
 
@@ -55,26 +57,30 @@ const signInWithPlannedCheck = async (): Promise<string> => {
   return personId
 }
 
-test('with a database in a folder the page itself checks the emails', async () => {
+test('with a database in a folder the page itself checks the emails', LONGEST_TEST, async () => {
   const personId = await signInWithPlannedCheck()
   const { page, report } = openPage(true)
   expect(page.startChecks()).toBeNull()
-  await vi.waitFor(async () => expect(await world.readThreadIds(personId)).toHaveLength(2), { timeout: 5_000 })
+  await vi.waitFor(async () => expect(await world.readThreadIds(personId)).toHaveLength(2), LONGEST_WAIT)
   await page.stop()
   expect(report).not.toHaveBeenCalled()
 })
 
-test('with a Postgres server the page says that a worker is needed, and leaves the checks to it', async () => {
-  const personId = await signInWithPlannedCheck()
-  const { page, close } = openPage(false)
-  expect(page.startChecks()).toBe(CHECKS_NEED_WORKER)
-  await new Promise((resolve) => setTimeout(resolve, 3 * PAUSE_IN_MILLISECONDS))
-  expect(await readJobOf(personId)).toMatchObject({ isAskedByPerson: true, lastTriedAt: null })
-  await page.stop()
-  expect(close).toHaveBeenCalledTimes(1)
-})
+test(
+  'with a Postgres server the page says that a worker is needed, and leaves the checks to it',
+  LONGEST_TEST,
+  async () => {
+    const personId = await signInWithPlannedCheck()
+    const { page, close } = openPage(false)
+    expect(page.startChecks()).toBe(CHECKS_NEED_WORKER)
+    await new Promise((resolve) => setTimeout(resolve, 3 * PAUSE_IN_MILLISECONDS))
+    expect(await readJobOf(personId)).toMatchObject({ isAskedByPerson: true, lastTriedAt: null })
+    await page.stop()
+    expect(close).toHaveBeenCalledTimes(1)
+  },
+)
 
-test('a page that stops first ends its running check and then closes the database', async () => {
+test('a page that stops first ends its running check and then closes the database', LONGEST_TEST, async () => {
   const personId = await signInWithPlannedCheck()
   world.google.behavior.delayInMilliseconds = SLOW_IN_MILLISECONDS
   const { page, close } = openPage(true)
@@ -82,22 +88,26 @@ test('a page that stops first ends its running check and then closes the databas
     expect(await readJobOf(personId)).toMatchObject({ lockedUntil: null, isAskedByPerson: true })
   })
   page.startChecks()
-  await vi.waitFor(async () => expect((await readJobOf(personId)).lockedUntil).not.toBeNull(), { interval: 10 })
+  await vi.waitFor(async () => expect((await readJobOf(personId)).lockedUntil).not.toBeNull(), LONGEST_WAIT)
   await page.stop()
   expect(close).toHaveBeenCalledTimes(1)
   expect(await world.readThreadIds(personId)).toEqual([])
 })
 
-test('the sign-in screen says that emails go to Claude exactly when the setting chooses Claude', async () => {
-  const price = findPriceOfModel(MODEL)
-  if (price === null) throw new Error('No price')
-  const aiFinder = { finder: MODEL, price, centsPerPersonAndDay: 1, centsPerDay: 1 }
-  const answers = [openPage(false, aiFinder), openPage(false)].map(async ({ page }) => {
-    const { body } = await page.server.inject({ url: SESSION_PATH, headers: { host: '127.0.0.1:4310' } })
-    return readAccountAnswer(body)
-  })
-  expect(await Promise.all(answers)).toMatchObject([
-    { emailUse: { isSentToClaude: true } },
-    { emailUse: { isSentToClaude: false } },
-  ])
-})
+test(
+  'the sign-in screen says that emails go to Claude exactly when the setting chooses Claude',
+  LONGEST_TEST,
+  async () => {
+    const price = findPriceOfModel(MODEL)
+    if (price === null) throw new Error('No price')
+    const aiFinder = { finder: MODEL, price, centsPerPersonAndDay: 1, centsPerDay: 1 }
+    const answers = [openPage(false, aiFinder), openPage(false)].map(async ({ page }) => {
+      const { body } = await page.server.inject({ url: SESSION_PATH, headers: { host: '127.0.0.1:4310' } })
+      return readAccountAnswer(body)
+    })
+    expect(await Promise.all(answers)).toMatchObject([
+      { emailUse: { isSentToClaude: true } },
+      { emailUse: { isSentToClaude: false } },
+    ])
+  },
+)

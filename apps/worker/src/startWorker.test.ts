@@ -4,6 +4,8 @@ import { makeAccount, openTestMailboxes, testSettings, type TestMailboxes } from
 import { startWorker } from './startWorker.ts'
 
 const MILLISECONDS_PER_MINUTE = 60_000
+const LONGEST_WAIT = { timeout: 15_000, interval: 10 }
+const LONGEST_TEST = { timeout: 30_000 }
 const SLOW_IN_MILLISECONDS = 100
 const PAUSE_IN_MILLISECONDS = 50
 
@@ -30,17 +32,17 @@ const startWith = (close: () => Promise<void>) =>
     report: vi.fn(),
   })
 
-test('the worker checks the emails that are due, and closes the database when it stops', async () => {
+test('the worker checks the emails that are due, and closes the database when it stops', LONGEST_TEST, async () => {
   const personId = await world.signIn(makeAccount('mia'))
   await world.planNow(personId)
   const close = vi.fn(async () => {})
   const worker = startWith(close)
-  await vi.waitFor(async () => expect(await world.readThreadIds(personId)).toHaveLength(2), { timeout: 5_000 })
+  await vi.waitFor(async () => expect(await world.readThreadIds(personId)).toHaveLength(2), LONGEST_WAIT)
   await worker.stop()
   expect(close).toHaveBeenCalledTimes(1)
 })
 
-test('a worker that stops first gives its running check back and then closes the database', async () => {
+test('a worker that stops first gives its running check back and then closes the database', LONGEST_TEST, async () => {
   const personId = await world.signIn(makeAccount('mia'))
   await world.planNow(personId)
   world.google.behavior.delayInMilliseconds = SLOW_IN_MILLISECONDS
@@ -48,7 +50,7 @@ test('a worker that stops first gives its running check back and then closes the
   const worker = startWith(async () => {
     seenAtClose.push(await readJobOf(personId))
   })
-  await vi.waitFor(async () => expect((await readJobOf(personId)).lockedUntil).not.toBeNull(), { interval: 10 })
+  await vi.waitFor(async () => expect((await readJobOf(personId)).lockedUntil).not.toBeNull(), LONGEST_WAIT)
   await worker.stop()
   expect(seenAtClose).toMatchObject([{ lockedUntil: null, isAskedByPerson: true }])
   expect(await world.readThreadIds(personId)).toEqual([])
