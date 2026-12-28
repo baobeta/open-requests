@@ -33,6 +33,12 @@ test('the agent learns that counted, listed and calculated numbers are refused',
   expect(sentence).toMatch(/number a list.*calculate.*every number.*material/)
 })
 
+test('the agent learns that the reason never claims that somebody was already asked or told', () => {
+  const sentence = AGENT_PROMPT.split('\n').find((line) => line.includes('Write the reason'))
+  expect(sentence).toMatch(/nothing has been sent yet.*never.*asked or told/)
+  expect(sentence).toMatch(/not about your own work/)
+})
+
 test('the task names the request, the question and the day', () => {
   const task = describeTask(request, new Date('2026-11-14T09:00:00Z'))
   expect(task).toContain('2026-11-14')
