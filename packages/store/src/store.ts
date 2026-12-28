@@ -1,9 +1,17 @@
 import type { Failure } from '@open-requests/core/commandResult'
 import type { Draft } from '@open-requests/core/draft'
+import type { Thread } from '@open-requests/core/mail'
 import type { MarkChange, MarkOutcome, SavedMarks } from '@open-requests/core/markChange'
 import type { SavedDraft, SavedDrafts } from '@open-requests/core/savedDrafts'
+import type { StoredCheck, StoredThread } from '@open-requests/core/threadChecks'
+
+type Saved = { outcome: 'saved' }
 
 export type Store = {
+  saveThreads: (threads: Thread[], fetchedAt: string) => Promise<Saved | Failure>
+  readThreads: () => Promise<{ outcome: 'read'; threads: StoredThread[] } | Failure>
+  readChecks: (finder: string) => Promise<{ outcome: 'read'; checks: StoredCheck[] } | Failure>
+  saveCheck: (check: StoredCheck) => Promise<Saved | Failure>
   readDrafts: () => Promise<SavedDrafts>
   saveDraft: (draft: Draft, savedAt: string) => Promise<SavedDraft>
   readMarks: () => Promise<{ outcome: 'read'; marks: SavedMarks } | Failure>

@@ -1,17 +1,37 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
+import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Draft } from '@open-requests/core/draft'
 import type { MarkChange } from '@open-requests/core/markChange'
 import type { Mark } from '@open-requests/core/marks'
+import type { StoredCheck } from '@open-requests/core/threadChecks'
 import { migrate } from './migrate.ts'
 import type { Database, OpenedDatabase } from './openDatabase.ts'
 import { createStore } from './postgresStore.ts'
 import type { Store } from './store.ts'
+import { hashThread } from './threadHash.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const EARLIER = '2026-11-12T09:00:00.000Z'
 const LATER = '2026-11-12T09:05:00.000Z'
 const REFUSED_BY_A_CHECK = '23514'
+const REFUSED_WITHOUT_ITS_THREAD = '23503'
+const FINDER = 'claude-invented@1'
+
+const { mia, anna } = inventedPeople
+const question = { day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit? It’s 23,000 €' }
+const reply = { day: '2026-11-03', from: { ...mia, isOwn: true }, to: [anna], body: 'On Monday.' }
+const { thread: visit } = makeCase('a', 'direct', 'Visit', [question])
+const { thread: answeredVisit } = makeCase('a', 'answered', 'Visit', [question, reply])
+const { thread: fence } = makeCase('b', 'direct', 'Fence', [question])
+
+const check: StoredCheck = {
+  threadId: 'a',
+  finder: FINDER,
+  contentHash: hashThread(visit),
+  result: { outcome: 'checked', found: [{ emailId: 'a-1', quote: 'When is the visit?', status: 'open' }] },
+  checkedAt: EARLIER,
+}
 
 const answer = (change: Partial<MarkChange> = {}): MarkChange => ({
   questionId: 'a-1 when is the visit?',
@@ -211,6 +231,67 @@ export const testStore = (name: string, openDatabase: () => Database): void => {
     test('one mailbox does not see the drafts of another one', async () => {
       await store.saveDraft(makeDraft('a'), EARLIER)
       expect(await createStore(database, randomUUID()).readDrafts()).toEqual({ outcome: 'read', drafts: [] })
+    })
+
+    test('threads are read back as they were saved', async () => {
+      expect(await store.readThreads()).toEqual({ outcome: 'read', threads: [] })
+      expect(await store.saveThreads([fence, visit], EARLIER)).toEqual({ outcome: 'saved' })
+      expect(await store.readThreads()).toEqual({
+        outcome: 'read',
+        threads: [visit, fence].map((thread) => ({ thread, contentHash: hashThread(thread), fetchedAt: EARLIER })),
+      })
+    })
+
+    test('saving the same threads again changes nothing, also when a thread is in the list twice', async () => {
+      await store.saveThreads([visit], EARLIER)
+      expect(await store.saveThreads([visit, visit], LATER)).toEqual({ outcome: 'saved' })
+      expect(await store.readThreads()).toMatchObject({ threads: [{ thread: visit, fetchedAt: EARLIER }] })
+    })
+
+    test('a thread with a new email replaces the old one, and a thread that is gone keeps its row', async () => {
+      await store.saveThreads([visit, fence], EARLIER)
+      await store.saveThreads([answeredVisit], LATER)
+      expect(await store.readThreads()).toEqual({
+        outcome: 'read',
+        threads: [
+          { thread: answeredVisit, contentHash: hashThread(answeredVisit), fetchedAt: LATER },
+          { thread: fence, contentHash: hashThread(fence), fetchedAt: EARLIER },
+        ],
+      })
+    })
+
+    test('of several threads none is saved when one of them cannot be saved', async () => {
+      const unstorable = { ...fence, id: 'Fence\u0000' }
+      const refused = await store.saveThreads([visit, unstorable], EARLIER)
+      expect(refused).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table thread') })
+      expect(JSON.stringify(refused)).not.toMatch(/Fence|visit|anna/i)
+      expect(await store.readThreads()).toEqual({ outcome: 'read', threads: [] })
+    })
+
+    test('a result is read back for its own finder only, and the newest one replaces the old one', async () => {
+      await store.saveThreads([visit], EARLIER)
+      expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [] })
+      expect(await store.saveCheck(check)).toEqual({ outcome: 'saved' })
+      expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [check] })
+      expect(await store.readChecks('claude-invented@2')).toEqual({ outcome: 'read', checks: [] })
+      const newer: StoredCheck = { ...check, result: { outcome: 'checked', found: [] }, checkedAt: LATER }
+      await store.saveCheck(newer)
+      expect(await store.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [newer] })
+    })
+
+    test('a result without its thread is refused', async () => {
+      expect(await store.saveCheck(check)).toEqual({
+        outcome: 'failed',
+        reason: expect.stringContaining(REFUSED_WITHOUT_ITS_THREAD),
+      })
+    })
+
+    test('one mailbox does not see the threads and results of another one', async () => {
+      await store.saveThreads([visit], EARLIER)
+      await store.saveCheck(check)
+      const otherStore = createStore(database, randomUUID())
+      expect(await otherStore.readThreads()).toEqual({ outcome: 'read', threads: [] })
+      expect(await otherStore.readChecks(FINDER)).toEqual({ outcome: 'read', checks: [] })
     })
   })
 }

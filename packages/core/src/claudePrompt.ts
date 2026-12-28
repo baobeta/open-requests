@@ -15,6 +15,8 @@ export const claudeAnswerSchema = z.object({
   ),
 })
 
+export const CLAUDE_INSTRUCTIONS_VERSION = 1
+
 export const SYSTEM_PROMPT = `You read one email thread of an energy consulting firm and list every question or request that people outside the firm have sent to it. Project managers use the list to see which ones still need a reply, so a missed request is worse than an extra one.
 
 What counts as a question or request:

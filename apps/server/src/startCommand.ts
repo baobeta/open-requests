@@ -39,7 +39,7 @@ const storage = openStore(process.env, choice.mailbox)
 if (storage.outcome === 'failed') stop(storage.reason)
 const { store } = storage
 
-const opened = await openMailbox(choice.mailbox)
+const opened = await openMailbox(choice.mailbox, store)
 if (opened.outcome === 'failed') stop(opened.reason)
 const { mailbox } = opened
 
@@ -58,7 +58,10 @@ if (start.outcome === 'failed') stop(describeStartFailure(start.reason, port))
 console.log(`Open http://${LOCAL_ADDRESS}:${port}\nPress Control and C to stop`)
 
 try {
-  checkedMail.resolve(await checkMailbox(mailbox, choice.finder, console.log))
+  const parts = { store, readCurrentTime: () => new Date(), log: console.log }
+  const checked = await checkMailbox(mailbox, choice.finder, parts)
+  if (checked.outcome === 'failed') throw new Error(checked.reason)
+  checkedMail.resolve(checked.list)
 } catch (error) {
   stop(`The emails could not be checked: ${error instanceof Error ? error.message : String(error)}`)
 }

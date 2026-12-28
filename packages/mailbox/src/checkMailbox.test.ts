@@ -1,12 +1,151 @@
-import { expect, test } from 'vite-plus/test'
-import { checkMailbox } from './checkMailbox.ts'
-import { inventedMailbox } from './mailbox.ts'
+import { afterAll, expect, test, vi } from 'vite-plus/test'
+import { CLAUDE_INSTRUCTIONS_VERSION } from '@open-requests/core/claudePrompt'
+import { inventedPeople, makeCase } from '@open-requests/core/case'
+import type { Thread } from '@open-requests/core/mail'
+import type { FinderAnswer } from '@open-requests/core/questions'
+import { openInMemoryDatabase, type Database } from '@open-requests/store/openDatabase'
+import { createStore } from '@open-requests/store/postgresStore'
+import type { Store } from '@open-requests/store/store'
+import { checkMailbox, type CheckParts } from './checkMailbox.ts'
+import type { QuestionFinder } from './checkThreads.ts'
+import { inventedMailbox, type Mailbox } from './mailbox.ts'
+
+const LONGEST_TEST_IN_MILLISECONDS = 60_000
+const QUOTE = 'When is the visit?'
+const { mia, anna } = inventedPeople
+const question = { day: '2026-11-02', from: anna, to: [mia], body: QUOTE }
+const makeThread = (id: string, ...bodies: string[]) =>
+  makeCase(id, 'direct', 'Visit', [question, ...bodies.map((body) => ({ ...question, body }))]).thread
+const threads = ['c', 'a', 'b'].map((id) => makeThread(id))
+
+const mailboxWith = (shownThreads: Thread[]): Mailbox => ({ ...inventedMailbox, readThreads: async () => shownThreads })
+
+const database = openInMemoryDatabase()
+afterAll(() => database.close())
+let mailboxCount = 0
+const createNewStore = (): Store => createStore(database, `mailbox-${(mailboxCount += 1)}`)
+
+const findOneQuestion: QuestionFinder = async ({ id }) => ({
+  outcome: 'checked',
+  found: [{ emailId: `${id}-1`, quote: QUOTE, status: 'open' }],
+})
+
+const prepareCheck = (store: Store, answer: QuestionFinder = findOneQuestion) => {
+  const findQuestions = vi.fn(answer)
+  const logs: string[] = []
+  const parts: CheckParts = {
+    store,
+    readCurrentTime: () => new Date('2026-12-28T10:00:00Z'),
+    log: (message) => logs.push(message),
+    makeFinder: () => findQuestions,
+  }
+  const check = async (shownThreads = threads, finder = 'claude-invented') => {
+    findQuestions.mockClear()
+    const checked = await checkMailbox(mailboxWith(shownThreads), finder, parts)
+    return { checked, checkedIds: findQuestions.mock.calls.map(([thread]) => thread.id) }
+  }
+  return { check, logs }
+}
+
+const databaseThatMustStayClosed: Database = {
+  exists: async () => Promise.reject(new Error('The database was used')),
+  open: async () => Promise.reject(new Error('The database was used')),
+  close: async () => {},
+}
 
 test('builds the list of a mailbox and logs only counts', async () => {
   const logs: string[] = []
-  const list = await checkMailbox(inventedMailbox, 'prepared', (message) => logs.push(message))
+  const checked = await checkMailbox(inventedMailbox, 'prepared', {
+    store: createStore(databaseThatMustStayClosed, 'invented'),
+    readCurrentTime: () => new Date(),
+    log: (message) => logs.push(message),
+  })
+  if (checked.outcome === 'failed') throw new Error(checked.reason)
+  const { list } = checked
   expect(list.items.length).toBeGreaterThan(0)
   expect(list.finder.name).toBe('Prepared answers')
   expect(logs.join('\n')).toContain(`Open questions: ${list.items.length}`)
   expect(logs.join('\n')).not.toContain(list.items[0]?.quote)
+})
+
+test('an unknown finder is a failure', async () => {
+  const { check } = prepareCheck(createNewStore())
+  expect((await check(threads, 'ruels')).checked).toEqual({
+    outcome: 'failed',
+    reason: expect.stringContaining('Unknown finder: ruels'),
+  })
+})
+
+test.each(['rules', 'prepared'])(
+  'the free finder %s always checks again and never uses the database',
+  async (finder) => {
+    const { check } = prepareCheck(createStore(databaseThatMustStayClosed, 'invented'))
+    expect((await check(threads, finder)).checkedIds).toEqual(['c', 'a', 'b'])
+    expect((await check(threads, finder)).checkedIds).toEqual(['c', 'a', 'b'])
+  },
+)
+
+test(
+  'nothing is paid twice: a second check of the same mailbox asks the finder nothing and shows the same list',
+  async () => {
+    const store = createNewStore()
+    const { check, logs } = prepareCheck(store)
+    const first = await check()
+    expect(first.checkedIds).toEqual(['c', 'a', 'b'])
+    const second = await prepareCheck(store).check()
+    expect(second.checkedIds).toEqual([])
+    expect(second.checked).toEqual(first.checked)
+    expect(logs.join('\n')).not.toMatch(/visit|anna/i)
+  },
+  LONGEST_TEST_IN_MILLISECONDS,
+)
+
+test('only a thread that changed and a new thread are checked again', async () => {
+  const { check } = prepareCheck(createNewStore())
+  await check()
+  const changed = makeThread('a', 'I am still waiting.')
+  const { checked, checkedIds } = await check([
+    makeThread('d'),
+    ...threads.map((thread) => (thread.id === 'a' ? changed : thread)),
+  ])
+  expect(checkedIds).toEqual(['d', 'a'])
+  if (checked.outcome === 'failed') throw new Error(checked.reason)
+  expect(checked.list.threads.map(({ id }) => id)).toEqual(['d', 'c', 'a', 'b'])
+})
+
+test('another model checks again, and so does another version of the instructions', async () => {
+  const store = createNewStore()
+  const { check } = prepareCheck(store)
+  await check()
+  expect((await check(threads, 'claude-other')).checkedIds).toHaveLength(3)
+  expect((await check()).checkedIds).toEqual([])
+  const saved = await store.readChecks(`claude-invented@${CLAUDE_INSTRUCTIONS_VERSION}`)
+  expect(saved).toMatchObject({ outcome: 'read', checks: [{}, {}, {}] })
+  expect(await store.readChecks(`claude-invented@${CLAUDE_INSTRUCTIONS_VERSION + 1}`)).toMatchObject({ checks: [] })
+})
+
+test('a thread that could not be checked is tried again, and the others are not', async () => {
+  let isBroken = true
+  const answer: QuestionFinder = async (thread): Promise<FinderAnswer> => {
+    if (thread.id === 'a' && isBroken) throw new Error('no connection')
+    return findOneQuestion(thread)
+  }
+  const { check } = prepareCheck(createNewStore(), answer)
+  const { checked } = await check()
+  expect(checked).toMatchObject({ list: { notChecked: [{ threadId: 'a' }] } })
+  isBroken = false
+  expect((await check()).checkedIds).toEqual(['a'])
+})
+
+test('stops before anything is paid when the stored results cannot be read', async () => {
+  const failure = { outcome: 'failed', reason: 'The database could not be opened (EACCES)' } as const
+  const { check } = prepareCheck({ ...createNewStore(), readChecks: async () => failure })
+  expect(await check()).toEqual({ checked: failure, checkedIds: [] })
+})
+
+test('shows results that were paid but not saved, and says so', async () => {
+  const failure = { outcome: 'failed', reason: 'The database could not be opened (ENOSPC)' } as const
+  const { check, logs } = prepareCheck({ ...createNewStore(), saveCheck: async () => failure })
+  expect((await check()).checked).toMatchObject({ outcome: 'checked', list: { items: [{}, {}, {}] } })
+  expect(logs).toContainEqual(expect.stringMatching(/^3 results could not be saved.*ENOSPC/))
 })

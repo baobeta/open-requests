@@ -1,11 +1,13 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
+import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import { GMAIL_READ_ONLY_SCOPE, writeSavedToken } from '@open-requests/core/gmailSignIn'
 import { connectGmail, fetchGmail, type ConnectParts, type FetchParts } from './gmailConnection.ts'
 import type { GmailReader, SignIn } from './googleClient.ts'
 import { writeMailFile } from '@open-requests/files/mailFiles'
+import { openInMemoryDatabase } from '@open-requests/store/openDatabase'
+import { createStore } from '@open-requests/store/postgresStore'
 
 const environment = { GOOGLE_CLIENT_ID: 'some-id', GOOGLE_CLIENT_SECRET: 'some-secret' }
 const grant = { refresh_token: 'some-refresh', access_token: 'some-access', scope: GMAIL_READ_ONLY_SCOPE }
@@ -13,15 +15,20 @@ const googleError = (status: number, data: unknown) =>
   Object.assign(new Error('some-refresh'), { status, response: { data } })
 const failed = (words: string) => ({ outcome: 'failed', reason: expect.stringContaining(words) })
 
+const database = openInMemoryDatabase()
+afterAll(() => database.close())
+
 let directory = ''
+let store = createStore(database, '')
 let tokenFile = ''
-let threadsFile = ''
+let lastFetchFile = ''
 let said: string[] = []
 
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'open-requests-gmail-'))
   tokenFile = join(directory, 'mail', 'gmail-token.json')
-  threadsFile = join(directory, 'mail', 'threads.json')
+  lastFetchFile = join(directory, 'mail', 'last-fetch.json')
+  store = createStore(database, directory)
   said = []
 })
 
@@ -125,7 +132,8 @@ const fetchWith = (gmail: Partial<GmailReader>, change: Partial<FetchParts> = {}
     options: {},
     createReader: () => reader(gmail),
     tokenFile,
-    threadsFile,
+    store,
+    lastFetchFile,
     readNow: () => new Date('2026-11-12T09:00:00Z'),
     pause: async () => {},
     say,
@@ -141,11 +149,20 @@ test('fetching saves the threads and tells only counts', async () => {
   expect(createReader).toHaveBeenCalledWith({ clientId: 'some-id', clientSecret: 'some-secret' }, 'some-refresh')
   expect(result).toEqual({ outcome: 'done', text: 'Fetched 1 thread, 1 email. 1 email had no readable text.' })
   expect(said).toEqual([])
-  expect(JSON.parse(await readFile(threadsFile, 'utf8'))).toMatchObject({
+  expect(JSON.parse(await readFile(lastFetchFile, 'utf8'))).toEqual({
     fetchedAt: '2026-11-12T09:00:00.000Z',
     ownAddress: 'mia@mail.example',
     query: 'newer_than:30d',
-    threads: [{ id: 't1', emails: [{ body: 'When is the visit?', to: [{ isOwn: true }] }] }],
+    threadIds: ['t1'],
+  })
+  expect(await store.readThreads()).toMatchObject({
+    outcome: 'read',
+    threads: [
+      {
+        thread: { id: 't1', emails: [{ body: 'When is the visit?', to: [{ isOwn: true }] }] },
+        fetchedAt: '2026-11-12T09:00:00.000Z',
+      },
+    ],
   })
 })
 
@@ -172,7 +189,7 @@ test('fetching one label asks Gmail for it and saves its name', async () => {
   const result = await fetchWith({ listThreads }, { options: { label: 'Clients' } })
   const query = 'label:"Clients" newer_than:30d'
   expect(listThreads).toHaveBeenCalledWith({ query, limit: 50, pageToken: undefined })
-  expect(JSON.parse(await readFile(threadsFile, 'utf8'))).toMatchObject({ label: 'Clients', query })
+  expect(JSON.parse(await readFile(lastFetchFile, 'utf8'))).toMatchObject({ label: 'Clients', query })
   expect(result).toEqual({ outcome: 'done', text: 'Fetched 1 thread, 1 email.' })
 })
 
@@ -212,9 +229,18 @@ test.each([
   ['an unknown thread', { readThread: async () => 'thread' }, 'does not know'],
 ])('fetching ends with one sentence and keeps the old emails after %s', async (_name, gmail, words) => {
   await writeMailFile(tokenFile, writeSavedToken('some-refresh'))
-  await writeMailFile(threadsFile, 'old')
+  await writeMailFile(lastFetchFile, 'old')
   const result = await fetchWith(gmail)
   expect(result).toEqual(failed(words))
   expect(JSON.stringify(result)).not.toContain('some-refresh')
-  expect(await readFile(threadsFile, 'utf8')).toBe('old')
+  expect(await readFile(lastFetchFile, 'utf8')).toBe('old')
+  expect(await store.readThreads()).toEqual({ outcome: 'read', threads: [] })
+})
+
+test('fetching keeps the old emails when the database cannot save the new ones', async () => {
+  await writeMailFile(tokenFile, writeSavedToken('some-refresh'))
+  await writeMailFile(lastFetchFile, 'old')
+  const failure = { outcome: 'failed', reason: 'The database could not be opened (ENOSPC)' } as const
+  expect(await fetchWith({}, { store: { saveThreads: async () => failure } })).toEqual(failure)
+  expect(await readFile(lastFetchFile, 'utf8')).toBe('old')
 })

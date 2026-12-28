@@ -53,6 +53,10 @@ const threadsSchema = z.array(z.object({ id: z.string().min(1), messages: z.arra
 
 type GmailMessage = z.infer<typeof messageSchema>
 
+const NULL_CHARACTER = '\u0000'
+
+const withoutUnstorableCharacters = (text: string): string => text.replaceAll(NULL_CHARACTER, '').toWellFormed()
+
 const isWritten = (text: string): boolean => text.trim() !== ''
 
 const readPart = (part: GmailPart, decodeBody: ConversionSettings['decodeBody']): string => {
@@ -65,7 +69,9 @@ const readPart = (part: GmailPart, decodeBody: ConversionSettings['decodeBody'])
 }
 
 const readHeader = ({ payload }: GmailMessage, wantedName: string): string =>
-  payload?.headers?.find(({ name }) => name?.toLowerCase() === wantedName.toLowerCase())?.value?.trim() ?? ''
+  withoutUnstorableCharacters(
+    payload?.headers?.find(({ name }) => name?.toLowerCase() === wantedName.toLowerCase())?.value ?? '',
+  ).trim()
 
 const convertMessage = (message: GmailMessage, { ownAddress, decodeBody }: ConversionSettings): Email => {
   const readReceivers = (header: string): Person[] =>
@@ -81,7 +87,7 @@ const convertMessage = (message: GmailMessage, { ownAddress, decodeBody }: Conve
     to: readReceivers('To'),
     cc: readReceivers('Cc'),
     subject: readHeader(message, 'Subject') || NO_SUBJECT,
-    body: withoutQuotedEmails(readPart(message.payload ?? {}, decodeBody)),
+    body: withoutQuotedEmails(withoutUnstorableCharacters(readPart(message.payload ?? {}, decodeBody))),
   }
 }
 

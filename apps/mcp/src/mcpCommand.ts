@@ -16,17 +16,20 @@ try {
   if (choice.outcome === 'failed') throw new Error(choice.reason)
   const storage = openStore(process.env, choice.mailbox)
   if (storage.outcome === 'failed') throw new Error(storage.reason)
-  const opened = await openMailbox(choice.mailbox)
+  const { store } = storage
+  const opened = await openMailbox(choice.mailbox, store)
   if (opened.outcome === 'failed') throw new Error(opened.reason)
-  const requests = await checkMailbox(opened.mailbox, choice.finder, log)
+  const readCurrentTime = (): Date => new Date()
+  const checked = await checkMailbox(opened.mailbox, choice.finder, { store, readCurrentTime, log })
+  if (checked.outcome === 'failed') throw new Error(checked.reason)
   const { files, contacts, roles } = opened.mailbox
   const server = createRequestServer({
-    requests,
-    drafts: storage.store,
+    requests: checked.list,
+    drafts: store,
     files,
     contacts,
     roles,
-    readCurrentTime: () => new Date(),
+    readCurrentTime,
   })
   await server.connect(new StdioServerTransport())
   log('The MCP server for open requests is ready')

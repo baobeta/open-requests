@@ -1,0 +1,123 @@
+import { expect, test } from 'vite-plus/test'
+import { inventedPeople, makeCase } from './case.ts'
+import type { Thread } from './mail.ts'
+import {
+  chooseThreadsToCheck,
+  describeReusedChecks,
+  describeUnsavedChecks,
+  listHashedText,
+  nameStoredFinder,
+  readCheckRows,
+  readThreadRows,
+  sortLikeThreads,
+  type StoredCheck,
+} from './threadChecks.ts'
+
+const { mia, anna } = inventedPeople
+const FINDER = 'claude-invented@3'
+const CHECKED_AT = '2026-11-12T09:00:00.000Z'
+
+const question = { day: '2026-11-02', from: anna, to: [mia], body: 'When is the visit?' }
+const reply = { day: '2026-11-03', from: mia, to: [anna], body: 'On Monday.' }
+const { thread } = makeCase('a', 'direct', 'Visit', [question])
+const { thread: threadWithReply } = makeCase('a', 'direct', 'Visit', [question, reply])
+const { thread: otherThread } = makeCase('b', 'direct', 'Fence', [question])
+
+const hashed = (wanted: Thread) => ({ thread: wanted, contentHash: listHashedText(wanted) })
+const result = {
+  outcome: 'checked' as const,
+  found: [{ emailId: 'a-1', quote: 'When is the visit?', status: 'open' as const }],
+}
+const check: StoredCheck = {
+  threadId: 'a',
+  finder: FINDER,
+  contentHash: listHashedText(thread),
+  result,
+  checkedAt: CHECKED_AT,
+}
+
+test('a new thread is checked, and an unchanged one uses its stored result', () => {
+  expect(chooseThreadsToCheck([hashed(thread), hashed(otherThread)], [check], FINDER)).toEqual({
+    toCheck: [otherThread],
+    known: [{ thread, answer: result }],
+  })
+})
+
+test('a thread with a new email is checked again', () => {
+  expect(chooseThreadsToCheck([hashed(threadWithReply)], [check], FINDER)).toEqual({
+    toCheck: [threadWithReply],
+    known: [],
+  })
+})
+
+test.each(['claude-invented@4', 'claude-other@3'])('a result of another finder is not used for %s', (finder) => {
+  expect(chooseThreadsToCheck([hashed(thread)], [check], finder)).toEqual({ toCheck: [thread], known: [] })
+})
+
+const [email] = thread.emails
+if (!email) throw new Error('The thread has no email')
+
+test.each([
+  ['the sender', { from: { ...anna, name: 'Anna R.' } }],
+  ['the side of the sender', { from: { ...anna, isOwn: true } }],
+  ['the receivers', { to: [mia, anna] }],
+  ['the copies', { cc: [anna] }],
+  ['the time', { sentAt: '2026-11-02T10:00:00Z' }],
+  ['the subject', { subject: 'Visit 2' }],
+  ['the text', { body: 'When is the visit? ' }],
+  ['the id of the email', { id: 'a-9' }],
+])('a thread counts as changed when %s changed', (_name, change) => {
+  expect(listHashedText({ ...thread, emails: [{ ...email, ...change }] })).not.toBe(listHashedText(thread))
+})
+
+test('the order of the emails counts, the order of their parts does not', () => {
+  const [first, second] = threadWithReply.emails
+  if (!first || !second) throw new Error('The thread has no reply')
+  expect(listHashedText({ ...threadWithReply, emails: [second, first] })).not.toBe(listHashedText(threadWithReply))
+  const reversed = Object.fromEntries(Object.entries(email).toReversed()) as typeof email
+  expect(listHashedText({ emails: [reversed], id: 'a' })).toBe(listHashedText(thread))
+  const withoutOwnSign = { ...email, from: { ...email.from, isOwn: false } }
+  expect(listHashedText({ ...thread, emails: [withoutOwnSign] })).toBe(listHashedText(thread))
+})
+
+test('results come back in the order of the threads', () => {
+  const results = [
+    { thread, answer: result },
+    { thread: otherThread, answer: result },
+  ]
+  expect(sortLikeThreads(results, [otherThread, thread])).toEqual(results.toReversed())
+})
+
+test('only results that cost money are stored, under the model and the version of its instructions', () => {
+  expect(nameStoredFinder({ kind: 'claude', model: 'claude-haiku-5-5' })).toMatch(/^claude-haiku-5-5@\d+$/)
+  expect(nameStoredFinder({ kind: 'rules' })).toBeNull()
+  expect(nameStoredFinder({ kind: 'prepared' })).toBeNull()
+})
+
+test('says how many results are used again, and how many could not be saved', () => {
+  expect(describeReusedChecks(12, 1)).toBe('Checked before and not changed: 12 threads. To check now: 1 thread')
+  expect(describeUnsavedChecks(2, 'The database could not be opened (EACCES)')).toBe(
+    '2 results could not be saved and must be paid again at the next start. The database could not be opened (EACCES)',
+  )
+})
+
+test('reads threads and results from the rows of the database', () => {
+  const time = new Date(CHECKED_AT)
+  expect(readThreadRows([{ thread, contentHash: 'x', fetchedAt: time }])).toEqual({
+    outcome: 'read',
+    threads: [{ thread, contentHash: 'x', fetchedAt: CHECKED_AT }],
+  })
+  expect(readCheckRows([{ ...check, checkedAt: time }])).toEqual({ outcome: 'read', checks: [check] })
+})
+
+test('a broken row is a failure without its text', () => {
+  const time = new Date(CHECKED_AT)
+  expect(readThreadRows([{ thread: { id: 'secret' }, contentHash: 'x', fetchedAt: time }])).toEqual({
+    outcome: 'failed',
+    reason: 'The table thread has 1 entry that cannot be read',
+  })
+  expect(readCheckRows([{ ...check, result: { outcome: 'failed', reason: 'secret' }, checkedAt: time }])).toEqual({
+    outcome: 'failed',
+    reason: 'The table thread_check has 1 entry that cannot be read',
+  })
+})

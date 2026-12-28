@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@open-requests/files": "workspace:*",
+    "@open-requests/store": "workspace:*",
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@vitejs/plugin-vue": "catalog:",

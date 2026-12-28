@@ -402,6 +402,9 @@ importers:
       '@open-requests/files':
         specifier: workspace:*
         version: link:../../packages/files
+      '@open-requests/store':
+        specifier: workspace:*
+        version: link:../../packages/store
       '@tailwindcss/vite':
         specifier: 'catalog:'
         version: 4.3.5(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(@vue/language-core@3.4.5)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.5(typescript@6.0.3)))
@@ -523,6 +526,9 @@ importers:
       '@open-requests/files':
         specifier: workspace:*
         version: link:../files
+      '@open-requests/store':
+        specifier: workspace:*
+        version: link:../store
       google-auth-library:
         specifier: 'catalog:'
         version: 11.4.1
@@ -551,6 +557,9 @@ importers:
       '@open-requests/files':
         specifier: workspace:*
         version: link:../files
+      '@open-requests/store':
+        specifier: workspace:*
+        version: link:../store
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

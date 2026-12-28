@@ -14,6 +14,7 @@
     "@googleapis/gmail": "catalog:",
     "@open-requests/core": "workspace:*",
     "@open-requests/files": "workspace:*",
+    "@open-requests/store": "workspace:*",
     "google-auth-library": "catalog:"
   },
   "devDependencies": {

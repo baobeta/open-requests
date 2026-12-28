@@ -1,12 +1,14 @@
 import { parseArgs } from 'node:util'
 import type { CommandResult } from '@open-requests/core/commandResult'
+import { describeUnknownFinder, readFinderChoice } from '@open-requests/core/finder'
 import { buildList } from '@open-requests/core/list'
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import { reportList } from '@open-requests/core/report'
-import { checkThreads } from '@open-requests/mailbox/checkThreads'
+import { checkOnlyNewThreads } from '@open-requests/mailbox/checkOnlyNewThreads'
 import { runCommand } from './commandOutput.ts'
 import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
 import { createFinder } from '@open-requests/mailbox/finders'
+import { openStore } from '@open-requests/store/openStore'
 
 await runCommand(async (): Promise<CommandResult> => {
   const { values } = parseArgs({
@@ -14,12 +16,21 @@ await runCommand(async (): Promise<CommandResult> => {
   })
   const choice = chooseMailbox(values, 'rules')
   if (choice.outcome === 'failed') return choice
-  const opened = await openMailbox(choice.mailbox)
+  const finder = readFinderChoice(choice.finder)
+  if (finder.kind === 'unknown') return { outcome: 'failed', reason: describeUnknownFinder(finder) }
+  const storage = openStore(process.env, choice.mailbox)
+  if (storage.outcome === 'failed') return storage
+  const { store } = storage
+  const opened = await openMailbox(choice.mailbox, store)
   if (opened.outcome === 'failed') return opened
   const { projects, readNow, readThreads } = opened.mailbox
-  const results = await checkThreads(
-    await readThreads(),
-    createFinder(choice.finder, () => {}),
-  )
-  return { outcome: 'done', text: reportList(buildList(results, projects, readNow())) }
+  const findQuestions = createFinder(choice.finder, () => {})
+  const checked = await checkOnlyNewThreads(await readThreads(), finder, findQuestions, {
+    store,
+    readCurrentTime: () => new Date(),
+    log: console.error,
+  })
+  await store.close()
+  if (checked.outcome === 'failed') return checked
+  return { outcome: 'done', text: reportList(buildList(checked.results, projects, readNow())) }
 })

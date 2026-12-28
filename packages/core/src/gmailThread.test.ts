@@ -200,3 +200,9 @@ test.each([[null], [{}], [{ id: 't1', messages: [{ id: 'm1', internalDate: 'yest
     })
   },
 )
+
+test('leaves out characters that a database cannot keep, and keeps the words around them', () => {
+  const headers = { Subject: 'Vi\u0000sit', From: 'An\u0000na <anna@client.example>' }
+  const [email] = emailsOf(message({ headers, part: plain('When is\u0000 the visit?\ud83d') }))
+  expect(email).toMatchObject({ subject: 'Visit', from: { name: 'Anna' }, body: 'When is the visit?\ufffd' })
+})

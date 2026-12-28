@@ -16,6 +16,8 @@ test('reading from a folder without a database finds nothing, and creates nothin
   const store = createStore(openDatabase({ outcome: 'chosen', kind: 'other-folder', address }), 'some-mailbox')
   expect(await store.readMarks()).toEqual({ outcome: 'read', marks: {} })
   expect(await store.readDrafts()).toEqual({ outcome: 'read', drafts: [] })
+  expect(await store.readThreads()).toEqual({ outcome: 'read', threads: [] })
+  expect(await store.readChecks('claude-invented@1')).toEqual({ outcome: 'read', checks: [] })
   expect(await readdir(directory)).toEqual([])
   await rm(directory, { recursive: true })
 })

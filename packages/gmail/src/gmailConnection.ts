@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { CommandResult, Failure } from '@open-requests/core/commandResult'
-import { writeFetchedMail } from '@open-requests/core/fetchedMail'
+import { writeLastFetch } from '@open-requests/core/fetchedMail'
 import {
   describeFetchedMail,
   readFetchWish,
@@ -30,6 +30,7 @@ import {
 } from '@open-requests/core/googleProblem'
 import { decodeBody, readGoogleProblem, type GmailReader, type SignIn } from './googleClient.ts'
 import { readMailFile, writeMailFile } from '@open-requests/files/mailFiles'
+import type { Store } from '@open-requests/store/store'
 import { awaitRedirect } from './signInRedirect.ts'
 
 export const MILLISECONDS_PER_MINUTE = 60_000
@@ -58,7 +59,8 @@ export type FetchParts = {
   options: FetchOptions
   createReader: (client: GoogleClient, refreshToken: string) => GmailReader
   tokenFile: string
-  threadsFile: string
+  store: Pick<Store, 'saveThreads'>
+  lastFetchFile: string
   readNow: () => Date
   pause: (milliseconds: number) => Promise<unknown>
   say: Say
@@ -144,7 +146,7 @@ const readThreads = async (gmail: GmailReader, ids: string[], parts: FetchParts)
 }
 
 export const fetchGmail = async (parts: FetchParts): Promise<CommandResult> => {
-  const { environment, options, createReader, tokenFile, threadsFile, readNow } = parts
+  const { environment, options, createReader, tokenFile, store, lastFetchFile, readNow } = parts
   const wish = readFetchWish(options)
   if (wish.outcome === 'failed') return wish
   const settings = readGoogleClient(environment)
@@ -163,8 +165,12 @@ export const fetchGmail = async (parts: FetchParts): Promise<CommandResult> => {
   const converted = convertGmailThreads(gmailThreads, { ownAddress, decodeBody })
   if (converted.outcome === 'failed') return converted
   const { threads, withoutTextCount } = converted
-  const mail = { fetchedAt: readNow().toISOString(), ownAddress, query: wish.query, label: wish.label, threads }
-  const saved = await writeMailFile(threadsFile, writeFetchedMail(mail))
+  const fetchedAt = readNow().toISOString()
+  const savedThreads = await store.saveThreads(threads, fetchedAt)
+  if (savedThreads.outcome === 'failed') return savedThreads
+  const threadIds = threads.map(({ id }) => id)
+  const lastFetch = { fetchedAt, ownAddress, query: wish.query, label: wish.label, threadIds }
+  const saved = await writeMailFile(lastFetchFile, writeLastFetch(lastFetch))
   if (saved.outcome === 'failed') return saved
   return {
     outcome: 'done',

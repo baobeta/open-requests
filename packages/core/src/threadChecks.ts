@@ -1,0 +1,93 @@
+import { z } from 'zod'
+import { CLAUDE_INSTRUCTIONS_VERSION } from './claudePrompt.ts'
+import type { Failure } from './commandResult.ts'
+import type { FinderChoice } from './finder.ts'
+import type { Person, Thread } from './mail.ts'
+import { threadSchema } from './pageList.ts'
+import type { FinderAnswer, ThreadResult } from './questions.ts'
+import { readRows, storedTimeSchema } from './storedRows.ts'
+import { countOf } from './wording.ts'
+
+export type HashedThread = { thread: Thread; contentHash: string }
+
+export type StoredThread = HashedThread & { fetchedAt: string }
+
+export type CheckedAnswer = Extract<FinderAnswer, { outcome: 'checked' }>
+
+export type StoredCheck = {
+  threadId: string
+  finder: string
+  contentHash: string
+  result: CheckedAnswer
+  checkedAt: string
+}
+
+export type ChosenThreads = { toCheck: Thread[]; known: ThreadResult[] }
+
+const listPerson = ({ name, address, isOwn = false }: Person) => [name, address, isOwn]
+
+export const listHashedText = ({ emails }: Thread): string =>
+  JSON.stringify(
+    emails.map(({ id, sentAt, from, to, cc, subject, body }) => [
+      id,
+      sentAt,
+      listPerson(from),
+      to.map(listPerson),
+      cc.map(listPerson),
+      subject,
+      body,
+    ]),
+  )
+
+export const nameStoredFinder = (choice: FinderChoice): string | null =>
+  choice.kind === 'claude' ? `${choice.model}@${CLAUDE_INSTRUCTIONS_VERSION}` : null
+
+export const chooseThreadsToCheck = (threads: HashedThread[], checks: StoredCheck[], finder: string): ChosenThreads => {
+  const withKnownAnswer = threads.map(({ thread, contentHash }) => ({
+    thread,
+    answer: checks.find(
+      (check) => check.threadId === thread.id && check.finder === finder && check.contentHash === contentHash,
+    )?.result,
+  }))
+  return {
+    toCheck: withKnownAnswer.flatMap(({ thread, answer }) => (answer ? [] : [thread])),
+    known: withKnownAnswer.flatMap(({ thread, answer }) => (answer ? [{ thread, answer }] : [])),
+  }
+}
+
+export const sortLikeThreads = (results: ThreadResult[], threads: Thread[]): ThreadResult[] => {
+  const positions = new Map(threads.map(({ id }, position) => [id, position]))
+  const positionOf = ({ thread }: ThreadResult): number => positions.get(thread.id) ?? threads.length
+  return results.toSorted((first, second) => positionOf(first) - positionOf(second))
+}
+
+export const describeReusedChecks = (knownCount: number, newCount: number): string =>
+  `Checked before and not changed: ${countOf(knownCount, 'thread')}. To check now: ${countOf(newCount, 'thread')}`
+
+export const describeUnsavedChecks = (count: number, reason: string): string =>
+  `${countOf(count, 'result')} could not be saved and must be paid again at the next start. ${reason}`
+
+const storedThreadSchema = z.object({ thread: threadSchema, contentHash: z.string(), fetchedAt: storedTimeSchema })
+
+const checkedAnswerSchema: z.ZodType<CheckedAnswer> = z.object({
+  outcome: z.literal('checked'),
+  found: z.array(z.object({ emailId: z.string(), quote: z.string(), status: z.enum(['open', 'answered', 'unclear']) })),
+})
+
+const storedCheckSchema = z.object({
+  threadId: z.string(),
+  finder: z.string(),
+  contentHash: z.string(),
+  result: checkedAnswerSchema,
+  checkedAt: storedTimeSchema,
+})
+
+export const readThreadRows = (rows: unknown[]): { outcome: 'read'; threads: StoredThread[] } | Failure => {
+  const read = readRows('thread', storedThreadSchema, rows)
+  return read.outcome === 'failed' ? read : { outcome: 'read', threads: read.rows }
+}
+
+export const readCheckRows = (rows: unknown[]): { outcome: 'read'; checks: StoredCheck[] } | Failure => {
+  const read = readRows('thread_check', storedCheckSchema, rows)
+  return read.outcome === 'failed' ? read : { outcome: 'read', checks: read.rows }
+}

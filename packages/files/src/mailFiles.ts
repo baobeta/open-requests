@@ -6,6 +6,7 @@ import type { Failure } from '@open-requests/core/commandResult'
 import { describeUnwrittenFile } from '@open-requests/core/gmailSignIn'
 
 export const TOKEN_FILE = fileURLToPath(new URL('../../../data/mail/gmail-token.json', import.meta.url))
+export const LAST_FETCH_FILE = fileURLToPath(new URL('../../../data/mail/last-fetch.json', import.meta.url))
 export const THREADS_FILE = fileURLToPath(new URL('../../../data/mail/threads.json', import.meta.url))
 
 const ONLY_OWNER_MAY_OPEN = 0o700
