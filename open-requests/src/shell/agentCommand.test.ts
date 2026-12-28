@@ -18,6 +18,7 @@ test.each([
   ['agentCommand.ts', ['--request', 'x-1'], 'no open request "x-1"'],
   ['agentScoreCommand.ts', ['--model', 'haiku'], 'Unknown model: haiku'],
   ['agentScoreCommand.ts', ['--runs', 'many'], '--runs must be a whole number'],
+  ['agentScoreCommand.ts', ['--set', 'other'], '--set must be one of: known, checked, unseen'],
 ])('%s stops before it asks Claude: %s', (file, options, message) => {
   const { status, output } = runCommand(file, options)
   expect(status).toBe(1)
