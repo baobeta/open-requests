@@ -213,11 +213,6 @@ describe('naming the person', () => {
     expect(state).toMatchObject({ marks: { b1: { kind: 'waiting', on: 'Lea Winter' } }, isNaming: false })
   })
 
-  test('keeps the form open while the name is empty', () => {
-    const naming = startNaming(fresh)
-    expect(savePerson(wide, naming, '  ')).toEqual(naming)
-  })
-
   test('changing the name keeps the question open on the screen', () => {
     expect(savePerson(wide, startNaming(waitingView), 'Grid Desk')).toMatchObject({
       marks: { b1: { kind: 'waiting', on: 'Grid Desk' } },
@@ -238,6 +233,18 @@ describe('naming the person', () => {
   test('cancelling the form or opening another question closes the form', () => {
     expect(stopNaming(startNaming(fresh))).toEqual(fresh)
     expect(selectRow(startNaming(fresh), 'a1').isNaming).toBe(false)
+  })
+})
+
+describe('a name that is missing', () => {
+  const askedForName = startNaming(fresh)
+
+  test.each(['', '   '])('keeps the form open and says so for “%s”', (writtenName) => {
+    expect(savePerson(wide, askedForName, writtenName)).toEqual({ ...askedForName, isNameMissing: true })
+  })
+
+  test('is forgotten when the form opens again', () => {
+    expect(startNaming(stopNaming(savePerson(wide, askedForName, ' ')))).toEqual(askedForName)
   })
 })
 
@@ -265,11 +272,11 @@ describe('undo', () => {
     expect(undoLastChange(wide, putBack)).toMatchObject({ view: 'cleared', marks: { b1: answered }, selectedId: 'b1' })
   })
 
-  test('goes to the project and the filter where the question is visible', () => {
+  test('goes to all projects when the question is outside the chosen project, never to one that was not chosen', () => {
     const cleared = mark(chooseProject(wide, fresh, 'Solar A'), 'a1')
     const elsewhere = chooseStep(wide, chooseProject(wide, cleared, 'Wind B'), 'person')
     const undone = undoLastChange(wide, elsewhere)
-    expect(undone).toMatchObject({ project: 'Solar A', step: 'all', selectedId: 'a1' })
+    expect(undone).toMatchObject({ project: null, step: 'all', selectedId: 'a1' })
     expect(visibleRowIds(wide, undone)).toContain('a1')
   })
 

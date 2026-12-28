@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { describeNextStep, viewDraft, viewDraftsNote } from './draftView.ts'
+import { describeNextStep, viewDraft, viewDraftsNote, viewEarlierDraft } from './draftView.ts'
 import type { PageDraft, PageDrafts } from './pageDrafts.ts'
 
 const toAnna = { name: 'Anna Roth', address: 'anna@client-a.example', hasAsked: true, text: 'Hello Anna,\n\nwe asked Joris.' }
@@ -39,6 +39,16 @@ describe('the next step', () => {
     expect(describeNextStep({ ...ask, messages: [toAnna] })).toBe('Ask someone else first')
     expect(view({ ...ask, messages: [toJoris] }).title).toBe('Ask Joris Maas first')
     expect(view({ ...reply, messages: [] }).title).toBe('Reply is ready')
+  })
+})
+
+describe('a draft of a question that is already waiting or cleared', () => {
+  test.each([
+    [reply, 'Message to Anna Roth'],
+    [ask, 'Messages to Joris Maas and Anna Roth'],
+    [person, 'This needed your decision'],
+  ])('no longer sounds like something to do', (draft, title) => {
+    expect(viewEarlierDraft(draft, drafts, [])).toEqual({ ...view(draft), label: 'Prepared earlier', title })
   })
 })
 

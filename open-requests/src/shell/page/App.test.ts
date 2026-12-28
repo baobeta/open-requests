@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { inventedPeople, makeCase, type Case } from '../../core/case.ts'
 import { DRAFTS_PATH, LIST_PATH } from '../../core/localServer.ts'
 import type { PageDrafts } from '../../core/pageDrafts.ts'
-import { buildPageList } from '../../core/pageList.ts'
+import { buildPageList, type PageList } from '../../core/pageList.ts'
 import type { ThreadResult } from '../../core/questions.ts'
 import App from './App.vue'
+import { MARKS_KEY } from './composables/useSavedChoices.ts'
 
 const { mia, anna, paul } = inventedPeople
 
@@ -15,24 +16,35 @@ const ask = (id: string, day: string, from: typeof anna, quote: string, body = `
   return { thread, answer: { outcome: 'checked', found: [{ emailId: `${id}-1`, quote, status: 'open' }] } }
 }
 
+const askUnclearly = (id: string, project: string, day: string, quote: string): ThreadResult => {
+  const { thread }: Case = makeCase(id, 'direct', project, [{ day, from: paul, to: [mia], body: quote }])
+  return { thread, answer: { outcome: 'checked', found: [{ emailId: `${id}-1`, quote, status: 'unclear' }] } }
+}
+
 const PRICE = 'What does it cost?'
 const VISIT = 'When is the visit?'
 const FENCE = 'How high is the fence?'
+const CRANE = 'When does the crane come?'
 const HARMFUL = '<img src=x onerror=alert(1)>'
 
-const list = buildPageList(
-  [
-    ask('price', '2026-11-02', anna, PRICE, `${HARMFUL}\n${PRICE}`),
-    ask('visit', '2026-11-05', paul, VISIT),
-    ask('fence', '2026-11-19', paul, FENCE),
-  ],
-  {
+const listOf = (results: ThreadResult[]): PageList =>
+  buildPageList(results, {
     finder: { kind: 'prepared' },
     mailboxName: 'invented emails',
-    projects: [{ name: 'Solar A', otherNames: [] }],
+    projects: [
+      { name: 'Solar A', otherNames: [] },
+      { name: 'Wind B', otherNames: [] },
+    ],
     now: new Date('2026-11-20T09:00:00Z'),
-  },
-)
+  })
+
+const resultsOfOneProject = [
+  ask('price', '2026-11-02', anna, PRICE, `${HARMFUL}\n${PRICE}`),
+  ask('visit', '2026-11-05', paul, VISIT),
+  ask('fence', '2026-11-19', paul, FENCE),
+]
+const list = listOf(resultsOfOneProject)
+const listOfTwoProjects = listOf([...resultsOfOneProject, askUnclearly('crane', 'Wind B', '2026-11-18', CRANE)])
 
 const idOf = (quote: string): string => list.items.find((item) => item.quote === quote)?.id ?? ''
 
@@ -71,8 +83,10 @@ let answers: Record<string, unknown>
 const answerRequest = async (path: string): Promise<Response> =>
   answers[path] === undefined ? new Response('', { status: 500 }) : new Response(JSON.stringify(answers[path]))
 
+const showOn = (screen: keyof typeof SCREENS) => browser.setViewport({ width: SCREENS[screen], height: 900 })
+
 const openPage = async (screen: keyof typeof SCREENS) => {
-  browser.setViewport({ width: SCREENS[screen], height: 900 })
+  showOn(screen)
   page = mount(App, { attachTo: document.body })
   await flushPromises()
 }
@@ -93,6 +107,25 @@ const click = async (name: string) => {
   await flushPromises()
 }
 
+const openRow = async (position: number) => {
+  document.querySelectorAll<HTMLElement>('[role="option"]')[position]?.click()
+  await flushPromises()
+}
+
+const findField = (): HTMLInputElement => {
+  const field = document.querySelector('input')
+  if (!field) throw new Error('No field for the name')
+  return field
+}
+
+const saveName = async (name: string) => {
+  const field = findField()
+  field.value = name
+  field.dispatchEvent(new Event('input'))
+  field.form?.dispatchEvent(new Event('submit', { cancelable: true }))
+  await flushPromises()
+}
+
 const press = async (key: string) => {
   document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
   await flushPromises()
@@ -106,6 +139,8 @@ beforeEach(() => {
 
 afterEach(() => {
   page.unmount()
+  vi.useRealTimers()
+  browser.settings.device.prefersReducedMotion = 'no-preference'
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -123,11 +158,30 @@ describe('opening the page', () => {
   test('on a phone it shows the list, and a question covers it until the person goes back', async () => {
     await openPage('phone')
     expect(openQuestion()).toBe('')
-    document.querySelector<HTMLElement>('[role="option"]')?.click()
-    await flushPromises()
-    expect(textOf('[role="dialog"] h2')).toBe(PRICE)
+    await openRow(1)
+    expect(textOf('[role="dialog"] h2')).toBe(VISIT)
     await click('Back to the list')
     expect(openQuestion()).toBe('')
+    expect(document.activeElement?.getAttribute('data-row-id')).toBe(idOf(VISIT))
+  })
+
+  test('on a phone the next question starts at the top, also when the person had scrolled down', async () => {
+    await openPage('phone')
+    await openRow(0)
+    const dialog = document.querySelector('[role="dialog"]')
+    if (!dialog) throw new Error('No open question')
+    dialog.scrollTop = 400
+    await click('Mark as answered')
+    expect(openQuestion()).toBe(VISIT)
+    expect(dialog.scrollTop).toBe(0)
+  })
+
+  test('a question opens by itself when the screen becomes wide enough', async () => {
+    await openPage('phone')
+    expect(openQuestion()).toBe('')
+    showOn('computer')
+    await flushPromises()
+    expect(openQuestion()).toBe(PRICE)
   })
 
   test.each(['computer', 'tablet', 'phone'] as const)('on a %s it always says where the list comes from', async (screen) => {
@@ -143,6 +197,15 @@ describe('opening the page', () => {
     answers = { [LIST_PATH]: list, [DRAFTS_PATH]: drafts }
     await click('Try again')
     await vi.waitFor(() => expect(openQuestion()).toBe(PRICE))
+    expect(document.activeElement?.id).toBe('list-title')
+  })
+
+  test('the focus stays on “Try again” when the list fails to load again', async () => {
+    answers = {}
+    await openPage('computer')
+    expect(document.activeElement).toBe(findButton('Try again'))
+    await click('Try again')
+    await vi.waitFor(() => expect(document.activeElement).toBe(findButton('Try again')))
   })
 })
 
@@ -159,6 +222,40 @@ describe('emails and drafts', () => {
     expect(textOf('article article mark')).toBe(PRICE)
   })
 
+  test('a draft says why, for whom it is and that AI wrote it', async () => {
+    await openPage('computer')
+    expect(document.body.textContent).toContain('The price list has it.')
+    expect(document.body.textContent).toContain(anna.address)
+    expect(document.body.textContent).toContain('Written by AI. Nothing is sent. Check it before you send it.')
+  })
+
+  test('a question without a draft says that nothing is prepared', async () => {
+    await openPage('computer')
+    await openRow(2)
+    expect(openQuestion()).toBe(FENCE)
+    expect(document.body.textContent).toContain('No reply is prepared for this question')
+  })
+
+  test('an unclear question says why a person must look', async () => {
+    answers[LIST_PATH] = listOfTwoProjects
+    await openPage('computer')
+    await openRow(2)
+    expect(openQuestion()).toBe(CRANE)
+    expect(textOf('article')).toContain('It is not clear if this was answered.')
+  })
+
+  test.each([
+    ['no-preference', 'smooth'],
+    ['reduce', 'auto'],
+  ] as const)('opened sources move into view, with reduced motion %s', async (preference, behavior) => {
+    browser.settings.device.prefersReducedMotion = preference
+    await openPage('computer')
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    await click('Show the sources (1)')
+    expect(scroll.mock.calls).toEqual([[{ block: 'nearest', behavior }]])
+    expect(scroll.mock.contexts[0]).toMatchObject({ textContent: expect.stringContaining('100 euros') })
+  })
+
   test('sources stay closed until the person asks for them', async () => {
     await openPage('computer')
     expect(document.body.textContent).not.toContain('100 euros')
@@ -169,15 +266,18 @@ describe('emails and drafts', () => {
 })
 
 describe('copying a message', () => {
-  const copyWith = (write: () => Promise<void>) => {
-    vi.stubGlobal('ClipboardItem', class {})
+  const copyWith = (write: (items: ClipboardItem[]) => Promise<void>) => {
     vi.spyOn(navigator.clipboard, 'write').mockImplementation(write)
   }
 
-  test('says for whom the copied message is', async () => {
-    copyWith(async () => {})
+  test('copies exactly this message and says for whom it is', async () => {
+    const copied: string[] = []
+    copyWith(async ([item]) => {
+      copied.push((await (await item?.getType('text/plain'))?.text()) ?? '')
+    })
     await openPage('computer')
     await click('Copy: message to Anna Roth')
+    expect(copied).toEqual([`Hello Anna,\n${HARMFUL}`])
     expect(findButton('Copied: message to Anna Roth').textContent).toContain('Copied')
   })
 
@@ -187,6 +287,7 @@ describe('copying a message', () => {
     await click('Copy: message to Anna Roth')
     expect(findButton('Copy: message to Anna Roth')).toBeDefined()
     expect(textOf('ol [role="status"]')).toBe('This browser did not allow copying. Select the text and copy it yourself.')
+    expect(document.querySelector('ol [role="status"]')?.classList).not.toContain('sr-only')
   })
 })
 
@@ -204,7 +305,7 @@ describe('clearing a question', () => {
   test('waiting on the person who must be asked first takes one click', async () => {
     await openPage('computer')
     await click('Mark as answered')
-    await click('Waiting on Clara Voss')
+    await click('Mark as waiting on Clara Voss')
     await click('Waiting on someone1')
     expect(rows()).toEqual(['Paul Lind, Solar A, 15 days. When is the visit? Waiting on Clara Voss.'])
   })
@@ -212,13 +313,67 @@ describe('clearing a question', () => {
   test('the person can name someone else', async () => {
     await openPage('computer')
     await click('Waiting on someone')
-    const input = document.querySelector<HTMLInputElement>('input')
-    if (!input) throw new Error('No field for the name')
-    input.value = 'Tom Falk'
-    input.dispatchEvent(new Event('input'))
-    input.form?.dispatchEvent(new Event('submit', { cancelable: true }))
-    await flushPromises()
+    await saveName('Tom Falk')
     expect(document.body.textContent).toContain('Waiting on Tom Falk')
+    expect(openQuestion()).toBe(VISIT)
+  })
+
+  test('the form starts with the present name', async () => {
+    localStorage.setItem(MARKS_KEY, JSON.stringify({ [idOf(PRICE)]: { kind: 'waiting', on: 'Tom Falk' } }))
+    await openPage('computer')
+    await click('Waiting on someone1')
+    await click('Change the name')
+    expect(findField().value).toBe('Tom Falk')
+  })
+
+  test('a name of only spaces is not saved, and the form says what is missing', async () => {
+    await openPage('computer')
+    await click('Waiting on someone')
+    await saveName('   ')
+    expect(openQuestion()).toBe(PRICE)
+    expect(textOf('form [role="alert"]')).toBe('Write the name of the person.')
+    expect(document.activeElement).toBe(findField())
+  })
+
+  test('“Not a question” clears it, and “Put back” opens it again', async () => {
+    await openPage('computer')
+    await click('Not a question')
+    expect(openQuestion()).toBe(VISIT)
+    await click('Cleared1')
+    expect(rows()).toEqual(['Anna Roth, Solar A, 18 days. What does it cost? Not a question.'])
+    await click('Put back')
+    await click('Open3')
+    expect(rows()).toHaveLength(3)
+  })
+
+  test('a question that waits can be put back', async () => {
+    await openPage('computer')
+    await click('Waiting on someone')
+    await saveName('Tom Falk')
+    await click('Waiting on someone1')
+    await click('Put back')
+    await click('Open3')
+    expect(rows()).toHaveLength(3)
+  })
+
+  test('undo stays until the person closes it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await openPage('computer')
+    await click('Mark as answered')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(findButton('Undo')).toBeDefined()
+    await click('Close this message')
+    expect(() => findButton('Undo')).toThrow()
+    expect(openQuestion()).toBe(VISIT)
+  })
+
+  test('in another tab changes this page too', async () => {
+    await openPage('computer')
+    const newValue = JSON.stringify({ [idOf(PRICE)]: { kind: 'answered' } })
+    localStorage.setItem(MARKS_KEY, newValue)
+    window.dispatchEvent(new StorageEvent('storage', { key: MARKS_KEY, newValue, storageArea: localStorage }))
+    await flushPromises()
+    expect(rows()).toHaveLength(2)
     expect(openQuestion()).toBe(VISIT)
   })
 
@@ -239,6 +394,58 @@ describe('clearing a question', () => {
     await click('Mark as answered')
     expect(document.body.textContent).toContain('Your choices are not saved')
     expect(openQuestion()).toBe(VISIT)
+  })
+})
+
+describe('when the browser does not allow saving', () => {
+  const NOTE = 'Your choices are not saved'
+
+  test('the page says so as soon as it opens', async () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+    await openPage('computer')
+    expect(document.body.textContent).toContain(NOTE)
+  })
+
+  test('the note disappears as soon as saving works', async () => {
+    const save = vi.spyOn(localStorage, 'setItem')
+    await openPage('computer')
+    expect(document.body.textContent).not.toContain(NOTE)
+    save.mockImplementation(() => {
+      throw new Error('full')
+    })
+    await click('Mark as answered')
+    expect(document.body.textContent).toContain(NOTE)
+    save.mockRestore()
+    await click('Mark as waiting on Clara Voss')
+    expect(document.body.textContent).not.toContain(NOTE)
+  })
+})
+
+describe('choosing a project', () => {
+  beforeEach(() => {
+    answers[LIST_PATH] = listOfTwoProjects
+  })
+
+  test('in the rail shows its questions, also the next time the page opens', async () => {
+    await openPage('computer')
+    await click('Wind B1')
+    expect(textOf('h1')).toBe('1 person is waiting in Wind B')
+    expect(openQuestion()).toBe(CRANE)
+    page.unmount()
+    await openPage('computer')
+    expect(textOf('h1')).toBe('1 person is waiting in Wind B')
+  })
+
+  test('on a smaller screen works with the list of projects', async () => {
+    await openPage('tablet')
+    const select = document.querySelector('select')
+    if (!select) throw new Error('No list of projects')
+    select.selectedIndex = [...select.options].findIndex(({ text }) => text.includes('Wind B'))
+    select.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(textOf('h1')).toBe('1 person is waiting in Wind B')
   })
 })
 

@@ -29,6 +29,7 @@ export type SourcesView = { showLabel: string; hideLabel: string; list: SourceVi
 
 export type DraftView = {
   kind: NextStep
+  label: string
   title: string
   reason: string
   messages: DraftMessageView[]
@@ -40,6 +41,9 @@ export type Note = { title: string; text: string }
 
 const NOTE_ON_MESSAGES = 'Written by AI. Nothing is sent. Check it before you send it.'
 const NOTE_WITHOUT_MESSAGES = 'Written by AI. Nothing is sent. Read the emails before you decide.'
+
+const NEXT_STEP = 'Next step'
+const PREPARED_EARLIER = 'Prepared earlier'
 
 const COPY = 'Copy'
 const COPIED = 'Copied'
@@ -67,6 +71,12 @@ const describeTitle = (draft: PageDraft): string => {
 const describeCopy = (outcome: DraftMessageView['copyOutcome'], copyLabel: string): string => {
   if (outcome === null) return ''
   return outcome === 'copied' ? copyLabel : COPY_FAILED
+}
+
+const describeEarlierTitle = ([firstMessage, ...otherMessages]: PageDraftMessage[]): string => {
+  if (!firstMessage) return 'This needed your decision'
+  const names = [firstMessage, ...otherMessages].map(({ name }) => name).join(' and ')
+  return `${otherMessages.length > 0 ? 'Messages' : 'Message'} to ${names}`
 }
 
 type MessageSettings = { stepNumber: number | null; role: string | null; copyOutcome: DraftMessageView['copyOutcome'] }
@@ -105,16 +115,19 @@ const viewSources = (sources: PageDraftSource[]): SourcesView | null =>
         list: sources.map(viewSource),
       }
 
+const putHelpersFirst = ({ messages }: PageDraft): PageDraftMessage[] =>
+  messages.toSorted((first, second) => Number(first.hasAsked) - Number(second.hasAsked))
+
 export const viewDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: CopyResult[]): DraftView => {
-  const helpersFirst = draft.messages.toSorted((first, second) => Number(first.hasAsked) - Number(second.hasAsked))
   const findCopyOutcome = (message: PageDraftMessage) =>
     copyResults.find(({ requestId, address }) => requestId === draft.requestId && address === message.address)
       ?.outcome ?? null
   return {
     kind: draft.nextStep,
+    label: NEXT_STEP,
     title: describeTitle(draft),
     reason: endWithFullStop(draft.reason),
-    messages: helpersFirst.map((message, index) =>
+    messages: putHelpersFirst(draft).map((message, index) =>
       viewMessage(message, {
         stepNumber: draft.nextStep === 'ask' ? index + 1 : null,
         role: findRoleOnPage(drafts, message.address),
@@ -125,6 +138,12 @@ export const viewDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: Cop
     note: draft.messages.length > 0 ? NOTE_ON_MESSAGES : NOTE_WITHOUT_MESSAGES,
   }
 }
+
+export const viewEarlierDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: CopyResult[]): DraftView => ({
+  ...viewDraft(draft, drafts, copyResults),
+  label: PREPARED_EARLIER,
+  title: describeEarlierTitle(putHelpersFirst(draft)),
+})
 
 const describeUnlistedDrafts = (count: number): Note => ({
   title: `${countOf(count, 'saved draft is', 'saved drafts are')} not shown`,

@@ -18,11 +18,10 @@ const isOnOneLine = computed(() => actions.others.length <= FITS_ON_ONE_LINE)
     aria-label="Clear this question"
     class="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-4 py-3 md:justify-between md:px-6 wide:px-9"
   >
-    <p class="text-detail text-quiet-ink max-md:sr-only" :class="{ 'wide:mr-auto': isOnOneLine }">{{ actions.hint }}</p>
     <div
       v-if="actions.others.length > 0"
-      class="flex w-full gap-2 max-md:*:flex-1 md:order-last md:*:flex-auto wide:justify-end wide:*:flex-none"
-      :class="{ 'wide:order-none wide:w-auto': isOnOneLine }"
+      class="flex w-full gap-2 max-md:*:flex-1 md:*:flex-auto wide:justify-end wide:*:flex-none"
+      :class="{ 'wide:w-auto': isOnOneLine }"
     >
       <template v-for="{ label, action } in actions.others" :key="label">
         <WaitingPopover
@@ -36,7 +35,10 @@ const isOnOneLine = computed(() => actions.others.length <= FITS_ON_ONE_LINE)
         <PageButton v-else kind="quiet" class="max-md:px-1.5" @click="emit('act', action)">{{ label }}</PageButton>
       </template>
     </div>
-    <PageButton kind="main" class="max-md:w-full" @click="emit('act', actions.main.action)">
+    <p class="text-detail text-quiet-ink max-md:sr-only" :class="{ 'wide:order-first wide:mr-auto': isOnOneLine }">
+      {{ actions.hint }}
+    </p>
+    <PageButton kind="main" class="max-md:w-full md:ml-auto" @click="emit('act', actions.main.action)">
       {{ actions.main.label }}
     </PageButton>
   </div>

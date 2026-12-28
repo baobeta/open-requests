@@ -9,6 +9,7 @@ import {
   chooseView,
   goTo,
   openPage,
+  savePerson,
   selectRow,
   startNaming,
   takeAction,
@@ -142,6 +143,15 @@ describe('the top of the list', () => {
       detail: '3 questions, longest wait 18 days',
       tabTitle: '3 open | Open requests',
     })
+  })
+
+  test('says how many questions have no draft, so the counts of the filters add up', () => {
+    const start = open(prepared)
+    expect(viewPage(prepared, start).detail).toBe('3 questions, longest wait 18 days. 1 has no draft.')
+    const replies = materialOf(list, { outcome: 'read', drafts: [replyToAnna], unlistedCount: 0 })
+    expect(viewPage(replies, start).detail).toBe('3 questions, longest wait 18 days. 2 have no draft.')
+    expect(viewPage(prepared, chooseProject(prepared, start, 'Solar A')).detail).toBe('2 questions, longest wait 18 days')
+    expect(viewPage(prepared, chooseProject(prepared, start, 'Wind B')).detail).toBe('1 question, waiting for 1 day')
   })
 
   test('uses the singular for one person and one day', () => {
@@ -289,19 +299,36 @@ describe('the open question', () => {
     })
   })
 
-  test('shows the next step, and nothing without a draft', () => {
+  test('shows the next step, and says so when nothing is prepared', () => {
     const state = open(prepared)
     expect(viewPage(prepared, state).question?.nextStep).toMatchObject({
       kind: 'ask',
+      label: 'Next step',
       title: 'Ask Joris Maas first, then tell Anna Roth',
       messages: [{ details: 'outside partner, joris@pipe-planning.example' }, { details: 'client, anna@client-a.example' }],
     })
-    expect(viewPage(prepared, selectRow(state, c)).question?.nextStep).toBeNull()
+    expect(viewPage(prepared, state).question?.missingDraft).toBeNull()
+    expect(viewPage(prepared, selectRow(state, c)).question).toMatchObject({
+      nextStep: null,
+      missingDraft: {
+        title: 'No reply is prepared for this question',
+        text: 'Read the emails and answer it yourself.',
+      },
+    })
   })
 
-  test('keeps its draft while it waits on someone', () => {
+  test('does not repeat that nothing is prepared when no question has a draft or the question is cleared', () => {
+    expect(viewPage(plain, fresh).question?.missingDraft).toBeNull()
+    const cleared = chooseView(prepared, answer(open(prepared), c), 'cleared')
+    expect(viewPage(prepared, cleared).question).toMatchObject({ id: c, missingDraft: null })
+  })
+
+  test('keeps its messages while it waits on someone, but no longer as something to do', () => {
     const state = chooseView(prepared, waitOnTom(open(prepared), a), 'waiting')
-    expect(viewPage(prepared, state).question).toMatchObject({ status: 'Waiting on Tom Falk', nextStep: { kind: 'ask' } })
+    expect(viewPage(prepared, state).question).toMatchObject({
+      status: 'Waiting on Tom Falk',
+      nextStep: { kind: 'ask', label: 'Prepared earlier', title: 'Messages to Joris Maas and Anna Roth' },
+    })
   })
 
   test('shows every email with the question marked in the right one', () => {
@@ -396,7 +423,7 @@ describe('the actions', () => {
 
   test('when someone else must be asked, one click sets it to waiting on that person', () => {
     expect(labelsOf(start)).toEqual({
-      main: 'Waiting on Joris Maas',
+      main: 'Mark as waiting on Joris Maas',
       others: ['Not a question', 'Waiting on someone else', 'Mark as answered'],
     })
     const action = actionsOf(start)?.main.action
@@ -425,9 +452,18 @@ describe('the actions', () => {
 
   test('the form starts with the present name, and empty when there is none', () => {
     expect(viewPage(prepared, start).question?.naming).toBeNull()
-    expect(viewPage(prepared, startNaming(start)).question?.naming).toEqual({ label: 'Who are you waiting for?', name: '' })
+    expect(viewPage(prepared, startNaming(start)).question?.naming).toEqual({
+      label: 'Who are you waiting for?',
+      name: '',
+      problem: null,
+    })
     const waiting = startNaming(chooseView(prepared, waitOnTom(start, a), 'waiting'))
     expect(viewPage(prepared, waiting).question?.naming?.name).toBe('Tom Falk')
+  })
+
+  test('the form says what is missing when the name is empty', () => {
+    const state = savePerson(prepared, startNaming(start), '  ')
+    expect(viewPage(prepared, state).question?.naming?.problem).toBe('Write the name of the person.')
   })
 })
 

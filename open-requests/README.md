@@ -49,8 +49,8 @@ Run them inside `open-requests/`.
 ## The page
 
 1. **On the left** you choose what to see: open questions, questions waiting on someone, cleared questions, and threads that could not be checked. Below are the projects with their open questions. The bottom says where the emails come from and which finder made the list.
-2. **In the middle** is the list, with the longest wait first. The colour and the words under a question show the next step: "Reply is ready", "Ask Clara Voss first" or "You decide". The buttons above the list show only one of these.
-3. **On the right** is the open question: who asked, the prepared next step, and the emails with the question highlighted.
+2. **In the middle** is the list, with the longest wait first. The colour and the words under a question show the next step: "Reply is ready", "Ask Clara Voss first" or "You decide". The buttons above the list show only one of these. The line above the buttons says how many questions have no draft.
+3. **On the right** is the open question: who asked, the prepared next step or a note that nothing is prepared, and the emails with the question highlighted.
 4. The buttons at the bottom clear the question. The next one opens by itself. **Undo** stays until you use it, close it or clear another question. **Put back** returns an older question to the open list.
 
 On a smaller screen the left side becomes a bar at the top. On a phone the open question covers the list, and **Back to the list** closes it. With the keyboard, Tab goes from part to part, Up and Down move in the list, and Escape closes the question on a phone.

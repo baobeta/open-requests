@@ -19,8 +19,8 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <article :aria-labelledby="QUESTION_TITLE_ID" class="flex min-w-0 flex-1 flex-col bg-surface md:min-h-0">
-    <div class="flex-1 px-4 pt-4 pb-8 md:min-h-0 md:overflow-y-auto md:px-6 md:pt-6 wide:px-9">
+  <article :aria-labelledby="QUESTION_TITLE_ID" class="flex min-w-0 flex-1 flex-col bg-surface md:min-h-0 tall:min-h-0">
+    <div class="flex-1 px-4 pt-4 pb-8 md:min-h-0 md:overflow-y-auto tall:min-h-0 tall:overflow-y-auto tall:overscroll-contain md:px-6 md:pt-6 wide:px-9">
       <div class="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
         <header class="wrap-anywhere">
           <p v-if="question.asker" class="text-detail text-quiet-ink">
@@ -45,6 +45,7 @@ const emit = defineEmits<{
           :next-step="question.nextStep"
           @copy="(message) => emit('copy', message)"
         />
+        <NoteBox v-if="question.missingDraft" :note="question.missingDraft" />
         <EmailConversation :conversation="question.conversation" />
       </div>
     </div>
@@ -52,7 +53,6 @@ const emit = defineEmits<{
       v-if="question.actions"
       :actions="question.actions"
       :naming="question.naming"
-      class="bottom-0 max-md:tall:sticky"
       @act="(action) => emit('act', action)"
       @stop-naming="emit('stopNaming')"
       @save-person="(name) => emit('savePerson', name)"

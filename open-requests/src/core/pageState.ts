@@ -17,6 +17,7 @@ export type PageState = Place & {
   marks: Marks
   selectedId: string | null
   isNaming: boolean
+  isNameMissing: boolean
   lastChange: LastChange | null
   copyResults: CopyResult[]
 }
@@ -68,6 +69,7 @@ export const openPage = (context: PageContext, saved: SavedChoices): PageState =
     marks: readMarks(saved.marks),
     selectedId: null,
     isNaming: false,
+    isNameMissing: false,
     lastChange: null,
     copyResults: [],
   })
@@ -87,7 +89,7 @@ export const chooseProject = (context: PageContext, state: PageState, project: s
 export const closeQuestion = ({ isWide }: PageContext, state: PageState): PageState =>
   isWide ? state : selectRow(state, null)
 
-export const startNaming = (state: PageState): PageState => ({ ...state, isNaming: true })
+export const startNaming = (state: PageState): PageState => ({ ...state, isNaming: true, isNameMissing: false })
 
 export const stopNaming = (state: PageState): PageState => ({ ...state, isNaming: false })
 
@@ -139,7 +141,8 @@ export const takeAction = (context: PageContext, state: PageState, action: Quest
 export const savePerson = (context: PageContext, state: PageState, writtenName: string): PageState => {
   const question = findSelectedQuestion(context, state)
   const name = readPersonName(writtenName)
-  if (!question || name === null) return state
+  if (!question) return state
+  if (name === null) return { ...state, isNameMissing: true }
   const mark = state.marks[question.id]
   if (mark?.kind === 'waiting' && mark.on === name) return stopNaming(state)
   return changeQuestion(context, state, question.id, { kind: 'waiting', on: name })
@@ -147,7 +150,7 @@ export const savePerson = (context: PageContext, state: PageState, writtenName: 
 
 const findPlaceShowing = (context: PageContext, state: PageState, item: ListItem): Place => {
   const view = viewOfMark(state.marks[item.id])
-  const project = isInProject(item, state.project) ? state.project : item.project
+  const project = isInProject(item, state.project) ? state.project : null
   const place: Place = { view, project, step: state.step }
   const isShown = questionsAt(context, state.marks, place).some(({ id }) => id === item.id)
   return isShown ? place : { ...place, step: 'all' }

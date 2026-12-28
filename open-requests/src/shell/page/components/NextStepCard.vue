@@ -16,7 +16,7 @@ const LOOKS: Record<DraftView['kind'], { card: string; heading: string; label: s
 <template>
   <section class="overflow-hidden rounded-xl border bg-surface" :class="LOOKS[nextStep.kind].card">
     <div class="px-4.5 pt-3.5 pb-4 wrap-anywhere" :class="LOOKS[nextStep.kind].heading">
-      <p class="text-caption font-semibold" :class="LOOKS[nextStep.kind].label">Next step</p>
+      <p class="text-caption font-semibold" :class="LOOKS[nextStep.kind].label">{{ nextStep.label }}</p>
       <h3 class="mt-0.5 text-lead font-bold">{{ nextStep.title }}</h3>
       <p class="mt-1 text-detail">{{ nextStep.reason }}</p>
     </div>

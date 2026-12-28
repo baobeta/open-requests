@@ -1,5 +1,5 @@
 import { NEXT_STEPS, type NextStep } from './draft.ts'
-import { describeNextStep, viewDraft, viewDraftsNote, type DraftView, type Note } from './draftView.ts'
+import { describeNextStep, viewDraft, viewDraftsNote, viewEarlierDraft, type DraftView, type Note } from './draftView.ts'
 import { splitAtQuote, type MarkedText } from './highlight.ts'
 import { UNSORTED, type ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
@@ -62,9 +62,10 @@ export type QuestionView = {
   status: string | null
   warning: Note | null
   nextStep: DraftView | null
+  missingDraft: Note | null
   conversation: { title: string; subject: MarkedText; emails: EmailView[] }
   actions: ActionsView | null
-  naming: { label: string; name: string } | null
+  naming: { label: string; name: string; problem: string | null } | null
 }
 
 export type EmptyView = { text: string; action: { label: string; place: Partial<Place> } | null }
@@ -99,6 +100,11 @@ const NOT_SAVED: Note = {
   text: 'This browser blocks saving, so they are lost when you close the page.',
 }
 
+const NO_REPLY_PREPARED: Note = {
+  title: 'No reply is prepared for this question',
+  text: 'Read the emails and answer it yourself.',
+}
+
 const PAGE_NAME = 'Open requests'
 const LONG_WAIT_DAYS = 14
 const CHECK_THIS = 'Check this'
@@ -123,6 +129,8 @@ const NOTHING_FOR_STEP: Record<NextStep, string> = {
   ask: 'There is no question here where you must ask someone first.',
   person: 'There is no question here that you must decide.',
 }
+
+const hasAnyDraft = (drafts: PageDrafts): boolean => drafts.outcome === 'read' && drafts.drafts.length > 0
 
 const longestWait = (items: ListItem[]): number =>
   items.reduce((longest, { daysWaiting }) => Math.max(longest, daysWaiting), 0)
@@ -162,9 +170,8 @@ const viewProjects = (material: PageMaterial, state: PageState): ProjectChoice[]
 
 const viewSteps = (material: PageMaterial, state: PageState): StepChoice[] => {
   const { drafts } = material
-  const hasDrafts = drafts.outcome === 'read' && drafts.drafts.length > 0
   const { view, project } = state
-  if (view !== 'open' || !hasDrafts || countAt(material, state, { view, project, step: 'all' }) === 0) return []
+  if (view !== 'open' || !hasAnyDraft(drafts) || countAt(material, state, { view, project, step: 'all' }) === 0) return []
   return (['all', ...NEXT_STEPS] as const).map((step) => ({
     step,
     label: STEP_LABELS[step],
@@ -227,13 +234,25 @@ const countPeople = (items: ListItem[], threads: Thread[]): number => {
   return new Set(items.map(({ emailId, askedBy }) => emails.get(emailId)?.from.address.toLowerCase() ?? askedBy)).size
 }
 
-const describeOpenDetail = (items: ListItem[]): string => {
+const describeWaits = (items: ListItem[]): string => {
   const questions = countOf(items.length, 'question')
   const days = longestWait(items)
   if (days < 1) return `${questions} from today`
   return items.length === 1
     ? `${questions}, waiting for ${countOf(days, 'day')}`
     : `${questions}, longest wait ${countOf(days, 'day')}`
+}
+
+const describeMissingDrafts = (items: ListItem[], drafts: PageDrafts): string => {
+  const missing = items.filter(({ id }) => !findDraft(drafts, id)).length
+  if (missing === 0 || items.length === 1 || !hasAnyDraft(drafts)) return ''
+  return `${missing} ${missing === 1 ? 'has' : 'have'} no draft.`
+}
+
+const describeOpenDetail = (items: ListItem[], drafts: PageDrafts): string => {
+  const waits = describeWaits(items)
+  const missingDrafts = describeMissingDrafts(items, drafts)
+  return missingDrafts === '' ? waits : `${endWithFullStop(waits)} ${missingDrafts}`
 }
 
 const describeNothingOpen = ({ items, notChecked, threadCount }: PageList, project: string | null): string => {
@@ -245,7 +264,7 @@ const describeNothingOpen = ({ items, notChecked, threadCount }: PageList, proje
 
 type Heading = { title: string; detail: string }
 
-const describeHeading = ({ list }: PageMaterial, items: ListItem[], { view, project }: PageState): Heading => {
+const describeHeading = ({ list, drafts }: PageMaterial, items: ListItem[], { view, project }: PageState): Heading => {
   const amount = items.length
   switch (view) {
     case 'open':
@@ -253,7 +272,7 @@ const describeHeading = ({ list }: PageMaterial, items: ListItem[], { view, proj
         ? { title: describeNothingOpen(list, project), detail: '' }
         : {
             title: addPlace(`${countOf(countPeople(items, list.threads), 'person is', 'people are')} waiting`, project),
-            detail: describeOpenDetail(items),
+            detail: describeOpenDetail(items, drafts),
           }
     case 'waiting':
       return amount === 0
@@ -398,7 +417,7 @@ const viewActions = (mark: Mark | undefined, draft: PageDraft | undefined): Acti
   const waitForHelper: Mark = { kind: 'waiting', on: helperName }
   return {
     hint: 'Did you send the messages?',
-    main: { label: describeMark(waitForHelper), action: { kind: 'mark', mark: waitForHelper } },
+    main: { label: `Mark as waiting on ${helperName}`, action: { kind: 'mark', mark: waitForHelper } },
     others: [NOT_A_QUESTION, namePerson('Waiting on someone else'), MARK_AS_ANSWERED],
   }
 }
@@ -416,20 +435,28 @@ const viewQuestion = (
   item: ListItem,
   thread: Thread,
   drafts: PageDrafts,
-  { marks, isNaming, copyResults }: PageState,
+  { marks, isNaming, isNameMissing, copyResults }: PageState,
 ): QuestionView => {
   const mark = marks[item.id]
   const draft = findDraft(drafts, item.id)
+  const viewDraftNow = mark ? viewEarlierDraft : viewDraft
   return {
     id: item.id,
     asker: describeAsker(item, thread, drafts),
     title: onOneLine(item.quote),
     status: mark ? describeMark(mark) : null,
     warning: describeWarning(item),
-    nextStep: draft ? viewDraft(draft, drafts, copyResults) : null,
+    nextStep: draft ? viewDraftNow(draft, drafts, copyResults) : null,
+    missingDraft: !draft && !mark && hasAnyDraft(drafts) ? NO_REPLY_PREPARED : null,
     conversation: viewConversation(thread, item, drafts),
     actions: viewActions(mark, draft),
-    naming: isNaming ? { label: 'Who are you waiting for?', name: mark?.kind === 'waiting' ? mark.on : '' } : null,
+    naming: isNaming
+      ? {
+          label: 'Who are you waiting for?',
+          name: mark?.kind === 'waiting' ? mark.on : '',
+          problem: isNameMissing ? 'Write the name of the person.' : null,
+        }
+      : null,
   }
 }
 
@@ -443,6 +470,7 @@ const viewUncheckedThread = (thread: Thread, reason: string, drafts: PageDrafts)
     text: `Any question in this thread is missing from the list, so please read it yourself. It stays on the page until a new check works. Reason: ${endWithFullStop(reason)}`,
   },
   nextStep: null,
+  missingDraft: null,
   conversation: viewConversation(thread, undefined, drafts),
   actions: null,
   naming: null,
