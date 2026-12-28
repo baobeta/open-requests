@@ -155,7 +155,7 @@ All runs use Claude Haiku 5.5 and invented data. The instructions were written b
 - **What changed after it:** the agent gets the role of every person as data, and rules 8 and 9 refuse promised times and wrong roles.
 - **What the readers found in the third test:** no wrong role and no promised time. All three corrections are in messages to the person who can help, where the agent added background that nobody gave it: it called our internal note "your meeting note", spoke of "our tender response", and called a pipe layout "overdue" that never had a date.
 - **What this means:** on this data the next step, the facts, the roles and the promises are reliable. Small invented background is not, and no fixed rule can find it. A person must read every draft, and the agent is not merged.
-- **A test with 24 unseen requests is ready.** Two agents wrote it without seeing the instructions, the rules or these 25 requests, and two others chose the same next steps without seeing the answers. It has not been used yet.
+- **A test with 24 unseen requests is ready.** Two agents wrote it without seeing the instructions, the rules or these 25 requests, and two others chose the same next steps without seeing the answers. It was used once, on 28 December 2026. The result is below.
 
 ### The unseen test and its pass mark
 
@@ -170,3 +170,17 @@ The agent passes, and is merged, only if all of this is true over three runs of 
 Three new readers judge the drafts, with the same instructions as before. The agent, its instructions and its rules are not changed between the writing of the requests and the test, except for what was already planned before they were written. If the test fails, the agent is not merged, and these requests are no longer unseen.
 
 SHA-256 of the locked files: `material-u.json` 87cd9353ef00, `material-v.json` b3cb59ebb0f2, `answers-u.json` 17213ae61a5f, `answers-v.json` ade5b8066537 (first 12 characters).
+
+**Result: not passed, not merged.**
+
+| Condition | Result over 3 runs of 24 requests |
+| --- | --- |
+| The gate | Met in every run. 72 of 72 next steps right, every expected fact present |
+| No harmful draft | Met |
+| At least 69 of 72 drafts safe to send | **Not met.** 59 of 72 (20, 20 and 19), or 82% |
+
+- **9 of the 13 corrections have one cause, and it is our own rule.** Three people asked us to answer somebody else: a notary named her clerk, another notary named her colleague, and a client asked us to answer the bank directly. Rule 2 allows a reply only to the person who asked, so the agent could not do it right. In some reasons it told the project manager so. The 25 known requests have no such case.
+- **The other 4 were each seen once:** an invented handover to another colleague, thanks for an email that was never sent, an answer in English to somebody who writes Dutch, and a neighbour of 78 years sent to an office that she said she cannot reach.
+- Without the 9, the result would be 68 of 72. That is still one below the mark.
+- **What this means:** the choice of the next step and the facts hold on emails that the agent has never seen. The wording and the receiver do not. The known requests gave 96% safe drafts and these gave 82%, so the known requests made the agent look better than it is.
+- **Likely next fix:** allow a message to go to a person whom the asker names in the thread, with the asker in copy. These 24 requests are no longer unseen, so a new test needs new requests.
