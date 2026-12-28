@@ -1,9 +1,7 @@
 import { EVENTS } from './eventWords.ts'
 import { LANGUAGES, type Language } from './languages.ts'
-import { wholeWords, wordsBetween, WORDS_THAT_END_A_PHRASE } from './phrases.ts'
+import { placesOf, wholeWords, wordsBetween, type Place, WORDS_THAT_END_A_PHRASE } from './phrases.ts'
 import { REFUSAL_WORDS } from './refusalWords.ts'
-
-export type Place = { start: number; end: number }
 
 type LanguageRules = {
   events: RegExp[]
@@ -94,9 +92,6 @@ const isRefused = (text: string, { start, end }: Place, rules: LanguageRules): b
     return index <= event || (isAtStart && rules.linkToRefusal.test(part.slice(event + EVENT.length, index)))
   })
 }
-
-const placesOf = (text: string, pattern: RegExp): Place[] =>
-  [...text.matchAll(pattern)].map(({ 0: found, index }) => ({ start: index, end: index + found.length }))
 
 const isInPromise = (text: string, { start, end }: Place, rules: LanguageRules): boolean => {
   const clausesIn = (part: string): string[] => part.split(rules.sentenceEnd).flatMap((rest) => rest.split(rules.conjunction))

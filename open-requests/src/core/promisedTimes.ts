@@ -1,8 +1,8 @@
 import { withoutAddresses } from './addresses.ts'
 import { findFacts, type FoundFact } from './numbers.ts'
 import { OTHER_TIMES, UNIT_OF_TIME, WORDS_BEFORE_UNIT } from './otherTimes.ts'
-import { eachOnce } from './phrases.ts'
-import { findPromisedEvents, type Place } from './promisedEvents.ts'
+import { eachOnce, placesOf, type Place } from './phrases.ts'
+import { findPromisedEvents } from './promisedEvents.ts'
 import { withPlainQuotationMarks } from './quotes.ts'
 import { isDayWithoutMonth } from './timeWords.ts'
 
@@ -30,9 +30,6 @@ const waysToWriteName = (name: string): string[] => [
   name.toUpperCase(),
   name.slice(0, 1).toUpperCase() + name.slice(1).toLowerCase(),
 ]
-
-const placesOf = (text: string, pattern: RegExp): Place[] =>
-  [...text.matchAll(pattern)].map(({ 0: found, index }) => ({ start: index, end: index + found.length }))
 
 const placeOfTimeWithNumber = (text: string, { position, length }: FoundFact, value: string): Place | null => {
   const end = position + length
