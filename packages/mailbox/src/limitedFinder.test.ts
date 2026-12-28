@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { AI_LIMIT_REACHED, type AiFinder } from '@open-requests/core/aiSpending'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
@@ -27,6 +28,11 @@ const aiFinder: AiFinder = {
   centsPerDay: 100,
 }
 const TODAY = '2026-11-12'
+
+const answerSlowly = async (): Promise<FinderAnswer> => {
+  await wait(5)
+  return CHECKED
+}
 
 const createFakeSpending = (change: Partial<Spending>, spentByOthers: number) => {
   const booked: Pick<CostOfCheck, 'day' | 'cents'>[] = []
@@ -120,7 +126,7 @@ test('while Claude reads a conversation the highest possible price is counted, a
 })
 
 test('many conversations at once never cost more than the limit of the day', async () => {
-  const { checkAll, readHighestSum, sumOf, askClaude } = prepare()
+  const { checkAll, readHighestSum, sumOf, askClaude } = prepare({ answer: answerSlowly })
   const answers = await checkAll(20)
   expect(readHighestSum()).toBeLessThanOrEqual(aiFinder.centsPerPersonAndDay)
   expect(sumOf(TODAY)).toBe(askClaude.mock.calls.length * REAL_CENTS)
@@ -129,7 +135,7 @@ test('many conversations at once never cost more than the limit of the day', asy
 })
 
 test('a conversation waits for the real price of the others instead of being called too expensive', async () => {
-  const { checkAll, askClaude } = prepare()
+  const { checkAll, askClaude } = prepare({ answer: answerSlowly })
   expect(await checkAll(5)).toEqual(Array.from({ length: 5 }, () => CHECKED))
   expect(askClaude).toHaveBeenCalledTimes(5)
 })
@@ -172,6 +178,26 @@ test('when the real price cannot be saved the paid result is kept and the higher
   expect(await check(makeThread('a'))).toEqual(CHECKED)
   expect(sumOf(TODAY)).toBe(HIGHEST_CENTS)
   expect(reported).toEqual([expect.stringMatching(/highest possible price.*The disk is full/)])
+})
+
+test('a conversation whose price was just counted is not sent when Claude refused the one before', async () => {
+  const refusal = Promise.withResolvers<FinderAnswer>()
+  const { check, askClaude, spending, sumOf } = prepare({ answer: () => refusal.promise })
+  const { reserve } = spending
+  spending.reserve = async (...wish) => {
+    const reserved = await reserve(...wish)
+    if (askClaude.mock.calls.length > 0) {
+      refusal.reject(Object.assign(new Error('Wrong key'), { status: 401 }))
+      await vi.waitFor(() => expect(sumOf(TODAY)).toBe(HIGHEST_CENTS))
+    }
+    return reserved
+  }
+  expect(await Promise.all([check(makeThread('a')), check(makeThread('b'))])).toEqual([
+    CLAUDE_NOT_REACHED,
+    CLAUDE_NOT_REACHED,
+  ])
+  expect(askClaude).toHaveBeenCalledTimes(1)
+  expect(sumOf(TODAY)).toBe(0)
 })
 
 describe('a failed call of the real library', () => {
