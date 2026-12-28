@@ -7,7 +7,7 @@ export type DatabaseChoice =
 const POSTGRES_ADDRESS = /^postgres(?:ql)?:\/\//
 const FOLDER_ADDRESS = /^file:\/\//
 const SERVER_AND_SETTINGS = /^\w+:\/\/([^/?#]*)[^?#]*(?:\?([^#]*))?/
-const THIS_COMPUTER = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d+)?$/i
+const THIS_COMPUTER = /^(?:localhost|127(?:\.(?:25[0-5]|2[0-4]\d|1?\d{1,2})){3}|\[::1\])(?::\d+)?$/i
 const CHECKED_ENCRYPTION = 'sslmode=verify-full'
 const PLAIN_SETTING = /^[a-z_]+(?:=|$)/
 const SETTING_THAT_WEAKENS = /^(?:host|ssl|sslmode|uselibpqcompat)(?:=|$)/

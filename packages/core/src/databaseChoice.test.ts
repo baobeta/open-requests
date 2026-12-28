@@ -15,6 +15,7 @@ test.each([
   'postgres://mia:some@password@LOCALHOST:5433/requests',
   'postgres://mia@127.0.0.1:5432/requests',
   'postgres://127.8.9.10',
+  'postgres://mia@127.255.249.199:5432/requests',
   'postgres://mia@[::1]:5432/requests',
 ])('uses the Postgres server at %s', (address) => {
   expect(chooseDatabase({ DATABASE_URL: address })).toEqual({ outcome: 'chosen', kind: 'postgres', address })
@@ -42,6 +43,8 @@ test.each([
   'postgres://localhost:some-password@db.example/requests',
   'postgres://127.0.0.1.db.example/requests',
   'postgres://localhost.db.example/requests',
+  'postgres://mia:some-password@127.999.1.1/requests',
+  'postgres://mia:some-password@127.0.0.256/requests',
   'postgres://mia:some-password@/requests',
   'postgres:///requests',
 ])('never sends emails without a checked encryption to another computer: %s', (address) => {
