@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { readAddressList } from './addressList.ts'
 import { isSameAddress } from './addresses.ts'
+import type { Failure } from './commandResult.ts'
+import { UNKNOWN_GMAIL_ANSWER } from './gmailFetch.ts'
 import { readHtml } from './htmlText.ts'
 import type { Email, Person, Thread } from './mail.ts'
 import { withoutQuotedEmails } from './quotedEmails.ts'
@@ -17,11 +19,8 @@ export type GmailPart = {
 
 export type ConversionSettings = { ownAddress: string; decodeBody: (data: string) => string }
 
-export type ConvertedThreads =
-  | { outcome: 'converted'; threads: Thread[]; withoutTextCount: number }
-  | { outcome: 'failed'; reason: string }
+export type ConvertedThreads = { outcome: 'converted'; threads: Thread[]; withoutTextCount: number } | Failure
 
-const UNKNOWN_ANSWER = 'Gmail sent emails in a form that this tool does not know. Nothing was saved'
 const SKIPPED_LABELS = ['DRAFT', 'SPAM', 'TRASH', 'CHAT']
 const SENT_LABEL = 'SENT'
 const ATTACHED_EMAIL_START = 'message/'
@@ -88,7 +87,7 @@ const isEmailToRead = ({ labelIds }: GmailMessage): boolean =>
 
 export const convertGmailThreads = (answers: unknown[], settings: ConversionSettings): ConvertedThreads => {
   const gmailThreads = threadsSchema.safeParse(answers)
-  if (!gmailThreads.success) return { outcome: 'failed', reason: UNKNOWN_ANSWER }
+  if (!gmailThreads.success) return UNKNOWN_GMAIL_ANSWER
   const threads = gmailThreads.data.map(({ id, messages }): Thread => ({
     id,
     emails: (messages ?? [])
