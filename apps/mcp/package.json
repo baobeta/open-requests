@@ -1,0 +1,24 @@
+{
+  "name": "@open-requests/mcp",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/mcpCommand.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "catalog:",
+    "@open-requests/agent": "workspace:*",
+    "@open-requests/core": "workspace:*",
+    "@open-requests/files": "workspace:*",
+    "@open-requests/mailbox": "workspace:*"
+  },
+  "devDependencies": {
+    "@open-requests/cases": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

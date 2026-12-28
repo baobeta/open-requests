@@ -2,7 +2,6 @@ packages:
   - "apps/*"
   - "packages/*"
   - "tooling/*"
-  - "open-requests"
 
 catalog:
   "@anthropic-ai/sdk": 1.25.0

@@ -6,3 +6,4 @@ dist/
 .env.*
 drafts/
 data/
+.vitest/

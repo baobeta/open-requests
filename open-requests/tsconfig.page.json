@@ -1,7 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"], "types": ["vite/client"] },
-  "vueCompilerOptions": { "strictTemplates": true, "fallthroughAttributes": true },
-  "include": ["src/shell/page"],
-  "exclude": []
-}

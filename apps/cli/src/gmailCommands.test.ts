@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { expect, test } from 'vite-plus/test'
 
 const run = (command: string, ...options: string[]) =>
-  spawnSync(process.execPath, [`src/shell/${command}.ts`, ...options], {
+  spawnSync(process.execPath, [`src/${command}.ts`, ...options], {
     encoding: 'utf8',
     env: { ...process.env, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' },
   })
@@ -23,8 +23,6 @@ test.each([
 test.each([
   ['the prepared finder', 'listCommand', ['--mailbox', 'fetched', '--finder', 'prepared'], 'only knows the invented emails'],
   ['an unknown mailbox', 'listCommand', ['--mailbox', 'other'], 'Unknown mailbox: other'],
-  ['the prepared finder', 'startCommand', ['--mailbox', 'fetched', '--finder', 'prepared'], 'only knows the invented emails'],
-  ['the prepared finder', 'mcpCommand', ['--mailbox', 'fetched', '--finder', 'prepared'], 'only knows the invented emails'],
 ])('fetched emails with %s end %s with one line', (_name, command, options, words) => {
   const { status, stdout, stderr } = run(command, ...options)
   expect(status).toBe(1)

@@ -4,7 +4,7 @@ import { expect, test } from 'vite-plus/test'
 const NOBODY_LISTENS_HERE = 'http://127.0.0.1:9'
 
 const runCommand = (file: string, options: string[]) => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [`src/shell/${file}`, ...options], {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [`src/${file}`, ...options], {
     encoding: 'utf8',
     env: { ...process.env, ANTHROPIC_API_KEY: 'invented-key', ANTHROPIC_BASE_URL: NOBODY_LISTENS_HERE },
   })

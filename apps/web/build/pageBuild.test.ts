@@ -26,6 +26,7 @@ test('the page with hot reload does not hand out the fetched emails or the Gmail
   const { client } = config.environments
   if (!client) throw new Error('The page has no settings')
   const isHandedOut = (path: string): boolean => isFileLoadingAllowed(Object.assign({}, config, client), path)
-  expect(isHandedOut(resolve('src/core/mail.ts'))).toBe(true)
+  expect(isHandedOut(resolve('src/main.ts'))).toBe(true)
+  expect(isHandedOut(resolve('../../packages/core/src/mail.ts'))).toBe(true)
   expect([TOKEN_FILE, THREADS_FILE].filter(isHandedOut)).toEqual([])
 })

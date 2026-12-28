@@ -4,7 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { expect, test } from 'vite-plus/test'
 import { practiceCases } from '@open-requests/cases/practice'
 
-const COMMAND = 'src/shell/mcpCommand.ts'
+const COMMAND = 'src/mcpCommand.ts'
 
 const startCommand = async (...options: string[]) => {
   const transport = new StdioClientTransport({ command: process.execPath, args: [COMMAND, ...options], stderr: 'pipe' })

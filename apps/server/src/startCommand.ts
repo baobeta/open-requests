@@ -8,7 +8,7 @@ import { createDraftStore, DRAFTS_FILE } from '@open-requests/files/draftStore'
 import { openMailbox } from '@open-requests/mailbox/fetchedMailbox'
 import { createPageServer, isPageBuilt, startServer } from './pageServer.ts'
 
-const PAGE_DIRECTORY = fileURLToPath(new URL('../../dist', import.meta.url))
+const PAGE_DIRECTORY = fileURLToPath(new URL('../../web/dist', import.meta.url))
 
 const stop: (message: string) => never = (message) => {
   console.error(message)
