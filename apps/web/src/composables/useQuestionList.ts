@@ -10,6 +10,7 @@ import {
   chooseStep,
   chooseView,
   closeQuestion,
+  dismissNewQuestions,
   dismissNotice,
   fitToScreen,
   goTo,
@@ -18,6 +19,7 @@ import {
   savePerson,
   searchFor,
   selectRow,
+  showNewQuestion,
   showQuestion,
   stopNaming,
   takeAction,
@@ -124,6 +126,8 @@ export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageDa
     keepTheirs: ignoreDoubleClick(() => change((now, current) => adoptMarks(now, current, keepTheirs(current)))),
     chooseMine: ignoreDoubleClick(() => change(chooseMine)),
     tryAgain,
+    showNewQuestion: () => change(showNewQuestion),
+    dismissNewQuestions: () => change((_, current) => dismissNewQuestions(current)),
     dismissNotice: () => change((_, current) => dismissNotice(current)),
   }
 }

@@ -6,6 +6,7 @@ import type { PageView } from '@open-requests/core/pageView'
 import { focusSearchField, LIST_TITLE_ID } from '../composables/useSteadyFocus.ts'
 import EmptyMessage from './EmptyMessage.vue'
 import ListAge from './ListAge.vue'
+import NewQuestions from './NewQuestions.vue'
 import NoteBox from './NoteBox.vue'
 import QuestionRows from './QuestionRows.vue'
 import SaveProblems from './SaveProblems.vue'
@@ -20,6 +21,8 @@ const emit = defineEmits<{
   goTo: [place: Partial<Place>]
   fetchEmails: []
   tryAgain: []
+  showNewQuestion: []
+  dismissNewQuestions: []
 }>()
 
 const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?.view ?? 'open')
@@ -54,6 +57,7 @@ const goTo = (place: Partial<Place>) => {
       <slot />
       <SaveProblems :problems="view.problems" @try-again="emit('tryAgain')" />
       <NoteBox v-for="note in view.notes" :key="note.title" :note="note" class="max-w-xl" />
+      <NewQuestions :text="view.newQuestions" @show="emit('showNewQuestion')" @dismiss="emit('dismissNewQuestions')" />
     </div>
     <EmptyMessage
       v-if="view.empty"

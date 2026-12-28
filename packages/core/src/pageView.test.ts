@@ -5,6 +5,7 @@ import type { PageDraft, PageDrafts } from './pageDrafts.ts'
 import { buildPageList, type PageList } from './pageList.ts'
 import { adoptLoadedMarks } from './pageMarks.ts'
 import {
+  adoptList,
   adoptMarks,
   changeQuestion,
   chooseProject,
@@ -1054,6 +1055,35 @@ describe('the search', () => {
   test('stays when the last match leaves the list, so the person can clear it', () => {
     const cleared = changeQuestion(plain, searchFor(plain, fresh, 'wind b'), c, { kind: 'answered' })
     expect(viewPage(plain, cleared).search?.text).toBe('wind b')
+  })
+})
+
+describe('the note about new questions', () => {
+  const more = (...ids: string[]): PageMaterial =>
+    materialOf({
+      ...list,
+      items: [...list.items, ...ids.map((id) => ({ ...list.items[0]!, id, daysWaiting: 0 }))],
+    })
+  const after = (material: PageMaterial) => adoptList(material, fresh, { outcome: 'read', marks: {} })
+
+  test('is not there when nothing arrived', () => {
+    expect(viewPage(plain, fresh).newQuestions).toBeNull()
+    expect(viewPage(plain, after(plain)).newQuestions).toBeNull()
+  })
+
+  test('counts what arrived since the page opened', () => {
+    expect(viewPage(more('n1'), after(more('n1'))).newQuestions).toBe('1 new question since you opened this page')
+    expect(viewPage(more('n1', 'n2'), after(more('n1', 'n2'))).newQuestions).toBe(
+      '2 new questions since you opened this page',
+    )
+  })
+
+  test('goes away when somebody else answered the question', () => {
+    const material = more('n1')
+    const marks = { n1: { mark: { kind: 'answered' as const }, version: 1, changedAt: '2026-12-05T09:00:00.000Z' } }
+    const state = after(material)
+    const answered = adoptMarks(material, state, adoptLoadedMarks(state, { outcome: 'read', marks }))
+    expect(viewPage(material, answered).newQuestions).toBeNull()
   })
 })
 

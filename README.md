@@ -176,7 +176,7 @@ A session ends after 60 minutes without use, and after 8 hours at the latest. An
 
 ### Checking in the background
 
-The emails of each person are checked every 15 minutes, or as often as `CHECK_EVERY_MINUTES` says. An open page shows new questions by itself.
+The emails of each person are checked every 15 minutes, or as often as `CHECK_EVERY_MINUTES` says. An open page shows new questions by itself. A note above the list says how many arrived, and its button "Show" opens them one by one.
 
 | Where the data is kept | What checks the emails |
 | --- | --- |

@@ -23,6 +23,7 @@ import { findChangeTime, hasUnsavedChange } from './pageMarks.ts'
 import {
   entriesAt,
   findEntries,
+  findNewQuestions,
   questionsAt,
   type PageContext,
   type PageState,
@@ -124,6 +125,7 @@ export type PageView = {
   projects: ProjectChoice[]
   origin: Note[]
   notes: Note[]
+  newQuestions: string | null
   problems: Note[]
   title: string
   detail: string
@@ -848,6 +850,9 @@ const viewNotes = ({ list, drafts }: PageMaterial, isProjectSaved: boolean): Not
   return [...(draftsNote ? [draftsNote] : []), ...(isProjectSaved ? [] : [PROJECT_NOT_SAVED])]
 }
 
+const describeNewQuestions = (count: number): string | null =>
+  count === 0 ? null : `${countOf(count, 'new question')} since you opened this page`
+
 export const viewPage = (material: PageMaterial, state: PageState, isProjectSaved = true): PageView => {
   const { list } = material
   const itemsHere = entriesAt(material, state, { ...state, step: 'all' })
@@ -859,6 +864,7 @@ export const viewPage = (material: PageMaterial, state: PageState, isProjectSave
     projects: viewProjects(material, state),
     origin: describeOrigin(material),
     notes: viewNotes(material, isProjectSaved),
+    newQuestions: describeNewQuestions(findNewQuestions(material, state).length),
     problems: viewProblems(list, state),
     ...describeHeading(material, itemsHere, state),
     search: viewSearch(material, state),

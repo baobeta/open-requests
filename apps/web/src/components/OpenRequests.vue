@@ -38,6 +38,8 @@ const {
   keepTheirs,
   chooseMine,
   dismissNotice,
+  showNewQuestion,
+  dismissNewQuestions,
   tryAgain,
 } = useQuestionList(props.personId, toRef(props, 'data'))
 
@@ -96,6 +98,8 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
           @go-to="goTo"
           @fetch-emails="emit('fetchEmails')"
           @try-again="tryAgain"
+          @show-new-question="showNewQuestion"
+          @dismiss-new-questions="dismissNewQuestions"
         >
           <slot name="account-notes" />
         </QuestionList>

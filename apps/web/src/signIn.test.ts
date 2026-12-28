@@ -440,6 +440,35 @@ describe('new emails that a check in the background found', () => {
     expect(countAsked(`POST ${FETCH_PATH}`)).toBe(0)
   })
 
+  const NEW_QUESTION = '1 new question since you opened this page'
+  const findPlacesForNews = () => [...document.querySelectorAll('[role="status"]')]
+  const findOpenQuestion = () => document.querySelector('#question-title')
+
+  test('are said above the list, and Show opens the new question', async () => {
+    await openPage()
+    const placesBefore = findPlacesForNews()
+    findOnServer()
+    await passTime(PAUSE_BETWEEN_LOOKS)
+    const place = findPlacesForNews().find(({ textContent }) => textContent === NEW_QUESTION)
+    expect(placesBefore).toContain(place)
+    expect(findOpenQuestion()?.textContent).toContain(VISIT)
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    await choose('Show the new question')
+    expect(findOpenQuestion()?.textContent).toContain(FENCE)
+    expect(scroll.mock.contexts).toContain(document.querySelector('[role="option"][aria-selected="true"]'))
+    expect(document.activeElement).toBe(findOpenQuestion())
+    expect(text()).not.toContain(NEW_QUESTION)
+  })
+
+  test('are not said any more after the person hides the note', async () => {
+    await openPage()
+    findOnServer()
+    await passTime(PAUSE_BETWEEN_LOOKS)
+    await choose('Hide this note')
+    expect(text()).not.toContain(NEW_QUESTION)
+    expect(findOpenQuestion()?.textContent).toContain(VISIT)
+  })
+
   test('are not looked for while nobody uses the page, so the session can end, and at once afterwards', async () => {
     await openPage()
     await passTime(TIME_WITHOUT_USE)

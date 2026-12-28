@@ -16,6 +16,7 @@ import {
   chooseStep,
   chooseView,
   closeQuestion,
+  dismissNewQuestions,
   dismissNotice,
   fitToScreen,
   goTo,
@@ -24,6 +25,7 @@ import {
   savePerson,
   searchFor,
   selectRow,
+  showNewQuestion,
   showQuestion,
   startNaming,
   stopNaming,
@@ -496,6 +498,64 @@ describe('a new list while the page is open', () => {
   test('brings the saved choices with it', () => {
     const after = adoptList(withNewQuestion, fresh, { outcome: 'read', marks: { c1: save(waiting) } })
     expect(after.marks).toEqual({ c1: waiting })
+  })
+})
+
+describe('questions that arrive while the page is open', () => {
+  const withMore = (...ids: string[]): PageContext => ({
+    ...wide,
+    list: { ...wide.list, items: [...wide.list.items, ...ids.map((id) => item(id, 'Wind B', id === 'n2' ? 2 : 0))] },
+  })
+  const noMarks = { outcome: 'read', marks: {} } as const
+  const oneNew = adoptList(withMore('n1'), fresh, noMarks)
+  const twoNew = adoptList(withMore('n1', 'n2'), oneNew, noMarks)
+
+  test('are none on a fresh page or after a list without a new one', () => {
+    expect(fresh.newQuestionIds).toEqual([])
+    expect(adoptList(wide, fresh, noMarks).newQuestionIds).toEqual([])
+  })
+
+  test('are remembered while the open question stays', () => {
+    expect(oneNew).toMatchObject({ newQuestionIds: ['n1'], selectedId: fresh.selectedId })
+    expect(twoNew.newQuestionIds).toEqual(['n1', 'n2'])
+    expect(adoptList(withMore('n1', 'n2'), twoNew, noMarks).newQuestionIds).toEqual(['n1', 'n2'])
+  })
+
+  test('are shown one by one, the longest wait first, also when a filter hides them', () => {
+    const elsewhere = chooseProject(withMore('n1', 'n2'), twoNew, 'Solar A')
+    const first = showNewQuestion(withMore('n1', 'n2'), elsewhere)
+    expect(first).toMatchObject({ selectedId: 'n2', project: null, newQuestionIds: ['n1'] })
+    const second = showNewQuestion(withMore('n1', 'n2'), first)
+    expect(second).toMatchObject({ selectedId: 'n1', newQuestionIds: [] })
+    expect(showNewQuestion(withMore('n1', 'n2'), second)).toBe(second)
+  })
+
+  test('are not new any more once the person opened them', () => {
+    expect(selectRow(oneNew, 'n1').newQuestionIds).toEqual([])
+    const onlyNew: PageContext = { ...wide, list: { ...wide.list, items: [item('n1', 'Wind B', 0)] } }
+    expect(adoptList(onlyNew, fresh, noMarks)).toMatchObject({ selectedId: 'n1', newQuestionIds: [] })
+  })
+
+  test('are not counted when somebody else already answered them', () => {
+    const marked = { outcome: 'read', marks: { n1: save(answered) } } as const
+    expect(adoptList(withMore('n1'), fresh, marked).newQuestionIds).toEqual([])
+    expect(
+      showNewQuestion(withMore('n1'), adoptMarks(withMore('n1'), oneNew, adoptLoadedMarks(oneNew, marked))),
+    ).toMatchObject({
+      selectedId: fresh.selectedId,
+    })
+  })
+
+  test('are forgotten when the person hides the note, and when they leave the list', () => {
+    const hidden = dismissNewQuestions(twoNew)
+    expect(hidden).toEqual({ ...twoNew, newQuestionIds: [] })
+    expect(adoptList(withMore('n1', 'n2'), hidden, noMarks).newQuestionIds).toEqual([])
+    expect(adoptList(withMore('n2'), twoNew, noMarks).newQuestionIds).toEqual(['n2'])
+  })
+
+  test('are not new when they were on the page before', () => {
+    const without = adoptList({ ...wide, list: { ...wide.list, items: wide.list.items.slice(1) } }, fresh, noMarks)
+    expect(adoptList(wide, without, noMarks).newQuestionIds).toEqual([])
   })
 })
 

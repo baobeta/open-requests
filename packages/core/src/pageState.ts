@@ -40,6 +40,8 @@ export type PageState = Place &
     isNameMissing: boolean
     changes: Change[]
     copyResults: CopyResult[]
+    knownQuestionIds: string[]
+    newQuestionIds: string[]
   }
 
 export type PageContext = { list: OpenList & { threads: Thread[] }; drafts: PageDrafts; isWide: boolean }
@@ -96,13 +98,22 @@ export const visibleRowIds = (context: PageContext, state: PageState): string[] 
 export const selectRow = (state: PageState, rowId: string | null): PageState =>
   rowId === state.selectedId
     ? state
-    : { ...state, selectedId: rowId, isChangedByOthers: false, isNaming: false, copyResults: [] }
+    : {
+        ...state,
+        selectedId: rowId,
+        isChangedByOthers: false,
+        isNaming: false,
+        copyResults: [],
+        newQuestionIds: state.newQuestionIds.filter((id) => id !== rowId),
+      }
 
 export const fitToScreen = (context: PageContext, state: PageState): PageState => {
   const rowIds = visibleRowIds(context, state)
   if (state.selectedId !== null && (state.isChangedByOthers || rowIds.includes(state.selectedId))) return state
   return selectRow(state, context.isWide ? (rowIds[0] ?? null) : null)
 }
+
+const listQuestionIds = ({ list }: PageContext): string[] => list.items.map(({ id }) => id)
 
 const listIds = ({ list }: PageContext): string[] => entriesOf(list).map(({ id }) => id)
 
@@ -119,6 +130,8 @@ export const openPage = (context: PageContext, saved: SavedChoices): PageState =
     isNameMissing: false,
     changes: [],
     copyResults: [],
+    knownQuestionIds: listQuestionIds(context),
+    newQuestionIds: [],
   })
 
 export const goTo = (context: PageContext, state: PageState, place: Partial<Place>): PageState =>
@@ -222,6 +235,18 @@ export const showQuestion = (context: PageContext, state: PageState, itemId: str
   return entry ? selectRow({ ...state, ...findPlaceShowing(context, state, entry) }, entry.id) : state
 }
 
+const EVERYTHING_OPEN: ListPart = { view: 'open', project: null, step: 'all' }
+
+export const findNewQuestions = (context: PageContext, state: PageState): ListItem[] =>
+  questionsAt(context, state, EVERYTHING_OPEN).filter(({ id }) => state.newQuestionIds.includes(id))
+
+export const showNewQuestion = (context: PageContext, state: PageState): PageState => {
+  const [question] = findNewQuestions(context, state)
+  return question ? showQuestion(context, state, question.id) : state
+}
+
+export const dismissNewQuestions = (state: PageState): PageState => ({ ...state, newQuestionIds: [] })
+
 export const undoLastChange = (context: PageContext, state: PageState): PageState => {
   const lastChange = state.changes.at(-1)
   const entry = findEntry(context, lastChange?.itemId)
@@ -253,12 +278,18 @@ export const adoptMarks = (context: PageContext, state: PageState, adopted: Mark
 export const adoptList = (context: PageContext, state: PageState, loaded: LoadedMarks): PageState => {
   const isStillListed = findEntry(context, state.selectedId) !== undefined
   const listedIds = listIds(context)
+  const questionIds = listQuestionIds(context)
+  const arrivedIds = questionIds.filter((id) => !state.knownQuestionIds.includes(id))
   const kept: PageState = {
     ...state,
     isChangedByOthers: isStillListed && state.isChangedByOthers,
     changes: state.changes.filter(({ itemId }) => listedIds.includes(itemId)),
+    knownQuestionIds: [...state.knownQuestionIds, ...arrivedIds],
+    newQuestionIds: [...state.newQuestionIds, ...arrivedIds],
   }
-  return fitToScreen(context, adoptMarks(context, kept, adoptLoadedMarks(kept, loaded)))
+  const adopted = fitToScreen(context, adoptMarks(context, kept, adoptLoadedMarks(kept, loaded)))
+  const openIds = findNewQuestions(context, adopted).map(({ id }) => id)
+  return { ...adopted, newQuestionIds: adopted.newQuestionIds.filter((id) => openIds.includes(id)) }
 }
 
 export const chooseMine = (context: PageContext, state: PageState): PageState => {
