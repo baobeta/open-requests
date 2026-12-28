@@ -144,7 +144,7 @@ export const addBrowserMarks = (page: MarksOnPage, browserMarks: Marks, listedId
 export const dropSentBrowserMarks = (browserMarks: Marks, page: MarksOnPage, listedIds: string[]): Marks => {
   const mustStay = (itemId: string): boolean =>
     !listedIds.includes(itemId) ||
-    isUnsent(page, itemId) ||
+    isChanged(page, itemId) ||
     page.conflicts.some((conflict) => conflict.itemId === itemId)
   return Object.fromEntries(Object.entries(browserMarks).filter(([itemId]) => mustStay(itemId)))
 }

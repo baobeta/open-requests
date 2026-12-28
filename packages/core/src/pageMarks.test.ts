@@ -228,6 +228,12 @@ describe('marks that an older page kept in the browser', () => {
     expect(dropSentBrowserMarks(inBrowser, page, listed)).toHaveProperty('other')
   })
 
+  test('leave the browser when the person put the question back, also when nothing could be saved', () => {
+    const undone = sendAndGet(changeMarkOnPage(sendAndGet(page, failed), 'a', null), failed)
+    expect(chooseMarkToSend(adoptLoadedMarks(undone, { outcome: 'read', marks: {} }))).toMatchObject({ mark: null })
+    expect(dropSentBrowserMarks(inBrowser, undone, listed)).not.toHaveProperty('a')
+  })
+
   test('stay in the browser until the server has them', () => {
     expect(dropSentBrowserMarks(inBrowser, page, listed)).toEqual({ a: answered, c: answered, other: waiting })
     const refused = sendAndGet(page, failed)
