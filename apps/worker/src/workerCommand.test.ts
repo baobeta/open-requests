@@ -3,6 +3,8 @@ import { once } from 'node:events'
 import { expect, test } from 'vite-plus/test'
 
 const LONGEST_TEST_IN_MILLISECONDS = 30_000
+const LONGEST_RUN_IN_MILLISECONDS = 20_000
+const TIME_LIMIT = { timeout: LONGEST_RUN_IN_MILLISECONDS, killSignal: 'SIGKILL' } as const
 const SETTINGS = {
   GOOGLE_CLIENT_ID: 'some-id',
   GOOGLE_CLIENT_SECRET: 'some-secret',
@@ -13,6 +15,9 @@ const SETTINGS = {
   GMAIL_LABEL: 'Clients',
   FIRM_DOMAIN: '',
   CHECK_EVERY_MINUTES: '',
+  FINDER: '',
+  AI_LIMIT_PER_PERSON_AND_DAY: '',
+  AI_LIMIT_PER_DAY: '',
   DATABASE_URL: 'postgres://some-user:some-password@127.0.0.1:1/nowhere',
 }
 const COMMAND = ['src/workerCommand.ts']
@@ -29,6 +34,7 @@ test.each([
   { timeout: LONGEST_TEST_IN_MILLISECONDS },
   (_name, change, words) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, COMMAND, {
+      ...TIME_LIMIT,
       encoding: 'utf8',
       env: chooseEnvironment(change),
     })
@@ -44,7 +50,7 @@ test.each(['SIGINT', 'SIGTERM'] as const)(
   'the worker goes on without a database, tells no secret, and ends soon after %s',
   { timeout: LONGEST_TEST_IN_MILLISECONDS },
   async (signal) => {
-    const worker = spawn(process.execPath, COMMAND, { env: chooseEnvironment() })
+    const worker = spawn(process.execPath, COMMAND, { ...TIME_LIMIT, env: chooseEnvironment() })
     let printed = ''
     worker.stdout.on('data', (text: Buffer) => (printed += text.toString()))
     worker.stderr.on('data', (text: Buffer) => (printed += text.toString()))

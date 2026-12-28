@@ -1,8 +1,8 @@
 import { describeStartFailure, PAGE_NOT_BUILT } from '@open-requests/core/localServer'
+import { stopOnSignal } from '@open-requests/sync/stopOnSignal'
 import { PAGE_DIRECTORY } from './pageFolder.ts'
 import { isPageBuilt, startServer } from './pageServer.ts'
 import { openTrial, TRIAL_PORT } from './signInTrial.ts'
-import { stopOnSignal } from './stopOnSignal.ts'
 
 const stop = async (message: string, close = async () => {}): Promise<never> => {
   console.error(message)

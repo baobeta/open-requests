@@ -1,9 +1,16 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { expect, test } from 'vite-plus/test'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer, type AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { afterEach, beforeEach, describe, expect, test } from 'vite-plus/test'
+import { CHECKS_NEED_WORKER } from '@open-requests/core/mailboxCheck'
 
 const LONGEST_TEST_IN_MILLISECONDS = 30_000
+const LONGEST_RUN_IN_MILLISECONDS = 20_000
 const NO_DATABASE = 'file:///nowhere/database'
 const NO_SETTINGS = {
   GOOGLE_CLIENT_ID: '',
@@ -14,11 +21,16 @@ const NO_SETTINGS = {
   SIGN_IN_ADDRESSES: '',
   GMAIL_LABEL: '',
   FIRM_DOMAIN: '',
+  FINDER: '',
+  AI_LIMIT_PER_PERSON_AND_DAY: '',
+  AI_LIMIT_PER_DAY: '',
 }
 
 const start = (args: string[], settings: Record<string, string> = {}) =>
   spawnSync(process.execPath, ['src/startCommand.ts', ...args], {
     encoding: 'utf8',
+    timeout: LONGEST_RUN_IN_MILLISECONDS,
+    killSignal: 'SIGKILL',
     env: { ...process.env, ...NO_SETTINGS, DATABASE_URL: NO_DATABASE, ...settings },
   })
 
@@ -52,6 +64,68 @@ test(
     expect(answer.stderr).not.toMatch(/some-short-key|some-secret|mia@/)
   },
 )
+
+const INVENTED_SETTINGS = {
+  GOOGLE_CLIENT_ID: 'some-id',
+  GOOGLE_CLIENT_SECRET: 'some-secret',
+  TOKEN_KEY: Buffer.alloc(32, 1).toString('base64'),
+  SIGN_IN_ADDRESSES: 'mia@firm.example',
+  GMAIL_LABEL: 'Clients',
+}
+const PAID_FINDER = { FINDER: 'claude-haiku-5-5', AI_LIMIT_PER_PERSON_AND_DAY: '1', AI_LIMIT_PER_DAY: '1' }
+const NO_SERVER_ANSWERS_HERE = 'postgres://some-user:some-password@127.0.0.1:1/nowhere'
+
+const findFreePort = async (): Promise<number> => {
+  const server = createServer().listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const { port } = server.address() as AddressInfo
+  server.close()
+  await once(server, 'close')
+  return port
+}
+
+describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECONDS }, () => {
+  let folder: string
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'open-requests-start-'))
+    await writeFile(join(folder, 'index.html'), '<h1>Page</h1>')
+  })
+  afterEach(() => rm(folder, { recursive: true }))
+
+  const runUntilStopped = async (address: string, signal: 'SIGINT' | 'SIGTERM') => {
+    const port = await findFreePort()
+    const code = `import { startPage } from './src/startPage.ts'; await startPage(${JSON.stringify(folder)})`
+    const options = ['--mailbox', 'gmail', '--finder', 'rules', '--port', String(port)]
+    const program = spawn(process.execPath, ['--input-type=module', '--eval', code, '--', ...options], {
+      env: { ...process.env, ...NO_SETTINGS, ...INVENTED_SETTINGS, ...PAID_FINDER, DATABASE_URL: address },
+      timeout: LONGEST_RUN_IN_MILLISECONDS,
+      killSignal: 'SIGKILL',
+    })
+    let printed = ''
+    program.stdout.on('data', (text: Buffer) => (printed += text.toString()))
+    program.stderr.on('data', (text: Buffer) => (printed += text.toString()))
+    await expect.poll(() => printed, { timeout: LONGEST_RUN_IN_MILLISECONDS }).toContain('The emails')
+    const page = await fetch(`http://127.0.0.1:${port}/`)
+    program.kill(signal)
+    const [exitCode] = await once(program, 'exit')
+    return { printed, exitCode, page: await page.text() }
+  }
+
+  test('checks the emails itself with a database in a folder, uses the free finder that was asked for, and ends', async () => {
+    const run = await runUntilStopped(pathToFileURL(join(folder, 'database')).href, 'SIGINT')
+    expect(run).toMatchObject({ exitCode: 0, page: '<h1>Page</h1>' })
+    expect(run.printed).toContain('checked with the word rules')
+    expect(run.printed).not.toContain(CHECKS_NEED_WORKER)
+    expect(run.printed).not.toMatch(/Claude|some-secret|mia@/)
+  })
+
+  test('says with a Postgres server that a worker is needed, and ends', async () => {
+    const run = await runUntilStopped(NO_SERVER_ANSWERS_HERE, 'SIGTERM')
+    expect(run).toMatchObject({ exitCode: 0, page: '<h1>Page</h1>' })
+    expect(run.printed).toContain(CHECKS_NEED_WORKER)
+    expect(run.printed).not.toMatch(/Claude|some-secret|some-password|mia@/)
+  })
+})
 
 const IMPORTED_PATH = /(?:from|import)\s*\(?\s*'([^']+)'/g
 const OWN_PACKAGE = /^@open-requests\/(\w+)\/(\w+)$/

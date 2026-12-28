@@ -14,8 +14,7 @@ import type { FakeMailbox } from '@open-requests/gmail/fakeMailbox'
 import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/googleClient'
 import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 import { openPeople } from '@open-requests/store/openStore'
-import { startMailboxChecks } from '@open-requests/sync/startMailboxChecks'
-import { createPageServerWithSignIn } from './pageServer.ts'
+import { openPageWithChecks } from './pageWithChecks.ts'
 
 export type Trial = {
   server: FastifyInstance
@@ -121,33 +120,23 @@ export const openTrial = async (
   google.behavior.delayInMilliseconds = DELAY_OF_INVENTED_GOOGLE_IN_MILLISECONDS
   const folder = await mkdtemp(join(tmpdir(), 'open-requests-sign-in-trial-'))
   const databaseFolder = join(folder, 'database')
-  const { people, jobs } = openPeopleIn(databaseFolder)
-  const checks = startMailboxChecks({
-    people,
-    jobs,
+  const { server, startChecks, stop } = openPageWithChecks({
+    pageDirectory,
     settings,
+    google: createGoogleSignIn(settings, google.addresses),
     createReader: (refreshToken) => createGmailReader(settings.client, refreshToken, google.addresses),
+    opened: openPeopleIn(databaseFolder),
     longestPause: LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS,
     report: reportFailure,
   })
-  const server = createPageServerWithSignIn({
-    pageDirectory,
-    readCurrentTime: () => new Date(),
-    reportFailure,
-    settings,
-    google: createGoogleSignIn(settings, google.addresses),
-    people,
-    jobs,
-    checks,
-  })
+  startChecks()
   return {
     server,
     address: `http://${LOCAL_ADDRESS}:${port}`,
     newEmailsAddress: google.arrivalsAddress,
     databaseFolder,
     close: async () => {
-      await Promise.all([server.close(), checks.stop()])
-      await people.close()
+      await stop()
       await google.close()
       await rm(folder, { recursive: true, force: true })
     },

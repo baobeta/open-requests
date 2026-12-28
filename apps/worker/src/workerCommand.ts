@@ -1,9 +1,10 @@
 import { DEFAULT_PORT } from '@open-requests/core/localServer'
-import { WORKER_NEEDS_SERVER, WORKER_RUNS } from '@open-requests/core/mailboxCheck'
+import { chooseCheckingProgram, WORKER_NEEDS_SERVER, WORKER_RUNS } from '@open-requests/core/mailboxCheck'
 import { readServerSettings } from '@open-requests/core/serverSettings'
 import { createGmailReader } from '@open-requests/gmail/googleClient'
 import { openPeople } from '@open-requests/store/openStore'
-import { startMailboxChecks } from '@open-requests/sync/startMailboxChecks'
+import { stopOnSignal } from '@open-requests/sync/stopOnSignal'
+import { startWorker } from './startWorker.ts'
 
 const LONGEST_PAUSE_IN_MILLISECONDS = 2_000
 
@@ -16,11 +17,11 @@ const read = readServerSettings(process.env, DEFAULT_PORT)
 if (read.outcome === 'failed') stop(read.reason)
 const opened = openPeople(process.env)
 if (opened.outcome === 'failed') stop(opened.reason)
-if (opened.isFolder) stop(WORKER_NEEDS_SERVER)
+if (chooseCheckingProgram(opened) === 'page') stop(WORKER_NEEDS_SERVER)
 
 const { settings } = read
 const { people, jobs } = opened
-const checks = startMailboxChecks({
+const worker = startWorker({
   people,
   jobs,
   settings,
@@ -28,11 +29,5 @@ const checks = startMailboxChecks({
   longestPause: LONGEST_PAUSE_IN_MILLISECONDS,
   report: console.error,
 })
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, async () => {
-    await checks.stop()
-    await people.close()
-    process.exit(0)
-  })
-}
+stopOnSignal(worker.stop)
 console.log(WORKER_RUNS)

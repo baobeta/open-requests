@@ -6,6 +6,7 @@ import { chooseDatabase } from '@open-requests/core/databaseChoice'
 import { testJobs } from './jobTests.ts'
 import { openDatabase, useAndRelease, type Database } from './openDatabase.ts'
 import { testPeople } from './peopleTests.ts'
+import { createJobs } from './postgresJobs.ts'
 import { createPeople } from './postgresPeople.ts'
 import { createStore } from './postgresStore.ts'
 import { testStore } from './storeTests.ts'
@@ -26,6 +27,31 @@ const openOnServer = (address = readServerAddress()): Database =>
 testStore('a Postgres server', () => ({ database: openOnServer(), databaseOfOther: openOnServer() }))
 testPeople('people on a Postgres server', () => ({ database: openOnServer(), databaseOfOther: openOnServer() }))
 testJobs('jobs on a Postgres server', () => ({ database: openOnServer(), databaseOfOther: openOnServer() }))
+
+test('a worker takes the next job at once while another one is still taking the first', async () => {
+  const [database, databaseOfOther] = [openOnServer(), openOnServer()]
+  const [people, jobs] = [createPeople(database), createJobs(database)]
+  const planFor = async (dueAt: string): Promise<string> => {
+    const subject = randomUUID()
+    const signedIn = await people.signIn({ subject, address: 'mia@firm.example' }, { seal: () => 'sealed' }, NOW)
+    if (signedIn.outcome !== 'signed-in') throw new Error('Not signed in')
+    await jobs.planJob(signedIn.person.personId, { dueAt, isAskedByPerson: false })
+    return signedIn.person.personId
+  }
+  const opened = await databaseOfOther.open()
+  if (opened.outcome === 'failed') throw new Error(opened.reason)
+  const taken = await useAndRelease(opened, async (queries) => {
+    await queries.execute(sql`delete from person`)
+    const first = await planFor('2026-11-12T07:00:00.000Z')
+    const second = await planFor('2026-11-12T08:00:00.000Z')
+    return queries.transaction(async (transaction) => {
+      await transaction.execute(sql`select 1 from job where person_id = ${first} for update`)
+      return { second, next: await jobs.takeDueJob(NOW) }
+    })
+  })
+  expect(taken.next).toMatchObject({ outcome: 'taken', job: { personId: taken.second } })
+  await Promise.all([database.close(), databaseOfOther.close()])
+})
 
 test('many programs that start at once on an empty database all come up', async () => {
   const name = `empty-${randomUUID()}`

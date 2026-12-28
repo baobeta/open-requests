@@ -3,6 +3,7 @@ import { expect, test } from 'vite-plus/test'
 
 const NO_DATABASE = 'file:///nowhere/database'
 const LONGEST_TEST_IN_MILLISECONDS = 30_000
+const LONGEST_RUN_IN_MILLISECONDS = 20_000
 
 test.each([
   ['fetched', 'Unknown mailbox: fetched'],
@@ -10,6 +11,8 @@ test.each([
 ])('the mailbox %s ends mcpCommand with one line', { timeout: LONGEST_TEST_IN_MILLISECONDS }, (mailbox, words) => {
   const { status, stdout, stderr } = spawnSync(process.execPath, ['src/mcpCommand.ts', '--mailbox', mailbox], {
     encoding: 'utf8',
+    timeout: LONGEST_RUN_IN_MILLISECONDS,
+    killSignal: 'SIGKILL',
     env: { ...process.env, DATABASE_URL: NO_DATABASE },
   })
   expect(status).toBe(1)

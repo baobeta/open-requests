@@ -208,6 +208,9 @@ export const PAUSE_AFTER_BREAK_IN_MILLISECONDS = MINUTES_AFTER_BREAK * MILLISECO
 export const reportBrokenChecks = (cause: string): string =>
   `The checks of the mailboxes broke and start again in ${countOf(MINUTES_AFTER_BREAK, 'minute')} (${cause})`
 
+export const chooseCheckingProgram = ({ isFolder }: { isFolder: boolean }): 'page' | 'worker' =>
+  isFolder ? 'page' : 'worker'
+
 export const CHECKS_NEED_WORKER =
   'The emails are only checked while the worker runs. Start it in a second terminal with vp run worker'
 
