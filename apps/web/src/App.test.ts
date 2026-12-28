@@ -226,6 +226,17 @@ describe('opening the page', () => {
     expect(document.title).toBe('3 open | Open requests')
   })
 
+  test.each([
+    ['Asia/Ho_Chi_Minh', '21 November'],
+    ['America/New_York', '20 November'],
+  ])('days are those of the time zone of the browser, here %s', async (timeZone, day) => {
+    const options = Intl.DateTimeFormat().resolvedOptions()
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ ...options, timeZone })
+    answers[LIST_PATH] = { ...list, checkedAt: '2026-11-20T18:30:00.000Z' }
+    await openPage('computer')
+    expect(document.body.textContent).toContain(`3 conversations, as of ${day}`)
+  })
+
   test('on a phone it shows the list, and a question covers it until the person goes back', async () => {
     await openPage('phone')
     expect(openQuestion()).toBe('')

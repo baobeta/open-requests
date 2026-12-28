@@ -59,6 +59,7 @@ const materialOf = (list: PageList, drafts = noDrafts): PageMaterial => ({
   drafts,
   isWide: true,
   now: NOW,
+  timeZone: 'UTC',
 })
 const nothingSaved: SavedChoices = { marks: { outcome: 'read', marks: {} }, marksInBrowser: null, project: null }
 const open = (material: PageMaterial): PageState => openPage(material, nothingSaved)
@@ -218,6 +219,24 @@ describe('the top of the list', () => {
     expect(view.detail).toBe('1 question from today')
     expect(view.rows).toMatchObject([{ wait: 'Today' }])
     expect(view.question?.asker?.details).toBe('asked today in Solar A')
+  })
+
+  test('says yesterday when the day has changed since, where the person is', () => {
+    const material = { ...materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-20'))])), timeZone: 'Asia/Tokyo' }
+    const later = { ...material, list: { ...material.list, checkedAt: '2026-11-20T15:30:00.000Z' } }
+    const view = viewPage(later, open(later))
+    expect(view.detail).toBe('1 question from yesterday')
+    expect(view.rows).toMatchObject([{ wait: 'Yesterday' }])
+    expect(view.question?.asker?.details).toBe('asked yesterday in Solar A')
+    const waiting = changeQuestion(later, open(later), view.rows[0]?.id ?? '', { kind: 'waiting', on: 'Eva Keller' })
+    expect(viewPage(later, chooseView(later, waiting, 'waiting')).detail).toBe('Longest wait since yesterday')
+  })
+
+  test('names the oldest day when some questions are from yesterday', () => {
+    const results = ['a', 'b'].map((id) => checked(ask(id, 'Solar A', '2026-11-20')))
+    const material = { ...materialOf(listOf(results)), timeZone: 'Asia/Tokyo' }
+    const list = { ...material.list, checkedAt: '2026-11-20T15:30:00.000Z' }
+    expect(viewPage({ ...material, list }, open(material)).detail).toBe('2 questions, longest wait since yesterday')
   })
 
   test('says when the project of a question is not known', () => {
@@ -1058,6 +1077,26 @@ describe('the day of a change', () => {
       [b, 'Cleared yesterday'],
       [a, 'Cleared on 3 December'],
     ])
+  })
+
+  test('is the day of the person who looks, also beside the emails and the time of the check', () => {
+    const state = savedOn({ [a]: '2026-12-03', [b]: '2026-12-04' }, { kind: 'answered' })
+    const inTokyo = {
+      ...plain,
+      timeZone: 'Asia/Tokyo',
+      list: {
+        ...plain.list,
+        ownMail: { label: 'Clients', fetchedAt: '2026-12-04T15:00:00.000Z', leftOutCount: 0, withoutTextCount: 0 },
+        threads: plain.list.threads.map((thread) => ({
+          ...thread,
+          emails: thread.emails.map((email) => ({ ...email, sentAt: '2026-11-02T15:30:00.000Z' })),
+        })),
+      },
+    }
+    const view = viewPage(inTokyo, chooseView(inTokyo, state, 'cleared'))
+    expect(view.rows.map(({ wait }) => wait)).toEqual(['Cleared today', 'Cleared yesterday'])
+    expect(JSON.stringify(view.origin)).toContain('checked on 5 December')
+    expect(view.question?.conversation.emails[0]?.sentOn).toBe('Tuesday 3 November 2026')
   })
 
   test('says since when a question waits on someone', () => {

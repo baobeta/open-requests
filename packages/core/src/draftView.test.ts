@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { describeNextStep, viewDraft, viewDraftsNote, viewEarlierDraft } from './draftView.ts'
 import type { PageDraft, PageDraftMessage, PageDrafts } from './pageDrafts.ts'
+import type { CopyResult } from './pageState.ts'
 
 const anna = { name: 'Anna Roth', address: 'anna@client-a.example' }
 const toAnna = { ...anna, copyTo: null, wish: null, isAnswer: true, text: 'Hello Anna,\n\nwe asked Joris.' }
@@ -31,7 +32,12 @@ const drafts: PageDrafts = {
   unlistedCount: 0,
   roles: [{ address: 'joris@pipe-planning.example', role: 'outside partner' }],
 }
-const view = (draft: PageDraft) => viewDraft(draft, drafts, [])
+
+const viewDraftInUtc = (draft: PageDraft, shown: PageDrafts, copyResults: CopyResult[]) =>
+  viewDraft(draft, shown, copyResults, 'UTC')
+const viewEarlierDraftInUtc = (draft: PageDraft, shown: PageDrafts, copyResults: CopyResult[]) =>
+  viewEarlierDraft(draft, shown, copyResults, 'UTC')
+const view = (draft: PageDraft) => viewDraftInUtc(draft, drafts, [])
 
 describe('the next step', () => {
   test.each([
@@ -56,7 +62,7 @@ describe('a draft of a question that is already waiting or cleared', () => {
     [ask, 'Messages to Joris Maas and Anna Roth'],
     [person, 'This needed your decision'],
   ])('no longer sounds like something to do', (draft, title) => {
-    expect(viewEarlierDraft(draft, drafts, [])).toEqual({ ...view(draft), label: 'Prepared earlier', title })
+    expect(viewEarlierDraftInUtc(draft, drafts, [])).toEqual({ ...view(draft), label: 'Prepared earlier', title })
   })
 })
 
@@ -134,6 +140,14 @@ describe('the sources', () => {
     expect(view(person).sources).toBeNull()
   })
 
+  test('have the day of the person who looks, and a day without a time stays as it is', () => {
+    const daysOf = (day: string) =>
+      viewDraft({ ...reply, sources: [{ title: 'Note', day, passages: [depth] }] }, drafts, [], 'Asia/Tokyo').sources
+        ?.list[0]?.day
+    expect(daysOf('2026-11-13T15:00:00.000Z')).toBe('14 November 2026')
+    expect(daysOf('2026-11-13')).toBe('13 November 2026')
+  })
+
   test.each([
     [null, ''],
     ['no day', ''],
@@ -158,7 +172,7 @@ describe('copying', () => {
   const copied = { requestId: 'a', messageId: 'question' as const, part: 'text' as const, outcome: 'copied' as const }
 
   test('says who the message is for before and after', () => {
-    expect(viewDraft(ask, drafts, [copied]).messages).toMatchObject([
+    expect(viewDraftInUtc(ask, drafts, [copied]).messages).toMatchObject([
       {
         copyText: 'Copied',
         copyLabel: 'Copied: message 1 to Joris Maas',
@@ -175,7 +189,7 @@ describe('copying', () => {
 
   test('tells two messages to the same person apart', () => {
     const answerToJoris = { ...toJoris, copyTo: anna, isAnswer: true }
-    const { messages } = viewDraft({ ...ask, messages: [answerToJoris, toJoris] }, drafts, [
+    const { messages } = viewDraftInUtc({ ...ask, messages: [answerToJoris, toJoris] }, drafts, [
       { ...copied, messageId: 'answer' },
     ])
     expect(messages).toMatchObject([
@@ -185,12 +199,12 @@ describe('copying', () => {
   })
 
   test('shows both steps as copied when both were copied', () => {
-    const { messages } = viewDraft(ask, drafts, [copied, { ...copied, messageId: 'answer' }])
+    const { messages } = viewDraftInUtc(ask, drafts, [copied, { ...copied, messageId: 'answer' }])
     expect(messages.map(({ copyText }) => copyText)).toEqual(['Copied', 'Copied'])
   })
 
   test('says for the address on its own that it was copied', () => {
-    const [message] = viewDraft(ask, drafts, [{ ...copied, part: 'address' }]).messages
+    const [message] = viewDraftInUtc(ask, drafts, [{ ...copied, part: 'address' }]).messages
     expect(message).toMatchObject({
       copyText: 'Copy',
       addressCopy: {
@@ -200,7 +214,7 @@ describe('copying', () => {
         outcome: 'copied',
       },
     })
-    expect(viewDraft(ask, drafts, [copied]).messages[0]?.addressCopy).toMatchObject({
+    expect(viewDraftInUtc(ask, drafts, [copied]).messages[0]?.addressCopy).toMatchObject({
       label: 'Copy the address of Joris Maas',
       status: '',
       outcome: null,
@@ -208,14 +222,14 @@ describe('copying', () => {
   })
 
   test('says what to do when the browser blocks it', () => {
-    const { messages } = viewDraft(reply, drafts, [{ ...copied, messageId: 'answer', outcome: 'failed' }])
+    const { messages } = viewDraftInUtc(reply, drafts, [{ ...copied, messageId: 'answer', outcome: 'failed' }])
     expect(messages).toMatchObject([
       { copyText: 'Copy', copyStatus: expect.stringContaining('Select the text'), copyOutcome: 'failed' },
     ])
   })
 
   test('does not confirm a message to the same person about another question', () => {
-    const { messages } = viewDraft(ask, drafts, [{ ...copied, requestId: 'b' }])
+    const { messages } = viewDraftInUtc(ask, drafts, [{ ...copied, requestId: 'b' }])
     expect(messages).toMatchObject([{ copyText: 'Copy', copyStatus: '' }, { copyText: 'Copy' }])
   })
 })

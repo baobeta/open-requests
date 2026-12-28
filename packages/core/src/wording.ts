@@ -1,26 +1,41 @@
-const formatDate = (date: string, options: Intl.DateTimeFormatOptions): string =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(new Date(date))
+export type Clock = { now: Date; timeZone: string }
 
-export const formatDay = (date: string): string => formatDate(date, { day: 'numeric', month: 'long' })
+const DAY_WITHOUT_TIME = /^\d{4}-\d{2}-\d{2}$/
 
-export const formatDayWithYear = (date: string): string => `${formatDay(date)} ${formatDate(date, { year: 'numeric' })}`
+const formatDate = (date: string, timeZone: string, options: Intl.DateTimeFormatOptions): string =>
+  new Intl.DateTimeFormat('en-GB', { ...options, timeZone: DAY_WITHOUT_TIME.test(date) ? 'UTC' : timeZone }).format(
+    new Date(date),
+  )
 
-export const formatFullDay = (date: string): string =>
-  `${formatDate(date, { weekday: 'long' })} ${formatDayWithYear(date)}`
+export const formatDay = (date: string, timeZone: string): string =>
+  formatDate(date, timeZone, { day: 'numeric', month: 'long' })
+
+export const formatDayWithYear = (date: string, timeZone: string): string =>
+  `${formatDay(date, timeZone)} ${formatDate(date, timeZone, { year: 'numeric' })}`
+
+export const formatFullDay = (date: string, timeZone: string): string =>
+  `${formatDate(date, timeZone, { weekday: 'long' })} ${formatDayWithYear(date, timeZone)}`
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
 
-const isSameDay = (date: string, other: Date): boolean =>
-  formatDayWithYear(date) === formatDayWithYear(other.toISOString())
-
-const nameRecentDay = (date: string, now: Date): 'today' | 'yesterday' | null => {
-  if (isSameDay(date, now)) return 'today'
-  return isSameDay(date, new Date(now.getTime() - MILLISECONDS_PER_DAY)) ? 'yesterday' : null
+const countDaysSince = (date: string, { now, timeZone }: Clock): number => {
+  const startOf = (time: string) => Date.parse(`${formatDayWithYear(time, timeZone)} UTC`)
+  return (startOf(now.toISOString()) - startOf(date)) / MILLISECONDS_PER_DAY
 }
 
-export const describeWhen = (date: string, now: Date): string => nameRecentDay(date, now) ?? `on ${formatDay(date)}`
+const nameRecentDay = (date: string, clock: Clock): 'today' | 'yesterday' | null => {
+  const days = countDaysSince(date, clock)
+  if (days === 0) return 'today'
+  return days === 1 ? 'yesterday' : null
+}
 
-export const describeSince = (date: string, now: Date): string => `since ${nameRecentDay(date, now) ?? formatDay(date)}`
+export const isYesterday = (date: string, clock: Clock): boolean => nameRecentDay(date, clock) === 'yesterday'
+
+export const describeWhen = (date: string, clock: Clock): string =>
+  nameRecentDay(date, clock) ?? `on ${formatDay(date, clock.timeZone)}`
+
+export const describeSince = (date: string, clock: Clock): string =>
+  `since ${nameRecentDay(date, clock) ?? formatDay(date, clock.timeZone)}`
 
 const DATE_FOR_COMPUTERS = /\b\d{4}-\d{2}-\d{2}\b/g
 
@@ -30,7 +45,7 @@ const isRealDay = (date: string): boolean => {
 }
 
 export const writeDatesInWords = (text: string): string =>
-  text.replace(DATE_FOR_COMPUTERS, (date) => (isRealDay(date) ? formatDay(date) : date))
+  text.replace(DATE_FOR_COMPUTERS, (date) => (isRealDay(date) ? formatDay(date, 'UTC') : date))
 
 export const quoted = (words: string): string => `“${words}”`
 

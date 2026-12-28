@@ -134,25 +134,30 @@ const viewMessage = (
   }
 }
 
-const viewSource = ({ title, day, passages }: PageDraftSource): SourceView => ({
+const viewSource = ({ title, day, passages }: PageDraftSource, timeZone: string): SourceView => ({
   title,
-  day: day === null || Number.isNaN(Date.parse(day)) ? '' : formatDayWithYear(day),
+  day: day === null || Number.isNaN(Date.parse(day)) ? '' : formatDayWithYear(day, timeZone),
   passages,
 })
 
-const viewSources = (sources: PageDraftSource[]): SourcesView | null =>
+const viewSources = (sources: PageDraftSource[], timeZone: string): SourcesView | null =>
   sources.length === 0
     ? null
     : {
         showLabel: `Show the sources (${sources.length})`,
         hideLabel: `Hide the sources (${sources.length})`,
-        list: sources.map(viewSource),
+        list: sources.map((source) => viewSource(source, timeZone)),
       }
 
 const putHelpersFirst = ({ messages }: PageDraft): PageDraftMessage[] =>
   messages.toSorted((first, second) => Number(first.isAnswer) - Number(second.isAnswer))
 
-export const viewDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: CopyResult[]): DraftView => {
+export const viewDraft = (
+  draft: PageDraft,
+  drafts: PageDrafts,
+  copyResults: CopyResult[],
+  timeZone: string,
+): DraftView => {
   const findCopyOutcome = (message: PageDraftMessage, searchedPart: MessagePart['part']) =>
     copyResults.find(
       ({ requestId, messageId, part }) =>
@@ -170,13 +175,18 @@ export const viewDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: Cop
         copyOutcomes: { text: findCopyOutcome(message, 'text'), address: findCopyOutcome(message, 'address') },
       }),
     ),
-    sources: viewSources(draft.sources),
+    sources: viewSources(draft.sources, timeZone),
     note: draft.messages.length > 0 ? NOTE_ON_MESSAGES : NOTE_WITHOUT_MESSAGES,
   }
 }
 
-export const viewEarlierDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: CopyResult[]): DraftView => ({
-  ...viewDraft(draft, drafts, copyResults),
+export const viewEarlierDraft = (
+  draft: PageDraft,
+  drafts: PageDrafts,
+  copyResults: CopyResult[],
+  timeZone: string,
+): DraftView => ({
+  ...viewDraft(draft, drafts, copyResults, timeZone),
   label: PREPARED_EARLIER,
   title: describeEarlierTitle(putHelpersFirst(draft)),
 })

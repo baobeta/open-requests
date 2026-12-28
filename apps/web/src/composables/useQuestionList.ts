@@ -42,6 +42,8 @@ import { useSteadyFocus } from './useSteadyFocus.ts'
 const PAUSE_BETWEEN_CLOCK_TIMES_IN_MILLISECONDS = 60_000
 const SHORTEST_TIME_BETWEEN_ACTIONS_IN_MILLISECONDS = 500
 
+const readTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone
+
 const ignoreDoubleClick = <Arguments extends unknown[]>(act: (...parts: Arguments) => void) =>
   useThrottleFn(act, SHORTEST_TIME_BETWEEN_ACTIONS_IN_MILLISECONDS, false)
 
@@ -56,6 +58,7 @@ export const useQuestionList = (personId: ShownPerson, data: Readonly<Ref<PageDa
     drafts: data.value.drafts,
     isWide: isWide.value,
     now: now.value,
+    timeZone: readTimeZone(),
   }))
   const state = shallowRef(
     openPage(material.value, {

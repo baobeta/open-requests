@@ -39,16 +39,18 @@ import {
   endWithFullStop,
   formatDay,
   formatFullDay,
+  isYesterday,
   joinDetails,
   onOneLine,
   quoted,
   startWithCapital,
   TRY_AGAIN_OR_TELL,
+  type Clock,
 } from './wording.ts'
 
-export type PageMaterial = PageContext & { list: PageList; now: Date }
+export type PageMaterial = PageContext & Clock & { list: PageList }
 
-type ChangeTime = { at: string; now: Date }
+type ChangeTime = { at: string; clock: Clock }
 
 type Choice = { label: string; count: number; isSelected: boolean }
 
@@ -277,13 +279,13 @@ const viewSteps = (material: PageMaterial, state: PageState): StepChoice[] => {
   }))
 }
 
-const changeTimeOf = ({ now }: PageMaterial, state: PageState, itemId: string): ChangeTime => ({
-  at: findChangeTime(state, itemId) ?? now.toISOString(),
-  now,
+const changeTimeOf = (clock: PageMaterial, state: PageState, itemId: string): ChangeTime => ({
+  at: findChangeTime(state, itemId) ?? clock.now.toISOString(),
+  clock,
 })
 
-const describeMarkWithDay = (mark: Mark, { at, now }: ChangeTime): string =>
-  mark.kind === 'waiting' ? `${describeMark(mark)} ${describeSince(at, now)}` : describeMark(mark)
+const describeMarkWithDay = (mark: Mark, { at, clock }: ChangeTime): string =>
+  mark.kind === 'waiting' ? `${describeMark(mark)} ${describeSince(at, clock)}` : describeMark(mark)
 
 type RowMaterial = { mark: Mark | undefined; draft: PageDraft | undefined; changeTime: ChangeTime }
 
@@ -307,9 +309,18 @@ const labelRow = (row: UnlabelledRow): RowView => ({
     .join(' '),
 })
 
-const describeClearedDay = ({ at, now }: ChangeTime): string => `Cleared ${describeWhen(at, now)}`
+const describeClearedDay = ({ at, clock }: ChangeTime): string => `Cleared ${describeWhen(at, clock)}`
 
-const describeWait = ({ daysWaiting }: ListItem): string => (daysWaiting < 1 ? 'Today' : countOf(daysWaiting, 'day'))
+const isAskedYesterday = (item: ListItem, { list, timeZone }: PageMaterial): boolean => {
+  const email = list.threads.find(({ id }) => id === item.threadId)?.emails.find(({ id }) => id === item.emailId)
+  return email !== undefined && isYesterday(email.sentAt, { now: new Date(list.checkedAt), timeZone })
+}
+
+const nameOldestDay = (items: ListItem[], material: PageMaterial): 'today' | 'yesterday' =>
+  items.some((item) => isAskedYesterday(item, material)) ? 'yesterday' : 'today'
+
+const describeWait = (item: ListItem, material: PageMaterial): string =>
+  item.daysWaiting < 1 ? startWithCapital(nameOldestDay([item], material)) : countOf(item.daysWaiting, 'day')
 
 const viewQuestionRow = (item: ListItem, material: PageMaterial, state: PageState): UnlabelledRow => {
   const { list, drafts } = material
@@ -320,7 +331,7 @@ const viewQuestionRow = (item: ListItem, material: PageMaterial, state: PageStat
     id: item.id,
     person: item.askedBy,
     project: hasKnownProject(list) ? item.project : subjectOf(list.threads, item.threadId),
-    wait: isCleared ? describeClearedDay(changeTime) : describeWait(item),
+    wait: isCleared ? describeClearedDay(changeTime) : describeWait(item, material),
     isLongWait: !isCleared && item.daysWaiting >= LONG_WAIT_DAYS,
     text: writeTitle(item.quote),
     signs: signsOf(item, { mark: marks[item.id], draft: findDraft(drafts, item.id), changeTime }),
@@ -358,10 +369,15 @@ const countPeople = (items: ListItem[], threads: Thread[]): number => {
   return new Set(items.map(({ emailId, askedBy }) => emails.get(emailId)?.from.address.toLowerCase() ?? askedBy)).size
 }
 
-const describeWaits = (items: ListItem[]): string => {
+const describeWaits = (items: ListItem[], material: PageMaterial): string => {
   const questions = countOf(items.length, 'question')
   const days = longestWait(items)
-  if (days < 1) return `${questions} from today`
+  if (days < 1) {
+    const day = nameOldestDay(items, material)
+    return items.length === 1 || day === 'today'
+      ? `${questions} from ${day}`
+      : `${questions}, longest wait since ${day}`
+  }
   return items.length === 1
     ? `${questions}, waiting for ${countOf(days, 'day')}`
     : `${questions}, longest wait ${countOf(days, 'day')}`
@@ -373,9 +389,9 @@ const describeMissingDrafts = (items: ListItem[], drafts: PageDrafts): string =>
   return `${missing} ${missing === 1 ? 'has' : 'have'} no prepared reply.`
 }
 
-const describeOpenDetail = (items: ListItem[], drafts: PageDrafts): string => {
-  const waits = describeWaits(items)
-  const missingDrafts = describeMissingDrafts(items, drafts)
+const describeOpenDetail = (items: ListItem[], material: PageMaterial): string => {
+  const waits = describeWaits(items, material)
+  const missingDrafts = describeMissingDrafts(items, material.drafts)
   return missingDrafts === '' ? waits : `${endWithFullStop(waits)} ${missingDrafts}`
 }
 
@@ -402,7 +418,14 @@ const describeCleared = (questionCount: number, conversationCount: number): stri
   return `${counts.join(' and ')} ${questionCount + conversationCount === 1 ? 'is' : 'are'} cleared`
 }
 
-const describeHeading = ({ list, drafts }: PageMaterial, entries: ListEntry[], state: PageState): Heading => {
+const describeLongestWait = (items: ListItem[], material: PageMaterial): string => {
+  const days = longestWait(items)
+  if (days >= 1) return `Longest wait ${countOf(days, 'day')}`
+  return nameOldestDay(items, material) === 'today' ? 'Asked today' : 'Longest wait since yesterday'
+}
+
+const describeHeading = (material: PageMaterial, entries: ListEntry[], state: PageState): Heading => {
+  const { list } = material
   const { view } = state
   const project = hasKnownProject(list) ? state.project : null
   const items = entries.filter(isQuestion)
@@ -413,14 +436,14 @@ const describeHeading = ({ list, drafts }: PageMaterial, entries: ListEntry[], s
         ? { title: describeNothingOpen(list, state, project), detail: '' }
         : {
             title: addPlace(`${countOf(countPeople(items, list.threads), 'person is', 'people are')} waiting`, project),
-            detail: describeOpenDetail(items, drafts),
+            detail: describeOpenDetail(items, material),
           }
     case 'waiting':
       return amount === 0
         ? { title: addPlace('No question is waiting on someone', project), detail: '' }
         : {
             title: addPlace(`${countOf(amount, 'question is', 'questions are')} waiting on someone`, project),
-            detail: longestWait(items) < 1 ? 'Asked today' : `Longest wait ${countOf(longestWait(items), 'day')}`,
+            detail: describeLongestWait(items, material),
           }
     case 'cleared':
       return amount === 0
@@ -557,14 +580,14 @@ const viewSearch = (material: PageMaterial, state: PageState): SearchView | null
 
 const nameList = (people: Person[]): string => people.map(({ name }) => name).join(', ')
 
-const viewEmail = (email: Email, item: ListItem | undefined, drafts: PageDrafts): EmailView => {
+const viewEmail = (email: Email, item: ListItem | undefined, { drafts, timeZone }: PageMaterial): EmailView => {
   const { name, address } = email.from
   return {
     id: email.id,
     from: name,
     details: joinDetails(findRoleOnPage(drafts, email.from), address),
     recipients: `To ${nameList(email.to)}${email.cc.length > 0 ? `, copied ${nameList(email.cc)}` : ''}`,
-    sentOn: formatFullDay(email.sentAt),
+    sentOn: formatFullDay(email.sentAt, timeZone),
     isOutside: isOutside(email.from),
     body: splitAtQuote(email.body, item?.emailId === email.id ? item.quote : ''),
   }
@@ -597,7 +620,7 @@ const viewConversation = (
   title: `Email conversation (${thread.emails.length})`,
   subject: viewSubject(thread, item),
   otherQuestions: item ? viewOtherQuestions(item, material, state) : null,
-  emails: thread.emails.map((email) => viewEmail(email, item, material.drafts)),
+  emails: thread.emails.map((email) => viewEmail(email, item, material)),
 })
 
 const describeWarning = ({ quote, needsPersonToCheck, isConfirmed }: ListItem): Note | null => {
@@ -643,9 +666,11 @@ const namePeopleIn = ({ emails }: Thread): string[] => {
   return [...new Set(people.filter(({ isOwn }) => !isOwn).map(({ name }) => name))]
 }
 
-const describeAsker = (item: ListItem, thread: Thread, { list, drafts }: PageMaterial): QuestionView['asker'] => {
+const describeAsker = (item: ListItem, thread: Thread, material: PageMaterial): QuestionView['asker'] => {
+  const { list, drafts } = material
   const asker = thread.emails.find(({ id }) => id === item.emailId)?.from
-  const asked = item.daysWaiting < 1 ? 'asked today' : `asked ${countOf(item.daysWaiting, 'day')} ago`
+  const asked =
+    item.daysWaiting < 1 ? `asked ${nameOldestDay([item], material)}` : `asked ${countOf(item.daysWaiting, 'day')} ago`
   const place = hasKnownProject(list) ? ` ${describePlace(item.project)}` : ''
   return {
     name: item.askedBy,
@@ -657,7 +682,7 @@ const isMarked = ({ subject, emails }: QuestionView['conversation']): boolean =>
   [subject, ...emails.map(({ body }) => body)].some(({ question }) => question !== '')
 
 const viewQuestion = (item: ListItem, thread: Thread, material: PageMaterial, state: PageState): QuestionView => {
-  const { drafts } = material
+  const { drafts, timeZone } = material
   const { marks, isChangedByOthers, isNaming, isNameMissing, copyResults } = state
   const mark = marks[item.id]
   const draft = findDraft(drafts, item.id)
@@ -670,7 +695,7 @@ const viewQuestion = (item: ListItem, thread: Thread, material: PageMaterial, st
     status: mark ? describeMarkWithDay(mark, changeTimeOf(material, state, item.id)) : null,
     changeOfOthers: isChangedByOthers ? describeChangeOfOthers(mark ?? null) : null,
     warning: describeWarning(item),
-    nextStep: draft ? viewDraftNow(draft, drafts, copyResults) : null,
+    nextStep: draft ? viewDraftNow(draft, drafts, copyResults, timeZone) : null,
     missingDraft: !draft && !mark && hasAnyDraft(drafts) ? NO_REPLY_PREPARED : null,
     conversation,
     isMarkedInEmail: isMarked(conversation),
@@ -771,18 +796,20 @@ const viewNotice = (list: PageList, state: PageState): PageView['notice'] => {
   }
 }
 
-const describeDay = ({ ownMail, checkedAt }: PageList): string =>
-  ownMail?.fetchedAt ? `checked on ${formatDay(ownMail.fetchedAt)}` : `as of ${formatDay(checkedAt)}`
+const describeDay = ({ ownMail, checkedAt }: PageList, timeZone: string): string =>
+  ownMail?.fetchedAt
+    ? `checked on ${formatDay(ownMail.fetchedAt, timeZone)}`
+    : `as of ${formatDay(checkedAt, timeZone)}`
 
 const describeWithoutText = ({ ownMail }: PageList): string => {
   const count = ownMail?.withoutTextCount ?? 0
   return count === 0 ? '' : ` ${countOf(count, 'email')} without readable text ${count === 1 ? 'is' : 'are'} left out.`
 }
 
-const describeOrigin = ({ list, drafts }: PageMaterial): Note[] => [
+const describeOrigin = ({ list, drafts, timeZone }: PageMaterial): Note[] => [
   {
     title: startWithCapital(list.mailboxName),
-    text: `${countOf(list.threadCount, 'conversation')}, ${describeDay(list)}.${describeWithoutText(list)}`,
+    text: `${countOf(list.threadCount, 'conversation')}, ${describeDay(list, timeZone)}.${describeWithoutText(list)}`,
   },
   { title: `Questions found by: ${list.finder.name}`, text: describeSource(list.finder, hasAnyDraft(drafts)) },
 ]
