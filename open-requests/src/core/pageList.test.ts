@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { inventedPeople, makeCase } from './case.ts'
-import { buildPageList, readPageList } from './pageList.ts'
+import { buildPageList, readPageList, type ListSettings } from './pageList.ts'
 import type { ThreadResult } from './questions.ts'
 
 const { mia, anna } = inventedPeople
@@ -40,6 +40,17 @@ test('sends only the threads a person may need to read', () => {
 
 test('the page reads the list exactly as it was sent', () => {
   expect(readPageList(JSON.stringify(list))).toEqual(list)
+})
+
+test('the page still knows which person owns the mailbox', () => {
+  const owner = { name: 'Mia Berg', address: 'mia@mail.example', isOwn: true }
+  const { thread: ownThread } = makeCase('own', 'direct', 'Visit', [
+    { day: '2026-11-02', from: anna, to: [owner], body: 'When is the visit?' },
+  ])
+  const answer: ThreadResult['answer'] = { outcome: 'failed', reason: 'refusal' }
+  const settings = { finder: { kind: 'rules' }, mailboxName: 'Gmail', projects: [], now: new Date(0) } satisfies ListSettings
+  const sent = JSON.stringify(buildPageList([{ thread: ownThread, answer }], settings))
+  expect(readPageList(sent)?.threads[0]?.emails[0]?.to).toEqual([owner])
 })
 
 test.each(['', '{}', '<html></html>'])('the page refuses an answer that is not a list: "%s"', (text) => {

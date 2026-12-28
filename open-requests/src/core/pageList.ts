@@ -13,7 +13,7 @@ export type PageList = OpenList & {
   threads: Thread[]
 }
 
-const personSchema = z.object({ name: z.string(), address: z.string() })
+const personSchema = z.object({ name: z.string(), address: z.string(), isOwn: z.boolean().optional() })
 
 const emailSchema = z.object({
   id: z.string(),
@@ -24,6 +24,8 @@ const emailSchema = z.object({
   subject: z.string(),
   body: z.string(),
 })
+
+export const threadSchema: z.ZodType<Thread> = z.object({ id: z.string(), emails: z.array(emailSchema) })
 
 const pageListSchema: z.ZodType<PageList> = z.object({
   finder: z.object({ name: z.string(), note: z.string() }),
@@ -44,7 +46,7 @@ const pageListSchema: z.ZodType<PageList> = z.object({
     }),
   ),
   notChecked: z.array(z.object({ threadId: z.string(), subject: z.string(), reason: z.string() })),
-  threads: z.array(z.object({ id: z.string(), emails: z.array(emailSchema) })),
+  threads: z.array(threadSchema),
 })
 
 export type ListSettings = { finder: FinderChoice; mailboxName: string; projects: Project[]; now: Date }

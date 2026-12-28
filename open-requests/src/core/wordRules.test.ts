@@ -18,6 +18,13 @@ test('treats any later reply from the firm as an answer', () => {
   expect(findWithWordRules(thread)).toMatchObject([{ status: 'answered' }])
 })
 
+test('treats a later reply from the owner of the mailbox as an answer, and lists none of their questions', () => {
+  const owner = { name: 'Mia Berg', address: 'mia@mail.example', isOwn: true }
+  const reply = { day: '2026-11-03', from: owner, to: [anna], body: 'On Monday. Does that suit you?' }
+  const { thread } = makeCase('x', 'answered', 'Visit', [ask, reply])
+  expect(findWithWordRules(thread)).toEqual([{ emailId: 'x-1', quote: 'When is the visit?', status: 'answered' }])
+})
+
 test('ignores questions from our own firm', () => {
   const { thread } = makeCase('x', 'no-question', 'Visit', [{ ...ask, from: mia, to: [anna] }])
   expect(findWithWordRules(thread)).toEqual([])

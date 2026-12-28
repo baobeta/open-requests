@@ -719,3 +719,16 @@ describe('the notes', () => {
     expect(viewPage(empty, open(empty)).notes).toEqual([])
   })
 })
+
+test('an email of the mailbox owner is not shown as coming from outside', () => {
+  const owner = { name: 'Mia Berg', address: 'mia@mail.example', isOwn: true }
+  const conversation = makeCase('own', 'holding-reply', 'Visit', [
+    { day: '2026-11-02', from: anna, to: [owner], body: VISIT },
+    { day: '2026-11-03', from: owner, to: [anna], body: 'I will check.' },
+  ])
+  const material = materialOf(listOf([checked(conversation)]))
+  expect(viewPage(material, open(material)).question?.conversation?.emails).toMatchObject([
+    { from: 'Anna Roth', isOutside: true },
+    { from: 'Mia Berg', isOutside: false },
+  ])
+})

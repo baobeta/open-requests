@@ -1,4 +1,4 @@
-export type Person = { name: string; address: string }
+export type Person = { name: string; address: string; isOwn?: boolean }
 
 export type Email = {
   id: string
@@ -15,4 +15,4 @@ export type Thread = { id: string; emails: Email[] }
 export const FIRM_DOMAIN = 'firm.example'
 
 export const isOutside = (person: Person): boolean =>
-  !person.address.toLowerCase().endsWith(`@${FIRM_DOMAIN}`)
+  !person.isOwn && !person.address.toLowerCase().endsWith(`@${FIRM_DOMAIN}`)
