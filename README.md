@@ -46,7 +46,7 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run agent-score --set unseen` | Does the same with the requests `w` and `x` in `apps/cli/unseen/`, which nobody used while building the agent. Without these files, the command says which one is missing and costs nothing. After a change to the agent because of them, they are no longer unseen | **Paid** |
 | `vp run mcp` | Starts the MCP server. Claude Code or Claude Desktop normally does this for you | Free |
 | `vp run cases` | Prints the invented emails and their known answers | Free |
-| `vp run -r typecheck && vp run -r test` | Checks the code. Run it before every commit | Free |
+| `vp run verify` | Checks the code. Run it before every commit | Free |
 
 `vp run agent` and `vp run agent-score` always cost money. In the other commands, only a finder name that starts with `claude-` does. One run over the first 28 short threads with Claude Haiku 5.5 cost about half a US cent. Reloading the page costs nothing, because the server keeps the result until you stop it.
 

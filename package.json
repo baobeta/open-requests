@@ -7,6 +7,7 @@
     "node": "^24.11.0"
   },
   "scripts": {
+    "verify": "vp run -r --cache typecheck && vp run -r --cache test",
     "cases": "vp run @open-requests/cli#cases",
     "score": "vp run @open-requests/cli#score",
     "list": "vp run @open-requests/cli#list",
