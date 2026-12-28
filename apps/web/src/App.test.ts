@@ -506,6 +506,26 @@ describe('marks that everybody sees', () => {
     expect(rows()).toHaveLength(3)
   })
 
+  test('changing the same question again while it is being saved is not mistaken for somebody else', async () => {
+    const answersMayArrive = Promise.withResolvers<void>()
+    vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
+      const answer = await answerRequest(path, options)
+      if (options?.method !== 'GET') await answersMayArrive.promise
+      return answer
+    })
+    await openPage('computer')
+    await click('Mark as answered')
+    expect(readServer(PRICE)).toEqual({ kind: 'answered' })
+    await click('Undo')
+    await click('Not a question')
+    answersMayArrive.resolve()
+    await flushPromises()
+    expect(shownText()).not.toContain('Somebody else')
+    expect(readServer(PRICE)).toEqual({ kind: 'not-a-question' })
+    await click('Cleared1')
+    expect(rows()).toEqual(['Anna Roth, Solar A, 18 days. What does it cost? Not a question.'])
+  })
+
   test('the second person is told what the first one did, and can keep it', async () => {
     await openPage('computer')
     markOnServer(PRICE, { kind: 'answered' })
