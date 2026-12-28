@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import type { NextStep } from './draft.ts'
 import type { ListItem } from './list.ts'
+import type { Thread } from './mail.ts'
 import type { SavedMark } from './markChange.ts'
 import type { Mark } from './marks.ts'
 import { adoptAnswer, adoptLoadedMarks, chooseMarkToSend } from './pageMarks.ts'
@@ -21,6 +22,7 @@ import {
   openPage,
   rememberCopy,
   savePerson,
+  searchFor,
   selectRow,
   showQuestion,
   startNaming,
@@ -53,12 +55,32 @@ const draft = (requestId: string, nextStep: NextStep): PageDraft => ({
   reason: 'It is known',
 })
 
+const thread = (id: string, name: string, subject: string): Thread => ({
+  id,
+  emails: [
+    {
+      id: `email-${id}`,
+      sentAt: '2026-11-12T09:00:00.000Z',
+      from: { name, address: 'someone@client-a.example' },
+      to: [],
+      cc: [],
+      subject,
+      body: 'Hello',
+    },
+  ],
+})
+
 const wide: PageContext = {
   list: {
     items: [item('a1', 'Solar A', 9), item('a2', 'Solar A', 3), item('b1', 'Wind B', 20), item('b2', 'Wind B', 1)],
     notChecked: [
       { threadId: 'thread-x', subject: 'Lease', reason: 'refusal' },
       { threadId: 'thread-y', subject: 'Fence', reason: 'refusal' },
+    ],
+    threads: [
+      thread('thread-a1', 'Anna Roth', 'Crane road'),
+      thread('thread-b2', 'Paul Brandt', 'Crane plan'),
+      thread('thread-y', 'Eva Keller', 'Fence'),
     ],
   },
   drafts: {
@@ -105,7 +127,7 @@ describe('opening the page', () => {
   })
 
   test('a list without questions opens nothing', () => {
-    const empty = { ...wide, list: { items: [], notChecked: [] } }
+    const empty = { ...wide, list: { items: [], notChecked: [], threads: [] } }
     expect(openPage(empty, nothingSaved).selectedId).toBeNull()
   })
 })
@@ -492,5 +514,38 @@ describe('going to another question of the same conversation', () => {
 
   test('does nothing for a question that is gone', () => {
     expect(showQuestion(wide, fresh, 'gone')).toBe(fresh)
+  })
+})
+
+describe('searching', () => {
+  test('shows only the questions with these words, and opens the first of them', () => {
+    const found = searchFor(wide, fresh, 'crane anna')
+    expect(visibleRowIds(wide, found)).toEqual(['a1', 'b2'])
+    expect(found.selectedId).toBe('a1')
+  })
+
+  test('also looks at the subject of the email', () => {
+    expect(visibleRowIds(wide, searchFor(wide, fresh, 'plan'))).toEqual(['b2'])
+  })
+
+  test('finds a conversation that could not be checked by its sender or subject', () => {
+    const unchecked = chooseView(wide, fresh, 'not-checked')
+    expect(visibleRowIds(wide, searchFor(wide, unchecked, 'keller'))).toEqual(['thread-y'])
+    expect(visibleRowIds(wide, searchFor(wide, unchecked, 'lease'))).toEqual(['thread-x'])
+  })
+
+  test('goes on in the next list, because the words are still in the field', () => {
+    const cleared = chooseView(wide, searchFor(wide, mark(fresh, 'a1'), 'a1'), 'cleared')
+    expect(cleared.search).toBe('a1')
+    expect(visibleRowIds(wide, cleared)).toEqual(['a1'])
+  })
+
+  test('ends when it would hide a question that comes back with undo', () => {
+    const searched = searchFor(wide, mark(fresh, 'a1'), 'b1')
+    expect(undoLastChange(wide, searched)).toMatchObject({ search: '', selectedId: 'a1' })
+    expect(undoLastChange(wide, searchFor(wide, mark(fresh, 'a1'), 'road'))).toMatchObject({
+      search: 'road',
+      selectedId: 'a1',
+    })
   })
 })

@@ -3,17 +3,19 @@ import { computed } from 'vue'
 import type { AccountView } from '@open-requests/core/accountView'
 import type { Place, StepFilter } from '@open-requests/core/pageState'
 import type { PageView } from '@open-requests/core/pageView'
-import { LIST_TITLE_ID } from '../composables/useSteadyFocus.ts'
+import { focusSearchField, LIST_TITLE_ID } from '../composables/useSteadyFocus.ts'
 import EmptyMessage from './EmptyMessage.vue'
 import ListAge from './ListAge.vue'
 import NoteBox from './NoteBox.vue'
 import QuestionRows from './QuestionRows.vue'
 import SaveProblems from './SaveProblems.vue'
+import SearchField from './SearchField.vue'
 import StepFilterGroup from './StepFilterGroup.vue'
 
 const { view } = defineProps<{ view: PageView; isWide: boolean; account: AccountView | null }>()
 const emit = defineEmits<{
   chooseStep: [step: StepFilter]
+  search: [words: string]
   select: [rowId: string]
   goTo: [place: Partial<Place>]
   fetchEmails: []
@@ -21,6 +23,11 @@ const emit = defineEmits<{
 }>()
 
 const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?.view ?? 'open')
+
+const goTo = (place: Partial<Place>) => {
+  if (place.search === '') focusSearchField()
+  emit('goTo', place)
+}
 </script>
 
 <template>
@@ -37,6 +44,12 @@ const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?
         <p v-if="view.detail" class="mt-1 text-detail text-quiet-ink">{{ view.detail }}</p>
         <ListAge v-if="account" :account="account" @fetch-emails="emit('fetchEmails')" />
       </div>
+      <SearchField
+        v-if="view.search"
+        :search="view.search"
+        :has-rows="view.empty === null"
+        @search="(words) => emit('search', words)"
+      />
       <StepFilterGroup v-if="view.steps.length > 0" :steps="view.steps" @choose="(step) => emit('chooseStep', step)" />
       <slot />
       <SaveProblems :problems="view.problems" @try-again="emit('tryAgain')" />
@@ -47,7 +60,7 @@ const viewName = computed(() => view.views.find(({ isSelected }) => isSelected)?
       :empty="view.empty"
       :view-name="viewName"
       :account="account"
-      @go-to="(place) => emit('goTo', place)"
+      @go-to="goTo"
       @fetch-emails="emit('fetchEmails')"
     />
     <QuestionRows

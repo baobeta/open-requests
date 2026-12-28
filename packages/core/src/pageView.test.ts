@@ -12,6 +12,7 @@ import {
   goTo,
   openPage,
   savePerson,
+  searchFor,
   selectRow,
   startNaming,
   takeAction,
@@ -933,5 +934,50 @@ describe('other questions of the same conversation', () => {
 
   test('are not mentioned when there are none', () => {
     expect(viewPage(plain, selectRow(fresh, a)).question?.conversation.otherQuestions).toBeNull()
+  })
+})
+
+describe('the search', () => {
+  test('says how many questions match', () => {
+    expect(viewPage(plain, fresh).search).toEqual({ text: '', result: null })
+    expect(viewPage(plain, searchFor(plain, fresh, 'anna')).search).toEqual({
+      text: 'anna',
+      result: '2 questions match',
+    })
+    expect(viewPage(plain, searchFor(plain, fresh, 'wind b')).search?.result).toBe('1 question matches')
+  })
+
+  test('leaves the counts and the title as they are', () => {
+    const { title, views } = viewPage(plain, searchFor(plain, fresh, 'wind b'))
+    expect(title).toBe(viewPage(plain, fresh).title)
+    expect(views).toEqual(viewPage(plain, fresh).views)
+  })
+
+  test('that finds nothing says so and can be cleared', () => {
+    const state = searchFor(plain, fresh, ' crane ')
+    const view = viewPage(plain, state)
+    expect(view.search?.result).toBe('No question matches')
+    expect(view.empty).toEqual({
+      text: 'No question matches “crane”.',
+      action: { label: 'Clear the search', place: { search: '' } },
+    })
+  })
+
+  test('that finds nothing here says when another list has it', () => {
+    const state = searchFor(plain, answer(fresh, c), 'wind b')
+    expect(viewPage(plain, state).empty?.text).toBe('No question matches “wind b” here. “Cleared” has 1 match.')
+    const elsewhere = chooseProject(plain, searchFor(plain, fresh, 'wind b'), 'Solar A')
+    expect(viewPage(plain, elsewhere).empty?.text).toBe(
+      'No question matches “wind b” here. Without the other filters there is 1 match.',
+    )
+  })
+
+  test('is not offered where there is nothing to search', () => {
+    expect(viewPage(plain, chooseView(plain, fresh, 'cleared')).search).toBeNull()
+  })
+
+  test('stays when the last match leaves the list, so the person can clear it', () => {
+    const cleared = changeQuestion(plain, searchFor(plain, fresh, 'wind b'), c, { kind: 'answered' })
+    expect(viewPage(plain, cleared).search?.text).toBe('wind b')
   })
 })

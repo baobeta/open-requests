@@ -25,6 +25,7 @@ const {
   chooseView,
   chooseProject,
   chooseStep,
+  search,
   goTo,
   select,
   showQuestion,
@@ -79,6 +80,7 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
           :is-wide="isWide"
           :account="account"
           @choose-step="chooseStep"
+          @search="search"
           @select="select"
           @go-to="goTo"
           @fetch-emails="emit('fetchEmails')"

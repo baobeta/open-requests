@@ -179,7 +179,7 @@ const openRow = async (position: number) => {
 }
 
 const findField = (): HTMLInputElement => {
-  const field = document.querySelector('input')
+  const field = document.querySelector<HTMLInputElement>('form input')
   if (!field) throw new Error('No field for the name')
   return field
 }
@@ -870,6 +870,41 @@ describe('finding a question', () => {
     expect(textOf('h1')).toBe('No question is cleared')
     await click('Show open questions')
     expect(openQuestion()).toBe(PRICE)
+  })
+})
+
+const findSearch = (): HTMLInputElement => {
+  const field = document.querySelector<HTMLInputElement>('input[type="search"]')
+  if (!field) throw new Error('No field for the search')
+  return field
+}
+
+const searchFor = async (words: string) => {
+  const field = findSearch()
+  field.focus()
+  field.value = words
+  field.dispatchEvent(new Event('input'))
+  await flushPromises()
+}
+
+describe('searching', () => {
+  test('shows the matching questions while the person writes, and the focus stays in the field', async () => {
+    await openPage('computer')
+    await searchFor('fence')
+    expect(rows()).toHaveLength(1)
+    expect(openQuestion()).toBe(FENCE)
+    expect(document.body.textContent).toContain('1 question matches')
+    expect(document.activeElement).toBe(findSearch())
+  })
+
+  test('without a match offers to clear the search, and then the field is empty and ready', async () => {
+    await openPage('phone')
+    await searchFor('crane')
+    expect(document.body.textContent).toContain('No question matches “crane”.')
+    await click('Clear the search')
+    expect(rows()).toHaveLength(3)
+    expect(findSearch().value).toBe('')
+    expect(document.activeElement).toBe(findSearch())
   })
 })
 

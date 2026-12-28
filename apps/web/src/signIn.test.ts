@@ -240,7 +240,8 @@ describe('a person who signed in', () => {
     answers[`POST ${FETCH_PATH}`] = { outcome: 'not-started', reason: 'Fetched less than 5 minutes ago' }
     await openMenu()
     await choose('Check for new email')
-    expect(document.querySelector('[role="status"]')?.textContent).toContain('Fetched less than 5 minutes ago')
+    const statuses = [...document.querySelectorAll('[role="status"]')].map(({ textContent }) => textContent)
+    expect(statuses).toContainEqual(expect.stringContaining('Fetched less than 5 minutes ago'))
     expect(document.querySelector('[role="alert"]')).toBeNull()
   })
 

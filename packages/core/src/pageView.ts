@@ -20,9 +20,12 @@ import type { ServerAnswer } from './markMessages.ts'
 import type { PageList } from './pageList.ts'
 import { hasUnsavedChange } from './pageMarks.ts'
 import {
+  findQuestions,
+  findUnchecked,
   questionsAt,
   type PageContext,
   type PageState,
+  type ListPart,
   type Place,
   type QuestionAction,
   type StepFilter,
@@ -105,6 +108,8 @@ export type EmptyView = { text: string; action: EmptyAction | null }
 
 export type ConflictView = { title: string; mine: string; question: string }
 
+export type SearchView = { text: string; result: string | null }
+
 export type PageView = {
   tabTitle: string
   views: ViewChoice[]
@@ -114,6 +119,7 @@ export type PageView = {
   problems: Note[]
   title: string
   detail: string
+  search: SearchView | null
   steps: StepChoice[]
   rows: RowView[]
   empty: EmptyView | null
@@ -184,6 +190,8 @@ const LONG_WAIT_DAYS = 14
 const CHECK_THIS = 'Check this'
 const COULD_NOT_BE_CHECKED = 'Could not be checked'
 
+const ALL_VIEWS: ViewName[] = ['open', 'waiting', 'cleared', 'not-checked']
+
 const VIEW_LABELS: Record<ViewName, string> = {
   open: 'Open',
   waiting: 'Waiting on someone',
@@ -221,12 +229,11 @@ const subjectOf = (threads: Thread[], threadId: string): string =>
 const addPlace = (text: string, project: string | null): string =>
   project === null ? text : `${text} ${describePlace(project)}`
 
-const countAt = (material: PageMaterial, { marks }: PageState, place: Place): number =>
+const countAt = (material: PageMaterial, { marks }: PageState, place: ListPart): number =>
   place.view === 'not-checked' ? material.list.notChecked.length : questionsAt(material, marks, place).length
 
 const viewViews = (material: PageMaterial, state: PageState): ViewChoice[] => {
-  const views: ViewName[] = ['open', 'waiting', 'cleared']
-  const shownViews: ViewName[] = material.list.notChecked.length > 0 ? [...views, 'not-checked'] : views
+  const shownViews = ALL_VIEWS.filter((view) => view !== 'not-checked' || material.list.notChecked.length > 0)
   return shownViews.map((view) => ({
     view,
     label: VIEW_LABELS[view],
@@ -294,10 +301,10 @@ const viewQuestionRow = (
   isSelected: item.id === selectedId,
 })
 
-const viewUncheckedRows = ({ notChecked, threads }: PageList, { selectedId }: PageState): UnlabelledRow[] =>
-  notChecked.map(({ threadId, subject, reason }) => ({
+const viewUncheckedRows = (material: PageMaterial, { selectedId, search }: PageState): UnlabelledRow[] =>
+  findUnchecked(material, search).map(({ threadId, subject, reason }) => ({
     id: threadId,
-    person: threads.find(({ id }) => id === threadId)?.emails[0]?.from.name ?? '',
+    person: material.list.threads.find(({ id }) => id === threadId)?.emails[0]?.from.name ?? '',
     project: '',
     wait: '',
     isLongWait: false,
@@ -308,8 +315,8 @@ const viewUncheckedRows = ({ notChecked, threads }: PageList, { selectedId }: Pa
 
 const viewRows = (material: PageMaterial, state: PageState): RowView[] =>
   (state.view === 'not-checked'
-    ? viewUncheckedRows(material.list, state)
-    : questionsAt(material, state.marks, state).map((item) => viewQuestionRow(item, material, state))
+    ? viewUncheckedRows(material, state)
+    : findQuestions(material, state.marks, state).map((item) => viewQuestionRow(item, material, state))
   ).map(labelRow)
 
 const countPeople = (items: ListItem[], threads: Thread[]): number => {
@@ -456,6 +463,47 @@ const viewEmpty = (material: PageMaterial, state: PageState, itemsHere: ListItem
     return { text: `Other projects have ${countOf(countInAllProjects, 'question')} here.`, action: SHOW_ALL_PROJECTS }
   const showOpen = { label: 'Show open questions', place: { view: 'open' } } as const
   return { text: HOW_QUESTIONS_MOVE_HERE[view], action: countEverywhere('open') > 0 ? showOpen : null }
+}
+
+const countMatches = (material: PageMaterial, state: PageState, place: Place): number =>
+  place.view === 'not-checked'
+    ? findUnchecked(material, place.search).length
+    : findQuestions(material, state.marks, place).length
+
+const describeMatchElsewhere = (material: PageMaterial, state: PageState): string | null => {
+  const countIn = (view: ViewName): number =>
+    countMatches(material, state, { view, project: null, step: 'all', search: state.search })
+  const matchesHere = countIn(state.view)
+  if (matchesHere > 0)
+    return `Without the other filters there ${matchesHere === 1 ? 'is' : 'are'} ${countOf(matchesHere, 'match', 'matches')}.`
+  const otherView = ALL_VIEWS.find((view) => countIn(view) > 0)
+  return otherView ? `${quoted(VIEW_LABELS[otherView])} has ${countOf(countIn(otherView), 'match', 'matches')}.` : null
+}
+
+const viewNoMatch = (material: PageMaterial, state: PageState): EmptyView => {
+  const nothing = `No question matches ${quoted(state.search.trim())}`
+  const elsewhere = describeMatchElsewhere(material, state)
+  return {
+    text: elsewhere === null ? `${nothing}.` : `${nothing} here. ${elsewhere}`,
+    action: { label: 'Clear the search', place: { search: '' } },
+  }
+}
+
+const describeNoRows = (material: PageMaterial, state: PageState, itemsHere: ListItem[]): EmptyView =>
+  state.search.trim() !== '' && countAt(material, state, state) > 0
+    ? viewNoMatch(material, state)
+    : viewEmpty(material, state, itemsHere)
+
+const viewSearch = (material: PageMaterial, state: PageState): SearchView | null => {
+  const { search, view } = state
+  if (search === '' && countAt(material, state, { ...state, step: 'all' }) === 0) return null
+  if (search.trim() === '') return { text: search, result: null }
+  const matches = countMatches(material, state, state)
+  const result =
+    view === 'not-checked'
+      ? countOf(matches, 'conversation matches', 'conversations match')
+      : countOf(matches, 'question matches', 'questions match')
+  return { text: search, result: matches === 0 ? 'No question matches' : result }
 }
 
 const nameList = (people: Person[]): string => people.map(({ name }) => name).join(', ')
@@ -696,9 +744,10 @@ export const viewPage = (material: PageMaterial, state: PageState, isProjectSave
     notes: viewNotes(material, isProjectSaved),
     problems: viewProblems(list, state),
     ...describeHeading(material, itemsHere, state),
+    search: viewSearch(material, state),
     steps: viewSteps(material, state),
     rows,
-    empty: rows.length === 0 ? viewEmpty(material, state, itemsHere) : null,
+    empty: rows.length === 0 ? describeNoRows(material, state, itemsHere) : null,
     question: viewSelected(material, state),
     notice: viewNotice(list, state),
     conflict: viewConflict(list, state),
