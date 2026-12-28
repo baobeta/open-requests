@@ -1,19 +1,30 @@
 import { describe, expect, test } from 'vitest'
+import type { NextStep } from './draft.ts'
 import type { ListItem } from './list.ts'
 import type { Mark } from './marks.ts'
+import type { PageDraft } from './pageDrafts.ts'
 import {
   adoptSavedMarks,
   changeQuestion,
   chooseProject,
-  closeThread,
+  chooseStep,
+  chooseView,
+  closeQuestion,
   dismissNotice,
+  findNeighbour,
+  fitToScreen,
+  goTo,
+  moveSelection,
   openPage,
   rememberCopy,
+  savePerson,
   selectRow,
   startNaming,
   stopNaming,
+  takeAction,
   undoLastChange,
-  visibleItems,
+  visibleRowIds,
+  type PageContext,
   type PageState,
 } from './pageState.ts'
 
@@ -29,165 +40,324 @@ const item = (id: string, project: string, daysWaiting: number): ListItem => ({
   isConfirmed: true,
 })
 
-const list = {
-  items: [item('a1', 'Solar A', 9), item('a2', 'Solar A', 3), item('b1', 'Wind B', 20), item('b2', 'Wind B', 1)],
-  notChecked: [{ threadId: 'thread-x', subject: 'Lease', reason: 'refusal' }],
+const draft = (requestId: string, nextStep: NextStep): PageDraft => ({
+  requestId,
+  nextStep,
+  messages: [],
+  sources: [],
+  reason: 'It is known',
+})
+
+const wide: PageContext = {
+  list: {
+    items: [item('a1', 'Solar A', 9), item('a2', 'Solar A', 3), item('b1', 'Wind B', 20), item('b2', 'Wind B', 1)],
+    notChecked: [
+      { threadId: 'thread-x', subject: 'Lease', reason: 'refusal' },
+      { threadId: 'thread-y', subject: 'Fence', reason: 'refusal' },
+    ],
+  },
+  drafts: { outcome: 'read', drafts: [draft('b1', 'ask'), draft('a1', 'reply'), draft('a2', 'reply')], unlistedCount: 0 },
+  isWide: true,
 }
+const phone: PageContext = { ...wide, isWide: false }
+
 const answered: Mark = { kind: 'answered' }
 const waiting: Mark = { kind: 'waiting', on: 'Tom Falk' }
+const nothingSaved = { marks: null, project: null }
 
-const fresh = openPage(list, { marks: null, project: null })
+const fresh = openPage(wide, nothingSaved)
+const freshOnPhone = openPage(phone, nothingSaved)
 const mark = (state: PageState, id: string, change: Mark | null = answered): PageState =>
-  changeQuestion(list, state, id, change)
+  changeQuestion(wide, selectRow(state, id), id, change)
 
-test('puts the project with the longest wait first', () => {
-  expect(visibleItems(list, fresh).open.map(({ id }) => id)).toEqual(['b1', 'b2', 'a1', 'a2'])
+describe('opening the page', () => {
+  test('shows all open questions, the longest wait first', () => {
+    expect(visibleRowIds(wide, fresh)).toEqual(['b1', 'a1', 'a2', 'b2'])
+  })
+
+  test('opens the first question on a wide screen and none on a phone', () => {
+    expect(fresh.selectedId).toBe('b1')
+    expect(freshOnPhone.selectedId).toBeNull()
+  })
+
+  test('uses the choices saved by the page before', () => {
+    const state = openPage(wide, { marks: JSON.stringify({ a1: answered }), project: 'Solar A' })
+    expect(state).toMatchObject({ view: 'open', marks: { a1: answered }, project: 'Solar A', selectedId: 'a2' })
+  })
+
+  test('shows all projects when the saved project is gone', () => {
+    expect(openPage(wide, { marks: null, project: 'Old project' }).project).toBeNull()
+  })
+
+  test('a list without questions opens nothing', () => {
+    const empty = { ...wide, list: { items: [], notChecked: [] } }
+    expect(openPage(empty, nothingSaved).selectedId).toBeNull()
+  })
 })
 
-test('opens with the saved marks and project', () => {
-  const state = openPage(list, { marks: JSON.stringify({ a1: answered }), project: 'Solar A' })
-  expect(state).toMatchObject({ marks: { a1: answered }, project: 'Solar A', selectedId: null })
+describe('a new screen size', () => {
+  test('opens the first question when there is room for it', () => {
+    expect(fitToScreen(wide, freshOnPhone).selectedId).toBe('b1')
+  })
+
+  test('keeps the question that is open', () => {
+    expect(fitToScreen(phone, selectRow(fresh, 'a1')).selectedId).toBe('a1')
+    expect(fitToScreen(wide, selectRow(freshOnPhone, 'a1')).selectedId).toBe('a1')
+  })
 })
 
-test('shows all projects when the saved project is gone', () => {
-  expect(openPage(list, { marks: null, project: 'Old project' }).project).toBeNull()
+describe('views and filters', () => {
+  const sorted = mark(mark(fresh, 'a1', waiting), 'b2')
+
+  test('every question is in exactly one view', () => {
+    expect(visibleRowIds(wide, sorted)).toEqual(['b1', 'a2'])
+    expect(visibleRowIds(wide, chooseView(wide, sorted, 'waiting'))).toEqual(['a1'])
+    expect(visibleRowIds(wide, chooseView(wide, sorted, 'cleared'))).toEqual(['b2'])
+    expect(visibleRowIds(wide, chooseView(wide, sorted, 'not-checked'))).toEqual(['thread-x', 'thread-y'])
+  })
+
+  test('another view opens its first question on a wide screen and only shows the list on a phone', () => {
+    expect(chooseView(wide, sorted, 'waiting').selectedId).toBe('a1')
+    expect(chooseView(wide, sorted, 'not-checked').selectedId).toBe('thread-x')
+    expect(chooseView(phone, sorted, 'waiting').selectedId).toBeNull()
+  })
+
+  test('the filter shows one next step', () => {
+    const state = chooseStep(wide, fresh, 'reply')
+    expect(visibleRowIds(wide, state)).toEqual(['a1', 'a2'])
+    expect(state.selectedId).toBe('a1')
+    expect(visibleRowIds(wide, chooseStep(wide, state, 'all'))).toHaveLength(4)
+  })
+
+  test('the filter hides nothing in the other views and is still set when the person comes back', () => {
+    const elsewhere = chooseView(wide, chooseStep(wide, sorted, 'reply'), 'cleared')
+    expect(visibleRowIds(wide, elsewhere)).toEqual(['b2'])
+    expect(visibleRowIds(wide, chooseView(wide, elsewhere, 'open'))).toEqual(['a2'])
+  })
+
+  test('a question stays open when it is still in the list, and else the first one opens', () => {
+    const selected = selectRow(fresh, 'a2')
+    expect(chooseProject(wide, selected, 'Solar A').selectedId).toBe('a2')
+    expect(chooseStep(wide, selected, 'reply').selectedId).toBe('a2')
+    expect(chooseProject(wide, selected, 'Wind B').selectedId).toBe('b1')
+  })
+
+  test('choosing a project leaves the threads that could not be checked, because they have no project', () => {
+    const unchecked = chooseView(wide, fresh, 'not-checked')
+    expect(chooseProject(wide, unchecked, 'Solar A')).toMatchObject({ view: 'open', project: 'Solar A', selectedId: 'a1' })
+  })
+
+  test('several choices can change at once', () => {
+    const narrow = chooseStep(wide, chooseProject(wide, fresh, 'Solar A'), 'person')
+    expect(narrow.selectedId).toBeNull()
+    expect(goTo(wide, narrow, { project: null, step: 'all' })).toMatchObject({ project: null, step: 'all', selectedId: 'b1' })
+  })
 })
 
-test('clearing a question selects the next one in the list', () => {
-  const state = mark(selectRow(fresh, 'b1'), 'b1')
-  expect(state).toMatchObject({ marks: { b1: answered }, selectedId: 'b2' })
-  expect(mark(state, 'b2').selectedId).toBe('a1')
+describe('after a change the next question opens', () => {
+  test.each([
+    ['answered', answered],
+    ['waiting on someone', waiting],
+    ['not a question', { kind: 'not-a-question' } as const],
+  ])('when it is %s', (_name, change) => {
+    expect(mark(fresh, 'b1', change)).toMatchObject({ view: 'open', marks: { b1: change }, selectedId: 'a1' })
+  })
+
+  test('also on a phone, when one was open', () => {
+    expect(changeQuestion(phone, selectRow(freshOnPhone, 'b1'), 'b1', answered).selectedId).toBe('a1')
+  })
+
+  test('and it is the first one again after the last', () => {
+    expect(mark(fresh, 'b2').selectedId).toBe('b1')
+  })
+
+  test('inside the chosen project and the chosen next step', () => {
+    expect(mark(chooseProject(wide, fresh, 'Wind B'), 'b1').selectedId).toBe('b2')
+    expect(mark(chooseStep(wide, fresh, 'reply'), 'a2').selectedId).toBe('a1')
+  })
+
+  test('inside the present view', () => {
+    const waitingView = chooseView(wide, mark(mark(fresh, 'b1', waiting), 'a1', waiting), 'waiting')
+    expect(mark(waitingView, 'b1')).toMatchObject({ view: 'waiting', selectedId: 'a1' })
+    expect(mark(waitingView, 'b1', null)).toMatchObject({ view: 'waiting', marks: { a1: waiting }, selectedId: 'a1' })
+  })
+
+  test('and none when nothing is left', () => {
+    const state = ['b1', 'b2', 'a1', 'a2'].reduce((current, id) => mark(current, id), fresh)
+    expect(state.selectedId).toBeNull()
+  })
 })
 
-test('clearing the last question in the list goes back to the first one left', () => {
-  expect(mark(selectRow(fresh, 'a2'), 'a2').selectedId).toBe('b1')
+describe('the actions of the open question', () => {
+  test('mark it or put it back', () => {
+    const cleared = takeAction(wide, fresh, { kind: 'mark', mark: answered })
+    expect(cleared).toMatchObject({ marks: { b1: answered }, selectedId: 'a1' })
+    const clearedView = chooseView(wide, cleared, 'cleared')
+    expect(takeAction(wide, clearedView, { kind: 'put-back' }).marks).toEqual({})
+  })
+
+  test('ask for a name', () => {
+    expect(takeAction(wide, fresh, { kind: 'name-person' })).toEqual({ ...fresh, isNaming: true })
+  })
+
+  test('do nothing without an open question', () => {
+    expect(takeAction(phone, freshOnPhone, { kind: 'mark', mark: answered })).toEqual(freshOnPhone)
+    const unchecked = chooseView(wide, fresh, 'not-checked')
+    expect(takeAction(wide, unchecked, { kind: 'mark', mark: answered })).toEqual(unchecked)
+  })
 })
 
-test('clearing the only question left closes the thread', () => {
-  const state = ['b1', 'b2', 'a1', 'a2'].reduce((current, id) => mark(current, id), fresh)
-  expect(state.selectedId).toBeNull()
+describe('naming the person', () => {
+  const waitingView = chooseView(wide, mark(fresh, 'b1', waiting), 'waiting')
+
+  test('saves the name without extra spaces and closes the form', () => {
+    const state = savePerson(wide, startNaming(fresh), '  Lea   Winter ')
+    expect(state).toMatchObject({ marks: { b1: { kind: 'waiting', on: 'Lea Winter' } }, isNaming: false })
+  })
+
+  test('keeps the form open while the name is empty', () => {
+    const naming = startNaming(fresh)
+    expect(savePerson(wide, naming, '  ')).toEqual(naming)
+  })
+
+  test('changing the name keeps the question open on the screen', () => {
+    expect(savePerson(wide, startNaming(waitingView), 'Grid Desk')).toMatchObject({
+      marks: { b1: { kind: 'waiting', on: 'Grid Desk' } },
+      selectedId: 'b1',
+      isNaming: false,
+    })
+  })
+
+  test('saving the same name changes nothing, so undo still belongs to the last real change', () => {
+    expect(savePerson(wide, startNaming(waitingView), 'Tom Falk')).toEqual(waitingView)
+  })
+
+  test('undo closes the form, so an old name cannot be saved again', () => {
+    const changed = savePerson(wide, startNaming(waitingView), 'Lea Winter')
+    expect(undoLastChange(wide, startNaming(changed))).toMatchObject({ marks: { b1: waiting }, isNaming: false })
+  })
+
+  test('cancelling the form or opening another question closes the form', () => {
+    expect(stopNaming(startNaming(fresh))).toEqual(fresh)
+    expect(selectRow(startNaming(fresh), 'a1').isNaming).toBe(false)
+  })
 })
 
-test.each([
-  ['cleared', answered],
-  ['waiting on someone', waiting],
-])('projects keep their place while questions are %s, until the page is loaded again', (_name, change) => {
-  const projectsOnPage = (state: PageState) => [...new Set(visibleItems(list, state).open.map(({ project }) => project))]
-  const state = mark(selectRow(fresh, 'b1'), 'b1', change)
-  expect(projectsOnPage(state)).toEqual(['Wind B', 'Solar A'])
-  expect(projectsOnPage(undoLastChange(list, state))).toEqual(['Wind B', 'Solar A'])
-  expect(projectsOnPage(openPage(list, { marks: JSON.stringify(state.marks), project: null }))).toEqual([
-    'Solar A',
-    'Wind B',
-  ])
+describe('undo', () => {
+  test('brings the question back and opens it', () => {
+    expect(undoLastChange(wide, mark(fresh, 'b1'))).toMatchObject({
+      view: 'open',
+      marks: {},
+      selectedId: 'b1',
+      lastChange: null,
+    })
+  })
+
+  test('returns to the person it was waiting on', () => {
+    const cleared = mark(chooseView(wide, mark(fresh, 'b1', waiting), 'waiting'), 'b1')
+    expect(undoLastChange(wide, chooseView(wide, cleared, 'open'))).toMatchObject({
+      view: 'waiting',
+      marks: { b1: waiting },
+      selectedId: 'b1',
+    })
+  })
+
+  test('returns to the cleared questions after putting one back', () => {
+    const putBack = mark(chooseView(wide, mark(fresh, 'b1'), 'cleared'), 'b1', null)
+    expect(undoLastChange(wide, putBack)).toMatchObject({ view: 'cleared', marks: { b1: answered }, selectedId: 'b1' })
+  })
+
+  test('goes to the project and the filter where the question is visible', () => {
+    const cleared = mark(chooseProject(wide, fresh, 'Solar A'), 'a1')
+    const elsewhere = chooseStep(wide, chooseProject(wide, cleared, 'Wind B'), 'person')
+    const undone = undoLastChange(wide, elsewhere)
+    expect(undone).toMatchObject({ project: 'Solar A', step: 'all', selectedId: 'a1' })
+    expect(visibleRowIds(wide, undone)).toContain('a1')
+  })
+
+  test.each([null, 'Solar A'])('keeps the project %s and the filter when they show the question', (project) => {
+    const cleared = mark(chooseStep(wide, chooseProject(wide, fresh, project), 'reply'), 'a1')
+    expect(undoLastChange(wide, cleared)).toMatchObject({ project, step: 'reply', selectedId: 'a1' })
+  })
+
+  test('without a change does nothing', () => {
+    expect(undoLastChange(wide, fresh)).toEqual(fresh)
+  })
+
+  test('stays possible while the person looks at other questions', () => {
+    const elsewhere = chooseView(wide, selectRow(mark(fresh, 'b1'), 'a2'), 'cleared')
+    expect(elsewhere.lastChange).toEqual({ itemId: 'b1', previousMark: null })
+    expect(dismissNotice(elsewhere)).toEqual({ ...elsewhere, lastChange: null })
+  })
 })
 
-test('the next question stays inside the chosen project', () => {
-  const state = chooseProject(list, fresh, 'Solar A')
-  expect(mark(selectRow(state, 'a2'), 'a2').selectedId).toBe('a1')
+describe('moving with the keys', () => {
+  test('goes to the next or the previous question and stops at the ends', () => {
+    expect(moveSelection(wide, fresh, 'down').selectedId).toBe('a1')
+    expect(moveSelection(wide, selectRow(fresh, 'a1'), 'up').selectedId).toBe('b1')
+    expect(moveSelection(wide, fresh, 'up')).toEqual(fresh)
+    expect(moveSelection(wide, selectRow(fresh, 'b2'), 'down').selectedId).toBe('b2')
+  })
+
+  test('starts at the first question when none is open', () => {
+    expect(findNeighbour(phone, freshOnPhone, null, 'down')).toBe('b1')
+  })
+
+  test('does not open a question on a phone, but knows which row is next', () => {
+    expect(moveSelection(phone, freshOnPhone, 'down')).toEqual(freshOnPhone)
+    expect(findNeighbour(phone, freshOnPhone, 'b1', 'down')).toBe('a1')
+  })
+
+  test('finds nothing in an empty list', () => {
+    expect(findNeighbour(wide, chooseView(wide, fresh, 'cleared'), null, 'down')).toBeNull()
+  })
 })
 
-test('clearing a question that waits on someone goes to the next one that waits', () => {
-  const state = mark(mark(fresh, 'b1', waiting), 'a1', waiting)
-  expect(mark(selectRow(state, 'b1'), 'b1').selectedId).toBe('a1')
+describe('closing the question', () => {
+  test('goes back to the list on a phone and keeps the marks', () => {
+    const state = changeQuestion(phone, selectRow(freshOnPhone, 'b1'), 'b1', answered)
+    expect(closeQuestion(phone, state)).toEqual({ ...state, selectedId: null })
+  })
+
+  test('does nothing on a wide screen, which never shows an empty place', () => {
+    expect(closeQuestion(wide, fresh)).toEqual(fresh)
+  })
 })
 
-test('changing the person keeps the question open on the screen', () => {
-  const state = selectRow(mark(fresh, 'b1', waiting), 'b1')
-  expect(mark(state, 'b1', { kind: 'waiting', on: 'Grid Desk' }).selectedId).toBe('b1')
-})
+describe('marks from another tab', () => {
+  test('replace the marks here', () => {
+    const state = adoptSavedMarks(wide, mark(fresh, 'b1'), JSON.stringify({ a1: answered }))
+    expect(state).toMatchObject({ marks: { a1: answered }, selectedId: 'b1', lastChange: null })
+  })
 
-test('saving a changed name closes the form', () => {
-  const naming = startNaming(selectRow(mark(fresh, 'b1', waiting), 'b1'))
-  expect(naming).toMatchObject({ selectedId: 'b1', isNaming: true })
-  expect(mark(naming, 'b1', { kind: 'waiting', on: 'Lea Winter' })).toMatchObject({ selectedId: 'b1', isNaming: false })
-})
-
-test('undo closes the form, so an old name cannot be saved again', () => {
-  const changed = mark(mark(fresh, 'b1', waiting), 'b1', { kind: 'waiting', on: 'Lea Winter' })
-  expect(undoLastChange(list, startNaming(changed))).toMatchObject({ marks: { b1: waiting }, isNaming: false })
-})
-
-test('cancelling the form or opening another question closes the form', () => {
-  const naming = startNaming(selectRow(fresh, 'b1'))
-  expect(stopNaming(naming)).toEqual(selectRow(fresh, 'b1'))
-  expect(selectRow(naming, 'a1').isNaming).toBe(false)
-})
-
-test('undo brings the question back and opens it', () => {
-  const state = undoLastChange(list, mark(selectRow(fresh, 'b1'), 'b1'))
-  expect(state).toMatchObject({ marks: {}, selectedId: 'b1', lastChange: null })
-})
-
-test('undo returns to the person it was waiting on', () => {
-  const state = mark(mark(fresh, 'b1', waiting), 'b1')
-  expect(undoLastChange(list, state).marks).toEqual({ b1: waiting })
-})
-
-test('undo goes to the project of the question, so the result is visible', () => {
-  const cleared = mark(chooseProject(list, fresh, 'Solar A'), 'a1')
-  const undone = undoLastChange(list, chooseProject(list, cleared, 'Wind B'))
-  expect(undone).toMatchObject({ marks: {}, project: 'Solar A', selectedId: 'a1' })
-})
-
-test.each([null, 'Solar A'])('undo keeps the chosen project %s when it contains the question', (project) => {
-  const cleared = mark(chooseProject(list, fresh, project), 'a1')
-  expect(undoLastChange(list, cleared).project).toBe(project)
-})
-
-test('undo without a change does nothing', () => {
-  expect(undoLastChange(list, fresh)).toEqual(fresh)
-})
-
-test('putting a cleared question back opens it, and that can be undone too', () => {
-  const state = mark(mark(fresh, 'b1'), 'b1', null)
-  expect(state).toMatchObject({ marks: {}, selectedId: 'b1' })
-  expect(undoLastChange(list, state)).toMatchObject({ marks: { b1: answered }, selectedId: null })
-})
-
-test('a question outside the chosen project is not left open', () => {
-  const selected = selectRow(fresh, 'b1')
-  expect(chooseProject(list, selected, 'Wind B').selectedId).toBe('b1')
-  expect(chooseProject(list, selected, 'Solar A').selectedId).toBeNull()
-})
-
-test('a thread that could not be checked stays open in every project', () => {
-  expect(chooseProject(list, selectRow(fresh, 'thread-x'), 'Solar A').selectedId).toBe('thread-x')
-})
-
-test('selecting the open question again closes it', () => {
-  expect(selectRow(selectRow(fresh, 'b1'), 'b1').selectedId).toBeNull()
-})
-
-test('closing the thread or the notice keeps the marks', () => {
-  const state = mark(selectRow(fresh, 'b1'), 'b1')
-  expect(closeThread(state)).toEqual({ ...state, selectedId: null })
-  expect(dismissNotice(state)).toEqual({ ...state, lastChange: null })
-})
-
-test('marks from another tab replace the marks here', () => {
-  const state = adoptSavedMarks(list, selectRow(fresh, 'b1'), JSON.stringify({ b1: answered }))
-  expect(state).toMatchObject({ marks: { b1: answered }, selectedId: null, lastChange: null })
+  test('that are the same as here change nothing, so undo stays', () => {
+    const state = mark(fresh, 'b1')
+    expect(adoptSavedMarks(wide, state, JSON.stringify(state.marks))).toEqual(state)
+  })
 })
 
 describe('copying a draft', () => {
   const copied = { requestId: 'b1', address: 'anna@client-a.example', outcome: 'copied' as const }
-  const selected = selectRow(fresh, 'b1')
 
-  test('is remembered and does not clear the question', () => {
-    const state = rememberCopy(selected, copied)
-    expect(state).toEqual({ ...selected, copyResult: copied })
-    expect(visibleItems(list, state).open).toHaveLength(4)
+  test('is remembered for each receiver and does not clear the question', () => {
+    const second = { ...copied, address: 'joris@pipe-planning.example' }
+    const state = rememberCopy(rememberCopy(fresh, copied), second)
+    expect(state).toEqual({ ...fresh, copyResults: [copied, second] })
+  })
+
+  test('shows only the last result for the same receiver', () => {
+    const failed = { ...copied, outcome: 'failed' as const }
+    expect(rememberCopy(rememberCopy(fresh, failed), copied).copyResults).toEqual([copied])
   })
 
   test('is ignored when another question was opened in the meantime', () => {
-    expect(rememberCopy(selectRow(fresh, 'a1'), copied).copyResult).toBeNull()
+    expect(rememberCopy(selectRow(fresh, 'a1'), copied).copyResults).toEqual([])
   })
 
-  test('is forgotten when the question is closed, cleared or opened again', () => {
-    const state = rememberCopy(selected, copied)
-    expect(selectRow(state, 'a1').copyResult).toBeNull()
-    expect(closeThread(state).copyResult).toBeNull()
-    expect(mark(state, 'b1').copyResult).toBeNull()
+  test('is forgotten when another question opens, but not when the same one is chosen again', () => {
+    const state = rememberCopy(fresh, copied)
+    expect(selectRow(state, 'b1')).toEqual(state)
+    expect(selectRow(state, 'a1').copyResults).toEqual([])
+    expect(mark(state, 'b1').copyResults).toEqual([])
   })
 })
