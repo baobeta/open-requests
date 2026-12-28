@@ -358,6 +358,7 @@ test('the invented mailbox at the fake Google has the threads that it was given'
   expect(convertGmailThreads(read, { ownAddress: account.address, decodeBody })).toEqual({
     outcome: 'converted',
     threads: asGmailKnowsThem,
+    leftOutCount: 0,
     withoutTextCount: 0,
   })
 })

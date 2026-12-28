@@ -1,9 +1,21 @@
 import type { Failure } from '@open-requests/core/commandResult'
 import { readOwnAddress, readThreadPage, UNKNOWN_GMAIL_ANSWER, type FetchWish } from '@open-requests/core/gmailFetch'
 import { convertGmailThreads } from '@open-requests/core/gmailThread'
-import { MOST_PAUSES_IN_A_ROW, mustWaitForGoogle, PAUSE_IN_MINUTES } from '@open-requests/core/googleProblem'
+import {
+  isGoneAtGoogle,
+  MOST_PAUSES_IN_A_ROW,
+  mustWaitForGoogle,
+  PAUSE_IN_MINUTES,
+} from '@open-requests/core/googleProblem'
 import type { Thread } from '@open-requests/core/mail'
-import { askGoogle, decodeBody, type Answered, type GmailReader, type RefusedByGoogle } from './googleClient.ts'
+import {
+  askGoogle,
+  decodeBody,
+  readGoogleProblem,
+  type Answered,
+  type GmailReader,
+  type RefusedByGoogle,
+} from './googleClient.ts'
 
 export type Waiting = { pause: (milliseconds: number) => Promise<unknown>; signal: AbortSignal }
 
@@ -13,6 +25,7 @@ export type GmailRead = {
   outcome: 'read'
   ownAddress: string
   threads: Thread[]
+  leftOutCount: number
   withoutTextCount: number
   hasMore: boolean
 }
@@ -56,6 +69,15 @@ const findThreads = async (
   return { outcome: 'found', ids, hasMore: pageToken !== undefined }
 }
 
+const readThreadOrNothing = async (gmail: GmailReader, id: string): Promise<unknown[]> => {
+  try {
+    return [await gmail.readThread(id)]
+  } catch (error) {
+    if (isGoneAtGoogle(readGoogleProblem(error))) return []
+    throw error
+  }
+}
+
 const readThreads = async (
   gmail: GmailReader,
   ids: string[],
@@ -64,9 +86,9 @@ const readThreads = async (
   const threads: unknown[] = []
   for (let start = 0; start < ids.length; start += THREADS_AT_ONCE) {
     const group = ids.slice(start, start + THREADS_AT_ONCE)
-    const read = await askPatiently(() => Promise.all(group.map((id) => gmail.readThread(id))), waiting)
+    const read = await askPatiently(() => Promise.all(group.map((id) => readThreadOrNothing(gmail, id))), waiting)
     if (read.outcome !== 'answered') return read
-    threads.push(...read.answer)
+    threads.push(...read.answer.flat())
   }
   return { outcome: 'answered', answer: threads }
 }
@@ -86,6 +108,13 @@ export const readGmail = async (
   if (read.outcome !== 'answered') return read
   const converted = convertGmailThreads(read.answer, { ownAddress, decodeBody })
   if (converted.outcome === 'failed') return converted
-  const { threads, withoutTextCount } = converted
-  return { outcome: 'read', ownAddress, threads, withoutTextCount, hasMore: found.hasMore }
+  const goneCount = found.ids.length - read.answer.length
+  return {
+    outcome: 'read',
+    ownAddress,
+    threads: converted.threads,
+    leftOutCount: goneCount + converted.leftOutCount,
+    withoutTextCount: converted.withoutTextCount,
+    hasMore: found.hasMore,
+  }
 }

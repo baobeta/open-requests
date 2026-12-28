@@ -1,5 +1,6 @@
 import { markColleagues } from '@open-requests/core/colleagues'
 import { chooseFetchedThreads, nameGmailMailbox } from '@open-requests/core/fetchedMail'
+import { FREE_FINDER } from '@open-requests/core/mailboxChoice'
 import type { SignedInPerson } from '@open-requests/core/people'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
@@ -12,8 +13,6 @@ export type PersonMailboxParts = {
   readCurrentTime: () => Date
 }
 
-const FREE_FINDER = 'rules'
-
 export const openPersonMailbox = (
   { personId, address }: SignedInPerson,
   { people, settings, readCurrentTime }: PersonMailboxParts,
@@ -25,14 +24,25 @@ export const openPersonMailbox = (
     const read = await people.readConnection(personId)
     if (read.outcome === 'failed') return read
     if (read.outcome === 'missing' || read.connection.lastFetch === null)
-      return { outcome: 'read' as const, threads: [], ownMail: { label: settings.label, fetchedAt: null } }
+      return {
+        outcome: 'read' as const,
+        threads: [],
+        ownMail: { label: settings.label, fetchedAt: null, withoutTextCount: 0 },
+      }
     const { lastFetch } = read.connection
     const stored = await store.readThreads()
     if (stored.outcome === 'failed') return stored
     const chosen = chooseFetchedThreads(lastFetch, stored.threads)
     return chosen.outcome === 'failed'
       ? chosen
-      : { ...chosen, ownMail: { label: lastFetch.label, fetchedAt: lastFetch.fetchedAt } }
+      : {
+          ...chosen,
+          ownMail: {
+            label: lastFetch.label,
+            fetchedAt: lastFetch.fetchedAt,
+            withoutTextCount: lastFetch.withoutTextCount,
+          },
+        }
   }
 
   return {

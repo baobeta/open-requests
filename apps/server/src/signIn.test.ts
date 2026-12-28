@@ -405,7 +405,7 @@ describe('two people', () => {
     const [listOfMia, listOfTom] = await Promise.all([readList(ofMia), readList(ofTom)])
     expect(listOfMia).toMatchObject({
       mailboxName: 'Gmail of mia@mail.example, label Clients',
-      ownMail: { label: 'Clients', fetchedAt: STARTED_AT },
+      ownMail: { label: 'Clients', fetchedAt: STARTED_AT, withoutTextCount: 0 },
       threadCount: 1,
       items: [{ quote: 'When is the visit of mia?' }],
     })

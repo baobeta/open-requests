@@ -21,6 +21,7 @@ const signedIn = (change: object = {}) => ({
   mailbox: {
     fetchedAt: '2026-11-20T09:00:00.000Z',
     hasMore: false,
+    leftOutCount: 0,
     isFetching: false,
     needsSignIn: false,
     problem: null,

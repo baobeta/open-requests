@@ -11,7 +11,7 @@ const MAILBOX_KINDS: readonly string[] = ['invented', 'gmail'] satisfies Mailbox
 
 export const DEFAULT_MAILBOX: MailboxKind = 'invented'
 
-const FREE_FINDER = 'rules'
+export const FREE_FINDER = 'rules'
 
 export const GMAIL_NEEDS_SIGN_IN: Failure = {
   outcome: 'failed',

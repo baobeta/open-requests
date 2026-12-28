@@ -21,6 +21,8 @@ export type FetchOfPerson = {
   label: string
   threadIds: string[]
   hasMore: boolean
+  leftOutCount: number
+  withoutTextCount: number
 }
 
 export type GmailConnection = {
@@ -47,6 +49,8 @@ const fetchOfPersonSchema: z.ZodType<FetchOfPerson> = z.object({
   label: z.string(),
   threadIds: z.array(z.string()),
   hasMore: z.boolean(),
+  leftOutCount: z.number().default(0),
+  withoutTextCount: z.number().default(0),
 })
 
 export const readFetchOfPerson = (stored: unknown): FetchOfPerson | null =>

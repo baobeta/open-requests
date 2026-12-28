@@ -1,7 +1,7 @@
 import type { MailboxState } from './accountMessages.ts'
 import type { AccountState } from './accountState.ts'
 import type { Note } from './draftView.ts'
-import { HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
+import { DAYS_OF_FETCHED_EMAILS, HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
 import { LONGEST_SIGN_IN_IN_MINUTES, PERMISSIONS_AT_GOOGLE } from './gmailSignIn.ts'
 import { SIGN_IN_AGAIN } from './personFetch.ts'
 import { countOf, endWithFullStop } from './wording.ts'
@@ -95,21 +95,24 @@ const describeMissingFirstFetch = ({ isFetching, needsSignIn, problem }: Mailbox
   return { title: 'Your emails were not fetched', text: endWithFullStop(problem ?? reason) }
 }
 
-const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore }: MailboxState): Note[] => {
+const describeMailboxNotes = ({ fetchedAt, needsSignIn, problem, hasMore, leftOutCount }: MailboxState): Note[] => {
   if (fetchedAt === null) return []
   const reason = problem ?? (needsSignIn ? SIGN_IN_AGAIN : null)
+  const missing = [
+    ...(hasMore
+      ? [
+          `Your label has more than ${HIGHEST_THREAD_LIMIT} threads of the last ${DAYS_OF_FETCHED_EMAILS} days. Only ${HIGHEST_THREAD_LIMIT} were fetched.`,
+        ]
+      : []),
+    ...(leftOutCount > 0
+      ? [`${countOf(leftOutCount, 'thread')} could not be read. “${CHECK_FOR_NEW_EMAIL}” tries it again.`]
+      : []),
+  ]
   return [
     ...(reason === null
       ? []
       : [{ title: 'New emails cannot be fetched', text: `${endWithFullStop(reason)} ${EARLIER_EMAILS}` }]),
-    ...(hasMore
-      ? [
-          {
-            title: 'Some emails are missing',
-            text: `Your label has more than ${HIGHEST_THREAD_LIMIT} threads of the last 30 days. Only ${HIGHEST_THREAD_LIMIT} were fetched.`,
-          },
-        ]
-      : []),
+    ...(missing.length > 0 ? [{ title: 'Some emails are missing', text: missing.join(' ') }] : []),
   ]
 }
 

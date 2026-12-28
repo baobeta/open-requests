@@ -56,6 +56,7 @@ const bodyOf = (part: GmailPart): string | undefined => emailsOf(message({ part 
 test('turns a Gmail thread into the threads of this project', () => {
   expect(convert(message({ headers: { cc: 'Lena Vogt <lena@y.example>' } }))).toEqual({
     outcome: 'converted',
+    leftOutCount: 0,
     withoutTextCount: 0,
     threads: [
       {
@@ -114,13 +115,23 @@ test('counts emails without readable text and leaves them out', () => {
 })
 
 test('leaves out a thread in which nothing is left to read', () => {
-  expect(convert(message({ part: attachment }))).toEqual({ outcome: 'converted', threads: [], withoutTextCount: 1 })
+  expect(convert(message({ part: attachment }))).toEqual({
+    outcome: 'converted',
+    threads: [],
+    leftOutCount: 0,
+    withoutTextCount: 1,
+  })
 })
 
 test.each(['DRAFT', 'SPAM', 'TRASH', 'CHAT'])(
   'leaves out messages with the label %s without counting them',
   (label) => {
-    expect(convert(message({ labelIds: [label] }))).toEqual({ outcome: 'converted', threads: [], withoutTextCount: 0 })
+    expect(convert(message({ labelIds: [label] }))).toEqual({
+      outcome: 'converted',
+      threads: [],
+      leftOutCount: 0,
+      withoutTextCount: 0,
+    })
   },
 )
 
@@ -205,4 +216,14 @@ test('leaves out characters that a database cannot keep, and keeps the words aro
   const headers = { Subject: 'Vi\u0000sit', From: 'An\u0000na <anna@client.example>' }
   const [email] = emailsOf(message({ headers, part: plain('When is\u0000 the visit?\ud83d') }))
   expect(email).toMatchObject({ subject: 'Visit', from: { name: 'Anna' }, body: 'When is the visit?\ufffd' })
+})
+
+test('one thread in an unknown form does not stop the others, and is counted', () => {
+  const known = { id: 't1', messages: [message({})] }
+  const unknown = { id: 't2', messages: [message({}), { id: 'm9', internalDate: 'yesterday' }] }
+  expect(convertGmailThreads([unknown, known, null], { ownAddress: OWNER, decodeBody: (data) => data })).toMatchObject({
+    outcome: 'converted',
+    threads: [{ id: 't1' }],
+    leftOutCount: 2,
+  })
 })

@@ -7,6 +7,8 @@ const lastFetch = {
   label: 'Clients',
   threadIds: ['b', 'a'],
   hasMore: true,
+  leftOutCount: 2,
+  withoutTextCount: 1,
 }
 
 test('the last fetch of a person is read as it was saved', () => {
@@ -19,3 +21,8 @@ test.each([null, undefined, {}, { ...lastFetch, threadIds: [7] }, { ...lastFetch
     expect(readFetchOfPerson(stored)).toBeNull()
   },
 )
+
+test('a last fetch that was saved before the left-out emails were counted is still read', () => {
+  const { leftOutCount: _leftOut, withoutTextCount: _withoutText, ...older } = lastFetch
+  expect(readFetchOfPerson(older)).toEqual({ ...older, leftOutCount: 0, withoutTextCount: 0 })
+})

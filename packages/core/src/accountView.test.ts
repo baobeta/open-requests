@@ -23,6 +23,7 @@ const NOW = new Date('2026-11-20T09:10:00.000Z')
 const mailbox = {
   fetchedAt: '2026-11-20T09:00:00.000Z',
   hasMore: false,
+  leftOutCount: 0,
   isFetching: false,
   needsSignIn: false,
   problem: null,
@@ -137,6 +138,17 @@ describe('what the page shows about the sign-in', () => {
     const lost = { mustSignIn: true, canFetch: false, notes: [{ text: expect.stringContaining('Sign in again') }] }
     expect(seeMailbox({ needsSignIn: true })).toMatchObject({ screen: 'list', account: lost })
     expect(seeMailbox({ needsSignIn: true, problem: 'Sign in again' })).toMatchObject({ account: lost })
+  })
+
+  test.each([
+    [{ leftOutCount: 1 }, ['1 thread could not be read']],
+    [{ leftOutCount: 3 }, ['3 threads could not be read']],
+    [{ leftOutCount: 3, hasMore: true }, ['more than 200 threads', '3 threads could not be read']],
+  ])('is one note about the emails that are missing: %o', (missing, words) => {
+    const seen = seeMailbox(missing)
+    const notes = seen.screen === 'list' ? (seen.account?.notes ?? []) : []
+    expect(notes.map(({ title }) => title)).toEqual(['Some emails are missing'])
+    for (const word of words) expect(notes[0]?.text).toContain(word)
   })
 
   test('is that a fetch failed, and that not every email was fetched', () => {

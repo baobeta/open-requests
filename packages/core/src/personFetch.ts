@@ -84,6 +84,7 @@ export const describeMailbox = (connection: KnownConnection | null, state: Fetch
   problem: state.problem,
   fetchedAt: connection?.lastFetch?.fetchedAt ?? null,
   hasMore: connection?.lastFetch?.hasMore ?? false,
+  leftOutCount: connection?.lastFetch?.leftOutCount ?? 0,
   needsSignIn: connection?.needsSignIn ?? true,
 })
 

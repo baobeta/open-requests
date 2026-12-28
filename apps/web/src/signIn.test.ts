@@ -41,7 +41,7 @@ const listOf = (...quotes: string[]): PageList =>
       mailboxName: 'Gmail of mia@firm.example, label Clients',
       projects: [],
       now: NOW,
-      ownMail: { label: 'Clients', fetchedAt: NOW.toISOString() },
+      ownMail: { label: 'Clients', fetchedAt: NOW.toISOString(), withoutTextCount: 0 },
     },
   )
 
@@ -52,6 +52,7 @@ const signedIn = (mailbox: Partial<MailboxState> = {}): AccountAnswer => ({
   mailbox: {
     fetchedAt: '2026-11-20T09:00:00.000Z',
     hasMore: false,
+    leftOutCount: 0,
     isFetching: false,
     needsSignIn: false,
     problem: null,

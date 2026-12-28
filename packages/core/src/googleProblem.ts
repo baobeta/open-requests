@@ -11,6 +11,7 @@ export const OUT_OF_TIME = 'TimeoutError'
 
 const TOO_MANY_REQUESTS = 429
 const NOT_SIGNED_IN = 401
+const NOT_THERE = 404
 const KNOWN_FORM_OF_A_CODE = /^[\w-]{1,40}$/
 
 const SPEED_REASONS = ['userRateLimitExceeded', 'rateLimitExceeded', 'RATE_LIMIT_EXCEEDED']
@@ -46,6 +47,8 @@ const nameProblem = ({ status, code }: GoogleProblem): string => {
 
 export const nameCauseAtGoogle = (problem: GoogleProblem): string =>
   [nameProblem(problem), ...readReasons(problem).filter((reason) => KNOWN_FORM_OF_A_CODE.test(reason))].join(' ')
+
+export const isGoneAtGoogle = ({ status }: GoogleProblem): boolean => status === NOT_THERE
 
 export const isAlreadyWithdrawn = (problem: GoogleProblem): boolean => hasReason(problem, WITHDRAWN_REASONS)
 

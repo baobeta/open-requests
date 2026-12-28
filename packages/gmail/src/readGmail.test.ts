@@ -51,6 +51,7 @@ test('reads the threads, knows whose mailbox it is, and leaves out threads witho
     ownAddress: 'mia@mail.example',
     threads: [{ id: 't1', emails: [{ body: 'When is the visit?', to: [{ isOwn: true }] }] }],
     withoutTextCount: 1,
+    leftOutCount: 0,
     hasMore: false,
   })
 })
@@ -66,6 +67,24 @@ test('reads further pages until the limit is reached, and says that more threads
     [{ query: wish.query, limit: 1, pageToken: 'second' }],
   ])
   expect(read).toMatchObject({ threads: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], hasMore: true })
+})
+
+test('leaves out a thread that is gone since the list was made, and one in an unknown form, and counts them', async () => {
+  const listThreads = async () => ({ threads: ['t1', 'gone', 'odd', 't2'].map((id) => ({ id })) })
+  const readThread = async (id: string) => {
+    if (id === 'gone') throw googleError(404, { error: { errors: [{ reason: 'notFound' }] } })
+    return id === 'odd' ? 'thread' : gmailThread(id)
+  }
+  expect(await readWith({ listThreads, readThread })).toMatchObject({
+    outcome: 'read',
+    threads: [{ id: 't1' }, { id: 't2' }],
+    leftOutCount: 2,
+  })
+})
+
+test('does not take another problem of one thread for a thread that is gone', async () => {
+  const readThread = async (id: string) => (id === 't2' ? Promise.reject(googleError(500, {})) : gmailThread(id))
+  expect(await readWith({ readThread })).toMatchObject({ outcome: 'refused', problem: { status: 500 } })
 })
 
 test('waits when Google limits the speed, and then reads the rest', async () => {

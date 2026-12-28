@@ -64,6 +64,7 @@ describe('the emails of a person', () => {
       isFetching: false,
       fetchedAt: STARTED_AT,
       hasMore: false,
+      leftOutCount: 0,
       needsSignIn: false,
       problem: null,
     })
@@ -87,6 +88,20 @@ describe('the emails of a person', () => {
       expect.arrayContaining(['When is the visit of mia?', 'How high is the fence?']),
     )
     mia.threads.pop()
+  })
+
+  test('come without a thread that is gone from Gmail in the meantime, and the page says how many are left out', async () => {
+    mia.threads.push(newThread, {
+      ...newThread,
+      id: 'no-text',
+      emails: newThread.emails.map((email) => ({ ...email, body: '' })),
+    })
+    world.google.behavior.answers[`${THREADS}/${newThread.id}`] = { status: 404, body: {} }
+    const { browser } = await world.signInAs(mia)
+    const { mailbox } = await waitForFetch(browser)
+    mia.threads.splice(1)
+    expect(mailbox).toMatchObject({ problem: null, leftOutCount: 1 })
+    expect(await readList(browser)).toMatchObject({ threadCount: 1, ownMail: { withoutTextCount: 1 } })
   })
 
   test('are not fetched twice at once, or again within 5 minutes', async () => {

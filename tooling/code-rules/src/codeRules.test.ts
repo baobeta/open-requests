@@ -113,7 +113,7 @@ describe('the checks notice broken rules', () => {
   )
 
   test.each([
-    '@open-requests/files/draftStore',
+    '@open-requests/store/people',
     '@open-requests/mailbox/finders',
     '@open-requests/core/../files/draftStore',
     '../files/draftStore.ts',

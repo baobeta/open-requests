@@ -16,6 +16,8 @@ const lastFetch = {
   label: 'Clients',
   threadIds: ['a'],
   hasMore: false,
+  leftOutCount: 2,
+  withoutTextCount: 1,
 }
 const connection = { needsSignIn: false, grantedAt: '2026-11-12T08:00:00.000Z', lastFetch }
 const failedAt = (time: string) => ({
@@ -89,6 +91,7 @@ describe('what the page learns about the mailbox', () => {
     expect(describeMailbox(connection, NOT_FETCHING)).toEqual({
       fetchedAt: lastFetch.fetchedAt,
       hasMore: false,
+      leftOutCount: 2,
       isFetching: false,
       needsSignIn: false,
       problem: null,

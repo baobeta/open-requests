@@ -745,11 +745,13 @@ test('an email of the mailbox owner is not shown as coming from outside', () => 
 
 test('does not suggest the paid agent for the own emails of a person, because it only reads the invented ones', () => {
   expect(viewPage(plain, fresh).notes).toMatchObject([{ text: expect.stringContaining('vp run agent') }])
-  expect(viewPage(materialOf({ ...list, ownMail: { label: 'Clients', fetchedAt: null } }), fresh).notes).toEqual([])
+  expect(
+    viewPage(materialOf({ ...list, ownMail: { label: 'Clients', fetchedAt: null, withoutTextCount: 0 } }), fresh).notes,
+  ).toEqual([])
 })
 
 describe('the own emails of a person', () => {
-  const ownMail = { label: 'Clients', fetchedAt: '2026-11-09T08:00:00.000Z' }
+  const ownMail = { label: 'Clients', fetchedAt: '2026-11-09T08:00:00.000Z', withoutTextCount: 0 }
 
   test('that have none with the label do not look like finished work, and the page says what to do', () => {
     const nothing = materialOf({ ...listOf([]), ownMail })
@@ -768,6 +770,17 @@ describe('the own emails of a person', () => {
       title: 'No open questions were found',
       empty: { text: expect.stringContaining('1 thread was checked') },
     })
+  })
+
+  test.each([
+    [1, '1 email without readable text is left out.'],
+    [2, '2 emails without readable text are left out.'],
+  ])('say how many of them have no text to read: %d', (withoutTextCount, words) => {
+    const shown = materialOf({ ...list, ownMail: { ...ownMail, withoutTextCount } })
+    expect(viewPage(shown, fresh).origin[0]?.text).toContain(words)
+    expect(viewPage(materialOf({ ...list, ownMail }), fresh).origin[0]?.text).not.toContain('left out')
+    const nothingToRead = materialOf({ ...listOf([]), ownMail: { ...ownMail, withoutTextCount } })
+    expect(viewPage(nothingToRead, open(nothingToRead)).title).not.toContain('No emails have the label')
   })
 
   test('show the day when they were fetched, and the invented ones the day of the list', () => {

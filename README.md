@@ -151,7 +151,7 @@ To look at the sign-in first without a Google account, run `vp run sign-in-trial
 1. In Gmail, each person makes the label and gives it to the emails that should be checked. Private emails and newsletters without the label stay in Gmail.
 2. Run `vp run start --mailbox gmail` and open exactly the address that the terminal prints.
 3. Click "Sign in with Google" and allow the access to Gmail. In Testing, Google warns that it has not verified the app.
-4. The tool fetches the threads with the label that have an email in the last 30 days, at most 200. The list opens by itself. Google allows about 50 threads per minute, so the first time can take a few minutes.
+4. The tool fetches the threads with the label that have an email in the last 30 days, at most 200. The list opens by itself. A thread that Google does not hand over, or that has an unknown form, is left out, and the page says how many are missing. Google allows about 50 threads per minute, so the first time can take a few minutes.
 
 The menu with your address has three entries:
 

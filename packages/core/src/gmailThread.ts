@@ -19,7 +19,9 @@ export type GmailPart = {
 
 export type ConversionSettings = { ownAddress: string; decodeBody: (data: string) => string }
 
-export type ConvertedThreads = { outcome: 'converted'; threads: Thread[]; withoutTextCount: number } | Failure
+export type ConvertedThreads =
+  | { outcome: 'converted'; threads: Thread[]; leftOutCount: number; withoutTextCount: number }
+  | Failure
 
 const SKIPPED_LABELS = ['DRAFT', 'SPAM', 'TRASH', 'CHAT']
 const SENT_LABEL = 'SENT'
@@ -49,7 +51,7 @@ const messageSchema = z.object({
   payload: partSchema.nullish(),
 })
 
-const threadsSchema = z.array(z.object({ id: z.string().min(1), messages: z.array(messageSchema).nullish() }))
+const threadSchema = z.object({ id: z.string().min(1), messages: z.array(messageSchema).nullish() })
 
 type GmailMessage = z.infer<typeof messageSchema>
 
@@ -97,9 +99,9 @@ const isEmailToRead = ({ labelIds }: GmailMessage): boolean =>
   !SKIPPED_LABELS.some((label) => labelIds?.includes(label))
 
 export const convertGmailThreads = (answers: unknown[], settings: ConversionSettings): ConvertedThreads => {
-  const gmailThreads = threadsSchema.safeParse(answers)
-  if (!gmailThreads.success) return UNKNOWN_GMAIL_ANSWER
-  const threads = gmailThreads.data.map(({ id, messages }): Thread => ({
+  const gmailThreads = answers.flatMap((answer) => threadSchema.safeParse(answer).data ?? [])
+  if (gmailThreads.length === 0 && answers.length > 0) return UNKNOWN_GMAIL_ANSWER
+  const threads = gmailThreads.map(({ id, messages }): Thread => ({
     id,
     emails: (messages ?? [])
       .filter(isEmailToRead)
@@ -113,6 +115,7 @@ export const convertGmailThreads = (answers: unknown[], settings: ConversionSett
   return {
     outcome: 'converted',
     threads: readableThreads.filter(({ emails }) => emails.length > 0),
+    leftOutCount: answers.length - gmailThreads.length,
     withoutTextCount: countEmails(threads) - countEmails(readableThreads),
   }
 }

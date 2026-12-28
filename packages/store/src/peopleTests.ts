@@ -53,6 +53,8 @@ const lastFetch: FetchOfPerson = {
   label: 'Clients',
   threadIds: ['b', 'a'],
   hasMore: true,
+  leftOutCount: 2,
+  withoutTextCount: 1,
 }
 
 const sealFor = (token: string): NewToken => ({ seal: (personId) => `${token} of ${personId}` })

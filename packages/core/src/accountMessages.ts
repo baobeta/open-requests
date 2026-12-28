@@ -6,6 +6,7 @@ import type { Withdrawal } from './signIn.ts'
 const mailboxSchema = z.object({
   fetchedAt: z.string().nullable(),
   hasMore: z.boolean(),
+  leftOutCount: z.number(),
   isFetching: z.boolean(),
   needsSignIn: z.boolean(),
   problem: z.string().nullable(),

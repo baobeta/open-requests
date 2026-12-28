@@ -314,7 +314,7 @@ const describeOpenDetail = (items: ListItem[], drafts: PageDrafts): string => {
 }
 
 const findEmptyLabel = ({ ownMail, threadCount }: PageList): string | null =>
-  threadCount === 0 && ownMail ? ownMail.label : null
+  threadCount === 0 && ownMail?.withoutTextCount === 0 ? ownMail.label : null
 
 const describeNothingOpen = (list: PageList, project: string | null): string => {
   const { items, notChecked, threadCount } = list
@@ -591,8 +591,16 @@ const startWithCapital = (text: string): string => `${text.charAt(0).toUpperCase
 const describeDay = ({ ownMail, checkedAt }: PageList): string =>
   ownMail?.fetchedAt ? `fetched on ${formatDay(ownMail.fetchedAt)}` : `as of ${formatDay(checkedAt)}`
 
+const describeWithoutText = ({ ownMail }: PageList): string => {
+  const count = ownMail?.withoutTextCount ?? 0
+  return count === 0 ? '' : ` ${countOf(count, 'email')} without readable text ${count === 1 ? 'is' : 'are'} left out.`
+}
+
 const describeOrigin = (list: PageList): Note[] => [
-  { title: startWithCapital(list.mailboxName), text: `${countOf(list.threadCount, 'thread')}, ${describeDay(list)}.` },
+  {
+    title: startWithCapital(list.mailboxName),
+    text: `${countOf(list.threadCount, 'thread')}, ${describeDay(list)}.${describeWithoutText(list)}`,
+  },
   { title: `Questions found by: ${list.finder.name}`, text: list.finder.note },
 ]
 
