@@ -25,6 +25,7 @@ const emailUse = { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: fals
 const SIGN_IN_NEEDED = needSignIn(emailUse)
 const NOW = new Date('2026-11-20T09:10:00.000Z')
 const LONGEST_PAUSE_BETWEEN_QUESTIONS = 5_000
+const LONG_FIRST_FETCH = 12 * 60_000
 const SCREENS = { computer: 1440, tablet: 1024, phone: 390 }
 const VISIT = 'When is the visit?'
 const FENCE = 'How high is the fence?'
@@ -214,6 +215,15 @@ describe('a person who signed in', () => {
     const questions = countAsked(SESSION_PATH)
     await waitForThePage()
     expect(countAsked(SESSION_PATH)).toBe(questions)
+  })
+
+  test('sees the list by itself also when the first fetch takes long and nobody touches the page', async () => {
+    answers[SESSION_PATH] = signedIn({ fetchedAt: null, isFetching: true })
+    await openPage()
+    await vi.advanceTimersByTimeAsync(LONG_FIRST_FETCH)
+    answers[SESSION_PATH] = signedIn()
+    await waitForThePage()
+    expect(text()).toContain(VISIT)
   })
 
   test('can check for new email, goes on working, and sees the new list by itself', async () => {

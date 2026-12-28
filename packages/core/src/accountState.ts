@@ -182,3 +182,11 @@ export const mustLookNowAndThen = ({ answer, isDeleting }: AccountState): boolea
 
 export const mustAskAgain = ({ answer, isDeleting }: AccountState): boolean =>
   !isDeleting && answer?.outcome === 'signed-in' && answer.mailbox.isFetching
+
+export type UseOfPage = { isVisible: boolean; isUsed: boolean }
+
+const isFirstFetchRunning = ({ answer }: AccountState): boolean =>
+  answer?.outcome === 'signed-in' && answer.mailbox.isFetching && answer.mailbox.fetchedAt === null
+
+export const mayAskNow = (state: AccountState, { isVisible, isUsed }: UseOfPage): boolean =>
+  isVisible && (isUsed || isFirstFetchRunning(state))

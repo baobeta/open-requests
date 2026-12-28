@@ -8,6 +8,7 @@ import {
   endSession,
   isDeletionUnclear,
   isFetchUnclear,
+  mayAskNow,
   mustAskAgain,
   mustLookNowAndThen,
   NOTHING_IN_ADDRESS,
@@ -113,6 +114,21 @@ describe('asking the server again', () => {
     expect(mustAskAgain(answered(signedIn()))).toBe(false)
     expect(mustAskAgain(endSession(answered(signedIn({ isFetching: true }))))).toBe(false)
     expect(mustAskAgain(startAccount(NOTHING_IN_ADDRESS))).toBe(false)
+  })
+
+  test('needs a person who uses the page, but not while the first emails are fetched', () => {
+    const [used, unused, hidden] = [
+      { isVisible: true, isUsed: true },
+      { isVisible: true, isUsed: false },
+      { isVisible: false, isUsed: false },
+    ]
+    const nextFetch = answered(signedIn({ isFetching: true }))
+    expect(mayAskNow(nextFetch, used)).toBe(true)
+    expect(mayAskNow(nextFetch, unused)).toBe(false)
+    const firstFetch = answered(signedIn({ isFetching: true, fetchedAt: null }))
+    expect(mayAskNow(firstFetch, unused)).toBe(true)
+    expect(mayAskNow(firstFetch, hidden)).toBe(false)
+    expect(mayAskNow(answered(signedIn({ fetchedAt: null })), unused)).toBe(false)
   })
 
   test('goes on when one answer is lost, and what is known stays on the page', () => {

@@ -17,6 +17,7 @@ import {
   endSession,
   isDeletionUnclear,
   isFetchUnclear,
+  mayAskNow,
   mustAskAgain,
   mustLookNowAndThen,
   startAccount,
@@ -49,12 +50,13 @@ export const useAccount = () => {
   const now = useNow({ scheduler: (update) => useIntervalFn(update, PAUSE_BETWEEN_CLOCK_TIMES_IN_MILLISECONDS) })
   const visibility = useDocumentVisibility()
   const { idle: isUnused } = useIdle(TIME_WITHOUT_USE_IN_MILLISECONDS)
-  const isInUse = computed(() => visibility.value === 'visible' && !isUnused.value)
+  const use = computed(() => ({ isVisible: visibility.value === 'visible', isUsed: !isUnused.value }))
+  const isInUse = computed(() => use.value.isVisible && use.value.isUsed)
   let latestChange = 0
 
   const { start: askLater, stop: stopAsking } = useTimeoutFn(
     () => {
-      if (isInUse.value) void load()
+      if (mayAskNow(state.value, use.value)) void load()
     },
     PAUSE_BETWEEN_QUESTIONS_IN_MILLISECONDS,
     { immediate: false },
