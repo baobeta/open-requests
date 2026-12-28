@@ -101,7 +101,18 @@ describe('the emails of a person', () => {
     const { mailbox } = await waitForFetch(browser)
     mia.threads.splice(1)
     expect(mailbox).toMatchObject({ problem: null, leftOutCount: 1 })
-    expect(await readList(browser)).toMatchObject({ threadCount: 1, ownMail: { withoutTextCount: 1 } })
+    expect(await readList(browser)).toMatchObject({ threadCount: 1, ownMail: { leftOutCount: 1, withoutTextCount: 1 } })
+  })
+
+  test('stay as they were when every thread of a new fetch is gone before it could be read', async () => {
+    const browser = await signInAndFetch()
+    world.google.behavior.answers[`${THREADS}/${mia.threads[0]?.id}`] = { status: 404, body: {} }
+    world.passMinutes(5)
+    await startFetch(browser)
+    const { mailbox } = await waitForFetch(browser)
+    expect(mailbox.problem).toContain('gone before')
+    expect(mailbox.fetchedAt).toBe(STARTED_AT)
+    expect(await readList(browser)).toMatchObject({ threadCount: 1 })
   })
 
   test('are only those of the last fetch, also when the database still has older ones', async () => {

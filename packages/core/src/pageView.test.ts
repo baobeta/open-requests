@@ -768,12 +768,15 @@ test('an email of the mailbox owner is not shown as coming from outside', () => 
 test('does not suggest the paid agent for the own emails of a person, because it only reads the invented ones', () => {
   expect(viewPage(plain, fresh).notes).toMatchObject([{ text: expect.stringContaining('vp run agent') }])
   expect(
-    viewPage(materialOf({ ...list, ownMail: { label: 'Clients', fetchedAt: null, withoutTextCount: 0 } }), fresh).notes,
+    viewPage(
+      materialOf({ ...list, ownMail: { label: 'Clients', fetchedAt: null, leftOutCount: 0, withoutTextCount: 0 } }),
+      fresh,
+    ).notes,
   ).toEqual([])
 })
 
 describe('the own emails of a person', () => {
-  const ownMail = { label: 'Clients', fetchedAt: '2026-11-09T08:00:00.000Z', withoutTextCount: 0 }
+  const ownMail = { label: 'Clients', fetchedAt: '2026-11-09T08:00:00.000Z', leftOutCount: 0, withoutTextCount: 0 }
 
   test('that have none with the label do not look like finished work, and the page says what to do', () => {
     const nothing = materialOf({ ...listOf([]), ownMail })
@@ -783,6 +786,11 @@ describe('the own emails of a person', () => {
       text: 'In Gmail, give this label to the client emails you want to check. Only emails of the last 30 days are read.',
       action: { label: 'Check for new email', fetches: true },
     })
+  })
+
+  test('do not say that no email has the label when some were left out', () => {
+    const leftOut = materialOf({ ...listOf([]), ownMail: { ...ownMail, leftOutCount: 1 } })
+    expect(viewPage(leftOut, open(leftOut)).title).not.toContain('No emails have the label')
   })
 
   test('were checked when there are some, also without an open question', () => {

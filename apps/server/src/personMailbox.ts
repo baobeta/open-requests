@@ -27,7 +27,7 @@ export const openPersonMailbox = (
       return {
         outcome: 'read' as const,
         threads: [],
-        ownMail: { label: settings.label, fetchedAt: null, withoutTextCount: 0 },
+        ownMail: { label: settings.label, fetchedAt: null, leftOutCount: 0, withoutTextCount: 0 },
       }
     const { lastFetch } = read.connection
     const stored = await store.readThreads()
@@ -40,6 +40,7 @@ export const openPersonMailbox = (
           ownMail: {
             label: lastFetch.label,
             fetchedAt: lastFetch.fetchedAt,
+            leftOutCount: lastFetch.leftOutCount,
             withoutTextCount: lastFetch.withoutTextCount,
           },
         }

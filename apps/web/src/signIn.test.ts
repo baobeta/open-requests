@@ -42,7 +42,7 @@ const listOf = (...quotes: string[]): PageList =>
       mailboxName: 'Gmail of mia@firm.example, label Clients',
       projects: [],
       now: NOW,
-      ownMail: { label: 'Clients', fetchedAt: NOW.toISOString(), withoutTextCount: 0 },
+      ownMail: { label: 'Clients', fetchedAt: NOW.toISOString(), leftOutCount: 0, withoutTextCount: 0 },
     },
   )
 

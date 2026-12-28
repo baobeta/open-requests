@@ -13,6 +13,11 @@ export const UNKNOWN_GMAIL_ANSWER: Failure = {
   reason: 'Gmail sent an answer in a form that this tool does not know. Nothing was saved',
 }
 
+export const EVERY_THREAD_IS_GONE: Failure = {
+  outcome: 'failed',
+  reason: 'Every email that Gmail listed was gone before it could be read. Nothing was saved. Try again later',
+}
+
 export const buildLabelQuery = (label: string): string => `label:"${label}" newer_than:${DAYS_OF_FETCHED_EMAILS}d`
 
 export const findLabelProblem = (setting: string, label: string): string | null => {

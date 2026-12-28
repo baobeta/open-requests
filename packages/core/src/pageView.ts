@@ -323,7 +323,7 @@ const describeOpenDetail = (items: ListItem[], drafts: PageDrafts): string => {
 }
 
 const findEmptyLabel = ({ ownMail, threadCount }: PageList): string | null =>
-  threadCount === 0 && ownMail?.withoutTextCount === 0 ? ownMail.label : null
+  threadCount === 0 && ownMail?.leftOutCount === 0 && ownMail.withoutTextCount === 0 ? ownMail.label : null
 
 const describeNothingOpen = (list: PageList, project: string | null): string => {
   const { items, notChecked, threadCount } = list

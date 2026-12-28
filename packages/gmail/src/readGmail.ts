@@ -1,5 +1,11 @@
 import type { Failure } from '@open-requests/core/commandResult'
-import { readOwnAddress, readThreadPage, UNKNOWN_GMAIL_ANSWER, type FetchWish } from '@open-requests/core/gmailFetch'
+import {
+  EVERY_THREAD_IS_GONE,
+  readOwnAddress,
+  readThreadPage,
+  UNKNOWN_GMAIL_ANSWER,
+  type FetchWish,
+} from '@open-requests/core/gmailFetch'
 import { convertGmailThreads } from '@open-requests/core/gmailThread'
 import {
   isGoneAtGoogle,
@@ -106,6 +112,7 @@ export const readGmail = async (
   if (found.outcome !== 'found') return found
   const read = await readThreads(gmail, found.ids, waiting)
   if (read.outcome !== 'answered') return read
+  if (found.ids.length > 0 && read.answer.length === 0) return EVERY_THREAD_IS_GONE
   const converted = convertGmailThreads(read.answer, { ownAddress, decodeBody })
   if (converted.outcome === 'failed') return converted
   const goneCount = found.ids.length - read.answer.length

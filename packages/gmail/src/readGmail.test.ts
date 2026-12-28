@@ -82,6 +82,12 @@ test('leaves out a thread that is gone since the list was made, and one in an un
   })
 })
 
+test('fails when every thread is gone, so an empty mailbox never replaces the emails from before', async () => {
+  const readThread = async () => Promise.reject(googleError(404, { error: { errors: [{ reason: 'notFound' }] } }))
+  expect(await readWith({ readThread })).toEqual({ outcome: 'failed', reason: expect.stringContaining('gone') })
+  expect(await readWith({ listThreads: async () => ({}), readThread })).toMatchObject({ outcome: 'read', threads: [] })
+})
+
 test('does not take another problem of one thread for a thread that is gone', async () => {
   const readThread = async (id: string) => (id === 't2' ? Promise.reject(googleError(500, {})) : gmailThread(id))
   expect(await readWith({ readThread })).toMatchObject({ outcome: 'refused', problem: { status: 500 } })

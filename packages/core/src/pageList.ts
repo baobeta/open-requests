@@ -5,7 +5,7 @@ import { buildList, type OpenList, type Project } from './list.ts'
 import type { Thread } from './mail.ts'
 import type { ThreadResult } from './questions.ts'
 
-export type OwnMail = { label: string; fetchedAt: string | null; withoutTextCount: number }
+export type OwnMail = { label: string; fetchedAt: string | null; leftOutCount: number; withoutTextCount: number }
 
 export type PageList = OpenList & {
   finder: FinderDescription
@@ -38,7 +38,14 @@ export const threadSchema: z.ZodType<Thread> = z.object({ id: z.string(), emails
 const pageListSchema: z.ZodType<PageList> = z.object({
   finder: z.object({ name: z.string(), note: z.string() }),
   mailboxName: z.string(),
-  ownMail: z.object({ label: z.string(), fetchedAt: z.string().nullable(), withoutTextCount: z.number() }).optional(),
+  ownMail: z
+    .object({
+      label: z.string(),
+      fetchedAt: z.string().nullable(),
+      leftOutCount: z.number(),
+      withoutTextCount: z.number(),
+    })
+    .optional(),
   checkedAt: z.string(),
   threadCount: z.number(),
   items: z.array(
