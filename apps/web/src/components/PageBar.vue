@@ -21,7 +21,7 @@ const emit = defineEmits<{ chooseView: [view: ViewName]; chooseProject: [project
       @choose="(project) => emit('chooseProject', project)"
     />
     <div class="min-w-0 empty:hidden max-lg:ml-auto"><slot /></div>
-    <OriginNotes v-if="view && !isWide" :notes="view.origin" is-short class="w-full" />
+    <OriginNotes v-if="view && !isWide" :notes="view.origin" look="titles" class="w-full" />
     <nav v-if="view" aria-label="Views" class="max-lg:w-full lg:ml-auto">
       <ul class="flex gap-1">
         <li v-for="choice in view.views" :key="choice.view" class="flex-1 md:flex-none">

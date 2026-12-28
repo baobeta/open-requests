@@ -24,7 +24,7 @@ const isOnOneLine = computed(() => actions.others.length <= FITS_ON_ONE_LINE)
     <div
       v-if="actions.others.length > 0"
       class="flex w-full gap-2 max-md:*:flex-1 md:*:flex-auto wide:justify-end wide:*:flex-initial"
-      :class="{ 'wide:w-auto': isOnOneLine }"
+      :class="{ 'lg:w-auto': isOnOneLine }"
     >
       <template v-for="{ label, action } in actions.others" :key="action.kind === 'name-person' ? action.kind : label">
         <WaitingPopover
@@ -38,21 +38,24 @@ const isOnOneLine = computed(() => actions.others.length <= FITS_ON_ONE_LINE)
         <PageButton v-else kind="quiet" class="max-md:px-1.5" @click="emit('act', action)">{{ label }}</PageButton>
       </template>
     </div>
-    <p class="text-detail text-quiet-ink max-md:sr-only" :class="{ 'wide:order-first wide:mr-auto': isOnOneLine }">
+    <p
+      class="text-detail text-quiet-ink max-wide:sr-only"
+      :class="{ 'wide:order-first wide:min-w-0 wide:flex-1 wide:basis-24': isOnOneLine }"
+    >
       {{ actions.hint }}
     </p>
-    <kbd class="font-sans text-caption text-quiet-ink max-wide:hidden md:ml-auto" aria-hidden="true">
-      {{ shortcut.shown }}
-    </kbd>
-    <PageButton
-      :key="actions.main.label"
-      kind="main"
-      class="max-md:w-full md:ml-auto"
-      :aria-keyshortcuts="shortcut.forScreenReaders"
-      :title="`${actions.main.label} (${shortcut.shown})`"
-      @click="emit('act', actions.main.action)"
-    >
-      {{ actions.main.label }}
-    </PageButton>
+    <div class="flex items-center gap-3 max-md:w-full md:ml-auto">
+      <kbd class="font-sans text-caption text-quiet-ink max-wide:hidden" aria-hidden="true">{{ shortcut.shown }}</kbd>
+      <PageButton
+        :key="actions.main.label"
+        kind="main"
+        class="max-md:w-full"
+        :aria-keyshortcuts="shortcut.forScreenReaders"
+        :title="`${actions.main.label} (${shortcut.shown})`"
+        @click="emit('act', actions.main.action)"
+      >
+        {{ actions.main.label }}
+      </PageButton>
+    </div>
   </div>
 </template>
