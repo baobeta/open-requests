@@ -11,10 +11,8 @@ import {
   chooseView,
   closeQuestion,
   dismissNotice,
-  findNeighbour,
   fitToScreen,
   goTo,
-  moveSelection,
   openPage,
   rememberCopy,
   savePerson,
@@ -288,28 +286,6 @@ describe('undo', () => {
     const elsewhere = chooseView(wide, selectRow(mark(fresh, 'b1'), 'a2'), 'cleared')
     expect(elsewhere.lastChange).toEqual({ itemId: 'b1', previousMark: null })
     expect(dismissNotice(elsewhere)).toEqual({ ...elsewhere, lastChange: null })
-  })
-})
-
-describe('moving with the keys', () => {
-  test('goes to the next or the previous question and stops at the ends', () => {
-    expect(moveSelection(wide, fresh, 'down').selectedId).toBe('a1')
-    expect(moveSelection(wide, selectRow(fresh, 'a1'), 'up').selectedId).toBe('b1')
-    expect(moveSelection(wide, fresh, 'up')).toEqual(fresh)
-    expect(moveSelection(wide, selectRow(fresh, 'b2'), 'down').selectedId).toBe('b2')
-  })
-
-  test('starts at the first question when none is open', () => {
-    expect(findNeighbour(phone, freshOnPhone, null, 'down')).toBe('b1')
-  })
-
-  test('does not open a question on a phone, but knows which row is next', () => {
-    expect(moveSelection(phone, freshOnPhone, 'down')).toEqual(freshOnPhone)
-    expect(findNeighbour(phone, freshOnPhone, 'b1', 'down')).toBe('a1')
-  })
-
-  test('finds nothing in an empty list', () => {
-    expect(findNeighbour(wide, chooseView(wide, fresh, 'cleared'), null, 'down')).toBeNull()
   })
 })
 

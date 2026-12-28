@@ -27,8 +27,6 @@ export type SavedChoices = { marks: string | null; project: string | null }
 
 export type QuestionAction = { kind: 'mark'; mark: Mark } | { kind: 'put-back' } | { kind: 'name-person' }
 
-export type Direction = 'up' | 'down'
-
 const viewOfMark = (mark: Mark | null | undefined): ViewName => {
   if (!mark) return 'open'
   return mark.kind === 'waiting' ? 'waiting' : 'cleared'
@@ -85,21 +83,6 @@ export const chooseStep = (context: PageContext, state: PageState, step: StepFil
 
 export const chooseProject = (context: PageContext, state: PageState, project: string | null): PageState =>
   goTo(context, state, { project, view: state.view === 'not-checked' ? 'open' : state.view })
-
-export const findNeighbour = (
-  context: PageContext,
-  state: PageState,
-  rowId: string | null,
-  direction: Direction,
-): string | null => {
-  const rowIds = visibleRowIds(context, state)
-  const position = rowIds.findIndex((id) => id === rowId)
-  if (position === -1) return rowIds[0] ?? null
-  return rowIds[direction === 'down' ? position + 1 : position - 1] ?? rowId
-}
-
-export const moveSelection = (context: PageContext, state: PageState, direction: Direction): PageState =>
-  context.isWide ? selectRow(state, findNeighbour(context, state, state.selectedId, direction)) : state
 
 export const closeQuestion = ({ isWide }: PageContext, state: PageState): PageState =>
   isWide ? state : selectRow(state, null)
