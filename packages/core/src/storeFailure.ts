@@ -19,6 +19,10 @@ export const describeTableFailure = (table: TableName, cause: string): Failure =
 export const describeBrokenRows = (table: TableName, count: number): Failure =>
   failed(`The table ${table} has ${countOf(count, 'entry', 'entries')} that cannot be read`)
 
+export const TOKEN_NOT_OPENED: Failure = failed(
+  'The saved sign-in at Google could not be opened, perhaps because TOKEN_KEY was changed. Sign in again',
+)
+
 export const describeUnopenedDatabase = (cause: string): Failure =>
   failed(`The database could not be opened (${cause})`)
 
