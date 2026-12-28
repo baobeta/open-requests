@@ -90,7 +90,7 @@ A new email reached the open page without a click. In the trial with a 1-minute 
 **Decisions about money**
 
 - Claude checks real emails only with `FINDER`, `AI_LIMIT_PER_PERSON_AND_DAY` and `AI_LIMIT_PER_DAY` together. `--finder rules` turns it off for one start. A model without a known price is refused at the start.
-- The cost of each check is saved as soon as Claude has answered. When it cannot be saved, nothing more is checked in that run.
+- The highest possible price is counted before each check and corrected when Claude has answered: see [Second fix round](#second-fix-round).
 - The requests of one person take turns, so the list, the replies and the choices never pay for the same conversation twice.
 
 **What the fix round changed**
@@ -124,10 +124,59 @@ Two independent reviews and a check in the browser found nothing critical or hig
 
 - **A first fetch that takes longer than 8 minutes never ends.** It starts again from the beginning each time.
 - **A worker that is killed** leaves "Checking now" on the page for up to 10 minutes.
-- **The limits for Claude can be passed** by the cost of up to 5 conversations of a person that are checked at the same moment.
 - **A late result can replace a newer one** of the same conversation.
-- **A broken call counts as expensive also when it cost nothing,** for example with a wrong key. With an expensive model, one or two such errors can use up the day.
-- **After 10 seconds, stopping the program can cut off a running call of Claude.** Its cost is then not counted.
+- **After 10 seconds, stopping the program can cut off a running call of Claude.** The highest possible price then stays counted.
 - **After a long break, a person who clicks waits** behind the late checks of the others.
 - **Real Google.** Its list may be a little behind its changes, and only a real mailbox can show that. The invented Google does not know the limit of 30 days.
 - **Prices are written in the code** and must be compared with the current ones before Claude is used for real emails.
+
+## Second fix round
+
+Two independent re-reviews of the first fix round found 12 more items, none critical or high. All are done.
+
+| Finding | What is different now |
+| --- | --- |
+| N1 | The highest possible price is reserved before Claude is asked. One statement adds it and checks the limit, for everybody and for the person in one transaction, so many callers at once cannot pass a limit. After the call the real price replaces it. A conversation above 80,000 bytes is not sent |
+| N2, C2-N1 | One pure function, `decideAfterFailedCall`, decides what a failed call costs. No request sent, or refused with a status: the reservation is given back. Outcome not known: it stays. The answers 400 and 413 belong to the conversation and are stored for the day. All other refusals belong to the service: the rest of this load is not sent, and the page says that Claude could not be reached |
+| N3 | With a Claude model in `FINDER`, the programs do not start without `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`). A login saved on the computer does not count |
+| N4 | `ANTHROPIC_LOG` is refused at the start, and the library gets the fixed level "off" |
+| I1 | The menu does not promise checks when nobody checks the emails |
+| I2 | The size of a conversation is counted in bytes, with 2,000 tokens added for what Claude adds itself |
+| C2-N2 | Only the finder with a limit sends nothing twice. `score`, `list` and `start --finder claude-...` try again as the library does it |
+| C2-N3 | A failure that comes late never replaces a good answer to the same emails |
+| C2-N4 | Tests for the client without retries, and for the time that decides whether a paid failure still counts |
+| C2-N5 | During the first fetch the page goes on asking without a movement of the mouse |
+| C2-N6 | An unknown time zone of the browser becomes UTC |
+| Safety | No test and no test program can find a login of Claude on this computer |
+
+**Measured with a real Postgres and an invented Claude** (5,782 tests pass in `verify`, 119 in `store-check`). The values after "Before" are those of the reviewers, measured with their own invented emails.
+
+| Case | Result |
+| --- | --- |
+| 1,000 reservations of 0.7 cents at once, 2 programs, 5 people, limit 100 cents | 142 reserved, 858 refused, highest sum 99.4 |
+| The same test with checking and adding in two statements, limit 15 cents | The sum reached 22.4, and the test failed as it should |
+| One load with 200 long emails, Haiku, limit 50 cents | Highest sum 49.6, spent 49.0. Before: 1,810 |
+| 5 people at once, Haiku, limit 100 cents for everybody | Highest sum 99.5, spent 99.0. Before: 260 |
+| 5 people in 2 programs, Sonnet, the same limit | Highest sum 99.5, spent 80.0. Before: 520 |
+| 67 conversations, Claude not reachable | 0 cents with each model. Before: 53.6, 82.4 and 164.8 |
+
+**Decided differently from the brief**
+
+- **A conversation waits before it is called too expensive.** When the price does not fit only because other conversations of the same load are running, it waits for their real price. Without this, an expensive model would check one conversation and report the others as "limit reached".
+- **A price that can never fit** has its own words, because "tomorrow" would be wrong.
+- **No migration was needed.** The two tables of the first round are enough.
+- **The highest price is not reserved for `score`, `list` and `start --finder claude-...`.** They read the invented emails, which are all short.
+
+**Open on purpose**
+
+- **When two people or two programs check at the same moment,** one can read "limit reached" although some of the reserved money becomes free seconds later. Opening the page again helps.
+- **One conversation that always gets an answer like 500** stops each load at the same place, so the conversations after it are not checked.
+- **A connection that is never answered** (a firewall that drops everything) looks the same as a call that broke off, so its highest price stays counted.
+- **When the correction cannot be saved,** the highest price stays counted for that day.
+
+**Never checked against the real Claude**
+
+- **That a refused request is not billed.** This is an assumption. It was not compared with a real bill.
+- **That 2,000 tokens are enough** for what Claude adds to a request, for example for the fixed form of the answer.
+- **That one token is never less than one byte.** The highest price depends on it.
+- **The prices.** They are written in the code and were not compared with a bill.

@@ -152,8 +152,8 @@ To look at the sign-in first without a Google account, run `vp run sign-in-trial
 | `FIRM_DOMAIN` | Can be left out. The email domain of the firm, for example `firm.example`. People with such an address count as colleagues. Without it, everybody except the owner of the mailbox counts as outside. Never use a public domain such as gmail.com |
 | `PUBLIC_ADDRESS` | Can be left out. The address that people open, without a path, for example `http://localhost:4310`. Without it: `http://127.0.0.1` and the port. Only `localhost` and `127.0.0.1` can have `http` |
 | `CHECK_EVERY_MINUTES` | Can be left out. How often the emails of each person are checked in the background, from 5 to 1440 minutes. Without it: 15 |
-| `FINDER` | Leave it out for real emails until the list in [Before real email is used](#before-real-email-is-used) is done. The name of a Claude model, for example `claude-haiku-5-5`. **It then sends the emails of everybody who signs in to Claude, and costs money.** It works only together with the next two settings, and the program refuses to start without them |
-| `AI_LIMIT_PER_PERSON_AND_DAY` | The most that Claude may cost for one person on one day, in whole US cents from 1 to 1000. A model in `FINDER` needs it |
+| `FINDER` | Leave it out for real emails until the list in [Before real email is used](#before-real-email-is-used) is done. The name of a Claude model, for example `claude-haiku-5-5`. **It then sends the emails of everybody who signs in to Claude, and costs money.** It works only together with `ANTHROPIC_API_KEY` and the next two settings, and the program refuses to start without them. It also refuses `ANTHROPIC_LOG`, because the library of Claude would then print the emails |
+| `AI_LIMIT_PER_PERSON_AND_DAY` | The most that Claude may cost for one person on one day, in whole US cents from 1 to 1000. A model in `FINDER` needs it. How much is sensible: see [Checking in the background](#checking-in-the-background) |
 | `AI_LIMIT_PER_DAY` | The most that Claude may cost on one day for everybody together, in whole US cents from 1 to 10000. A model in `FINDER` needs it. This sum belongs to no person, so it stays when somebody deletes their emails here and signs in again |
 | `TOKEN_KEY_BEFORE` | Only while you change the key: see below |
 
@@ -172,7 +172,7 @@ The menu with your address has three entries:
 | Sign out | Ends the session in this browser. Your emails and the permission stay, so the next sign-in is quick. **Your emails are still checked in the background** |
 | Delete my emails and sign out | Deletes your fetched emails, results, choices and the saved permission from the database, ends all your sessions, stops the checks in the background, and withdraws the permission at Google. Your emails in Gmail stay as they are. What can stay for some time is explained below |
 
-A session ends after 60 minutes without use, and after 8 hours at the latest. An open page asks for news once a minute, which counts as use. It stops asking after 5 minutes without a movement of the mouse or a key, and while its window is hidden.
+A session ends after 60 minutes without use, and after 8 hours at the latest. An open page asks for news once a minute, which counts as use. It stops asking after 5 minutes without a movement of the mouse or a key, and while its window is hidden. Only while the first emails are fetched does it go on without a movement, because the list then opens by itself.
 
 ### Checking in the background
 
@@ -181,7 +181,7 @@ The emails of each person are checked every 15 minutes, or as often as `CHECK_EV
 | Where the data is kept | What checks the emails |
 | --- | --- |
 | In a folder, which is the normal case | `vp run start --mailbox gmail` does it itself. Nothing is checked while it is stopped |
-| On a Postgres server | `vp run worker`, a second program that must run beside the page. It reads the same `.env` file. When it does not run, the page says after 5 minutes that a check has not started |
+| On a Postgres server | `vp run worker`, a second program that must run beside the page. It reads the same `.env` file. When it does not run, the page and its menu say after 5 minutes that the emails are not checked |
 
 - **What is checked:** only threads with the label. The tool asks Google which threads have the label now, and reads only those that are new or changed. The first time, after a change of the label and every 7 days, it reads everything again. A thread that lost the label, was deleted in Gmail or has no email in the last 30 days leaves the list and the database at the next check.
 - **For whom:** for people who signed in within the last 14 days and are in `SIGN_IN_ADDRESSES`. Whoever comes back later signs in, and the checks go on.
@@ -190,7 +190,13 @@ The emails of each person are checked every 15 minutes, or as often as `CHECK_EV
 - **After you change a setting or update this tool,** start the page and the worker again.
 - **After a deletion** the next sign-in fetches everything again, so each "delete and sign in" costs a full fetch at Google.
 
-**With Claude instead of the word rules,** each conversation is checked once, when a person opens the list, and again only after it changed. So the first list can take some minutes. One limit counts for each person and one for everybody together, on each day in UTC. When one of them is reached, the other conversations are listed as not checked until the next day. An answer of Claude that cannot be used costs money too, so that conversation is not checked again on the same day. When a request breaks off and its cost is not known, the highest possible price is counted. Up to 5 conversations of a person are checked at the same time, so the cost can go over the limit by the price of those. The prices are in `packages/core/src/aiSpending.ts`. Compare them with the current prices of Anthropic before you use this.
+**With Claude instead of the word rules,** each conversation is checked once, when a person opens the list, and again only after it changed. So the first list can take some minutes. One limit counts for each person and one for everybody together, on each day in UTC. When one of them is reached, the other conversations are listed as not checked until the next day.
+
+- **The limits are the most that is spent,** calculated with the prices in `packages/core/src/aiSpending.ts`. Compare these with the current prices of Anthropic before you use this. Before each check the highest possible price is counted, and the check starts only when it still fits. After the check the real price replaces it. So a little of the limit can stay unused, and for a moment more is counted than was spent. When two people check at the same time, one can read that the limit is reached although some money becomes free seconds later. Opening the page again then helps.
+- **The highest possible price of one conversation** is 0.9 to 1.7 cents with `claude-haiku-5-5`, 17 to 33 cents with `claude-sonnet-5-6` and 34 to 66 cents with `claude-opus-5-6`. A limit below it means that the conversation is never checked, and the page says so. The real price is normally much lower.
+- **A conversation above 80,000 bytes,** which is about 80,000 letters in English, is not sent and costs nothing. The page says that it is too long.
+- **When Claude cannot be reached or refuses the service,** for example because of a wrong key or too many requests, nothing is counted, the other conversations of this visit are not sent, and the page says so. When Claude refuses one conversation, nothing is counted either, and it is not sent again on the same day.
+- **When a request breaks off and nobody knows what Claude did,** the highest possible price stays counted. The same happens when the program is stopped during a check. An answer that cannot be used costs its real price, and that conversation is not checked again on the same day.
 
 **What you should know**
 
