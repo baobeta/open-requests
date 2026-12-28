@@ -1,5 +1,5 @@
 import { access, mkdir } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
 import { Kysely, PostgresDialect } from 'kysely'
@@ -132,7 +132,7 @@ export const openDatabase = (
     case 'postgres':
       return openPostgres(choice.address)
     case 'other-folder':
-      return openFolder(fileURLToPath(choice.address), longestWaitForOthers)
+      return openFolder(resolve(fileURLToPath(choice.address)), longestWaitForOthers)
     case 'data-folder':
       return openFolder(DATABASE_FOLDER, longestWaitForOthers)
   }

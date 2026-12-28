@@ -111,6 +111,28 @@ test(
 )
 
 test(
+  'loses nothing when the address of the same folder is written in two ways',
+  async () => {
+    const address = pathToFileURL(folder()).href
+    const spellings = [address, `${address}/`, address.replace('/data/', '/data/../data/./')]
+    const databases = spellings.map((spelling) =>
+      openDatabase({ outcome: 'chosen', kind: 'other-folder', address: spelling }, SHORT_WAIT_IN_MILLISECONDS),
+    )
+    const [first, ...others] = databases
+    if (!first) throw new Error('No database')
+    const opened = await first.open()
+    if (opened.outcome === 'failed') throw new Error(opened.reason)
+    expect(await readdir(join(directory, 'data'))).toEqual(['database', 'database.lock'])
+    for (const other of others)
+      expect(await other.open()).toMatchObject({ reason: expect.stringContaining('Another program is using') })
+    await opened.release()
+    for (const other of others) await addMark(other, `question ${others.indexOf(other)}`)
+    expect(await countMarks(first)).toBe(2)
+  },
+  LONGEST_TEST_IN_MILLISECONDS,
+)
+
+test(
   'opens after a program stopped in the middle, also when many try at once',
   async () => {
     const { stdout: processId } = await runNode(process.execPath, ['--eval', PRINT_PROCESS_ID])
