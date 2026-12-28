@@ -6,8 +6,10 @@ import {
   buildFetchWish,
   describeMailbox,
   describeProblemOfFetch,
+  forgetOtherLabel,
   MAIL_NOT_SAVED,
   mayFetchNow,
+  mustFetchOtherLabel,
   NOT_CONNECTED,
   NOT_FETCHING,
   reportProblemOfFetch,
@@ -133,29 +135,38 @@ export const createPersonFetches = ({
     if (end.outcome === 'problem') reportFailure(reportProblemOfFetch(end.cause))
   }
 
+  const start: PersonFetches['start'] = async (personId) => {
+    const found = await findConnection(personId)
+    if (found.outcome === 'failed') return found
+    const { connection } = found
+    if (connection === null) return NOT_CONNECTED
+    const now = readCurrentTime()
+    const decision = mayFetchNow(forgetOtherLabel(connection, settings), runs.get(personId)?.state ?? NOT_FETCHING, now)
+    if (decision.outcome === 'not-started') return decision
+    const ownRun: Run = {
+      state: { isFetching: true, problem: null, startedAt: now.toISOString() },
+      stopping: new AbortController(),
+    }
+    runs.set(personId, ownRun)
+    const fetching = run(personId, connection, ownRun).finally(() => running.delete(fetching))
+    running.add(fetching)
+    return { outcome: 'started' }
+  }
+
+  const readState = (personId: string): FetchState => runs.get(personId)?.state ?? NOT_FETCHING
+
   return {
-    start: async (personId) => {
+    start,
+    describe: async (personId) => {
+      const state = readState(personId)
       const found = await findConnection(personId)
       if (found.outcome === 'failed') return found
       const { connection } = found
-      if (connection === null) return NOT_CONNECTED
-      const now = readCurrentTime()
-      const decision = mayFetchNow(connection, runs.get(personId)?.state ?? NOT_FETCHING, now)
-      if (decision.outcome === 'not-started') return decision
-      const ownRun: Run = {
-        state: { isFetching: true, problem: null, startedAt: now.toISOString() },
-        stopping: new AbortController(),
-      }
-      runs.set(personId, ownRun)
-      const fetching = run(personId, connection, ownRun).finally(() => running.delete(fetching))
-      running.add(fetching)
-      return { outcome: 'started' }
-    },
-    describe: async (personId) => {
-      const state = runs.get(personId)?.state ?? NOT_FETCHING
-      const found = await findConnection(personId)
-      if (found.outcome === 'failed') return found
-      return { outcome: 'read', mailbox: describeMailbox(found.connection, state) }
+      const isStarted =
+        connection !== null &&
+        mustFetchOtherLabel(connection, settings) &&
+        (await start(personId)).outcome === 'started'
+      return { outcome: 'read', mailbox: describeMailbox(connection, isStarted ? readState(personId) : state) }
     },
     forget: (personId) => {
       runs.get(personId)?.stopping.abort()

@@ -208,6 +208,45 @@ describe('a fetch that fails', () => {
   })
 })
 
+describe('a label that was changed in the settings', () => {
+  const startAgainWithOtherLabel = async (old: TestBrowser): Promise<TestBrowser> => {
+    await world.server.close()
+    world.server = world.createServer({ label: 'Projects' })
+    const browser = createTestBrowser(world.server)
+    for (const [name, value] of old.cookies) browser.cookies.set(name, value)
+    return browser
+  }
+
+  test('is fetched by itself, and until then the list has the name of the label that it shows', async () => {
+    const old = await signInAndFetch()
+    expect((await readList(old)).mailboxName).toContain('label Clients')
+    const browser = await startAgainWithOtherLabel(old)
+    expect((await readList(browser)).mailboxName).toContain('label Clients')
+    mia.threads.push(newThread)
+    world.passMinutes(1)
+    expect((await readAccount(browser)).mailbox).toMatchObject({ isFetching: true, fetchedAt: STARTED_AT })
+    expect((await waitForFetch(browser)).mailbox.fetchedAt).toBe('2026-11-20T09:01:00.000Z')
+    mia.threads.pop()
+    expect(await readList(browser)).toMatchObject({
+      mailboxName: expect.stringContaining('label Projects'),
+      threadCount: 2,
+    })
+    const asked = world.google.requests.filter(({ path }) => path === THREADS)
+    expect(asked.at(-1)?.query.q).toBe('label:"Projects" newer_than:30d')
+    expect(asked).toHaveLength(2)
+  })
+
+  test('that cannot be fetched keeps the earlier list, and is not tried again and again', async () => {
+    const browser = await startAgainWithOtherLabel(await signInAndFetch())
+    world.google.behavior.answers[THREADS] = { status: 404, body: {} }
+    const { mailbox } = await waitForFetch(browser)
+    expect(mailbox.problem).toContain('could not be reached')
+    for (let asked = 0; asked < 5; asked += 1) await readAccount(browser)
+    expect(world.google.requests.filter(({ path }) => path === THREADS)).toHaveLength(2)
+    expect((await readList(browser)).mailboxName).toContain('label Clients')
+  })
+})
+
 describe('the key of the sealed token', () => {
   const NEW_KEY = Buffer.alloc(32, 2).toString('base64')
 

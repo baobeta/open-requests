@@ -141,7 +141,7 @@ To look at the sign-in first without a Google account, run `vp run sign-in-trial
 | `GOOGLE_CLIENT_SECRET` | The client secret of step 6 |
 | `TOKEN_KEY` | The key that seals the Gmail permission of each person in the database. Make one with `openssl rand -base64 32` |
 | `SIGN_IN_ADDRESSES` | The Google addresses of the people who may sign in, separated by commas. Nobody else can |
-| `GMAIL_LABEL` | The name of the Gmail label. Only threads with this label are read, for everybody |
+| `GMAIL_LABEL` | The name of the Gmail label. Only threads with this label are read, for everybody. After a change, the emails of the new label are fetched when a person opens the page |
 | `FIRM_DOMAIN` | Can be left out. The email domain of the firm, for example `firm.example`. People with such an address count as colleagues. Without it, everybody except the owner of the mailbox counts as outside. Never use a public domain such as gmail.com |
 | `PUBLIC_ADDRESS` | Can be left out. The address that people open, without a path, for example `http://localhost:4310`. Without it: `http://127.0.0.1` and the port. Only `localhost` and `127.0.0.1` can have `http` |
 | `TOKEN_KEY_BEFORE` | Only while you change the key: see below |

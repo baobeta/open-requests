@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { readAccountAnswer } from './accountMessages.ts'
-import { buildFetchWish, describeMailbox, describeProblemOfFetch, mayFetchNow, NOT_FETCHING } from './personFetch.ts'
+import {
+  buildFetchWish,
+  describeMailbox,
+  describeProblemOfFetch,
+  forgetOtherLabel,
+  mayFetchNow,
+  mustFetchOtherLabel,
+  NOT_FETCHING,
+} from './personFetch.ts'
 
 const lastFetch = {
   fetchedAt: '2026-11-12T09:00:00.000Z',
@@ -55,6 +63,24 @@ describe('a new fetch', () => {
       label: 'Clients',
       limit: 200,
     })
+  })
+})
+
+describe('a server that reads another label than before', () => {
+  test('fetches at once, because the last fetch says nothing about the new label', () => {
+    const soon = at('09:00:10')
+    expect(mustFetchOtherLabel(connection, { label: 'Clients' })).toBe(false)
+    expect(mustFetchOtherLabel(connection, { label: 'Projects' })).toBe(true)
+    expect(mayFetchNow(forgetOtherLabel(connection, { label: 'Clients' }), NOT_FETCHING, soon)).toMatchObject({
+      outcome: 'not-started',
+    })
+    expect(mayFetchNow(forgetOtherLabel(connection, { label: 'Projects' }), NOT_FETCHING, soon)).toEqual({
+      outcome: 'allowed',
+    })
+  })
+
+  test('does not start the first fetch by itself', () => {
+    expect(mustFetchOtherLabel({ ...connection, lastFetch: null }, { label: 'Projects' })).toBe(false)
   })
 })
 

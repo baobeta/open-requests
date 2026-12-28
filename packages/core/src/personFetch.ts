@@ -63,9 +63,17 @@ export const mayFetchNow = (
     : { outcome: 'allowed' }
 }
 
-export const buildFetchWish = ({
-  label,
-}: Pick<ServerSettings, 'label'>): { query: string; label: string; limit: number } => ({
+type LabelSetting = Pick<ServerSettings, 'label'>
+
+export const mustFetchOtherLabel = ({ lastFetch }: KnownConnection, { label }: LabelSetting): boolean =>
+  lastFetch !== null && lastFetch.label !== label
+
+export const forgetOtherLabel = <Connection extends KnownConnection>(
+  connection: Connection,
+  settings: LabelSetting,
+): Connection => (mustFetchOtherLabel(connection, settings) ? { ...connection, lastFetch: null } : connection)
+
+export const buildFetchWish = ({ label }: LabelSetting): { query: string; label: string; limit: number } => ({
   query: buildLabelQuery(label),
   label,
   limit: HIGHEST_THREAD_LIMIT,
