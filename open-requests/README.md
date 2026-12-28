@@ -39,7 +39,8 @@ Run them inside `open-requests/`.
 | `npm run -s score -- --finder claude-haiku-5-5` | Does the same with a Claude model. `--runs 3` repeats it, and costs three times as much | **Paid** |
 | `npm run agent` | Claude prepares drafts for the five questions that have waited longest and have no draft yet | **Paid** |
 | `npm run agent-score` | Tests the agent on 25 invented requests and saves the result in `results/`. `-- --runs 3` costs three times as much | **Paid** |
-| `npm run -s agent-score -- --set unseen` | Does the same with the 24 requests in `unseen/`, which nobody used while building the agent. After a change to the agent because of them, they are no longer unseen | **Paid** |
+| `npm run -s agent-score -- --set checked` | Does the same with the 24 requests of the first unseen test (`u` and `v` in `unseen/`). They are known now, so use them to check a change to the agent | **Paid** |
+| `npm run -s agent-score -- --set unseen` | Does the same with the requests `w` and `x` in `unseen/`, which nobody used while building the agent. Without these files, the command says which one is missing and costs nothing. After a change to the agent because of them, they are no longer unseen | **Paid** |
 | `npm run -s mcp` | Starts the MCP server. Claude Code or Claude Desktop normally does this for you | Free |
 | `npm run -s cases` | Prints the invented emails and their known answers | Free |
 | `npm run typecheck && npm test` | Checks the code. Run it before every commit | Free |
@@ -130,7 +131,7 @@ Then ask, for example: "List the open requests of Solar A and prepare a draft fo
 | Save one draft for each question | Mark a question as answered |
 | | Know what you cleared in the browser. Name the project or the question that you want |
 
-Fixed rules check each draft before it is saved: the receiver is known, each quote is really in its source, and each number and address comes from the emails or a quoted source. When somebody else must give the missing input, two more rules apply. The person who asked gets no date and no promise such as "before your meeting", because nobody knows when the answer comes. And nobody is called "our client" or "our colleague" who is not one. The rules cannot prove that an answer is right. **Read every draft before you send it.**
+Fixed rules check each draft before it is saved: the receiver is known, each quote is really in its source, and each number and address comes from the emails or a quoted source. The answer goes to the person who asked. It goes to somebody else only when the person who asked names that person in their own email. Then the person who asked is in copy, and the page shows the copy and the quoted words above the message. When somebody else must give the missing input, two more rules apply. The person who asked gets no date and no promise such as "before your meeting", because nobody knows when the answer comes. And nobody is called "our client" or "our colleague" who is not one. The rules cannot prove that an answer is right. **Read every draft before you send it.**
 
 The agent command gives Claude only these tools. Claude Code and Claude Desktop may have other tools, for example for email or the internet. This project does not limit those.
 

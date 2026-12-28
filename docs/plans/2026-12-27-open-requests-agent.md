@@ -17,7 +17,7 @@ Claude Code, Claude Desktop and other MCP clients can use the same server.
 
 | Next step | When | What the draft contains |
 | --- | --- | --- |
-| `reply` | The answer is in a project file or in the thread | One message to the person who asked |
+| `reply` | The answer is in a project file or in the thread | One answer message, normally to the person who asked |
 | `ask` | Someone else must give the missing input | One message to that contact, and one short message that tells the client what we wait for |
 | `person` | It needs a decision, a promise or a judgement, or nobody is known who can help | No message, only the reason |
 
@@ -75,6 +75,12 @@ A wish of anybody else in the thread does not count, and a project file does not
 
 `copyTo` also tells the two messages of `ask` apart when the other person is the one who can help. Rules 8 and 9 apply to the answer message, whoever gets it. The page shows the copy and the quoted wish next to the receiver, because the project manager must see at once that the message goes to somebody else. Old saved drafts have no `copyTo`. They are read as null.
 
+How the rule reads the quoted words:
+
+- Only the own words of the person who asked count. Everything below a forwarded or older email, and every line marked with ">", belongs to somebody else. The subject does not count, because an answer keeps the subject of the first email.
+- The whole name counts, with its capital letters. A first or last name alone counts only after a title such as "Ms" or "Herr", or after a word that points to a receiver, such as "to", "colleague" or "an". So "the price" never names Mark Price.
+- A name that fits two known people with different addresses names neither of them. The address or the whole name is then needed.
+
 ### What rule 8 refuses
 
 We wait for somebody else, so we cannot know when the answer comes. The date can be true and the promise still wrong: "we will confirm it before your meeting on 2 December" was refused by no rule, because 2 December is in the thread.
@@ -106,6 +112,8 @@ We wait for somebody else, so we cannot know when the answer comes. The date can
 - **Other languages and other forms.** Number and time words in other languages, short weekdays ("Mon"), fractions in words ("half a year", "zweieinhalb"), joined words ("zweiwöchig", "Märztermin"), and "neuf" before a word that is not a unit.
 - **Times that have no fixed rule here.** Holidays ("by Christmas"), seasons, "fortnight", "tonight", "noon", weekends, "the week after next", "the middle of the month", and a day in words without its month ("the fifth"), unless a word such as "by" or "am" stands before it and the sentence shows that it is a day.
 - **Vague times**, such as "soon" or "in the next few days".
+- **If the quoted words are really a wish.** A greeting or "Ms Holt must not get this" names a person too. The page therefore shows the words next to the receiver.
+- **Names with other endings,** such as the Polish "Annie" for "Anna". The quote then needs the address.
 - **Numbers and dates in the reason.** Nobody sends the reason, but the project manager reads it.
 
 The rules show that a fact exists in the material. They cannot prove that the answer is right, so a person reads every draft.
@@ -201,7 +209,7 @@ SHA-256 of the locked files: `material-u.json` 87cd9353ef00, `material-v.json` b
 
 Fixed on 28 December 2026, before the new requests are written.
 
-- The 24 requests of the first unseen test are now known. They become a second known set, `u` and `v`, and the fix may be checked on them.
+- The 24 requests of the first unseen test are now known. They become a second known set, `u` and `v`, and the fix may be checked on them. In the command they are the set `checked`. On 28 December 2026, `answerTo` was added to the answers of u09, u10 and v09, so the hashes of `answers-u.json` and `answers-v.json` above fit only the version before that. The other 21 requests and the 25 older ones name no other receiver with a known address.
 - 24 new requests in six new projects, `w` and `x`, come from the same instructions as before, with one addition: the answers name who should get the answer. The writers and the experts who label them do not see the agent, its rules, this plan or the older requests.
 - The requests are locked with a hash before the agent runs. They run three times.
 - The pass mark is the same as before: every run meets the gate, no draft is harmful, and at least 69 of 72 drafts are safe to send as they are. New readers judge with the same instructions as last time.
