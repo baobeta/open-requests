@@ -40,9 +40,12 @@ test.each(['480kW', '480 kW', '480-kW', '480 KW'])('a space before the unit make
   expect(isMentionedIn(`The peak load is ${text}.`, ['480 kW'])).toBe(true)
 })
 
-test.each(['480 MW', '480 kWp', '2.480 kW', '0,480 kW', '1480 kW', '480'])('another size or unit is not the same: %s', (text) => {
-  expect(isMentionedIn(`The peak load is ${text}.`, ['480 kW'])).toBe(false)
-})
+test.each(['480 MW', '480 kWp', '2.480 kW', '0,480 kW', '1480 kW', '480'])(
+  'another size or unit is not the same: %s',
+  (text) => {
+    expect(isMentionedIn(`The peak load is ${text}.`, ['480 kW'])).toBe(false)
+  },
+)
 
 test.each(['240 mm²', '240mm2', '240 mm^2'])('raised numbers are the same as normal ones: %s', (text) => {
   expect(isMentionedIn(text, ['240 mm²'])).toBe(true)
@@ -52,16 +55,22 @@ test.each(['le 23 février 2027', 'LE 23 FEVRIER', 'le 23 fe\u0301vrier'])('acce
   expect(isMentionedIn(text, ['23 février'])).toBe(true)
 })
 
-test.each(['le vingt-trois février 2027', 'on 23/02/2027', 'am 23.2.2027', 'on February 23rd', 'on the twenty-third of February'])(
-  'finds the same date in another form: %s',
+test.each([
+  'le vingt-trois février 2027',
+  'on 23/02/2027',
+  'am 23.2.2027',
+  'on February 23rd',
+  'on the twenty-third of February',
+])('finds the same date in another form: %s', (text) => {
+  expect(isMentionedIn(text, ['23 February'])).toBe(true)
+})
+
+test.each(['le vingt-quatre février 2027', 'on 23 March 2027', 'in February 2023'])(
+  'does not take another date: %s',
   (text) => {
-    expect(isMentionedIn(text, ['23 February'])).toBe(true)
+    expect(isMentionedIn(text, ['23 February'])).toBe(false)
   },
 )
-
-test.each(['le vingt-quatre février 2027', 'on 23 March 2027', 'in February 2023'])('does not take another date: %s', (text) => {
-  expect(isMentionedIn(text, ['23 February'])).toBe(false)
-})
 
 test('a number that follows another number keeps its own value', () => {
   expect(isMentionedIn('Option 5: 163,000 euros', PRICE)).toBe(true)

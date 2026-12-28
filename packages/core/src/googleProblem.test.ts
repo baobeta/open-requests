@@ -10,7 +10,11 @@ describe('a problem with Google', () => {
     ['a missing permission', { status: 403, answer: legacy('insufficientPermissions') }, 'vp run gmail-connect'],
     ['a wrong client', { status: 401, answer: { error: 'invalid_client' } }, 'GOOGLE_CLIENT_ID'],
     ['a disabled API', { status: 403, answer: legacy('accessNotConfigured') }, 'Enable the Gmail API'],
-    ['a disabled API in the new form', { status: 403, answer: { error: { details: [{ reason: 'SERVICE_DISABLED' }] } } }, 'Enable the Gmail API'],
+    [
+      'a disabled API in the new form',
+      { status: 403, answer: { error: { details: [{ reason: 'SERVICE_DISABLED' }] } } },
+      'Enable the Gmail API',
+    ],
     ['a rule of the firm', { status: 403, answer: legacy('domainPolicy') }, 'administrator'],
     ['too many requests', { status: 403, answer: legacy('userRateLimitExceeded') }, 'smaller --limit'],
     ['no connection', { code: 'ENOTFOUND' }, 'ENOTFOUND'],

@@ -71,7 +71,10 @@ const statusWhenProvenBy = (proof: string, subject: string, question: string, ..
     body,
   }))
   const lastEmail = `x-${emails.length}`
-  const answer = readClaudeReply(makeCase('x', 'direct', subject, emails).thread, replyWith(answeredWith(lastEmail, proof)))
+  const answer = readClaudeReply(
+    makeCase('x', 'direct', subject, emails).thread,
+    replyWith(answeredWith(lastEmail, proof)),
+  )
   return answer.outcome === 'checked' ? answer.found[0]?.status : answer.outcome
 }
 
@@ -91,7 +94,12 @@ test('a question from the subject line does not prove its own answer', () => {
 })
 
 test('a very short question does not prove its own answer', () => {
-  const shortQuestion = { emailId: 'x-1', quote: 'Who pays?', answer: { emailId: 'x-2', quote: 'Who pays?' }, status: 'answered' }
+  const shortQuestion = {
+    emailId: 'x-1',
+    quote: 'Who pays?',
+    answer: { emailId: 'x-2', quote: 'Who pays?' },
+    status: 'answered',
+  }
   const { thread } = makeCase('x', 'direct', 'Costs', [
     { day: '2026-11-02', from: anna, to: [mia], body: 'Who pays?' },
     { day: '2026-11-03', from: mia, to: [anna], body: 'I will ask.\n> Who pays?' },
@@ -101,10 +109,20 @@ test('a very short question does not prove its own answer', () => {
 
 test.each([
   ['part of the question', 'who pays?', 'Hi Mia, who pays?', 'I will ask.\n> Hi Mia, who pays?'],
-  ['the question after its sender', 'Anna Roth wrote: who pays?', 'Who pays?', 'I will ask.\nAnna Roth wrote:\n> Who pays?'],
+  [
+    'the question after its sender',
+    'Anna Roth wrote: who pays?',
+    'Who pays?',
+    'I will ask.\nAnna Roth wrote:\n> Who pays?',
+  ],
   ['the question as a subject', 'Subject: RE: Who pays?', 'Who pays?', 'I will ask.\nSubject: RE: Who pays?'],
   ['a question in Chinese', '并网费用是多少？', '您好，并网费用是多少？', '我会查一下。\n> 您好，并网费用是多少？'],
-  ['an older fact in Japanese', '前回の計画は三月でした。', '前回の計画は三月でした。訪問はいつですか。', '確認します。\n> 前回の計画は三月でした。訪問はいつですか。'],
+  [
+    'an older fact in Japanese',
+    '前回の計画は三月でした。',
+    '前回の計画は三月でした。訪問はいつですか。',
+    '確認します。\n> 前回の計画は三月でした。訪問はいつですか。',
+  ],
 ])('%s does not prove an answer', (_name, proof, question, reply) => {
   expect(statusWhenProvenBy(proof, 'Costs', question, reply)).toBe('unclear')
 })
@@ -131,7 +149,9 @@ test('accepts that the client no longer needs an answer', () => {
 
 test('older facts repeated below a reply do not prove an answer', () => {
   const question = 'When is the visit? The old plan was 3 October at nine.'
-  expect(statusWhenProvenBy('The old plan was 3 October', 'Visit', question, `I will check.\n> ${question}`)).toBe('unclear')
+  expect(statusWhenProvenBy('The old plan was 3 October', 'Visit', question, `I will check.\n> ${question}`)).toBe(
+    'unclear',
+  )
 })
 
 test.each(['.', '👍'])('%s alone does not prove an answer', (proof) => {
@@ -141,7 +161,12 @@ test.each(['.', '👍'])('%s alone does not prove an answer', (proof) => {
 test.each([
   ['an option from the question', 'Option B', 'When is the visit?\n- Option A\n- Option B', '- Option B'],
   ['a date from the question', '18 November', 'When is the visit?\n18 November\n19 November', '18 November'],
-  ['an answer below the repeated question', '> When is the visit?\n18 November.', VISIT_QUESTION, '> When is the visit?\n18 November.'],
+  [
+    'an answer below the repeated question',
+    '> When is the visit?\n18 November.',
+    VISIT_QUESTION,
+    '> When is the visit?\n18 November.',
+  ],
   ['a sentence that reuses the words', 'The visit is on 18 November', VISIT_QUESTION, 'The visit is on\n18 November.'],
 ])('accepts %s', (_name, proof, question, reply) => {
   expect(statusWhenProvenBy(proof, 'Visit', question, reply)).toBe('answered')
@@ -158,6 +183,9 @@ test.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])('fails with th
   })
 })
 
-test.each([undefined, '', '{"questions": [', '{"questions": [{"quote": 1}]}'])('fails on the unusable text %j', (text) => {
-  expect(readClaudeReply(thread, { stopReason: 'end_turn', text }).outcome).toBe('failed')
-})
+test.each([undefined, '', '{"questions": [', '{"questions": [{"quote": 1}]}'])(
+  'fails on the unusable text %j',
+  (text) => {
+    expect(readClaudeReply(thread, { stopReason: 'end_turn', text }).outcome).toBe('failed')
+  },
+)

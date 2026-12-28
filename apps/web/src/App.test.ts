@@ -11,7 +11,13 @@ import { MARKS_KEY } from './composables/useSavedChoices.ts'
 
 const { mia, anna, paul } = inventedPeople
 
-const ask = (id: string, day: string, from: typeof anna, quote: string, body = `Hello Mia,\n${quote}`): ThreadResult => {
+const ask = (
+  id: string,
+  day: string,
+  from: typeof anna,
+  quote: string,
+  body = `Hello Mia,\n${quote}`,
+): ThreadResult => {
   const { thread }: Case = makeCase(id, 'direct', 'Solar A', [{ day, from, to: [mia], body }])
   return { thread, answer: { outcome: 'checked', found: [{ emailId: `${id}-1`, quote, status: 'open' }] } }
 }
@@ -55,15 +61,37 @@ const drafts: PageDrafts = {
     {
       requestId: idOf(PRICE),
       nextStep: 'reply',
-      messages: [{ name: anna.name, address: anna.address, copyTo: null, wish: null, isAnswer: true, text: `Hello Anna,\n${HARMFUL}` }],
-      sources: [{ title: 'Price list', day: '2026-11-01', passages: [{ before: 'Total: ', question: '100 euros', after: '.' }] }],
+      messages: [
+        {
+          name: anna.name,
+          address: anna.address,
+          copyTo: null,
+          wish: null,
+          isAnswer: true,
+          text: `Hello Anna,\n${HARMFUL}`,
+        },
+      ],
+      sources: [
+        {
+          title: 'Price list',
+          day: '2026-11-01',
+          passages: [{ before: 'Total: ', question: '100 euros', after: '.' }],
+        },
+      ],
       reason: 'The price list has it',
     },
     {
       requestId: idOf(VISIT),
       nextStep: 'ask',
       messages: [
-        { name: 'Clara Voss', address: 'clara@crane.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello Clara' },
+        {
+          name: 'Clara Voss',
+          address: 'clara@crane.example',
+          copyTo: null,
+          wish: null,
+          isAnswer: false,
+          text: 'Hello Clara',
+        },
         { name: paul.name, address: paul.address, copyTo: null, wish: null, isAnswer: true, text: 'Hello Paul' },
       ],
       sources: [],
@@ -93,7 +121,8 @@ const openPage = async (screen: keyof typeof SCREENS) => {
 
 const textOf = (selector: string): string => document.querySelector(selector)?.textContent?.trim() ?? ''
 const openQuestion = (): string => textOf('#question-title')
-const rows = (): string[] => [...document.querySelectorAll('[role="option"]')].map((row) => row.getAttribute('aria-label') ?? '')
+const rows = (): string[] =>
+  [...document.querySelectorAll('[role="option"]')].map((row) => row.getAttribute('aria-label') ?? '')
 
 const findButton = (name: string): HTMLElement => {
   const buttons = [...document.querySelectorAll<HTMLElement>('button')]
@@ -184,11 +213,14 @@ describe('opening the page', () => {
     expect(openQuestion()).toBe(PRICE)
   })
 
-  test.each(['computer', 'tablet', 'phone'] as const)('on a %s it always says where the list comes from', async (screen) => {
-    await openPage(screen)
-    expect(document.body.textContent).toContain('Invented emails')
-    expect(document.body.textContent).toContain('Known answers for trying this page, not an AI result.')
-  })
+  test.each(['computer', 'tablet', 'phone'] as const)(
+    'on a %s it always says where the list comes from',
+    async (screen) => {
+      await openPage(screen)
+      expect(document.body.textContent).toContain('Invented emails')
+      expect(document.body.textContent).toContain('Known answers for trying this page, not an AI result.')
+    },
+  )
 
   test('a list that does not load can be tried again', async () => {
     answers = {}
@@ -304,7 +336,9 @@ describe('copying a message', () => {
     await openPage('computer')
     await click('Copy: message to Anna Roth')
     expect(findButton('Copy: message to Anna Roth')).toBeDefined()
-    expect(textOf('ol [role="status"]')).toBe('This browser did not allow copying. Select the text and copy it yourself.')
+    expect(textOf('ol [role="status"]')).toBe(
+      'This browser did not allow copying. Select the text and copy it yourself.',
+    )
     expect(document.querySelector('ol [role="status"]')?.classList).not.toContain('sr-only')
   })
 })

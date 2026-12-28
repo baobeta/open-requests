@@ -44,7 +44,11 @@ test.each([
   ['another person with the same first name', 'Please send it to Vera Lind.', vera],
   ['a longer word', 'Please send it to Veranda.', vera],
   ['a last name that is an ordinary word', 'Please send me the price today.', price],
-  ['a last name that is an ordinary word with a capital letter', 'Price is what we need. The Price must be final.', price],
+  [
+    'a last name that is an ordinary word with a capital letter',
+    'Price is what we need. The Price must be final.',
+    price,
+  ],
   ['a first name that is an ordinary word', 'Mark the plot on the plan, please.', price],
   ['a last name that is a month', 'We need it from January to March.', march],
   ['a one-word name that is an ordinary word', 'Please tell me the day of dispatch. Dispatch takes a week.', dispatch],

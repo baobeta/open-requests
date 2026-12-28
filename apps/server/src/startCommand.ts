@@ -1,6 +1,12 @@
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { DEFAULT_PORT, describeStartFailure, LOCAL_ADDRESS, PAGE_NOT_BUILT, readPort } from '@open-requests/core/localServer'
+import {
+  DEFAULT_PORT,
+  describeStartFailure,
+  LOCAL_ADDRESS,
+  PAGE_NOT_BUILT,
+  readPort,
+} from '@open-requests/core/localServer'
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
 import type { PageList } from '@open-requests/core/pageList'
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'

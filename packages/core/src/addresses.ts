@@ -18,7 +18,10 @@ const addressesIn = (text: string): string[] =>
 const comparable = (address: string): string =>
   address.includes('@') && !address.includes('/')
     ? address.toLowerCase()
-    : address.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '')
+    : address
+        .replace(/^https?:\/\//i, '')
+        .replace(/^www\./i, '')
+        .replace(/\/$/, '')
 
 export const isSameAddress = (first: string, second: string): boolean => first.toLowerCase() === second.toLowerCase()
 
@@ -31,7 +34,9 @@ export const findPlacesOfAddress = (text: string, address: string): Place[] =>
   [...text.matchAll(ANY_EMAIL_ADDRESS)].flatMap(({ 0: written, index }) => {
     const end = index + written.length
     const inside = withoutMarksAround(written, text.slice(end))
-    return [written, inside].some((found) => isSameAddress(found, address)) ? [{ start: end - address.length, end }] : []
+    return [written, inside].some((found) => isSameAddress(found, address))
+      ? [{ start: end - address.length, end }]
+      : []
   })
 
 export const containsEmailAddress = (text: string, address: string): boolean =>

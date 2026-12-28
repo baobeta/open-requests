@@ -16,8 +16,22 @@ import UndoToast from './UndoToast.vue'
 const { list, drafts } = defineProps<{ list: PageList; drafts: PageDrafts }>()
 
 const {
-  view, isWide, hasRail, copy, returnToList, chooseView, chooseProject, chooseStep, goTo, select, close, act,
-  stopNaming, savePerson, undo, dismissNotice,
+  view,
+  isWide,
+  hasRail,
+  copy,
+  returnToList,
+  chooseView,
+  chooseProject,
+  chooseStep,
+  goTo,
+  select,
+  close,
+  act,
+  stopNaming,
+  savePerson,
+  undo,
+  dismissNotice,
 } = useQuestionList(list, drafts)
 
 const [DefineLastChange, LastChange] = createReusableTemplate()
@@ -45,9 +59,15 @@ const [DefineDetail, OpenDetail] = createReusableTemplate<{ titleTag?: Component
     <PageBar v-else :view="view" :is-wide="isWide" @choose-view="chooseView" @choose-project="chooseProject" />
     <main
       class="flex flex-1 flex-col md:min-h-0"
-      :class="{ 'md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] wide:grid-cols-[26.5rem_minmax(0,1fr)]': view.question && isWide }"
+      :class="{
+        'md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] wide:grid-cols-[26.5rem_minmax(0,1fr)]':
+          view.question && isWide,
+      }"
     >
-      <div class="flex min-w-0 flex-1 flex-col bg-ground md:min-h-0" :class="{ 'md:border-r md:border-line': view.question }">
+      <div
+        class="flex min-w-0 flex-1 flex-col bg-ground md:min-h-0"
+        :class="{ 'md:border-r md:border-line': view.question }"
+      >
         <QuestionList :view="view" :is-wide="isWide" @choose-step="chooseStep" @select="select" @go-to="goTo" />
         <div v-if="view.notice && (isWide || !view.question)" class="sticky bottom-0 p-3 md:max-w-106">
           <LastChange />

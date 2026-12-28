@@ -11,12 +11,13 @@ test('marks the question where it stands in the email', () => {
   })
 })
 
-test.each(['Is it (really) 100% + VAT?', 'a.b*c [d] $1 \\n ^x|y {2}?', 'wann dürfen wir mit dem Größennachweis rechnen?'])(
-  'finds a question with special signs: %s',
-  (quote) => {
-    expect(splitAtQuote(`Hi. ${quote} Thanks`, quote)).toEqual({ before: 'Hi. ', question: quote, after: ' Thanks' })
-  },
-)
+test.each([
+  'Is it (really) 100% + VAT?',
+  'a.b*c [d] $1 \\n ^x|y {2}?',
+  'wann dürfen wir mit dem Größennachweis rechnen?',
+])('finds a question with special signs: %s', (quote) => {
+  expect(splitAtQuote(`Hi. ${quote} Thanks`, quote)).toEqual({ before: 'Hi. ', question: quote, after: ' Thanks' })
+})
 
 test.each(['Something nobody wrote', '', '  '])('leaves the email unmarked when "%s" is not in it', (quote) => {
   expect(splitAtQuote(BODY, quote)).toEqual({ before: BODY, question: '', after: '' })

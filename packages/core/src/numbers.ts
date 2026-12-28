@@ -61,7 +61,8 @@ const DAY_IS_CERTAIN_BEFORE =
   /(?:(?<!\p{L})(?:on|by|until|till|before|after|since|am|bis|vom|zum|seit|den|dem|der|op|vanaf|tot|le|du|au|el|del|al|dnia|do|od)\s+|\d\.\s*[-–—]\s*)$/iu
 const DAY_IS_CERTAIN_AFTER = /^(?:\s*[-–—]\s*\d|[,;:)]|\s+\p{Ll})/u
 
-const textBefore = (text: string, position: number): string => text.slice(Math.max(0, position - LONGEST_CONTEXT), position)
+const textBefore = (text: string, position: number): string =>
+  text.slice(Math.max(0, position - LONGEST_CONTEXT), position)
 const textAfter = (text: string, position: number): string => text.slice(position, position + LONGEST_CONTEXT)
 
 const factOf = (written: string, meaning: Meaning): Fact[] => [{ written, meaning }]
@@ -96,7 +97,13 @@ const findDecimalMarks = (text: string): Set<string> => {
   )
 }
 
-const readSingleMark = (whole: string, mark: string, fraction: string, decimalMarks: Set<string>, isMultiplied: boolean) => {
+const readSingleMark = (
+  whole: string,
+  mark: string,
+  fraction: string,
+  decimalMarks: Set<string>,
+  isMultiplied: boolean,
+) => {
   const canBeThousands = fraction.length === DIGITS_IN_THOUSANDS_GROUP && /^[1-9]\d{0,2}$/.test(whole)
   if (!canBeThousands || isMultiplied) return withoutNeedlessZeros(whole, fraction)
   const otherMark = mark === '.' ? ',' : '.'
@@ -152,8 +159,7 @@ const readDayWithoutMonth: ReadMatch = ({ 0: written, index }, text) =>
 
 const readMonth: ReadMatch = ({ 0: written, 1: name = '', 2: year, index }, text, { language }) => {
   const isMonth =
-    year !== undefined ||
-    isMonthName(name, textBefore(text, index), textAfter(text, index + written.length), language)
+    year !== undefined || isMonthName(name, textBefore(text, index), textAfter(text, index + written.length), language)
   return isMonth ? factOf(written, { kind: 'month', month: monthNumber(name), year: readYear(year) }) : null
 }
 
@@ -167,7 +173,9 @@ const facts =
 
 const findPeriods: FindFacts[] = PERIODS.map(({ name, pattern }) =>
   facts(new RegExp(`(?<!\\p{L})(?:${pattern})(?!\\p{L})`, 'giu'), ({ 0: written, index }, text) =>
-    isMorningGreeting(written, textAfter(text, index + written.length)) ? null : factOf(written, { kind: 'period', name }),
+    isMorningGreeting(written, textAfter(text, index + written.length))
+      ? null
+      : factOf(written, { kind: 'period', name }),
   ),
 )
 
@@ -256,7 +264,8 @@ const joinWeekdayWithDate = (text: string, fact: FoundFact, next: FoundFact | un
   const { written, meaning, position, length } = fact
   if (meaning.kind !== 'weekday' || next?.meaning.kind !== 'date') return { written, meaning }
   const between = textAfter(text, position + length).slice(0, Math.max(0, next.position - position - length))
-  const isNextToDate = position + length + between.length === next.position && WORDS_BETWEEN_WEEKDAY_AND_DATE.test(between)
+  const isNextToDate =
+    position + length + between.length === next.position && WORDS_BETWEEN_WEEKDAY_AND_DATE.test(between)
   return { written, meaning: isNextToDate ? { ...meaning, date: next.meaning } : meaning }
 }
 

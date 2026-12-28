@@ -34,13 +34,11 @@ const emit = defineEmits<{ copy: [] }>()
     >
       {{ message.copyStatus }}
     </p>
-    <p
-      v-if="message.copyNote"
-      class="mt-3 w-full text-detail wrap-anywhere"
-      :class="{ 'md:pl-9': message.stepNumber }"
-    >
+    <p v-if="message.copyNote" class="mt-3 w-full text-detail wrap-anywhere" :class="{ 'md:pl-9': message.stepNumber }">
       {{ message.copyNote }}
     </p>
-    <p class="mt-3 w-full whitespace-pre-wrap wrap-anywhere" :class="{ 'md:pl-9': message.stepNumber }">{{ message.text }}</p>
+    <p class="mt-3 w-full whitespace-pre-wrap wrap-anywhere" :class="{ 'md:pl-9': message.stepNumber }">
+      {{ message.text }}
+    </p>
   </li>
 </template>

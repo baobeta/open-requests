@@ -234,7 +234,8 @@ describe('the day of an email or a file', () => {
 })
 
 test('says in English what is missing', () => {
-  const message = 'Livraison en mars 2027, lundi ou la semaine prochaine, dans douze jours, le premier avril. It costs 7 euros'
+  const message =
+    'Livraison en mars 2027, lundi ou la semaine prochaine, dans douze jours, le premier avril. It costs 7 euros'
   expect(findUnknownFacts(message, []).map(({ meaning }) => meaning)).toEqual([
     'March 2027',
     'a Monday',

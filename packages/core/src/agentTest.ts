@@ -68,7 +68,14 @@ export const readAgentTest = (materialText: string, answersText: string, today: 
   const cases = answers.map(({ threadId, nextStep, mustMention, mustNotMention, ...addresses }): AgentCase => {
     const request = items.find((item) => item.threadId === threadId)
     if (!request) throw new Error(`${threadId} has an answer but no request`)
-    return { requestId: request.id, expectedNextStep: nextStep, ...addresses, mustMention, mustNotMention, falseAnswers: [] }
+    return {
+      requestId: request.id,
+      expectedNextStep: nextStep,
+      ...addresses,
+      mustMention,
+      mustNotMention,
+      falseAnswers: [],
+    }
   })
   return { items, threads, files, contacts, roles, cases }
 }

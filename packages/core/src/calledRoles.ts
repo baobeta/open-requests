@@ -21,7 +21,8 @@ const ROLE_WORDS: Record<Language, RoleWords> = {
     our: '(?:unser|mein)(?:e[mnrs]?)?',
     ofOurs: 'von\\s+(?:uns|mir)',
     the: 'der|die|das|den|dem|des|vom|zum|beim|zur',
-    clients: '(?!(?:er|be)kunden)\\p{L}{0,30}(?<!se|ur)(?:kunden?|kundin(?:nen)?)|(?:klient|mandant)(?:en|in|innen)?|auftraggeber(?:s|n|in|innen)?',
+    clients:
+      '(?!(?:er|be)kunden)\\p{L}{0,30}(?<!se|ur)(?:kunden?|kundin(?:nen)?)|(?:klient|mandant)(?:en|in|innen)?|auftraggeber(?:s|n|in|innen)?',
     colleagues: '\\p{L}{0,30}kolleg(?:en?|in|innen|[:*_]innen)',
   },
   french: {
@@ -93,4 +94,5 @@ export const findCalledClients = (message: string): string[] => {
   return eachOnce(isPolish && found.length === 0 ? (text.match(THE_CLIENT_IN_POLISH) ?? []) : found)
 }
 
-export const findCalledColleagues = (message: string): string[] => eachOnce(readable(message).match(OUR_COLLEAGUE) ?? [])
+export const findCalledColleagues = (message: string): string[] =>
+  eachOnce(readable(message).match(OUR_COLLEAGUE) ?? [])

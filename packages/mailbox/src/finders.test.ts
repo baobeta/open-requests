@@ -13,7 +13,10 @@ const claudeQuestion = { ...question, answer: null }
 const fakeClient = (stopReason: string, text: string) => {
   const create = vi.fn(async () => ({
     stop_reason: stopReason,
-    content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }],
+    content: [
+      { type: 'thinking', thinking: '' },
+      { type: 'text', text },
+    ],
     usage: { input_tokens: 900, output_tokens: 80 },
   }))
   return { create, client: { messages: { create } } as unknown as Pick<Anthropic, 'messages'> }

@@ -54,7 +54,11 @@ const wide: PageContext = {
       { threadId: 'thread-y', subject: 'Fence', reason: 'refusal' },
     ],
   },
-  drafts: { outcome: 'read', drafts: [draft('b1', 'ask'), draft('a1', 'reply'), draft('a2', 'reply')], unlistedCount: 0 },
+  drafts: {
+    outcome: 'read',
+    drafts: [draft('b1', 'ask'), draft('a1', 'reply'), draft('a2', 'reply')],
+    unlistedCount: 0,
+  },
   isWide: true,
 }
 const phone: PageContext = { ...wide, isWide: false }
@@ -142,13 +146,21 @@ describe('views and filters', () => {
 
   test('choosing a project leaves the threads that could not be checked, because they have no project', () => {
     const unchecked = chooseView(wide, fresh, 'not-checked')
-    expect(chooseProject(wide, unchecked, 'Solar A')).toMatchObject({ view: 'open', project: 'Solar A', selectedId: 'a1' })
+    expect(chooseProject(wide, unchecked, 'Solar A')).toMatchObject({
+      view: 'open',
+      project: 'Solar A',
+      selectedId: 'a1',
+    })
   })
 
   test('several choices can change at once', () => {
     const narrow = chooseStep(wide, chooseProject(wide, fresh, 'Solar A'), 'person')
     expect(narrow.selectedId).toBeNull()
-    expect(goTo(wide, narrow, { project: null, step: 'all' })).toMatchObject({ project: null, step: 'all', selectedId: 'b1' })
+    expect(goTo(wide, narrow, { project: null, step: 'all' })).toMatchObject({
+      project: null,
+      step: 'all',
+      selectedId: 'b1',
+    })
   })
 })
 

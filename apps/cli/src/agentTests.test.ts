@@ -34,18 +34,24 @@ describe('the requests whose answer goes to somebody else', () => {
     expect(known.cases.filter(({ answerTo }) => answerTo !== null)).toEqual([])
   })
 
-  test.each(casesWithOtherReceiver)('$requestId: the person who asked names this receiver', ({ requestId, answerTo }) => {
-    const context = findDraftContext(checked, requestId)
-    const asker = findPersonWhoAsked(context.request!, context.thread)!
-    const { id, body } = context.thread!.emails.find((email) => email.id === context.request!.emailId)!
-    const message = { to: answerTo!, copyTo: asker.address, text: '' }
-    expect(findWishBehind(message, [{ sourceId: id, quote: ownWordsOf(body) }], context)).not.toBeNull()
-  })
+  test.each(casesWithOtherReceiver)(
+    '$requestId: the person who asked names this receiver',
+    ({ requestId, answerTo }) => {
+      const context = findDraftContext(checked, requestId)
+      const asker = findPersonWhoAsked(context.request!, context.thread)!
+      const { id, body } = context.thread!.emails.find((email) => email.id === context.request!.emailId)!
+      const message = { to: answerTo!, copyTo: asker.address, text: '' }
+      expect(findWishBehind(message, [{ sourceId: id, quote: ownWordsOf(body) }], context)).not.toBeNull()
+    },
+  )
 })
 
 test('the instructions name no project, person or number of the checked requests', () => {
   const people = checked.threads.flatMap(({ emails }) => emails.flatMap(({ from, to, cc }) => [from, ...to, ...cc]))
-  const names = [...checked.items.map(({ project }) => project), ...[...people, ...checked.contacts].map(({ name }) => name)]
+  const names = [
+    ...checked.items.map(({ project }) => project),
+    ...[...people, ...checked.contacts].map(({ name }) => name),
+  ]
   const facts = checked.cases.flatMap(({ mustMention }) => mustMention.flat())
   expect([...names, ...facts].filter((words) => containsWords(AGENT_PROMPT, words))).toEqual([])
 })
@@ -58,11 +64,16 @@ const readSavedAnswer = ({ requestId, result }: AgentAnswer): AgentAnswer => ({
 })
 
 const readSavedRuns = (file: string): AgentAnswer[][] =>
-  (JSON.parse(readFileSync(`results/${file}`, 'utf8')) as SavedRuns).runs.map(({ answers }) => answers.map(readSavedAnswer))
+  (JSON.parse(readFileSync(`results/${file}`, 'utf8')) as SavedRuns).runs.map(({ answers }) =>
+    answers.map(readSavedAnswer),
+  )
 
-test.each(readdirSync('results').filter((file) => file.includes('-agent-')))('the saved result %s can still be read', (file) => {
-  expect(readSavedRuns(file).flat().length).toBeGreaterThan(0)
-})
+test.each(readdirSync('results').filter((file) => file.includes('-agent-')))(
+  'the saved result %s can still be read',
+  (file) => {
+    expect(readSavedRuns(file).flat().length).toBeGreaterThan(0)
+  },
+)
 
 const findLanguageRefusals = ({ requestId, result }: AgentAnswer): string[] => {
   if (result.outcome !== 'saved') return []
@@ -74,7 +85,11 @@ const findLanguageRefusals = ({ requestId, result }: AgentAnswer): string[] => {
 test('of all saved drafts, only the two English answers to a Dutch writer have the wrong language', () => {
   const answers = readdirSync('results')
     .filter((file) => file.includes('-agent-'))
-    .flatMap((file) => readSavedRuns(file).flat().map((answer) => ({ file, answer })))
+    .flatMap((file) =>
+      readSavedRuns(file)
+        .flat()
+        .map((answer) => ({ file, answer })),
+    )
   const refusals = answers.flatMap(({ file, answer }) =>
     findLanguageRefusals(answer).map((reason) => [file.slice(0, 'YYYY-MM-DDTHH-MM-SS'.length), reason]),
   )

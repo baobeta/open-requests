@@ -34,10 +34,7 @@ const findForbiddenImports = (source: string): string[] =>
 const listFilesBelow = (folder: string): string[] =>
   readdirSync(join(WORKSPACE_ROOT, folder), { recursive: true, encoding: 'utf8' }).map((path) => `${folder}/${path}`)
 
-const sourceFiles = [
-  ...SOURCE_FOLDERS.flatMap(listFilesBelow),
-  ...ROOT_CONFIG_FILES,
-]
+const sourceFiles = [...SOURCE_FOLDERS.flatMap(listFilesBelow), ...ROOT_CONFIG_FILES]
   .filter((path) => CHECKED_FILE.test(path) && !FOLDER_NOT_WRITTEN_BY_US.test(path))
   .map((path) => ({ path, source: readFileSync(join(WORKSPACE_ROOT, path), 'utf8') }))
 
@@ -48,12 +45,15 @@ const pureFiles = sourceFiles.filter(({ path }) => PURE_FOLDER.test(path) && !pa
 describe('the checks notice broken rules', () => {
   const slash = '/'
 
-  test.each([`const a = 1 ${slash}/ why`, `${slash}* why */ const a = 1`, `{${slash}* why */}`, `const a = 1${slash}* why */`, `[1]${slash}/ why`])(
-    'comment: %s',
-    (source) => {
-      expect(findComments(source)).not.toEqual([])
-    },
-  )
+  test.each([
+    `const a = 1 ${slash}/ why`,
+    `${slash}* why */ const a = 1`,
+    `{${slash}* why */}`,
+    `const a = 1${slash}* why */`,
+    `[1]${slash}/ why`,
+  ])('comment: %s', (source) => {
+    expect(findComments(source)).not.toEqual([])
+  })
 
   test.each([
     `<script setup lang="ts">\nconst a = 1 ${slash}/ why\n</script>`,
@@ -105,12 +105,15 @@ describe('the checks notice broken rules', () => {
     },
   )
 
-  test.each(['@open-requests/files/draftStore', '@open-requests/mailbox/finders', '@open-requests/core/../files/draftStore', '../files/draftStore.ts', 'fastify'])(
-    'an import from the shell in the core: %s',
-    (path) => {
-      expect(findForbiddenImports(`import { something } from '${path}'`)).not.toEqual([])
-    },
-  )
+  test.each([
+    '@open-requests/files/draftStore',
+    '@open-requests/mailbox/finders',
+    '@open-requests/core/../files/draftStore',
+    '../files/draftStore.ts',
+    'fastify',
+  ])('an import from the shell in the core: %s', (path) => {
+    expect(findForbiddenImports(`import { something } from '${path}'`)).not.toEqual([])
+  })
 
   test.each(['zod', './mail.ts', '@open-requests/core/mail'])('an import that the core may use: %s', (path) => {
     expect(findForbiddenImports(`import { something } from '${path}'`)).toEqual([])

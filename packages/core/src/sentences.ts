@@ -19,14 +19,18 @@ const findBoundaries = (text: string): Boundary[] =>
     const before = text.slice(Math.max(0, index - LONGEST_WORD_BEFORE_STOP), index)
     const isInside =
       marks === '.' &&
-      (STOP_INSIDE_SENTENCE.test(before) || (DAY_AT_END.test(before) && MONTH_AT_START.test(text.slice(nextStart, nextStart + LONGEST_WORD_BEFORE_STOP))))
+      (STOP_INSIDE_SENTENCE.test(before) ||
+        (DAY_AT_END.test(before) && MONTH_AT_START.test(text.slice(nextStart, nextStart + LONGEST_WORD_BEFORE_STOP))))
     return isInside ? [] : [{ end: index + marks.length, nextStart }]
   })
 
 const cutToSentence = ({ before, question, after }: MarkedText): MarkedText => {
   const boundaries = findBoundaries(before + question + after)
   const questionEnd = before.length + question.length
-  const start = Math.max(0, ...boundaries.map(({ nextStart }) => nextStart).filter((nextStart) => nextStart <= before.length))
+  const start = Math.max(
+    0,
+    ...boundaries.map(({ nextStart }) => nextStart).filter((nextStart) => nextStart <= before.length),
+  )
   const end = boundaries.map((boundary) => boundary.end).find((boundaryEnd) => boundaryEnd >= questionEnd)
   return {
     before: before.slice(start),

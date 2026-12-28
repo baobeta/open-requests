@@ -26,7 +26,10 @@ const readOwnWords = (address: string, emails: Email[]): string[] =>
     .map(({ body }) => ownWordsOf(body))
     .filter((words) => wordsIn(words).length > 0)
 
-const findWantedLanguages = (message: WrittenMessage, { askerAddress, emails }: Conversation): WantedLanguages | null => {
+const findWantedLanguages = (
+  message: WrittenMessage,
+  { askerAddress, emails }: Conversation,
+): WantedLanguages | null => {
   const wordsOfReceiver = readOwnWords(message.to, emails)
   const wordsOfAsker = readOwnWords(askerAddress, emails)
   const lastWords = wordsOfReceiver.at(-1) ?? wordsOfAsker.at(-1) ?? ''

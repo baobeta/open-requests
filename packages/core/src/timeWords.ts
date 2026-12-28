@@ -9,7 +9,11 @@ const anyOf = (words: string[]): string => longestFirst(words).join('|')
 
 const MONTHS = [
   { english: 'January', names: 'january januar jänner januari janvier enero styczeń stycznia styczniu', short: 'jan' },
-  { english: 'February', names: 'february februar februari février fevrier febrero luty lutego lutym', short: 'feb févr' },
+  {
+    english: 'February',
+    names: 'february februar februari février fevrier febrero luty lutego lutym',
+    short: 'feb févr',
+  },
   { english: 'March', names: 'march märz maerz maart mars marzo marzec marca marcu', short: 'mar mrz' },
   { english: 'April', names: 'april avril abril kwiecień kwietnia kwietniu', short: 'apr avr abr' },
   { english: 'May', names: 'may mai mei mayo maj maja maju', short: '' },
@@ -17,9 +21,17 @@ const MONTHS = [
   { english: 'July', names: 'july juli juillet julio lipiec lipca lipcu', short: 'jul juil' },
   { english: 'August', names: 'august augustus août aout agosto sierpień sierpnia sierpniu', short: 'aug' },
   { english: 'September', names: 'september septembre septiembre wrzesień września wrześniu', short: 'sep sept' },
-  { english: 'October', names: 'october oktober octobre octubre październik października październiku', short: 'oct okt' },
+  {
+    english: 'October',
+    names: 'october oktober octobre octubre październik października październiku',
+    short: 'oct okt',
+  },
   { english: 'November', names: 'november novembre noviembre listopad listopada listopadzie', short: 'nov' },
-  { english: 'December', names: 'december dezember décembre decembre diciembre grudzień grudnia grudniu', short: 'dec dez déc dic' },
+  {
+    english: 'December',
+    names: 'december dezember décembre decembre diciembre grudzień grudnia grudniu',
+    short: 'dec dez déc dic',
+  },
 ].map(({ english, names, short }) => ({ english, names: wordsOf(names), short: wordsOf(short) }))
 
 export const ANY_MONTH = anyOf(MONTHS.flatMap(({ names, short }) => [...names, ...short]))
@@ -56,7 +68,10 @@ const WEEKDAYS = [
   { english: 'Wednesday', names: 'wednesday mittwoch mercredi miércoles miercoles woensdag środa środę środy środzie' },
   { english: 'Thursday', names: 'thursday donnerstag jeudi jueves donderdag czwartek czwartku czwartki' },
   { english: 'Friday', names: 'friday freitag vendredi viernes vrijdag piątek piątku piątki' },
-  { english: 'Saturday', names: 'saturday samstag sonnabend samedi sábado sabado zaterdag sobota sobotę soboty sobocie' },
+  {
+    english: 'Saturday',
+    names: 'saturday samstag sonnabend samedi sábado sabado zaterdag sobota sobotę soboty sobocie',
+  },
 ].map(({ english, names }) => ({ english, names: wordsOf(names) }))
 
 const ANY_WEEKDAY = anyOf(WEEKDAYS.flatMap(({ names }) => names))
@@ -109,7 +124,9 @@ const DAYS_BY_WORDS = new Map<string, number>([
   ].flatMap((days) => days.map((words, index) => [words, index + 1] as const)),
 ])
 
-export const ANY_DAY_IN_WORDS = longestFirst([...DAYS_BY_WORDS.keys()]).join('|').replaceAll(' ', '[\\s-]+')
+export const ANY_DAY_IN_WORDS = longestFirst([...DAYS_BY_WORDS.keys()])
+  .join('|')
+  .replaceAll(' ', '[\\s-]+')
 
 export const dayOfWords = (words: string): number =>
   DAYS_BY_WORDS.get(words.toLowerCase().replace(/[\s-]+/g, ' ')) ?? Number.NaN
@@ -155,10 +172,26 @@ const UNITS = [
 ]
 
 const QUARTERS_OF_YEAR = [
-  { name: 'first', number: 1, words: 'first erste ersten erster erstes premier primer eerste pierwszy pierwszym pierwszego' },
-  { name: 'second', number: 2, words: 'second zweite zweiten zweiter zweites deuxième segundo tweede drugi drugim drugiego' },
-  { name: 'third', number: 3, words: 'third dritte dritten dritter drittes troisième tercer derde trzeci trzecim trzeciego' },
-  { name: 'fourth', number: 4, words: 'fourth vierte vierten vierter viertes quatrième cuarto vierde czwarty czwartym czwartego' },
+  {
+    name: 'first',
+    number: 1,
+    words: 'first erste ersten erster erstes premier primer eerste pierwszy pierwszym pierwszego',
+  },
+  {
+    name: 'second',
+    number: 2,
+    words: 'second zweite zweiten zweiter zweites deuxième segundo tweede drugi drugim drugiego',
+  },
+  {
+    name: 'third',
+    number: 3,
+    words: 'third dritte dritten dritter drittes troisième tercer derde trzeci trzecim trzeciego',
+  },
+  {
+    name: 'fourth',
+    number: 4,
+    words: 'fourth vierte vierten vierter viertes quatrième cuarto vierde czwarty czwartym czwartego',
+  },
 ]
 
 const NEXT_BEFORE_UNIT =
@@ -168,8 +201,7 @@ const THIS_BEFORE_UNIT = 'this|diese[nrsm]?|cette|ce|esta|este|deze|dit|tym|tego
 const END_BEFORE_UNIT =
   "end[\\s-]+of[\\s-]+(?:the[\\s-]+)?|ende\\s+(?:der|des)\\s+|fin\\s+(?:de\\s+la|du|de\\s+l['’]|del)\\s*|final(?:es)?\\s+(?:de\\s+la|del)\\s+|einde?\\s+van\\s+(?:de|het)\\s+|(?:koniec|końca|końcem|końcu)\\s+"
 
-const MORNING_BEFORE =
-  'guten|gute|gutem|schönen|am|heute|gestern|jeden|diesen|den|vom|goede|goeie|deze|de|elke'
+const MORNING_BEFORE = 'guten|gute|gutem|schönen|am|heute|gestern|jeden|diesen|den|vom|goede|goeie|deze|de|elke'
 const MORNING_BEFORE_IN_SPANISH = 'la|esta|una|cada|buena|media'
 
 const periodsOfUnit = ({ name, words, wordsForEnd }: (typeof UNITS)[number]): NamedPeriod[] => {

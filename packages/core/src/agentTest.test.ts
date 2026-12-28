@@ -14,7 +14,15 @@ const material = {
       id: 'x01',
       project: 'Lake Solar',
       emails: [
-        { id: 'x01-1', sentAt: '2026-11-10T09:00:00Z', from: anna, to: [ola], cc: [], subject: 'Lakeside', body: 'How long is the cable?' },
+        {
+          id: 'x01-1',
+          sentAt: '2026-11-10T09:00:00Z',
+          from: anna,
+          to: [ola],
+          cc: [],
+          subject: 'Lakeside',
+          body: 'How long is the cable?',
+        },
       ],
     },
   ],

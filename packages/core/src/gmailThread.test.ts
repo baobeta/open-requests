@@ -13,9 +13,21 @@ const plain = (text: string): GmailPart => ({ mimeType: 'text/plain', filename: 
 const html = (text: string): GmailPart => ({ mimeType: 'text/html', filename: '', body: { data: text } })
 const attachment: GmailPart = { ...plain('Is this a secret?'), filename: 'notes.txt' }
 
-type MessageChange = { id?: string; day?: number; labelIds?: string[]; headers?: Record<string, string>; part?: GmailPart }
+type MessageChange = {
+  id?: string
+  day?: number
+  labelIds?: string[]
+  headers?: Record<string, string>
+  part?: GmailPart
+}
 
-const message = ({ id = 'm1', day = 0, labelIds = ['INBOX'], headers = {}, part = plain('When is the visit?') }: MessageChange) => ({
+const message = ({
+  id = 'm1',
+  day = 0,
+  labelIds = ['INBOX'],
+  headers = {},
+  part = plain('When is the visit?'),
+}: MessageChange) => ({
   id,
   labelIds,
   internalDate: String(FIRST_DAY + day * ONE_DAY),
@@ -82,7 +94,9 @@ describe('the text of an email', () => {
   test('has all written parts, but no attachment and no attached email', () => {
     const text: GmailPart = { mimeType: 'multipart/alternative', parts: [plain('Hello'), html('<p>Hello</p>')] }
     const attachedEmail: GmailPart = { mimeType: 'message/rfc822', filename: '', parts: [plain('Attached?')] }
-    expect(bodyOf({ mimeType: 'multipart/mixed', parts: [text, attachment, attachedEmail, plain('Bye')] })).toBe('Hello\nBye')
+    expect(bodyOf({ mimeType: 'multipart/mixed', parts: [text, attachment, attachedEmail, plain('Bye')] })).toBe(
+      'Hello\nBye',
+    )
   })
 
   test('has no earlier emails', () => {
@@ -91,7 +105,11 @@ describe('the text of an email', () => {
 })
 
 test('counts emails without readable text and leaves them out', () => {
-  const converted = convert(message({}), message({ id: 'm2', part: attachment }), message({ id: 'm3', part: plain('> Old') }))
+  const converted = convert(
+    message({}),
+    message({ id: 'm2', part: attachment }),
+    message({ id: 'm3', part: plain('> Old') }),
+  )
   expect(converted).toMatchObject({ withoutTextCount: 2, threads: [{ emails: [{ id: 'm1' }] }] })
 })
 
@@ -99,9 +117,12 @@ test('leaves out a thread in which nothing is left to read', () => {
   expect(convert(message({ part: attachment }))).toEqual({ outcome: 'converted', threads: [], withoutTextCount: 1 })
 })
 
-test.each(['DRAFT', 'SPAM', 'TRASH', 'CHAT'])('leaves out messages with the label %s without counting them', (label) => {
-  expect(convert(message({ labelIds: [label] }))).toEqual({ outcome: 'converted', threads: [], withoutTextCount: 0 })
-})
+test.each(['DRAFT', 'SPAM', 'TRASH', 'CHAT'])(
+  'leaves out messages with the label %s without counting them',
+  (label) => {
+    expect(convert(message({ labelIds: [label] }))).toEqual({ outcome: 'converted', threads: [], withoutTextCount: 0 })
+  },
+)
 
 test('sorts the emails with the oldest first', () => {
   expect(emailsOf(message({ id: 'late', day: 3 }), message({ id: 'early', day: 1 })).map(({ id }) => id)).toEqual([
@@ -112,7 +133,13 @@ test('sorts the emails with the oldest first', () => {
 
 test('an answer from the owner of the mailbox closes the question', () => {
   const question = message({})
-  const answer = message({ id: 'm2', day: 1, labelIds: ['SENT'], headers: { From: OWNER_AS_SENDER }, part: plain('On Monday.') })
+  const answer = message({
+    id: 'm2',
+    day: 1,
+    labelIds: ['SENT'],
+    headers: { From: OWNER_AS_SENDER },
+    part: plain('On Monday.'),
+  })
   const [openQuestion] = findWithWordRules({ id: 't1', emails: emailsOf(question) })
   const [answeredQuestion] = findWithWordRules({ id: 't1', emails: emailsOf(question, answer) })
   expect(openQuestion?.status).toBe('open')
@@ -128,7 +155,10 @@ test('an email from outside that only carries the address of the owner does not 
 })
 
 const nestedParts = (levels: number, innermost: GmailPart): GmailPart =>
-  Array.from({ length: levels }).reduce<GmailPart>((part) => ({ mimeType: 'multipart/mixed', parts: [part] }), innermost)
+  Array.from({ length: levels }).reduce<GmailPart>(
+    (part) => ({ mimeType: 'multipart/mixed', parts: [part] }),
+    innermost,
+  )
 
 describe('an email with parts inside parts', () => {
   test('is read when it is as deep as real emails are', () => {
@@ -138,9 +168,14 @@ describe('an email with parts inside parts', () => {
   })
 
   test('does not stop the fetch when it is far deeper than any real email', () => {
-    const converted = convert(message({ part: nestedParts(50_000, plain('Is this read?')) }), message({ id: 'm2', day: 1 }))
+    const converted = convert(
+      message({ part: nestedParts(50_000, plain('Is this read?')) }),
+      message({ id: 'm2', day: 1 }),
+    )
     expect(converted).toMatchObject({ outcome: 'converted', withoutTextCount: 1 })
-    expect(emailsOf(message({ part: nestedParts(50_000, plain('Is this read?')) }), message({ id: 'm2', day: 1 }))).toHaveLength(1)
+    expect(
+      emailsOf(message({ part: nestedParts(50_000, plain('Is this read?')) }), message({ id: 'm2', day: 1 })),
+    ).toHaveLength(1)
   })
 })
 

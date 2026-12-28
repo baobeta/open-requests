@@ -23,8 +23,7 @@ export const contactsOf = (contacts: Contact[], project: string): Contact[] => c
 const wordsWithoutAccents = (text: string): string[] =>
   wordsIn(text).map((word) => word.normalize('NFD').replace(/\p{M}/gu, ''))
 
-const isPartOf = (part: string, word: string): boolean =>
-  part.length >= SHORTEST_PART_OF_A_WORD && word.includes(part)
+const isPartOf = (part: string, word: string): boolean => part.length >= SHORTEST_PART_OF_A_WORD && word.includes(part)
 
 const pointsForWord = (searched: string, words: string[]): number => {
   if (words.includes(searched)) return POINTS_FOR_WHOLE_WORD

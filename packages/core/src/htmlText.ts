@@ -11,7 +11,9 @@ const HIGHEST_CHARACTER_NUMBER = 0x10ffff
 const HIDDEN_ELEMENTS = new Set(['style', 'script', 'title', 'blockquote'])
 const CELLS = new Set(['td', 'th'])
 const ELEMENTS_ON_THEIR_OWN_LINE = new Set(
-  'address article aside br dd div dl dt footer form h1 h2 h3 h4 h5 h6 header hr li main ol p pre section table tr ul'.split(' '),
+  'address article aside br dd div dl dt footer form h1 h2 h3 h4 h5 h6 header hr li main ol p pre section table tr ul'.split(
+    ' ',
+  ),
 )
 
 const NAMED_CHARACTERS: Record<string, string> = {
@@ -107,7 +109,8 @@ const readVisiblePieces = (html: string): string[] => {
     const [tag, slash, tagName = ''] = TAG_NAME.exec(piece) ?? []
     const name = tagName.toLowerCase()
     if (HIDDEN_ELEMENTS.has(name)) hiddenDepth = Math.max(0, hiddenDepth + (slash ? -1 : 1))
-    else if (hiddenDepth === 0) pieces.push(tag ? spaceForElement(name) : readCharacterNames(piece.replace(SPACES, ' ')))
+    else if (hiddenDepth === 0)
+      pieces.push(tag ? spaceForElement(name) : readCharacterNames(piece.replace(SPACES, ' ')))
   }
   return pieces
 }

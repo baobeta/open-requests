@@ -56,10 +56,19 @@ test('reads the address of the owner and a page of threads', () => {
 })
 
 test.each([
-  [{ threadCount: 37, emailCount: 112, withoutTextCount: 2, hasMore: false }, 'Fetched 37 threads, 112 emails. 2 emails had no readable text.'],
-  [{ threadCount: 1, emailCount: 1, withoutTextCount: 1, hasMore: false }, 'Fetched 1 thread, 1 email. 1 email had no readable text.'],
+  [
+    { threadCount: 37, emailCount: 112, withoutTextCount: 2, hasMore: false },
+    'Fetched 37 threads, 112 emails. 2 emails had no readable text.',
+  ],
+  [
+    { threadCount: 1, emailCount: 1, withoutTextCount: 1, hasMore: false },
+    'Fetched 1 thread, 1 email. 1 email had no readable text.',
+  ],
   [{ threadCount: 0, emailCount: 0, withoutTextCount: 0, hasMore: false }, 'Fetched 0 threads, 0 emails.'],
-  [{ threadCount: 50, emailCount: 60, withoutTextCount: 0, hasMore: true }, 'Fetched 50 threads, 60 emails. More threads match and were not fetched. Use a larger --limit, at most 200, or another --query or --label.'],
+  [
+    { threadCount: 50, emailCount: 60, withoutTextCount: 0, hasMore: true },
+    'Fetched 50 threads, 60 emails. More threads match and were not fetched. Use a larger --limit, at most 200, or another --query or --label.',
+  ],
 ])('tells the person only counts', (counts, text) => {
   expect(describeFetchedMail(counts)).toBe(text)
 })

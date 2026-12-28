@@ -9,7 +9,12 @@ import { createGmailReader, createSignIn, decodeBody, readGoogleProblem } from '
 const client = { clientId: 'some-id', clientSecret: 'some-secret' }
 
 type Answer = { status: number; body: unknown }
-type Asked = { path: string; query: Record<string, string>; form: Record<string, string>; authorization: string | undefined }
+type Asked = {
+  path: string
+  query: Record<string, string>
+  form: Record<string, string>
+  authorization: string | undefined
+}
 
 let google: Server
 let address = ''
@@ -90,7 +95,9 @@ test('reads the profile, a page of threads and one whole thread with the saved s
   answers['/gmail/v1/users/me/threads/t1'] = { status: 200, body: { id: 't1', messages: [] } }
   const gmail = createReader()
   expect(await gmail.readProfile()).toEqual({ emailAddress: 'mia@mail.example' })
-  expect(await gmail.listThreads({ query: 'newer_than:30d', limit: 50, pageToken: 'next' })).toEqual({ threads: [{ id: 't1' }] })
+  expect(await gmail.listThreads({ query: 'newer_than:30d', limit: 50, pageToken: 'next' })).toEqual({
+    threads: [{ id: 't1' }],
+  })
   expect(await gmail.readThread('t1')).toEqual({ id: 't1', messages: [] })
   expect(asked.map(({ path }) => path).filter((path) => path === '/token')).toHaveLength(1)
   expect(asked[0]?.form).toMatchObject({ grant_type: 'refresh_token', refresh_token: 'some-refresh' })
@@ -100,7 +107,9 @@ test('reads the profile, a page of threads and one whole thread with the saved s
 
 test('an ended sign-in becomes a problem without the token in it', async () => {
   answers['/token'] = { status: 400, body: { error: 'invalid_grant', error_description: 'Token has been revoked.' } }
-  const error = await createReader().readProfile().catch((reason: unknown) => reason)
+  const error = await createReader()
+    .readProfile()
+    .catch((reason: unknown) => reason)
   const problem = readGoogleProblem(error)
   expect(problem).toMatchObject({ status: 400, answer: { error: 'invalid_grant' } })
   expect(JSON.stringify(problem)).not.toContain('some-refresh')

@@ -1,5 +1,12 @@
 import { NEXT_STEPS, type NextStep } from './draft.ts'
-import { describeNextStep, viewDraft, viewDraftsNote, viewEarlierDraft, type DraftView, type Note } from './draftView.ts'
+import {
+  describeNextStep,
+  viewDraft,
+  viewDraftsNote,
+  viewEarlierDraft,
+  type DraftView,
+  type Note,
+} from './draftView.ts'
 import { splitAtQuote, type MarkedText } from './highlight.ts'
 import { UNSORTED, type ListItem } from './list.ts'
 import { isOutside, type Email, type Person, type Thread } from './mail.ts'
@@ -171,7 +178,8 @@ const viewProjects = (material: PageMaterial, state: PageState): ProjectChoice[]
 const viewSteps = (material: PageMaterial, state: PageState): StepChoice[] => {
   const { drafts } = material
   const { view, project } = state
-  if (view !== 'open' || !hasAnyDraft(drafts) || countAt(material, state, { view, project, step: 'all' }) === 0) return []
+  if (view !== 'open' || !hasAnyDraft(drafts) || countAt(material, state, { view, project, step: 'all' }) === 0)
+    return []
   return (['all', ...NEXT_STEPS] as const).map((step) => ({
     step,
     label: STEP_LABELS[step],
@@ -316,7 +324,10 @@ const describeNothingLeft = ({ threadCount, notChecked }: PageList, countEverywh
       text: `You cleared ${countOf(cleared, 'question')}. If that was a mistake, you can put ${cleared === 1 ? 'it' : 'them'} back.`,
       action: { label: 'Show cleared questions', place: { view: 'cleared', project: null } },
     }
-  return { text: `${countOf(threadCount, 'thread was', 'threads were')} checked. You have nothing to do here.`, action: null }
+  return {
+    text: `${countOf(threadCount, 'thread was', 'threads were')} checked. You have nothing to do here.`,
+    action: null,
+  }
 }
 
 const SHOW_ALL_PROJECTS = { label: 'Show all projects', place: { project: null, step: 'all' } } as const
@@ -400,7 +411,10 @@ const describeWarning = ({ quote, needsPersonToCheck, isConfirmed }: ListItem): 
 }
 
 const MARK_AS_ANSWERED: ActionView = { label: 'Mark as answered', action: { kind: 'mark', mark: { kind: 'answered' } } }
-const NOT_A_QUESTION: ActionView = { label: 'Not a question', action: { kind: 'mark', mark: { kind: 'not-a-question' } } }
+const NOT_A_QUESTION: ActionView = {
+  label: 'Not a question',
+  action: { kind: 'mark', mark: { kind: 'not-a-question' } },
+}
 const PUT_BACK: ActionView = { label: 'Put back', action: { kind: 'put-back' } }
 
 const namePerson = (label: string): ActionView => ({ label, action: { kind: 'name-person' } })

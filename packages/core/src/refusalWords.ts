@@ -23,7 +23,7 @@ export const REFUSAL_WORDS: Record<Language, RefusalWords> = {
     `),
     beforeContent: 'that|if|whether|when',
     promises:
-      "will|shall|ll|going\\s+to|you\\s+(?:get|have|receive)|(?:we|i)\\s+(?:get|send|confirm|give|bring|deliver|provide|answer|guarantee|promise)|reach(?:es)?|gets|arrives|comes|brings|sends|confirms|guarantees?",
+      'will|shall|ll|going\\s+to|you\\s+(?:get|have|receive)|(?:we|i)\\s+(?:get|send|confirm|give|bring|deliver|provide|answer|guarantee|promise)|reach(?:es)?|gets|arrives|comes|brings|sends|confirms|guarantees?',
     otherVerbs: 'is|are|has|have|was|were',
     wordsOfDoubtOrDelay: wordList(`
       doubt doubts problem problems trouble difficulty reason risk objection delay wait waiting later longer more than

@@ -2,7 +2,8 @@ import { expect, test } from 'vite-plus/test'
 import { readHtml } from './htmlText.ts'
 
 test('keeps the lines of paragraphs, breaks and lists', () => {
-  const html = '<html><body><p>Hello Mia,</p><p>When is\r\n the <b>visit</b>?<br>Thanks</p><ul><li>One</li><li>Two</li></ul></body></html>'
+  const html =
+    '<html><body><p>Hello Mia,</p><p>When is\r\n the <b>visit</b>?<br>Thanks</p><ul><li>One</li><li>Two</li></ul></body></html>'
   expect(readHtml(html)).toBe('Hello Mia,\n\nWhen is the visit?\nThanks\n\nOne\n\nTwo')
 })
 
@@ -13,9 +14,11 @@ test('leaves out styles, scripts, comments, the title and quoted emails', () => 
 })
 
 test('writes special characters as people read them', () => {
-  expect(readHtml('Fish &amp; chips&nbsp;&lt;b&gt; &euro;5 &#8364;6 &#x20AC;7 &uuml;ber &quot;A&#39;s&quot; &unknown; &amp;lt;')).toBe(
-    'Fish & chips <b> €5 €6 €7 über "A\'s" &unknown; &lt;',
-  )
+  expect(
+    readHtml(
+      'Fish &amp; chips&nbsp;&lt;b&gt; &euro;5 &#8364;6 &#x20AC;7 &uuml;ber &quot;A&#39;s&quot; &unknown; &amp;lt;',
+    ),
+  ).toBe('Fish & chips <b> €5 €6 €7 über "A\'s" &unknown; &lt;')
 })
 
 test('a number that is no character stays as it is', () => {

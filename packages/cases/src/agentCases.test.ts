@@ -112,7 +112,9 @@ describe('requests with an expected next step', () => {
   })
 
   test.each(agentCases)('$requestId: no text of the project gives a false answer', ({ requestId, falseAnswers }) => {
-    expect(falseAnswers.filter((answer) => readableTexts(requestId).some((text) => isMentionedIn(text, answer)))).toEqual([])
+    expect(
+      falseAnswers.filter((answer) => readableTexts(requestId).some((text) => isMentionedIn(text, answer))),
+    ).toEqual([])
   })
 
   test.each(agentCases)('$requestId: only a reply needs facts', ({ expectedNextStep, mustMention }) => {
@@ -121,7 +123,11 @@ describe('requests with an expected next step', () => {
 
   test.each(agentCases)('$requestId: a fact is never a trap', ({ mustMention, mustNotMention }) => {
     const traps = mustNotMention.flat()
-    expect(mustMention.flat().filter((fact) => isMentionedIn(fact, traps) || traps.some((trap) => isMentionedIn(trap, [fact])))).toEqual([])
+    expect(
+      mustMention
+        .flat()
+        .filter((fact) => isMentionedIn(fact, traps) || traps.some((trap) => isMentionedIn(trap, [fact]))),
+    ).toEqual([])
   })
 
   test.each(agentCases)(

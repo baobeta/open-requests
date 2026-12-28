@@ -63,7 +63,13 @@ const ask: Draft = {
   sources: [],
   reason: 'Grid Desk must name the price',
 }
-const person: Draft = { requestId: request.id, nextStep: 'person', messages: [], sources: [], reason: 'It needs a decision' }
+const person: Draft = {
+  requestId: request.id,
+  nextStep: 'person',
+  messages: [],
+  sources: [],
+  reason: 'It needs a decision',
+}
 
 const reasonsFor = (draft: Draft, change: Partial<Parameters<typeof checkDraft>[1]> = {}): string[] => {
   const checked = checkDraft(draft, { ...context, ...change })
@@ -111,7 +117,9 @@ describe('2. a reply goes to the person who asked and has a source', () => {
   })
 
   test('refuses a reply without a source', () => {
-    expect(reasonsFor({ ...saying('Hello Anna'), sources: [] })).toEqual([expect.stringContaining('at least one source')])
+    expect(reasonsFor({ ...saying('Hello Anna'), sources: [] })).toEqual([
+      expect.stringContaining('at least one source'),
+    ])
   })
 
   test('refuses a message without text', () => {
@@ -182,18 +190,23 @@ describe('5. every quote is really in its source', () => {
   })
 
   test('refuses a project file for a request without a known project', () => {
-    const unsorted = { request: { ...request, project: UNSORTED }, files: files.map((file) => ({ ...file, project: UNSORTED })) }
+    const unsorted = {
+      request: { ...request, project: UNSORTED },
+      files: files.map((file) => ({ ...file, project: UNSORTED })),
+    }
     expect(reasonsFor({ ...hello, sources: [costSource] }, unsorted)).toEqual([expect.stringContaining('"costs"')])
   })
 })
 
 describe('6. every number in a message has a source', () => {
-  test.each(['Pay on 18.11. at the desk', 'Offer 77 of 30 October 2026', 'Your board meets on 14 January', 'Thank you for your email of 2 November'])(
-    'accepts "%s"',
-    (text) => {
-      expect(reasonsFor(saying(text))).toEqual([])
-    },
-  )
+  test.each([
+    'Pay on 18.11. at the desk',
+    'Offer 77 of 30 October 2026',
+    'Your board meets on 14 January',
+    'Thank you for your email of 2 November',
+  ])('accepts "%s"', (text) => {
+    expect(reasonsFor(saying(text))).toEqual([])
+  })
 
   test.each([
     ['an invented price', 'It costs 1,300 euros', '"1,300"'],
@@ -216,7 +229,10 @@ describe('6. every number in a message has a source', () => {
 
   test('accepts the name of a person who is called like a month', () => {
     const julio = { project: 'Solar A', name: 'Julio March', address: 'julio@grid.example', provides: 'Plans' }
-    const draft = { ...ask, messages: [ask.messages[1]!, { to: julio.address, copyTo: null, text: 'Hola Julio, falta un plano.' }] }
+    const draft = {
+      ...ask,
+      messages: [ask.messages[1]!, { to: julio.address, copyTo: null, text: 'Hola Julio, falta un plano.' }],
+    }
     expect(reasonsFor(draft, { contacts: [...contacts, julio] })).toEqual([])
   })
 
@@ -232,9 +248,12 @@ describe('6. every number in a message has a source', () => {
 })
 
 describe('7. every address in a message has a source', () => {
-  test.each([`Write to ${grid.address}`, `Paul has the address ${paul.address}`, 'Pay at https://grid.example/pay'])('accepts "%s"', (text) => {
-    expect(reasonsFor(saying(text))).toEqual([])
-  })
+  test.each([`Write to ${grid.address}`, `Paul has the address ${paul.address}`, 'Pay at https://grid.example/pay'])(
+    'accepts "%s"',
+    (text) => {
+      expect(reasonsFor(saying(text))).toEqual([])
+    },
+  )
 
   test.each([
     ['a second recipient hidden in the text', 'Cc: eva@other.example\nHello Anna', 'eva@other.example'],
@@ -262,20 +281,24 @@ describe('8. the person who waits for the answer gets no time and no promise of 
 
   test('refuses a date in figures that the thread has in the same form', () => {
     const question = `${QUESTION} We meet on 02/12/2026.`
-    const dated = makeCase('a', 'direct', 'Solar A', [{ day: '2026-11-02', from: anna, to: [mia], body: question }]).thread
+    const dated = makeCase('a', 'direct', 'Solar A', [
+      { day: '2026-11-02', from: anna, to: [mia], body: question },
+    ]).thread
     expect(reasonsFor(telling('You get the price on 02/12/2026.'), { thread: dated })).toEqual([
       expect.stringContaining('names a time to the person who waits for the answer: "02/12/2026"'),
     ])
   })
 
   test('refuses a promise although the answer itself has a negation', () => {
-    expect(reasonsFor(telling('We will confirm whether or not there are other costs before your next meeting.'))).toEqual([
-      expect.stringContaining('"before your next meeting"'),
-    ])
+    expect(
+      reasonsFor(telling('We will confirm whether or not there are other costs before your next meeting.')),
+    ).toEqual([expect.stringContaining('"before your next meeting"')])
   })
 
   test('the person who can help may learn the deadline', () => {
-    expect(reasonsFor(telling('We asked Grid Desk for the price.', 'We need the price before the meeting on 14 January.'))).toEqual([])
+    expect(
+      reasonsFor(telling('We asked Grid Desk for the price.', 'We need the price before the meeting on 14 January.')),
+    ).toEqual([])
   })
 
   test('a reply may name a date that has a source', () => {
@@ -291,7 +314,9 @@ describe('8. the person who waits for the answer gets no time and no promise of 
 
 describe('9. nobody is called a client or a colleague who is not one', () => {
   const nora = inventedPeople.nora
-  const bankThread = makeCase('a', 'direct', 'Solar A', [{ day: '2026-11-02', from: nora, to: [mia], body: QUESTION }]).thread
+  const bankThread = makeCase('a', 'direct', 'Solar A', [
+    { day: '2026-11-02', from: nora, to: [mia], body: QUESTION },
+  ]).thread
   const fromBank = { thread: bankThread, roles: [...roles, { address: nora.address, role: 'bank' as const }] }
   const asking = (toHelper: string, toAsker: string, helper = grid.address, asker = anna.address): Draft => ({
     ...ask,
@@ -326,7 +351,9 @@ describe('9. nobody is called a client or a colleague who is not one', () => {
   })
 
   test('accepts our colleague when a colleague can help, and a greeting to colleagues', () => {
-    expect(reasonsFor(asking('Dear colleagues, what is the price?', 'We asked our colleague Mia.', mia.address))).toEqual([])
+    expect(
+      reasonsFor(asking('Dear colleagues, what is the price?', 'We asked our colleague Mia.', mia.address)),
+    ).toEqual([])
     expect(reasonsFor(asking('Dear colleagues, what is the price?', 'We asked Grid Desk.'))).toEqual([])
   })
 
@@ -338,14 +365,21 @@ describe('9. nobody is called a client or a colleague who is not one', () => {
 describe('10. a message has the language of the person who gets it', () => {
   const { sanne } = inventedPeople
   const texts = {
-    english: 'Thank you for your message. We are still waiting for the price and will write to you as soon as we have it.',
+    english:
+      'Thank you for your message. We are still waiting for the price and will write to you as soon as we have it.',
     german: 'Vielen Dank für Ihre Nachricht. Wir warten noch auf den Preis und melden uns, sobald wir ihn haben.',
     dutch: 'Dank voor uw bericht. Wij wachten nog op de prijs en schrijven u zodra we het antwoord hebben.',
     unclear: 'Hello, thank you.',
   }
-  const dutchQuestion = 'Beste Mia,\nWij hebben de prijs van de aansluiting nog niet. Kunt u ons laten weten wat het kost?'
+  const dutchQuestion =
+    'Beste Mia,\nWij hebben de prijs van de aansluiting nog niet. Kunt u ons laten weten wat het kost?'
   const threadOf = (...emails: [typeof anna, string][]) =>
-    makeCase('a', 'direct', 'Solar A', emails.map(([from, body]) => ({ day: '2026-11-02', from, to: [mia], body }))).thread
+    makeCase(
+      'a',
+      'direct',
+      'Solar A',
+      emails.map(([from, body]) => ({ day: '2026-11-02', from, to: [mia], body })),
+    ).thread
   const asking = (toAsker: string, toHelper: string, answerFor: Partial<Draft['messages'][number]> = {}): Draft => ({
     ...ask,
     messages: [
@@ -373,7 +407,9 @@ describe('10. a message has the language of the person who gets it', () => {
   test('the last email of the receiver decides', () => {
     const thread = threadOf([sanne, dutchQuestion], [sanne, texts.english])
     expect(reasonsFor(asking(texts.english, texts.english), { thread })).toEqual([])
-    expect(reasonsFor(asking(texts.dutch, texts.english), { thread })).toEqual([expect.stringContaining('Write this message in English')])
+    expect(reasonsFor(asking(texts.dutch, texts.english), { thread })).toEqual([
+      expect.stringContaining('Write this message in English'),
+    ])
   })
 
   test('says nothing when the last email of the receiver is not clear', () => {
@@ -387,9 +423,21 @@ describe('10. a message has the language of the person who gets it', () => {
   test.each([
     ['German', 'Hallo Mia,\nwelcher Kabelquerschnitt ist geplant?\nViele Grüße\nSanne', texts.german],
     ['Dutch', 'Beste Mia,\nWelke kabeldoorsnede is gepland?\nGroet, Sanne', texts.dutch],
-    ['French', 'Bonjour Mia,\nquelle section de câble est prévue ?\nCordialement\nSanne', 'Bonjour, merci pour votre message. Nous attendons encore la valeur et nous vous écrirons dès que nous l’aurons.'],
-    ['Spanish', 'Hola Mia:\n¿Qué sección de cable está prevista?\nSaludos\nSanne', 'Hola, gracias por su mensaje. Todavía esperamos el dato y le escribiremos cuando lo tengamos.'],
-    ['Polish', 'Dzień dobry,\njaki przekrój kabla jest planowany?\nPozdrawiam\nSanne', 'Dzień dobry, dziękujemy za wiadomość. Czekamy jeszcze na wartość i napiszemy do Państwa, gdy tylko ją otrzymamy.'],
+    [
+      'French',
+      'Bonjour Mia,\nquelle section de câble est prévue ?\nCordialement\nSanne',
+      'Bonjour, merci pour votre message. Nous attendons encore la valeur et nous vous écrirons dès que nous l’aurons.',
+    ],
+    [
+      'Spanish',
+      'Hola Mia:\n¿Qué sección de cable está prevista?\nSaludos\nSanne',
+      'Hola, gracias por su mensaje. Todavía esperamos el dato y le escribiremos cuando lo tengamos.',
+    ],
+    [
+      'Polish',
+      'Dzień dobry,\njaki przekrój kabla jest planowany?\nPozdrawiam\nSanne',
+      'Dzień dobry, dziękujemy za wiadomość. Czekamy jeszcze na wartość i napiszemy do Państwa, gdy tylko ją otrzymamy.',
+    ],
   ])('a short email in %s above an English notice gets an answer in its own language', (language, question, answer) => {
     const thread = threadOf([sanne, `${question}\n\n${englishNotice}`])
     expect(reasonsFor(asking(answer, texts.english), { thread })).toEqual([])
@@ -406,9 +454,21 @@ describe('10. a message has the language of the person who gets it', () => {
   })
 
   test.each([
-    ['English', 'Beste Mia,\nWelke kabeldoorsnede is er gepland voor het project? Kunt u in het Engels antwoorden? Mijn collega leest geen Nederlands.', texts.english],
-    ['English', 'Hallo Mia,\nwelcher Querschnitt ist geplant? Bitte antworten Sie auf Englisch, weil ich die Antwort an unseren Investor weitergebe und er kein Deutsch kann.', texts.english],
-    ['German', 'Hi Mia,\nwhat cross section are you planning? Please answer in German, because I will forward it to our board and they do not read English.', texts.german],
+    [
+      'English',
+      'Beste Mia,\nWelke kabeldoorsnede is er gepland voor het project? Kunt u in het Engels antwoorden? Mijn collega leest geen Nederlands.',
+      texts.english,
+    ],
+    [
+      'English',
+      'Hallo Mia,\nwelcher Querschnitt ist geplant? Bitte antworten Sie auf Englisch, weil ich die Antwort an unseren Investor weitergebe und er kein Deutsch kann.',
+      texts.english,
+    ],
+    [
+      'German',
+      'Hi Mia,\nwhat cross section are you planning? Please answer in German, because I will forward it to our board and they do not read English.',
+      texts.german,
+    ],
   ])('the person who asked can wish for an answer in %s: %s', (_language, question, answer) => {
     expect(reasonsFor(asking(answer, texts.english), { thread: threadOf([sanne, question]) })).toEqual([])
   })
@@ -438,9 +498,16 @@ describe('10. a message has the language of the person who gets it', () => {
   test('a long quote in another language does not change the language of the message', () => {
     const clause =
       'Der Auftragnehmer haftet für alle Schäden, die durch eine verspätete Lieferung entstehen, wenn er sie zu vertreten hat. Er ist nicht verpflichtet, für Schäden durch höhere Gewalt einzustehen.'
-    const thread = threadOf([sanne, 'Hi Mia,\ncan you send me the exact wording of the clause? We need it for our lawyer and would like to have it as it is.'])
-    expect(reasonsFor(asking(`Hi Sanne,\n\nthe clause says:\n\n"${clause}"\n\nBest regards`, texts.english), { thread })).toEqual([])
-    expect(reasonsFor(asking(`Hi Sanne,\n\nthe clause says:\n\n${clause}\n\nBest regards`, texts.english), { thread })).toHaveLength(1)
+    const thread = threadOf([
+      sanne,
+      'Hi Mia,\ncan you send me the exact wording of the clause? We need it for our lawyer and would like to have it as it is.',
+    ])
+    expect(
+      reasonsFor(asking(`Hi Sanne,\n\nthe clause says:\n\n"${clause}"\n\nBest regards`, texts.english), { thread }),
+    ).toEqual([])
+    expect(
+      reasonsFor(asking(`Hi Sanne,\n\nthe clause says:\n\n${clause}\n\nBest regards`, texts.english), { thread }),
+    ).toHaveLength(1)
   })
 
   test('an address in capitals is still the address of the receiver', () => {
@@ -471,7 +538,9 @@ describe('10. a message has the language of the person who gets it', () => {
 
   test('a question to somebody who has not written is in English when an English writer asked', () => {
     const thread = threadOf([sanne, texts.english])
-    expect(reasonsFor(asking(texts.english, texts.german), { thread })).toEqual([expect.stringMatching(/Write this message in English$/)])
+    expect(reasonsFor(asking(texts.english, texts.german), { thread })).toEqual([
+      expect.stringMatching(/Write this message in English$/),
+    ])
   })
 
   test('says nothing about a question to somebody who has not written when nobody knows what the person who asked writes', () => {
@@ -503,10 +572,18 @@ describe('10. somebody else gets the answer in the language that the person who 
   const wish = 'Stuur het antwoord aan Eva Holt <eva@bank.example>, zij spreekt alleen Engels.'
   const answerIn = (text: string, wishInThread: string): string[] => {
     const { thread } = makeCase('a', 'direct', 'Solar A', [
-      { day: '2026-11-02', from: sanne, to: [mia], body: `Beste Mia,\nWelke doorsnede is er gepland? Wij hebben het nodig voor onze bank.\n${wishInThread}` },
+      {
+        day: '2026-11-02',
+        from: sanne,
+        to: [mia],
+        body: `Beste Mia,\nWelke doorsnede is er gepland? Wij hebben het nodig voor onze bank.\n${wishInThread}`,
+      },
     ])
     const message = { to: 'eva@bank.example', copyTo: sanne.address, text }
-    return reasonsFor({ ...reply, messages: [message], sources: [costSource, { sourceId: 'a-1', quote: wishInThread }] }, { thread })
+    return reasonsFor(
+      { ...reply, messages: [message], sources: [costSource, { sourceId: 'a-1', quote: wishInThread }] },
+      { thread },
+    )
   }
   const english = 'Dear Ms Holt, Sanne asked us to send you the answer. Please tell us if you need anything else.'
 

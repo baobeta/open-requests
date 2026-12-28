@@ -20,7 +20,9 @@ export const checkMailbox = async (
   log(`Checking ${threads.length} threads of ${mailboxName}`)
   const results = await checkThreads(threads, findQuestions)
   const list = buildPageList(results, { finder, mailboxName, isOwnMail, projects, now: readNow() })
-  log(`Finder: ${list.finder.name}\nOpen questions: ${list.items.length}\nThreads not checked: ${list.notChecked.length}`)
+  log(
+    `Finder: ${list.finder.name}\nOpen questions: ${list.items.length}\nThreads not checked: ${list.notChecked.length}`,
+  )
   if (finder.kind === 'claude') log(`Tokens: ${tokens.input} in, ${tokens.output} out`)
   return list
 }

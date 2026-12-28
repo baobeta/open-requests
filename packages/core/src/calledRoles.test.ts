@@ -44,7 +44,10 @@ describe('words that call somebody our client', () => {
 
 describe('words that call somebody our colleague', () => {
   test.each([
-    ['We are waiting for the pipe layout for Heat Pump H from our pipe planning colleague.', 'our pipe planning colleague'],
+    [
+      'We are waiting for the pipe layout for Heat Pump H from our pipe planning colleague.',
+      'our pipe planning colleague',
+    ],
     ['My colleague draws it.', 'My colleague'],
     ['Our Heat Pump H pipe planning colleague draws it.', 'Our Heat Pump H pipe planning colleague'],
     ['Our land register and notary colleague Clara prepares it.', 'Our land register and notary colleague'],

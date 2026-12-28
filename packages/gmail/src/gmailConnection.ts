@@ -64,7 +64,10 @@ export type FetchParts = {
   say: Say
 }
 
-const explainRefusal = ({ problem }: Refused): Failure => ({ outcome: 'failed', reason: describeGoogleProblem(problem) })
+const explainRefusal = ({ problem }: Refused): Failure => ({
+  outcome: 'failed',
+  reason: describeGoogleProblem(problem),
+})
 
 const askGoogle = async <Answer>(ask: () => Promise<Answer>): Promise<Answered<Answer> | Refused> => {
   try {

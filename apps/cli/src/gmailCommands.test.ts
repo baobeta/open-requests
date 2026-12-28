@@ -8,10 +8,25 @@ const run = (command: string, ...options: string[]) =>
   })
 
 test.each([
-  ['connecting without a Google client', 'gmailConnectCommand', [], 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are missing'],
-  ['fetching without a Google client', 'gmailFetchCommand', [], 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are missing'],
+  [
+    'connecting without a Google client',
+    'gmailConnectCommand',
+    [],
+    'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are missing',
+  ],
+  [
+    'fetching without a Google client',
+    'gmailFetchCommand',
+    [],
+    'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are missing',
+  ],
   ['a limit that is too high', 'gmailFetchCommand', ['--limit', '500'], '--limit must be a whole number from 1 to 200'],
-  ['a label together with a query', 'gmailFetchCommand', ['--label', 'Clients', '--query', 'is:unread'], 'either --label or --query'],
+  [
+    'a label together with a query',
+    'gmailFetchCommand',
+    ['--label', 'Clients', '--query', 'is:unread'],
+    'either --label or --query',
+  ],
   ['an unknown option', 'gmailFetchCommand', ['--lmit', '5'], "Unknown option '--lmit'"],
 ])('%s ends with one line and no stack trace', (_name, command, options, words) => {
   const { status, stderr } = run(command, ...options)
@@ -21,7 +36,12 @@ test.each([
 })
 
 test.each([
-  ['the prepared finder', 'listCommand', ['--mailbox', 'fetched', '--finder', 'prepared'], 'only knows the invented emails'],
+  [
+    'the prepared finder',
+    'listCommand',
+    ['--mailbox', 'fetched', '--finder', 'prepared'],
+    'only knows the invented emails',
+  ],
   ['an unknown mailbox', 'listCommand', ['--mailbox', 'other'], 'Unknown mailbox: other'],
 ])('fetched emails with %s end %s with one line', (_name, command, options, words) => {
   const { status, stdout, stderr } = run(command, ...options)

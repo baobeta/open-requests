@@ -143,7 +143,9 @@ const LAND_WITHOUT_MORTGAGES: Spellings = ['yes, the land is free', 'yes, it is 
 
 export const agentCases: AgentCase[] = [
   reply('p59-1 we need the final position of the substation for biogas g.', { mustMention: [['47']] }),
-  ask('p46-1 which odour filter will be installed?', 'service@filter-works.example', { mustNotMention: [['Biotherm']] }),
+  ask('p46-1 which odour filter will be installed?', 'service@filter-works.example', {
+    mustNotMention: [['Biotherm']],
+  }),
   leaveToPerson('p60-1 i need to know who will repair the old drainage pipe.'),
 
   reply('p30-2 also, how deep will the final boreholes be?', { mustMention: [inUnits('140', METRES)] }),
@@ -182,7 +184,9 @@ export const agentCases: AgentCase[] = [
   ask('p04-1 we need the missing noise study before 20 november.', 'olaf@acoustics.example'),
   leaveToPerson('p12-1 please also name a contact person for the fire department.'),
 
-  reply('p62-1 pouvez-vous me dire quand le transformateur du parc éolien e sera livré ?', { mustMention: [DELIVERY_DAY] }),
+  reply('p62-1 pouvez-vous me dire quand le transformateur du parc éolien e sera livré ?', {
+    mustMention: [DELIVERY_DAY],
+  }),
   reply('p36-1 who insures the turbines of wind e during construction?', { mustMention: [['Baltica']] }),
   ask('p29-1 when will we receive the foundation drawings for wind e?', 'eva@structure.example'),
   leaveToPerson('p48-1 on which date can we deliver the tower sections to wind e?'),

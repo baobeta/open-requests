@@ -9,7 +9,8 @@ import { writeMailFile } from '@open-requests/files/mailFiles'
 
 const environment = { GOOGLE_CLIENT_ID: 'some-id', GOOGLE_CLIENT_SECRET: 'some-secret' }
 const grant = { refresh_token: 'some-refresh', access_token: 'some-access', scope: GMAIL_READ_ONLY_SCOPE }
-const googleError = (status: number, data: unknown) => Object.assign(new Error('some-refresh'), { status, response: { data } })
+const googleError = (status: number, data: unknown) =>
+  Object.assign(new Error('some-refresh'), { status, response: { data } })
 const failed = (words: string) => ({ outcome: 'failed', reason: expect.stringContaining(words) })
 
 let directory = ''
@@ -70,10 +71,20 @@ test.each([
   ['nobody at the browser', { longestWait: 20, say: () => {} }, 'Nobody finished the sign-in'],
   [
     'a wrong client',
-    signInThat('code=c&state=STATE', vi.fn(async () => Promise.reject(googleError(401, { error: 'invalid_client' })))),
+    signInThat(
+      'code=c&state=STATE',
+      vi.fn(async () => Promise.reject(googleError(401, { error: 'invalid_client' }))),
+    ),
     'GOOGLE_CLIENT_ID',
   ],
-  ['no permission to read', signInThat('code=c&state=STATE', vi.fn(async () => ({ ...grant, scope: '' }))), 'no permission'],
+  [
+    'no permission to read',
+    signInThat(
+      'code=c&state=STATE',
+      vi.fn(async () => ({ ...grant, scope: '' })),
+    ),
+    'no permission',
+  ],
 ])('connecting ends with one sentence and saves nothing after %s', async (_name, change, words) => {
   expect(await connect(change)).toEqual(failed(words))
   await expect(readFile(tokenFile, 'utf8')).rejects.toThrow()
@@ -123,7 +134,9 @@ const fetchWith = (gmail: Partial<GmailReader>, change: Partial<FetchParts> = {}
 
 test('fetching saves the threads and tells only counts', async () => {
   await writeMailFile(tokenFile, writeSavedToken('some-refresh'))
-  const createReader = vi.fn(() => reader({ readThread: async (id) => gmailThread(id, id === 't2' ? '> Old' : undefined) }))
+  const createReader = vi.fn(() =>
+    reader({ readThread: async (id) => gmailThread(id, id === 't2' ? '> Old' : undefined) }),
+  )
   const result = await fetchWith({}, { createReader })
   expect(createReader).toHaveBeenCalledWith({ clientId: 'some-id', clientSecret: 'some-secret' }, 'some-refresh')
   expect(result).toEqual({ outcome: 'done', text: 'Fetched 1 thread, 1 email. 1 email had no readable text.' })
@@ -147,7 +160,10 @@ test('fetching reads further pages until the limit is reached, and says that mor
     [{ query: 'from:client.example', limit: 3, pageToken: undefined }],
     [{ query: 'from:client.example', limit: 1, pageToken: 'second' }],
   ])
-  expect(result).toEqual({ outcome: 'done', text: expect.stringMatching(/^Fetched 3 threads, 3 emails\. More threads match/) })
+  expect(result).toEqual({
+    outcome: 'done',
+    text: expect.stringMatching(/^Fetched 3 threads, 3 emails\. More threads match/),
+  })
 })
 
 test('fetching one label asks Gmail for it and saves its name', async () => {
@@ -165,7 +181,10 @@ test('fetching waits when Google limits the speed, and then reads the rest', asy
   const tooFast = googleError(403, { error: { errors: [{ reason: 'userRateLimitExceeded' }] } })
   const readThread = vi.fn<GmailReader['readThread']>(async (id) => gmailThread(id)).mockRejectedValueOnce(tooFast)
   const pause = vi.fn(async () => {})
-  expect(await fetchWith({ readThread }, { pause })).toMatchObject({ outcome: 'done', text: 'Fetched 2 threads, 2 emails.' })
+  expect(await fetchWith({ readThread }, { pause })).toMatchObject({
+    outcome: 'done',
+    text: 'Fetched 2 threads, 2 emails.',
+  })
   expect(pause).toHaveBeenCalledExactlyOnceWith(60_000)
   expect(said).toEqual([expect.stringContaining('Waiting 1 minute')])
 })
@@ -183,7 +202,11 @@ test('fetching without a sign-in asks to connect first', async () => {
 })
 
 test.each([
-  ['an ended sign-in', { readProfile: async () => Promise.reject(googleError(400, { error: 'invalid_grant' })) }, 'vp run gmail-connect'],
+  [
+    'an ended sign-in',
+    { readProfile: async () => Promise.reject(googleError(400, { error: 'invalid_grant' })) },
+    'vp run gmail-connect',
+  ],
   ['an unknown profile', { readProfile: async () => ({}) }, 'does not know'],
   ['an unknown list', { listThreads: async () => ({ threads: 'none' }) }, 'does not know'],
   ['an unknown thread', { readThread: async () => 'thread' }, 'does not know'],

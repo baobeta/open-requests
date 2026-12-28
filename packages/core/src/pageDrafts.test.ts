@@ -26,10 +26,18 @@ const material: RequestMaterial = {
   items: [item],
   threads: [thread],
   files: [
-    { id: 'note', project: 'Heat Pump H', title: 'Meeting note', updatedAt: '2026-11-16', text: 'We do not know if Joris Maas draws the pipe layout. He was asked.\nInternal price: secret.' },
+    {
+      id: 'note',
+      project: 'Heat Pump H',
+      title: 'Meeting note',
+      updatedAt: '2026-11-16',
+      text: 'We do not know if Joris Maas draws the pipe layout. He was asked.\nInternal price: secret.',
+    },
     { id: 'other', project: 'Solar A', title: 'Cost sheet', updatedAt: '2026-11-16', text: 'Fence' },
   ],
-  contacts: [{ project: 'Heat Pump H', name: 'Joris Maas', address: 'joris@pipe-planning.example', provides: 'Pipe layout' }],
+  contacts: [
+    { project: 'Heat Pump H', name: 'Joris Maas', address: 'joris@pipe-planning.example', provides: 'Pipe layout' },
+  ],
   roles: [],
 }
 
@@ -57,8 +65,22 @@ const buildOne = (change: Partial<Draft> = {}) => {
 
 test('names the receivers and says who gets the answer', () => {
   expect(buildOne()?.messages).toEqual([
-    { name: 'Anna Roth', address: 'anna@client-a.example', copyTo: null, wish: null, isAnswer: true, text: 'We asked Joris Maas.' },
-    { name: 'Joris Maas', address: 'joris@pipe-planning.example', copyTo: null, wish: null, isAnswer: false, text: 'Please send us the pipe layout.' },
+    {
+      name: 'Anna Roth',
+      address: 'anna@client-a.example',
+      copyTo: null,
+      wish: null,
+      isAnswer: true,
+      text: 'We asked Joris Maas.',
+    },
+    {
+      name: 'Joris Maas',
+      address: 'joris@pipe-planning.example',
+      copyTo: null,
+      wish: null,
+      isAnswer: false,
+      text: 'Please send us the pipe layout.',
+    },
   ])
 })
 
@@ -67,7 +89,9 @@ test('names the file or the email behind each quote, with its day and everything
     {
       title: 'Meeting note',
       day: '2026-11-16',
-      passages: [{ before: 'We do not know if ', question: 'Joris Maas draws the pipe layout.', after: ' He was asked.' }],
+      passages: [
+        { before: 'We do not know if ', question: 'Joris Maas draws the pipe layout.', after: ' He was asked.' },
+      ],
     },
     {
       title: 'Email from Anna Roth',
@@ -88,7 +112,11 @@ test.each([
 
 test('says when a source has changed and no longer has the quoted words', () => {
   expect(buildOne({ sources: [{ sourceId: 'note', quote: 'Fence' }] })?.sources).toEqual([
-    { title: 'No longer in this source: Meeting note', day: '2026-11-16', passages: [{ before: '', question: 'Fence', after: '' }] },
+    {
+      title: 'No longer in this source: Meeting note',
+      day: '2026-11-16',
+      passages: [{ before: '', question: 'Fence', after: '' }],
+    },
   ])
 })
 
@@ -104,7 +132,14 @@ test.each(['gone', 'other'])('says when the source "%s" is not in this project',
 
 test('shows the address when nobody knows the name', () => {
   expect(buildOne({ messages: [{ to: 'new@client-a.example', copyTo: null, text: 'Hello' }] })?.messages).toEqual([
-    { name: 'new@client-a.example', address: 'new@client-a.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello' },
+    {
+      name: 'new@client-a.example',
+      address: 'new@client-a.example',
+      copyTo: null,
+      wish: null,
+      isAnswer: false,
+      text: 'Hello',
+    },
   ])
 })
 
@@ -124,7 +159,14 @@ describe('an answer to somebody whom the person who asked names', () => {
     const wish = { sourceId: 'a-1', quote: WISH.toLowerCase() }
     const copyTo = { name: 'Anna Roth', address: 'anna@client-a.example' }
     expect(buildAnswer([{ sourceId: 'note', quote: 'He was asked.' }, wish])).toEqual([
-      { name: 'Eva Lund', address: 'eva@client-a.example', copyTo, wish: { words: WISH, laterWords: [] }, isAnswer: true, text: 'Hello' },
+      {
+        name: 'Eva Lund',
+        address: 'eva@client-a.example',
+        copyTo,
+        wish: { words: WISH, laterWords: [] },
+        isAnswer: true,
+        text: 'Hello',
+      },
     ])
   })
 
@@ -138,12 +180,19 @@ describe('an answer to somebody whom the person who asked names', () => {
   }
 
   test('shows the whole sentence when only a part was quoted', () => {
-    expect(wishBehind('eva@client-a.example', `Please send us the pipe layout. ${WISH} Thanks!`)).toEqual({ words: WISH, laterWords: [] })
+    expect(wishBehind('eva@client-a.example', `Please send us the pipe layout. ${WISH} Thanks!`)).toEqual({
+      words: WISH,
+      laterWords: [],
+    })
   })
 
   test.each([
     ['in the same email', [`${WISH} Sorry, no: send it to me. Thanks!`], ['Sorry, no: send it to me.']],
-    ['in a later email', [WISH, 'Hello Mia,\nBitte doch nur an mich senden. Danke!'], ['Hello Mia,\nBitte doch nur an mich senden.']],
+    [
+      'in a later email',
+      [WISH, 'Hello Mia,\nBitte doch nur an mich senden. Danke!'],
+      ['Hello Mia,\nBitte doch nur an mich senden.'],
+    ],
     ['about another receiver', [WISH, 'Please send it to Joris Maas.'], ['Please send it to Joris Maas.']],
     ['about somebody unknown', [WISH, 'Nils Weber should get it instead.'], ['Nils Weber should get it instead.']],
     ['about the same receiver', [WISH, 'Eva Lund is away on Friday.'], ['Eva Lund is away on Friday.']],
@@ -164,7 +213,10 @@ test('counts a draft for a request that is not on the list instead of showing it
 
 test('says which file is broken and what to do', () => {
   const broken = buildPageDrafts({ outcome: 'broken', reason: 'Not a list' }, material)
-  expect(broken).toEqual({ outcome: 'broken', reason: expect.stringMatching(/^Not a list\. .*delete data\/drafts\/drafts\.json/i) })
+  expect(broken).toEqual({
+    outcome: 'broken',
+    reason: expect.stringMatching(/^Not a list\. .*delete data\/drafts\/drafts\.json/i),
+  })
   expect(readPageDrafts(JSON.stringify(broken))).toEqual(broken)
 })
 
@@ -172,9 +224,12 @@ test('the page reads the drafts exactly as they were sent', () => {
   expect(readPageDrafts(JSON.stringify(build()))).toEqual(build())
 })
 
-test.each(['', '{}', '<html></html>'])('the page treats an answer that is not a set of drafts as broken: "%s"', (text) => {
-  expect(readPageDrafts(text)).toEqual({ outcome: 'broken', reason: expect.stringContaining('vp run start') })
-})
+test.each(['', '{}', '<html></html>'])(
+  'the page treats an answer that is not a set of drafts as broken: "%s"',
+  (text) => {
+    expect(readPageDrafts(text)).toEqual({ outcome: 'broken', reason: expect.stringContaining('vp run start') })
+  },
+)
 
 const materialWithRoles: RequestMaterial = {
   ...material,
@@ -214,5 +269,15 @@ test('finds the draft of a question and the person who can help', () => {
 })
 
 test('nobody is named as the helper of a reply', () => {
-  expect(findHelper({ requestId: 'a', nextStep: 'reply', messages: [{ name: 'New', address: 'new@client-a.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello' }], sources: [], reason: '' })).toBeUndefined()
+  expect(
+    findHelper({
+      requestId: 'a',
+      nextStep: 'reply',
+      messages: [
+        { name: 'New', address: 'new@client-a.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello' },
+      ],
+      sources: [],
+      reason: '',
+    }),
+  ).toBeUndefined()
 })

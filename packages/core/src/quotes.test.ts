@@ -49,9 +49,12 @@ test.each([
   expect(withoutQuotedWords(text)).toMatch(/^Clause 7 says:\s+Best regards$/)
 })
 
-test.each(['The 24" pipe is ready', "It's the firm's plan, isn't it?", 'No marks at all'])('nothing is left out of: %s', (text) => {
-  expect(withoutQuotedWords(text)).toBe(text)
-})
+test.each(['The 24" pipe is ready', "It's the firm's plan, isn't it?", 'No marks at all'])(
+  'nothing is left out of: %s',
+  (text) => {
+    expect(withoutQuotedWords(text)).toBe(text)
+  },
+)
 
 test('two quotes in one text do not take the words between them away', () => {
   expect(withoutQuotedWords('First "eins" and then "zwei" too')).toMatch(/^First\s+and then\s+too$/)

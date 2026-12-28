@@ -21,7 +21,8 @@ const dayOfMonthProof = (day: string | number): string => `day of month ${day}`
 const dateProof = ({ day, month }: CalendarDate, year: number | null): string => `date ${day}.${month}.${year ?? ''}`
 const monthProof = (month: number, year: number | null): string => `month ${month}.${year ?? ''}`
 const weekdayProof = (weekday: number): string => `weekday ${weekday}`
-const datedWeekdayProof = (weekday: number, date: CalendarDate): string => `${weekdayProof(weekday)} ${dateProof(date, null)}`
+const datedWeekdayProof = (weekday: number, date: CalendarDate): string =>
+  `${weekdayProof(weekday)} ${dateProof(date, null)}`
 
 const whenYearIsKnown = (year: number | null, proofs: (year: number) => string[]): string[] =>
   year === null ? [] : proofs(year)

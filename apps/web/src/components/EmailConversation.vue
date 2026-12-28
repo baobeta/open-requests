@@ -9,9 +9,7 @@ defineProps<{ conversation: QuestionView['conversation'] }>()
 <template>
   <section>
     <h3 class="font-bold">{{ conversation.title }}</h3>
-    <p class="mt-0.5 text-detail text-quiet-ink wrap-anywhere">
-      Subject: <MarkedText :text="conversation.subject" />
-    </p>
+    <p class="mt-0.5 text-detail text-quiet-ink wrap-anywhere">Subject: <MarkedText :text="conversation.subject" /></p>
     <ol class="mt-3 grid gap-3">
       <li v-for="email in conversation.emails" :key="email.id">
         <EmailCard :email="email" />

@@ -52,7 +52,9 @@ export const readRedirect = (
   if (!isAnswer) return { outcome: 'ignored' }
   if (error === REFUSED_BY_PERSON) return failed('You refused the access to Gmail. Nothing was saved')
   if (error !== null) {
-    return failed(`Google stopped the sign-in (${GOOGLE_ERROR_NAME.test(error) ? error : 'unknown error'}). Nothing was saved`)
+    return failed(
+      `Google stopped the sign-in (${GOOGLE_ERROR_NAME.test(error) ? error : 'unknown error'}). Nothing was saved`,
+    )
   }
   return code !== null && state === expectedState
     ? { outcome: 'code', code }

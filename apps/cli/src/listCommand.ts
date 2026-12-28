@@ -17,6 +17,9 @@ await runCommand(async (): Promise<CommandResult> => {
   const opened = await openMailbox(choice.mailbox)
   if (opened.outcome === 'failed') return opened
   const { projects, readNow, readThreads } = opened.mailbox
-  const results = await checkThreads(await readThreads(), createFinder(choice.finder, () => {}))
+  const results = await checkThreads(
+    await readThreads(),
+    createFinder(choice.finder, () => {}),
+  )
   return { outcome: 'done', text: reportList(buildList(results, projects, readNow())) }
 })

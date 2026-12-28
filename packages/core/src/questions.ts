@@ -6,9 +6,7 @@ export type FoundQuestion = { emailId: string; quote: string; status: Status }
 
 export type CheckedQuestion = FoundQuestion & { needsPersonToCheck: boolean; isConfirmed: boolean }
 
-export type FinderAnswer =
-  | { outcome: 'checked'; found: FoundQuestion[] }
-  | { outcome: 'failed'; reason: string }
+export type FinderAnswer = { outcome: 'checked'; found: FoundQuestion[] } | { outcome: 'failed'; reason: string }
 
 export type ThreadResult = { thread: Thread; answer: FinderAnswer }
 
@@ -20,12 +18,7 @@ const wordsWrittenIn = (email: Email, { emails: [firstEmail] }: Thread): string 
 const isQuotedFromOutsideEmail = (thread: Thread, { emailId, quote }: FoundQuestion): boolean => {
   const email = thread.emails.find(({ id }) => id === emailId)
   const words = ignoringSpacesAndCapitals(quote)
-  return (
-    email !== undefined &&
-    isOutside(email.from) &&
-    words !== '' &&
-    wordsWrittenIn(email, thread).includes(words)
-  )
+  return email !== undefined && isOutside(email.from) && words !== '' && wordsWrittenIn(email, thread).includes(words)
 }
 
 export const checkQuestions = (thread: Thread, found: FoundQuestion[]): CheckedQuestion[] =>

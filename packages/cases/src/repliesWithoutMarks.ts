@@ -107,9 +107,7 @@ Facilities, Harbour Cold Store
 This email and any attachments are confidential. If you are not the intended recipient, please delete it and tell the sender.`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'May we stack empty pallets underneath the raised module rows along the quay?' },
-    ],
+    [{ emailNumber: 1, quote: 'May we stack empty pallets underneath the raised module rows along the quay?' }],
   ),
   makeCase(
     'e002',
@@ -182,7 +180,11 @@ Glenmuir Estate`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'Which hardstanding would you go for, option A by the burn or option B by the quarry?', status: 'answered' },
+      {
+        emailNumber: 1,
+        quote: 'Which hardstanding would you go for, option A by the burn or option B by the quarry?',
+        status: 'answered',
+      },
       { emailNumber: 1, quote: 'And will the low bridge on the estate road carry the main crane?', status: 'answered' },
     ],
   ),
@@ -384,7 +386,10 @@ Owen Pritchard`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'Is my barn track covered by the rent in the lease, or do I get paid for it separately?' },
+      {
+        emailNumber: 1,
+        quote: 'Is my barn track covered by the rent in the lease, or do I get paid for it separately?',
+      },
     ],
   ),
   makeCase(
@@ -426,9 +431,7 @@ Camille Perrin
 Soleil des Coteaux`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'Quelle puissance de raccordement avez-vous retenue pour les ombrières ?' },
-    ],
+    [{ emailNumber: 1, quote: 'Quelle puissance de raccordement avez-vous retenue pour les ombrières ?' }],
   ),
   makeCase(
     'e006',
@@ -602,7 +605,11 @@ Meridian Lending is authorised and regulated by the financial supervisor. This m
       },
     ],
     [
-      { emailNumber: 1, quote: 'What is the lowest debt service cover ratio in your base case, and in which year does it occur?', status: 'answered' },
+      {
+        emailNumber: 1,
+        quote: 'What is the lowest debt service cover ratio in your base case, and in which year does it occur?',
+        status: 'answered',
+      },
       { emailNumber: 3, quote: 'Which party will hold the maintenance reserve account?' },
     ],
   ),
@@ -644,7 +651,10 @@ Jonas Reuter`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'Darf ich die Wiese unter den Modulen weiterhin als Grünland für die Agrarförderung melden?' },
+      {
+        emailNumber: 1,
+        quote: 'Darf ich die Wiese unter den Modulen weiterhin als Grünland für die Agrarförderung melden?',
+      },
     ],
   ),
   makeCase(
@@ -765,16 +775,12 @@ Okoro Survey`,
       { emailNumber: 1, quote: 'Please send us the tide table you use for planning.', status: 'answered' },
     ],
   ),
-  makeCase(
-    'e010',
-    'no-question',
-    'FW: Old pontoon',
-    [
-      {
-        day: '2026-10-28',
-        from: hanne,
-        to: [mia],
-        body: `Hi Mia,
+  makeCase('e010', 'no-question', 'FW: Old pontoon', [
+    {
+      day: '2026-10-28',
+      from: hanne,
+      to: [mia],
+      body: `Hi Mia,
 
 this is only for your files. I have already answered him and the matter is settled between the two of us.
 
@@ -793,12 +799,12 @@ can I collect the old pontoon next Saturday? Please also tell me what you want f
 
 Lars Bruun
 Bruun Boatyard`,
-      },
-      {
-        day: '2026-10-29',
-        from: mia,
-        to: [hanne],
-        body: `Hi Hanne,
+    },
+    {
+      day: '2026-10-29',
+      from: mia,
+      to: [hanne],
+      body: `Hi Hanne,
 
 thanks, it is in the project folder.
 
@@ -829,9 +835,8 @@ can I collect the old pontoon next Saturday? Please also tell me what you want f
 
 Lars Bruun
 Bruun Boatyard`,
-      },
-    ],
-  ),
+    },
+  ]),
   makeCase(
     'e011',
     'partly-answered',
@@ -1030,9 +1035,7 @@ Magdalena Wrona
 Eko Wrona`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'Czy możemy przełożyć wizytę na farmie na 17 listopada?', status: 'answered' },
-    ],
+    [{ emailNumber: 1, quote: 'Czy możemy przełożyć wizytę na farmie na 17 listopada?', status: 'answered' }],
   ),
   makeCase(
     'e013',
@@ -1157,8 +1160,16 @@ Thorsen Wind`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'Will the diggers be off the beach before the terns come back in March?', status: 'answered' },
-      { emailNumber: 3, quote: 'Do the power cable and the fibre line have to go under the sand there?', status: 'answered' },
+      {
+        emailNumber: 1,
+        quote: 'Will the diggers be off the beach before the terns come back in March?',
+        status: 'answered',
+      },
+      {
+        emailNumber: 3,
+        quote: 'Do the power cable and the fibre line have to go under the sand there?',
+        status: 'answered',
+      },
     ],
   ),
   makeCase(
@@ -1298,8 +1309,15 @@ Clerk to the Parish Council`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'The parish council would like to hear how close the haul route comes to the war memorial.' },
-      { emailNumber: 3, quote: 'Could the lorries stay away from the village during the remembrance service on 8 November?', status: 'answered' },
+      {
+        emailNumber: 1,
+        quote: 'The parish council would like to hear how close the haul route comes to the war memorial.',
+      },
+      {
+        emailNumber: 3,
+        quote: 'Could the lorries stay away from the village during the remembrance service on 8 November?',
+        status: 'answered',
+      },
     ],
   ),
   makeCase(
@@ -1394,7 +1412,10 @@ Sitz der Gesellschaft: Südtal. Bitte prüfen Sie der Umwelt zuliebe, ob diese M
     ],
     [
       { emailNumber: 1, quote: 'bitte nennen Sie uns den Hersteller der Schutzrelais.', status: 'answered' },
-      { emailNumber: 3, quote: 'Für den nächsten Schritt brauche ich von Ihnen noch den größten Erdschlussstrom der Anlage.' },
+      {
+        emailNumber: 3,
+        quote: 'Für den nächsten Schritt brauche ich von Ihnen noch den größten Erdschlussstrom der Anlage.',
+      },
     ],
   ),
   makeCase(
@@ -1513,9 +1534,7 @@ Imran Shah
 Shah Haulage`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'Can we leave two low loaders on your compound until Monday?', status: 'answered' },
-    ],
+    [{ emailNumber: 1, quote: 'Can we leave two low loaders on your compound until Monday?', status: 'answered' }],
   ),
   makeCase(
     'e017',
@@ -1561,7 +1580,10 @@ Aan dit bericht kunnen geen rechten worden ontleend.`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'Wij ontvangen graag van u een toelichting op de afstand tussen het inkoopstation en de sloot.' },
+      {
+        emailNumber: 1,
+        quote: 'Wij ontvangen graag van u een toelichting op de afstand tussen het inkoopstation en de sloot.',
+      },
     ],
   ),
   makeCase(
@@ -1820,7 +1842,10 @@ The information in this email is intended only for the person named above. Views
       },
     ],
     [
-      { emailNumber: 1, quote: 'How many weak wind years in a row can the project survive before the investors have to add money?' },
+      {
+        emailNumber: 1,
+        quote: 'How many weak wind years in a row can the project survive before the investors have to add money?',
+      },
     ],
   ),
   makeCase(
@@ -1898,28 +1923,24 @@ Vidal Energía`,
       { emailNumber: 1, quote: '¿Quién firma la solicitud de la licencia por vuestra parte?', status: 'answered' },
     ],
   ),
-  makeCase(
-    'e021',
-    'no-question',
-    'Pachtvertrag Altmoor',
-    [
-      {
-        day: '2026-11-11',
-        from: judith,
-        to: [mia],
-        body: `Liebe Frau Berg,
+  makeCase('e021', 'no-question', 'Pachtvertrag Altmoor', [
+    {
+      day: '2026-11-11',
+      from: judith,
+      to: [mia],
+      body: `Liebe Frau Berg,
 
 nur zu Ihrer Information: Der Kirchenvorstand hat dem Pachtvertrag gestern Abend zugestimmt. Das unterschriebene Original ist heute mit der Post an Sie gegangen.
 
 Herzliche Grüße
 Judith Ahrens
 Kirchengemeinde Altmoor`,
-      },
-      {
-        day: '2026-11-12',
-        from: mia,
-        to: [judith],
-        body: `Liebe Frau Ahrens,
+    },
+    {
+      day: '2026-11-12',
+      from: mia,
+      to: [judith],
+      body: `Liebe Frau Ahrens,
 
 das freut mich sehr. Auf welches Konto sollen wir die Pacht überweisen? Bitte nennen Sie mir auch den Namen des Kontoinhabers.
 
@@ -1938,12 +1959,12 @@ nur zu Ihrer Information: Der Kirchenvorstand hat dem Pachtvertrag gestern Abend
 Herzliche Grüße
 Judith Ahrens
 Kirchengemeinde Altmoor`,
-      },
-      {
-        day: '2026-11-13',
-        from: judith,
-        to: [mia],
-        body: `Liebe Frau Berg,
+    },
+    {
+      day: '2026-11-13',
+      from: judith,
+      to: [mia],
+      body: `Liebe Frau Berg,
 
 beides steht auf der letzten Seite des Vertrags, den Sie in den nächsten Tagen erhalten.
 
@@ -1975,9 +1996,8 @@ nur zu Ihrer Information: Der Kirchenvorstand hat dem Pachtvertrag gestern Abend
 Herzliche Grüße
 Judith Ahrens
 Kirchengemeinde Altmoor`,
-      },
-    ],
-  ),
+    },
+  ]),
   makeCase(
     'e022',
     'holding-reply',
@@ -2014,9 +2034,7 @@ half the basil, that hurts. I do not have the figure for minus fifteen degrees, 
 Tom Falk`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'Would the biogas boiler still keep glasshouse 2 warm at minus fifteen degrees?' },
-    ],
+    [{ emailNumber: 1, quote: 'Would the biogas boiler still keep glasshouse 2 warm at minus fifteen degrees?' }],
   ),
   makeCase(
     'e023',
@@ -2098,7 +2116,11 @@ Spedition Kolb`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'Wie viele Ladepunkte schafft unser Trafo, ohne dass wir ihn tauschen?', status: 'answered' },
+      {
+        emailNumber: 1,
+        quote: 'Wie viele Ladepunkte schafft unser Trafo, ohne dass wir ihn tauschen?',
+        status: 'answered',
+      },
       { emailNumber: 1, quote: 'Müssen wir die Ladepunkte beim Netzbetreiber anmelden?', status: 'answered' },
     ],
   ),
@@ -2182,7 +2204,11 @@ Starostwo Powiatowe w Leśnej`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'prosimy o podanie numeru działki, na której stanie stacja transformatorowa.', status: 'answered' },
+      {
+        emailNumber: 1,
+        quote: 'prosimy o podanie numeru działki, na której stanie stacja transformatorowa.',
+        status: 'answered',
+      },
       { emailNumber: 3, quote: 'Czy droga do stacji będzie utwardzona jeszcze przed zimą?' },
     ],
   ),
@@ -2264,30 +2290,30 @@ Lambert Orchards`,
     ],
     [
       { emailNumber: 1, quote: 'Will the late apples still ripen under the panels?' },
-      { emailNumber: 1, quote: 'And for how many days will the tractor lane be blocked while the posts go in?', status: 'answered' },
+      {
+        emailNumber: 1,
+        quote: 'And for how many days will the tractor lane be blocked while the posts go in?',
+        status: 'answered',
+      },
     ],
   ),
-  makeCase(
-    'e026',
-    'no-question',
-    'Drill team at the quarry',
-    [
-      {
-        day: '2026-11-19',
-        from: mia,
-        to: [colin],
-        body: `Dear Mr Frame,
+  makeCase('e026', 'no-question', 'Drill team at the quarry', [
+    {
+      day: '2026-11-19',
+      from: mia,
+      to: [colin],
+      body: `Dear Mr Frame,
 
 our drill team starts at the quarry in December. On which days do you plan to blast? Could you also tell me whether our lorry may cross your weighbridge?
 
 Kind regards
 Mia Berg`,
-      },
-      {
-        day: '2026-11-20',
-        from: colin,
-        to: [mia],
-        body: `Dear Ms Berg,
+    },
+    {
+      day: '2026-11-20',
+      from: colin,
+      to: [mia],
+      body: `Dear Ms Berg,
 
 we blast on 8 and 15 December, always at noon. Your lorry may cross the weighbridge at any time.
 
@@ -2307,12 +2333,12 @@ our drill team starts at the quarry in December. On which days do you plan to bl
 
 Kind regards
 Mia Berg`,
-      },
-      {
-        day: '2026-11-23',
-        from: mia,
-        to: [colin],
-        body: `Dear Mr Frame,
+    },
+    {
+      day: '2026-11-23',
+      from: mia,
+      to: [colin],
+      body: `Dear Mr Frame,
 
 thank you, the team will stay away at noon on both days.
 
@@ -2344,7 +2370,6 @@ our drill team starts at the quarry in December. On which days do you plan to bl
 
 Kind regards
 Mia Berg`,
-      },
-    ],
-  ),
+    },
+  ]),
 ]

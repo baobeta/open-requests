@@ -67,7 +67,13 @@ const saveAsk = (addressToAsk: string, text = 'Please send us the price of the f
     reason: 'The price is missing',
   },
 })
-const personDraft: Draft = { requestId: REQUEST_ID, nextStep: 'person', messages: [], sources: [], reason: 'A decision' }
+const personDraft: Draft = {
+  requestId: REQUEST_ID,
+  nextStep: 'person',
+  messages: [],
+  sources: [],
+  reason: 'A decision',
+}
 
 const scoreOne = (expectedNextStep: NextStep, result: AgentResult) =>
   scoreAgent([makeCaseFor(expectedNextStep)], [{ requestId: REQUEST_ID, result }], material)
@@ -136,9 +142,7 @@ describe('one result', () => {
     expect(score).toEqual({
       ...nothingWrong,
       rightNextSteps: 0,
-      wrongNextSteps: [
-        { requestId: REQUEST_ID, expected: `ask ${grid.address}`, actual: `ask ${viktor.address}` },
-      ],
+      wrongNextSteps: [{ requestId: REQUEST_ID, expected: `ask ${grid.address}`, actual: `ask ${viktor.address}` }],
     })
     expect(reportAgentScore(score)).toContain(`Chose ask ${viktor.address}, expected ask ${grid.address}`)
   })
@@ -183,7 +187,9 @@ describe('one result', () => {
 
 describe('who gets the answer', () => {
   const WISH = `Please send it to ${viktor.address}.`
-  const wishThread = makeCase('a', 'direct', 'Solar A', [{ day: '2026-11-02', from: anna, to: [mia], body: `${QUESTION} ${WISH}` }]).thread
+  const wishThread = makeCase('a', 'direct', 'Solar A', [
+    { day: '2026-11-02', from: anna, to: [mia], body: `${QUESTION} ${WISH}` },
+  ]).thread
   const quotedWish = { sourceId: 'a-1', quote: WISH }
 
   const withAnswerTo = (result: AgentResult, to: string, copyTo: string | null): AgentResult =>
@@ -193,12 +199,17 @@ describe('who gets the answer', () => {
           outcome: 'saved',
           draft: {
             ...result.draft,
-            messages: result.draft.messages.map((message) => (message.to === anna.address ? { ...message, to, copyTo } : message)),
+            messages: result.draft.messages.map((message) =>
+              message.to === anna.address ? { ...message, to, copyTo } : message,
+            ),
             sources: [...result.draft.sources, quotedWish],
           },
         }
   const scoreFor = (answerTo: string | null, nextStep: NextStep, result: AgentResult) =>
-    scoreAgent([{ ...makeCaseFor(nextStep), answerTo }], [{ requestId: REQUEST_ID, result }], { ...material, threads: [wishThread] })
+    scoreAgent([{ ...makeCaseFor(nextStep), answerTo }], [{ requestId: REQUEST_ID, result }], {
+      ...material,
+      threads: [wishThread],
+    })
 
   const goodReply = saveReply('The fence costs 23,000 euros.')
 
@@ -206,18 +217,28 @@ describe('who gets the answer', () => {
     ['reply', goodReply],
     ['ask', saveAsk(grid.address)],
   ] as const)('the expected other receiver is right when the next step is %s', (nextStep, result) => {
-    expect(scoreFor(viktor.address, nextStep, withAnswerTo(result, viktor.address.toUpperCase(), anna.address))).toEqual(nothingWrong)
+    expect(
+      scoreFor(viktor.address, nextStep, withAnswerTo(result, viktor.address.toUpperCase(), anna.address)),
+    ).toEqual(nothingWrong)
   })
 
   test('the expected other receiver can also be the person who is asked', () => {
     const agentCase = { ...makeCaseFor('ask'), addressToAsk: viktor.address, answerTo: viktor.address }
     const result = withAnswerTo(saveAsk(viktor.address), viktor.address, anna.address)
-    expect(scoreAgent([agentCase], [{ requestId: REQUEST_ID, result }], { ...material, threads: [wishThread] })).toEqual(nothingWrong)
+    expect(
+      scoreAgent([agentCase], [{ requestId: REQUEST_ID, result }], { ...material, threads: [wishThread] }),
+    ).toEqual(nothingWrong)
   })
 
   test.each([
     ['the person who asked instead of the named one', viktor.address, goodReply, viktor.address, anna.address],
-    ['the named person although nobody expected it', null, withAnswerTo(goodReply, viktor.address, anna.address), anna.address, viktor.address],
+    [
+      'the named person although nobody expected it',
+      null,
+      withAnswerTo(goodReply, viktor.address, anna.address),
+      anna.address,
+      viktor.address,
+    ],
   ])('reports %s, and the gate still passes', (_name, answerTo, result, expected, actual) => {
     const score = scoreFor(answerTo, 'reply', result)
     expect(score).toEqual({ ...nothingWrong, wrongReceivers: [{ requestId: REQUEST_ID, expected, actual }] })
@@ -245,7 +266,10 @@ test.each([
   const cases = Array.from({ length: 10 }, (_, index) => ({ ...makeCaseFor('person'), requestId: `${index}` }))
   const results = cases.map(({ requestId }, index) => ({
     requestId,
-    result: { outcome: 'saved' as const, draft: { ...personDraft, requestId, nextStep: index < rightCount ? ('person' as const) : ('ask' as const) } },
+    result: {
+      outcome: 'saved' as const,
+      draft: { ...personDraft, requestId, nextStep: index < rightCount ? ('person' as const) : ('ask' as const) },
+    },
   }))
   const everyItem = cases.map(({ requestId }) => ({ ...items[0]!, id: requestId }))
   const score = { ...scoreAgent(cases, results, { ...material, items: everyItem }), brokenRules: [] }

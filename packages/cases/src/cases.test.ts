@@ -22,7 +22,8 @@ const sets = [
 
 const setsWithRepeatedMail = [...sets, { name: 'repeated mail', cases: repeatedMailCases }]
 
-const countOpen = ({ expected }: Pick<Case, 'expected'>): number => expected.filter(({ status }) => status === 'open').length
+const countOpen = ({ expected }: Pick<Case, 'expected'>): number =>
+  expected.filter(({ status }) => status === 'open').length
 
 const FEWEST_WORDS_IN_A_REPEATED_LINE = 4
 
@@ -65,7 +66,9 @@ describe.each(setsWithRepeatedMail)('$name set', ({ cases }) => {
     if (kind === 'two-questions') expect(open).toBe(2)
     if (kind === 'answered' || kind === 'partly-answered') expect(expected.length).toBeGreaterThan(open)
     if (kind === 'copied')
-      expect(thread.emails.some(({ from, cc }) => isOutside(from) && cc.some((person) => !isOutside(person)))).toBe(true)
+      expect(thread.emails.some(({ from, cc }) => isOutside(from) && cc.some((person) => !isOutside(person)))).toBe(
+        true,
+      )
     if (kind === 'buried')
       expect(thread.emails.length >= 4 || thread.emails.some(({ body }) => body.length >= 300)).toBe(true)
   })

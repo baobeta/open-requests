@@ -55,7 +55,12 @@ export const describeFailedAnswer = (path: string, errorCode: string): string =>
 
 export const writeBrokenRequestAnswer = (): string => {
   const text = 'This request is broken'
-  const headers = { ...SECURITY_HEADERS, 'Content-Type': PLAIN_TEXT, 'Content-Length': text.length, Connection: 'close' }
+  const headers = {
+    ...SECURITY_HEADERS,
+    'Content-Type': PLAIN_TEXT,
+    'Content-Length': text.length,
+    Connection: 'close',
+  }
   const headerLines = Object.entries(headers).map(([name, value]) => `${name}: ${value}`)
   return ['HTTP/1.1 400 Bad Request', ...headerLines, '', text].join('\r\n')
 }

@@ -13,11 +13,17 @@ test.each([
   ['Spanish', 'El lun, 2 nov 2026 a las 9:00, Anna Roth (<anna@client.example>) escribió:'],
   ['the line of Outlook', '-----Original Message-----'],
   ['the German line of Outlook', '-----Ursprüngliche Nachricht-----'],
-  ['the English block of Outlook', 'From: Anna Roth <anna@client.example>\nSent: Monday, 2 November 2026 09:00\nTo: Mia'],
+  [
+    'the English block of Outlook',
+    'From: Anna Roth <anna@client.example>\nSent: Monday, 2 November 2026 09:00\nTo: Mia',
+  ],
   ['the bold block of Outlook', '*From:* Anna Roth <anna@client.example>\n*Sent:* Monday, 2 November 2026 09:00'],
   ['the German block of Outlook', 'Von: Anna Roth\n\nGesendet: Montag, 2. November 2026 09:00'],
   ['the Dutch block of Outlook', 'Van: Anna Roth\nVerzonden: maandag 2 november 2026 09:00'],
-  ['the block of Outlook under a line', '________________________________\nFrom: Anna Roth\nSent: Monday, 2 November 2026'],
+  [
+    'the block of Outlook under a line',
+    '________________________________\nFrom: Anna Roth\nSent: Monday, 2 November 2026',
+  ],
 ])('removes the earlier email under a header: %s', (_name, header) => {
   expect(withoutQuotedEmails(`${REPLY}\n\n${header}\n\nWhen is the visit?\n> Older`)).toBe(REPLY)
 })

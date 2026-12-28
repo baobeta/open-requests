@@ -97,7 +97,8 @@ const acceptOnlyProvenAnswers = (thread: Thread, question: ClaudeQuestion): Foun
 }
 
 export const readClaudeReply = (thread: Thread, { stopReason, text }: ClaudeReply): FinderAnswer => {
-  if (stopReason !== 'end_turn') return { outcome: 'failed', reason: `Claude did not finish reading this thread: ${stopReason}` }
+  if (stopReason !== 'end_turn')
+    return { outcome: 'failed', reason: `Claude did not finish reading this thread: ${stopReason}` }
   const answer = claudeAnswerSchema.safeParse(parseJson(text ?? ''))
   return answer.success
     ? { outcome: 'checked', found: answer.data.questions.map((question) => acceptOnlyProvenAnswers(thread, question)) }

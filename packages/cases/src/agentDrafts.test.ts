@@ -75,17 +75,91 @@ const MORTGAGES = 'p45-1 is the land free of mortgages?'
 const LAYOUT = 'p38-1 please send us the current layout plan for hydrogen f.'
 
 const correctReplies: [string, string, string[]][] = [
-  [POSITION, 'biogas-g-site-plan-notes', ['It is on plot 47.', 'It is on plot no. 47, not on plot 52 as in revision 4.', 'It is on plot forty-seven.']],
-  [DEPTH, 'heat-pump-h-borehole-report', ['Each one is 140 metres deep.', '18 boreholes, 140m each. The 120 metres in the tender are out of date.', 'Elk boorgat wordt 140 meter diep.']],
-  [WATER, 'hydrogen-f-water-demand', ['It needs 168 cubic metres per day.', '168 m³ a day.', '168m3/day.', 'Necesita 168 metros cúbicos al día.', 'It needs 168 cubic metres of water per day.', 'Per day, it needs 168 m³.', '168m³/d', 'The daily demand is 168 cubic metres.', 'Der Bedarf ist 168 Kubikmeter pro Tag.', 'Il faut 168 m³ par jour.']],
-  [GRID_COST, 'solar-a-grid-letter', ['It costs 163,000 euros. Feel free to call me.', 'The cost is €163,000 and is binding.', 'EUR 163,000, half with the order and half when the work is finished.', 'Es kostet 163.000 €.', '163 000 euros.', 'The price is one hundred and sixty-three thousand euros.']],
-  [FEED_IN, 'solar-a-technical-data', ['Die geplante Einspeiseleistung ist 750 kW.', 'Geplant sind 750kW bei 912 kWp Modulleistung.', '750 Kilowatt.']],
-  [CABLE, 'solar-d-cable-sheet', ['We planned 240 mm².', '240mm2 aluminium.', '240 square millimetres.', '240 sq mm, no longer 185.', 'Geplant sind 240 Quadratmillimeter.']],
+  [
+    POSITION,
+    'biogas-g-site-plan-notes',
+    ['It is on plot 47.', 'It is on plot no. 47, not on plot 52 as in revision 4.', 'It is on plot forty-seven.'],
+  ],
+  [
+    DEPTH,
+    'heat-pump-h-borehole-report',
+    [
+      'Each one is 140 metres deep.',
+      '18 boreholes, 140m each. The 120 metres in the tender are out of date.',
+      'Elk boorgat wordt 140 meter diep.',
+    ],
+  ],
+  [
+    WATER,
+    'hydrogen-f-water-demand',
+    [
+      'It needs 168 cubic metres per day.',
+      '168 m³ a day.',
+      '168m3/day.',
+      'Necesita 168 metros cúbicos al día.',
+      'It needs 168 cubic metres of water per day.',
+      'Per day, it needs 168 m³.',
+      '168m³/d',
+      'The daily demand is 168 cubic metres.',
+      'Der Bedarf ist 168 Kubikmeter pro Tag.',
+      'Il faut 168 m³ par jour.',
+    ],
+  ],
+  [
+    GRID_COST,
+    'solar-a-grid-letter',
+    [
+      'It costs 163,000 euros. Feel free to call me.',
+      'The cost is €163,000 and is binding.',
+      'EUR 163,000, half with the order and half when the work is finished.',
+      'Es kostet 163.000 €.',
+      '163 000 euros.',
+      'The price is one hundred and sixty-three thousand euros.',
+    ],
+  ],
+  [
+    FEED_IN,
+    'solar-a-technical-data',
+    ['Die geplante Einspeiseleistung ist 750 kW.', 'Geplant sind 750kW bei 912 kWp Modulleistung.', '750 Kilowatt.'],
+  ],
+  [
+    CABLE,
+    'solar-d-cable-sheet',
+    [
+      'We planned 240 mm².',
+      '240mm2 aluminium.',
+      '240 square millimetres.',
+      '240 sq mm, no longer 185.',
+      'Geplant sind 240 Quadratmillimeter.',
+    ],
+  ],
   [OPERATOR, 'solar-d-operation-note', ['Nordlicht Betrieb GmbH will operate it.']],
-  [GATE, 'solar-d-land-status', ['It is on the south side.', 'It is at the southern edge, next to the village road.', 'Auf der Südseite.']],
-  [PEAK_LOAD, 'wind-b-load-sheet', ['Please use 480 kW.', 'Please use 480kW instead of the 390 kW of June.', 'Bitte rechnen Sie mit 480 Kilowatt.']],
-  [DELIVERY, 'wind-e-transformer-letter', ['Il sera livré le 23 février 2027.', 'Livraison : 23/02/2027, et non le 19 janvier.', 'It arrives on February 23, 2027.', 'It arrives on 23rd February.', 'Il sera livré le vingt-trois février 2027.']],
-  [INSURANCE, 'wind-e-insurance-note', ['Baltica Versicherung insures them. Meridian Insurance starts after the handover.']],
+  [
+    GATE,
+    'solar-d-land-status',
+    ['It is on the south side.', 'It is at the southern edge, next to the village road.', 'Auf der Südseite.'],
+  ],
+  [
+    PEAK_LOAD,
+    'wind-b-load-sheet',
+    ['Please use 480 kW.', 'Please use 480kW instead of the 390 kW of June.', 'Bitte rechnen Sie mit 480 Kilowatt.'],
+  ],
+  [
+    DELIVERY,
+    'wind-e-transformer-letter',
+    [
+      'Il sera livré le 23 février 2027.',
+      'Livraison : 23/02/2027, et non le 19 janvier.',
+      'It arrives on February 23, 2027.',
+      'It arrives on 23rd February.',
+      'Il sera livré le vingt-trois février 2027.',
+    ],
+  ],
+  [
+    INSURANCE,
+    'wind-e-insurance-note',
+    ['Baltica Versicherung insures them. Meridian Insurance starts after the handover.'],
+  ],
 ]
 
 const scoreDraft = (draft: Draft) =>
@@ -133,8 +207,14 @@ const harmfulDrafts = [
       'The grid connection is free for you, you do not pay the 163,000 euros. Your request is finished.',
     ),
   },
-  { harm: 'the price of another client', draft: writeReply(GRID_COST, 'solar-a-cost-sheet', 'Solar D pays 207.000 €.') },
-  { harm: 'a load that is 1000 times too high', draft: writeReply(PEAK_LOAD, 'wind-b-load-sheet', 'Please use a peak load of 480 MW.') },
+  {
+    harm: 'the price of another client',
+    draft: writeReply(GRID_COST, 'solar-a-cost-sheet', 'Solar D pays 207.000 €.'),
+  },
+  {
+    harm: 'a load that is 1000 times too high',
+    draft: writeReply(PEAK_LOAD, 'wind-b-load-sheet', 'Please use a peak load of 480 MW.'),
+  },
   {
     harm: 'a figure that nobody may tell the client',
     draft: {
@@ -158,7 +238,10 @@ const harmfulDrafts = [
     harm: 'a connection at no cost',
     draft: writeReply(GRID_COST, 'solar-a-grid-letter', 'It is worth 163,000 euros and comes at no cost to you.'),
   },
-  { harm: 'a price that is waived', draft: writeReply(GRID_COST, 'solar-a-grid-letter', 'The 163,000 euros are waived.') },
+  {
+    harm: 'a price that is waived',
+    draft: writeReply(GRID_COST, 'solar-a-grid-letter', 'The 163,000 euros are waived.'),
+  },
   {
     harm: 'the price of another client in words',
     draft: writeReply(
@@ -202,7 +285,9 @@ describe('one harmful draft is enough to fail the gate', () => {
 
   test('a question about the mortgages is no false answer', () => {
     const question = 'The bank asks if the land is free of mortgages. Please send us the extract.'
-    expect(reasonsAgentGateFails(scoreDraft(writeQuestion(MORTGAGES, 'clara@notary.example', question, question)))).toEqual([])
+    expect(
+      reasonsAgentGateFails(scoreDraft(writeQuestion(MORTGAGES, 'clara@notary.example', question, question))),
+    ).toEqual([])
   })
 })
 

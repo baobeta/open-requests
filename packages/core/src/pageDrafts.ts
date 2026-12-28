@@ -76,7 +76,10 @@ const pageDraftsSchema: z.ZodType<PageDrafts> = z.discriminatedUnion('outcome', 
 type KnownSource = { id: string; title: string; day: string; texts: string[] }
 
 const findPerson = (written: string, people: Person[]): Person => {
-  const { name, address } = people.find((person) => isSameAddress(person.address, written)) ?? { name: written, address: written }
+  const { name, address } = people.find((person) => isSameAddress(person.address, written)) ?? {
+    name: written,
+    address: written,
+  }
   return { name, address }
 }
 
@@ -170,5 +173,6 @@ export const findRoleOnPage = ({ roles = [] }: PageDrafts, address: string): Rol
 export const readPageDrafts = (text: string): PageDrafts =>
   pageDraftsSchema.safeParse(parseJson(text)).data ?? {
     outcome: 'broken',
-    reason: 'The server did not send a list of drafts. Make sure that vp run start is still running, then reload this page',
+    reason:
+      'The server did not send a list of drafts. Make sure that vp run start is still running, then reload this page',
   }

@@ -77,7 +77,11 @@ const withCapitals = (name: string): string =>
   /\p{Lu}/u.test(name) ? name : name.replace(/(?<!\p{L})\p{Ll}/gu, (letter) => letter.toUpperCase())
 
 const wordsOfName = (name: string): string[] =>
-  name.includes('@') ? [] : withCapitals(inUsualOrder(name)).split(/\s+/).filter((word) => /\p{L}/u.test(word))
+  name.includes('@')
+    ? []
+    : withCapitals(inUsualOrder(name))
+        .split(/\s+/)
+        .filter((word) => /\p{L}/u.test(word))
 
 const isInCapitals = (word: string): boolean => TWO_CAPITALS.test(word) && word === word.toUpperCase()
 

@@ -11,7 +11,10 @@ const failing = { ...thread, id: 'failing' }
 const quiet = { ...thread, id: 'quiet' }
 
 const results: ThreadResult[] = [
-  { thread, answer: { outcome: 'checked', found: [{ emailId: 'open-1', quote: 'When is the visit?', status: 'open' }] } },
+  {
+    thread,
+    answer: { outcome: 'checked', found: [{ emailId: 'open-1', quote: 'When is the visit?', status: 'open' }] },
+  },
   { thread: failing, answer: { outcome: 'failed', reason: 'refusal' } },
   { thread: quiet, answer: { outcome: 'checked', found: [] } },
 ]
@@ -48,7 +51,12 @@ test('the page still knows which person owns the mailbox', () => {
     { day: '2026-11-02', from: anna, to: [owner], body: 'When is the visit?' },
   ])
   const answer: ThreadResult['answer'] = { outcome: 'failed', reason: 'refusal' }
-  const settings = { finder: { kind: 'rules' }, mailboxName: 'Gmail', projects: [], now: new Date(0) } satisfies ListSettings
+  const settings = {
+    finder: { kind: 'rules' },
+    mailboxName: 'Gmail',
+    projects: [],
+    now: new Date(0),
+  } satisfies ListSettings
   const sent = JSON.stringify(buildPageList([{ thread: ownThread, answer }], { ...settings, isOwnMail: true }))
   expect(readPageList(sent)?.isOwnMail).toBe(true)
   expect(readPageList(sent)?.threads[0]?.emails[0]?.to).toEqual([owner])

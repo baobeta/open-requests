@@ -137,8 +137,9 @@ const putHelpersFirst = ({ messages }: PageDraft): PageDraftMessage[] =>
 
 export const viewDraft = (draft: PageDraft, drafts: PageDrafts, copyResults: CopyResult[]): DraftView => {
   const findCopyOutcome = (message: PageDraftMessage) =>
-    copyResults.find(({ requestId, messageId }) => requestId === draft.requestId && messageId === identifyMessage(message))
-      ?.outcome ?? null
+    copyResults.find(
+      ({ requestId, messageId }) => requestId === draft.requestId && messageId === identifyMessage(message),
+    )?.outcome ?? null
   return {
     kind: draft.nextStep,
     label: NEXT_STEP,

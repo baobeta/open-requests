@@ -492,7 +492,11 @@ Inês`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'How much electricity will Serra Alta produce before its first birthday?', status: 'answered' },
+      {
+        emailNumber: 1,
+        quote: 'How much electricity will Serra Alta produce before its first birthday?',
+        status: 'answered',
+      },
       { emailNumber: 1, quote: 'Does the forecast include losses from dust on the panels?' },
       { emailNumber: 1, quote: 'Which weather data did you use for the forecast?', status: 'answered' },
     ],
@@ -762,8 +766,7 @@ Carmen Ruiz
     [
       {
         emailNumber: 1,
-        quote:
-          "If it isn't too much trouble, it would be lovely to have a one-page summary of Haldensee for them.",
+        quote: "If it isn't too much trouble, it would be lovely to have a one-page summary of Haldensee for them.",
       },
     ],
   ),
@@ -931,7 +934,11 @@ Elif`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'Hi Mia, how much more do we pay if the south side gets a fence too?', status: 'answered' },
+      {
+        emailNumber: 1,
+        quote: 'Hi Mia, how much more do we pay if the south side gets a fence too?',
+        status: 'answered',
+      },
       {
         emailNumber: 3,
         quote: 'Can you also find out how many days the installation takes?',
@@ -1584,7 +1591,11 @@ Nora Finch`,
       },
     ],
     [
-      { emailNumber: 1, quote: 'Did every owner of the eleven plots put a signature on the contract?', status: 'answered' },
+      {
+        emailNumber: 1,
+        quote: 'Did every owner of the eleven plots put a signature on the contract?',
+        status: 'answered',
+      },
       { emailNumber: 1, quote: 'For how many years may the turbines stay on the land?', status: 'answered' },
       { emailNumber: 1, quote: 'Would a new owner of the farm have to keep the contract?' },
     ],

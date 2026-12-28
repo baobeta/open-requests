@@ -54,15 +54,13 @@ export const makeCase = (
   kind,
   thread: {
     id,
-    emails: emails.map(
-      ({ day, cc = [], ...email }, index): Email => ({
-        ...email,
-        id: `${id}-${index + 1}`,
-        sentAt: `${day}T09:00:00Z`,
-        cc,
-        subject,
-      }),
-    ),
+    emails: emails.map(({ day, cc = [], ...email }, index): Email => ({
+      ...email,
+      id: `${id}-${index + 1}`,
+      sentAt: `${day}T09:00:00Z`,
+      cc,
+      subject,
+    })),
   },
   expected: expected.map(({ emailNumber, quote, status = 'open' }) => ({
     emailId: `${id}-${emailNumber}`,

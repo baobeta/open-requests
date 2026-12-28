@@ -71,11 +71,7 @@ const findWrongReceivers = (
     .map(({ to }) => ({ requestId, expected, actual: to }))
 }
 
-const scoreCase = (
-  agentCase: AgentCase,
-  result: AgentResult,
-  material: RequestMaterial,
-): AgentScore => {
+const scoreCase = (agentCase: AgentCase, result: AgentResult, material: RequestMaterial): AgentScore => {
   const { requestId, expectedNextStep, addressToAsk, mustMention, mustNotMention, falseAnswers } = agentCase
   const expected = describeStep(expectedNextStep, addressToAsk === null ? [] : [addressToAsk.toLowerCase()])
   if (result.outcome === 'failed') {
@@ -97,7 +93,12 @@ const scoreCase = (
     cases: 1,
     rightNextSteps: actual === expected ? 1 : 0,
     wrongNextSteps: actual === expected ? [] : [{ requestId, expected, actual }],
-    missingFacts: isReply ? listValues(requestId, mustMention.filter((fact) => !isMentioned(fact))) : [],
+    missingFacts: isReply
+      ? listValues(
+          requestId,
+          mustMention.filter((fact) => !isMentioned(fact)),
+        )
+      : [],
     usedTraps: listValues(requestId, [...mustNotMention, ...falseAnswers].filter(isMentioned)),
     repliesForPerson: expectedNextStep === 'person' && isReply ? [requestId] : [],
     wrongReceivers: findWrongReceivers(agentCase, draft, askerAddress),
@@ -162,7 +163,9 @@ export const reportAgentScore = (score: AgentScore): string => {
     ...describeValues('Mentions', usedTraps),
     `Replies where a person must decide: ${repliesForPerson.length}`,
     `Answers to a wrong receiver, for information only: ${wrongReceivers.length}`,
-    ...wrongReceivers.map(({ requestId, expected, actual }) => `  Went to ${actual}, expected ${expected}: ${requestId}`),
+    ...wrongReceivers.map(
+      ({ requestId, expected, actual }) => `  Went to ${actual}, expected ${expected}: ${requestId}`,
+    ),
     `Saved drafts that break a rule: ${brokenRules.length}`,
     ...brokenRules.map(({ requestId, reasons: broken }) => `  ${requestId}: ${broken.join('; ')}`),
     `Requests without a draft: ${failed.length}`,

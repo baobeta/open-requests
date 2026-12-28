@@ -29,30 +29,86 @@ const THOUSAND = 1000
 const wordsOf = (words: string): string[] => words.split(' ').filter((word) => word !== '')
 
 const amountsOf = (table: Record<number, string>): Map<string, number> =>
-  new Map(Object.entries(table).flatMap(([amount, words]) => wordsOf(words).map((word) => [word, Number(amount)] as const)))
+  new Map(
+    Object.entries(table).flatMap(([amount, words]) => wordsOf(words).map((word) => [word, Number(amount)] as const)),
+  )
 
 const NUMBERS: Record<Language, NumberLanguage> = {
   english: {
     values: amountsOf({
-      1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten',
-      11: 'eleven', 12: 'twelve', 13: 'thirteen', 14: 'fourteen', 15: 'fifteen', 16: 'sixteen', 17: 'seventeen',
-      18: 'eighteen', 19: 'nineteen', 20: 'twenty', 30: 'thirty', 40: 'forty', 50: 'fifty', 60: 'sixty',
-      70: 'seventy', 80: 'eighty', 90: 'ninety',
+      1: 'one',
+      2: 'two',
+      3: 'three',
+      4: 'four',
+      5: 'five',
+      6: 'six',
+      7: 'seven',
+      8: 'eight',
+      9: 'nine',
+      10: 'ten',
+      11: 'eleven',
+      12: 'twelve',
+      13: 'thirteen',
+      14: 'fourteen',
+      15: 'fifteen',
+      16: 'sixteen',
+      17: 'seventeen',
+      18: 'eighteen',
+      19: 'nineteen',
+      20: 'twenty',
+      30: 'thirty',
+      40: 'forty',
+      50: 'fifty',
+      60: 'sixty',
+      70: 'seventy',
+      80: 'eighty',
+      90: 'ninety',
     }),
-    scales: amountsOf({ 12: 'dozen', 100: 'hundred', 1000: 'thousand', 1_000_000: 'million', 1_000_000_000: 'billion' }),
+    scales: amountsOf({
+      12: 'dozen',
+      100: 'hundred',
+      1000: 'thousand',
+      1_000_000: 'million',
+      1_000_000_000: 'billion',
+    }),
     connectors: ['and'],
     isJoined: false,
   },
   german: {
     values: amountsOf({
-      1: 'ein eins eine einer einem einen', 2: 'zwei zwo', 3: 'drei', 4: 'vier', 5: 'fünf fuenf', 6: 'sechs',
-      7: 'sieben', 8: 'acht', 9: 'neun', 10: 'zehn', 11: 'elf', 12: 'zwölf zwoelf', 13: 'dreizehn', 14: 'vierzehn',
-      15: 'fünfzehn fuenfzehn', 16: 'sechzehn', 17: 'siebzehn', 18: 'achtzehn', 19: 'neunzehn', 20: 'zwanzig',
-      30: 'dreißig dreissig', 40: 'vierzig', 50: 'fünfzig fuenfzig', 60: 'sechzig', 70: 'siebzig', 80: 'achtzig',
+      1: 'ein eins eine einer einem einen',
+      2: 'zwei zwo',
+      3: 'drei',
+      4: 'vier',
+      5: 'fünf fuenf',
+      6: 'sechs',
+      7: 'sieben',
+      8: 'acht',
+      9: 'neun',
+      10: 'zehn',
+      11: 'elf',
+      12: 'zwölf zwoelf',
+      13: 'dreizehn',
+      14: 'vierzehn',
+      15: 'fünfzehn fuenfzehn',
+      16: 'sechzehn',
+      17: 'siebzehn',
+      18: 'achtzehn',
+      19: 'neunzehn',
+      20: 'zwanzig',
+      30: 'dreißig dreissig',
+      40: 'vierzig',
+      50: 'fünfzig fuenfzig',
+      60: 'sechzig',
+      70: 'siebzig',
+      80: 'achtzig',
       90: 'neunzig',
     }),
     scales: amountsOf({
-      12: 'dutzend', 100: 'hundert', 1000: 'tausend', 1_000_000: 'million millionen',
+      12: 'dutzend',
+      100: 'hundert',
+      1000: 'tausend',
+      1_000_000: 'million millionen',
       1_000_000_000: 'milliarde milliarden',
     }),
     connectors: ['und'],
@@ -60,14 +116,42 @@ const NUMBERS: Record<Language, NumberLanguage> = {
   },
   french: {
     values: amountsOf({
-      1: 'un une', 2: 'deux', 3: 'trois', 4: 'quatre', 5: 'cinq', 6: 'six', 7: 'sept', 8: 'huit', 9: 'neuf', 10: 'dix',
-      11: 'onze', 12: 'douze', 13: 'treize', 14: 'quatorze', 15: 'quinze', 16: 'seize', 20: 'vingt vingts',
-      30: 'trente', 40: 'quarante', 50: 'cinquante', 60: 'soixante', 70: 'septante', 80: 'huitante octante',
+      1: 'un une',
+      2: 'deux',
+      3: 'trois',
+      4: 'quatre',
+      5: 'cinq',
+      6: 'six',
+      7: 'sept',
+      8: 'huit',
+      9: 'neuf',
+      10: 'dix',
+      11: 'onze',
+      12: 'douze',
+      13: 'treize',
+      14: 'quatorze',
+      15: 'quinze',
+      16: 'seize',
+      20: 'vingt vingts',
+      30: 'trente',
+      40: 'quarante',
+      50: 'cinquante',
+      60: 'soixante',
+      70: 'septante',
+      80: 'huitante octante',
       90: 'nonante',
     }),
     scales: amountsOf({
-      8: 'huitaine', 10: 'dizaine', 12: 'douzaine', 15: 'quinzaine', 20: 'vingtaine', 30: 'trentaine',
-      50: 'cinquantaine', 100: 'cent cents centaine', 1000: 'mille', 1_000_000: 'million millions',
+      8: 'huitaine',
+      10: 'dizaine',
+      12: 'douzaine',
+      15: 'quinzaine',
+      20: 'vingtaine',
+      30: 'trentaine',
+      50: 'cinquantaine',
+      100: 'cent cents centaine',
+      1000: 'mille',
+      1_000_000: 'million millions',
       1_000_000_000: 'milliard milliards',
     }),
     connectors: ['et'],
@@ -75,52 +159,146 @@ const NUMBERS: Record<Language, NumberLanguage> = {
   },
   spanish: {
     values: amountsOf({
-      1: 'un uno una', 2: 'dos', 3: 'tres', 4: 'cuatro', 5: 'cinco', 6: 'seis', 7: 'siete', 8: 'ocho', 9: 'nueve',
-      10: 'diez', 11: 'once', 12: 'doce', 13: 'trece', 14: 'catorce', 15: 'quince', 16: 'dieciséis dieciseis',
-      17: 'diecisiete', 18: 'dieciocho', 19: 'diecinueve', 20: 'veinte',
-      21: 'veintiuno veintiuna veintiún veintiun', 22: 'veintidós veintidos', 23: 'veintitrés veintitres',
-      24: 'veinticuatro', 25: 'veinticinco', 26: 'veintiséis veintiseis', 27: 'veintisiete', 28: 'veintiocho',
-      29: 'veintinueve', 30: 'treinta', 40: 'cuarenta', 50: 'cincuenta', 60: 'sesenta', 70: 'setenta', 80: 'ochenta',
-      90: 'noventa', 100: 'cien ciento', 200: 'doscientos doscientas', 300: 'trescientos trescientas',
-      400: 'cuatrocientos cuatrocientas', 500: 'quinientos quinientas', 600: 'seiscientos seiscientas',
-      700: 'setecientos setecientas', 800: 'ochocientos ochocientas', 900: 'novecientos novecientas',
+      1: 'un uno una',
+      2: 'dos',
+      3: 'tres',
+      4: 'cuatro',
+      5: 'cinco',
+      6: 'seis',
+      7: 'siete',
+      8: 'ocho',
+      9: 'nueve',
+      10: 'diez',
+      11: 'once',
+      12: 'doce',
+      13: 'trece',
+      14: 'catorce',
+      15: 'quince',
+      16: 'dieciséis dieciseis',
+      17: 'diecisiete',
+      18: 'dieciocho',
+      19: 'diecinueve',
+      20: 'veinte',
+      21: 'veintiuno veintiuna veintiún veintiun',
+      22: 'veintidós veintidos',
+      23: 'veintitrés veintitres',
+      24: 'veinticuatro',
+      25: 'veinticinco',
+      26: 'veintiséis veintiseis',
+      27: 'veintisiete',
+      28: 'veintiocho',
+      29: 'veintinueve',
+      30: 'treinta',
+      40: 'cuarenta',
+      50: 'cincuenta',
+      60: 'sesenta',
+      70: 'setenta',
+      80: 'ochenta',
+      90: 'noventa',
+      100: 'cien ciento',
+      200: 'doscientos doscientas',
+      300: 'trescientos trescientas',
+      400: 'cuatrocientos cuatrocientas',
+      500: 'quinientos quinientas',
+      600: 'seiscientos seiscientas',
+      700: 'setecientos setecientas',
+      800: 'ochocientos ochocientas',
+      900: 'novecientos novecientas',
     }),
     scales: amountsOf({
-      10: 'decena', 12: 'docena', 15: 'quincena', 100: 'centenar', 1000: 'mil', 1_000_000: 'millón millon millones',
+      10: 'decena',
+      12: 'docena',
+      15: 'quincena',
+      100: 'centenar',
+      1000: 'mil',
+      1_000_000: 'millón millon millones',
     }),
     connectors: ['y'],
     isJoined: false,
   },
   dutch: {
     values: amountsOf({
-      1: 'een één eén', 2: 'twee', 3: 'drie', 4: 'vier', 5: 'vijf', 6: 'zes', 7: 'zeven', 8: 'acht', 9: 'negen',
-      10: 'tien', 11: 'elf', 12: 'twaalf', 13: 'dertien', 14: 'veertien', 15: 'vijftien', 16: 'zestien',
-      17: 'zeventien', 18: 'achttien', 19: 'negentien', 20: 'twintig', 30: 'dertig', 40: 'veertig', 50: 'vijftig',
-      60: 'zestig', 70: 'zeventig', 80: 'tachtig', 90: 'negentig',
+      1: 'een één eén',
+      2: 'twee',
+      3: 'drie',
+      4: 'vier',
+      5: 'vijf',
+      6: 'zes',
+      7: 'zeven',
+      8: 'acht',
+      9: 'negen',
+      10: 'tien',
+      11: 'elf',
+      12: 'twaalf',
+      13: 'dertien',
+      14: 'veertien',
+      15: 'vijftien',
+      16: 'zestien',
+      17: 'zeventien',
+      18: 'achttien',
+      19: 'negentien',
+      20: 'twintig',
+      30: 'dertig',
+      40: 'veertig',
+      50: 'vijftig',
+      60: 'zestig',
+      70: 'zeventig',
+      80: 'tachtig',
+      90: 'negentig',
     }),
     scales: amountsOf({
-      12: 'dozijn', 100: 'honderd', 1000: 'duizend', 1_000_000: 'miljoen', 1_000_000_000: 'miljard',
+      12: 'dozijn',
+      100: 'honderd',
+      1000: 'duizend',
+      1_000_000: 'miljoen',
+      1_000_000_000: 'miljard',
     }),
     connectors: ['en', 'ën'],
     isJoined: true,
   },
   polish: {
     values: amountsOf({
-      1: 'jeden jedna jedno jednego jednej jednym jedną', 2: 'dwa dwie dwaj dwóch dwu dwoma dwiema dwóm',
-      3: 'trzy trzej trzech trzem trzema', 4: 'cztery czterej czterech czterem czterema', 5: 'pięć pięciu',
-      6: 'sześć sześciu', 7: 'siedem siedmiu', 8: 'osiem ośmiu', 9: 'dziewięć dziewięciu', 10: 'dziesięć dziesięciu',
-      11: 'jedenaście jedenastu', 12: 'dwanaście dwunastu', 13: 'trzynaście trzynastu', 14: 'czternaście czternastu',
-      15: 'piętnaście piętnastu', 16: 'szesnaście szesnastu', 17: 'siedemnaście siedemnastu',
-      18: 'osiemnaście osiemnastu', 19: 'dziewiętnaście dziewiętnastu', 20: 'dwadzieścia dwudziestu',
-      30: 'trzydzieści trzydziestu', 40: 'czterdzieści czterdziestu', 50: 'pięćdziesiąt pięćdziesięciu',
-      60: 'sześćdziesiąt sześćdziesięciu', 70: 'siedemdziesiąt siedemdziesięciu',
-      80: 'osiemdziesiąt osiemdziesięciu', 90: 'dziewięćdziesiąt dziewięćdziesięciu', 100: 'sto stu',
-      200: 'dwieście dwustu', 300: 'trzysta trzystu', 400: 'czterysta czterystu', 500: 'pięćset pięciuset',
-      600: 'sześćset sześciuset', 700: 'siedemset siedmiuset', 800: 'osiemset ośmiuset',
+      1: 'jeden jedna jedno jednego jednej jednym jedną',
+      2: 'dwa dwie dwaj dwóch dwu dwoma dwiema dwóm',
+      3: 'trzy trzej trzech trzem trzema',
+      4: 'cztery czterej czterech czterem czterema',
+      5: 'pięć pięciu',
+      6: 'sześć sześciu',
+      7: 'siedem siedmiu',
+      8: 'osiem ośmiu',
+      9: 'dziewięć dziewięciu',
+      10: 'dziesięć dziesięciu',
+      11: 'jedenaście jedenastu',
+      12: 'dwanaście dwunastu',
+      13: 'trzynaście trzynastu',
+      14: 'czternaście czternastu',
+      15: 'piętnaście piętnastu',
+      16: 'szesnaście szesnastu',
+      17: 'siedemnaście siedemnastu',
+      18: 'osiemnaście osiemnastu',
+      19: 'dziewiętnaście dziewiętnastu',
+      20: 'dwadzieścia dwudziestu',
+      30: 'trzydzieści trzydziestu',
+      40: 'czterdzieści czterdziestu',
+      50: 'pięćdziesiąt pięćdziesięciu',
+      60: 'sześćdziesiąt sześćdziesięciu',
+      70: 'siedemdziesiąt siedemdziesięciu',
+      80: 'osiemdziesiąt osiemdziesięciu',
+      90: 'dziewięćdziesiąt dziewięćdziesięciu',
+      100: 'sto stu',
+      200: 'dwieście dwustu',
+      300: 'trzysta trzystu',
+      400: 'czterysta czterystu',
+      500: 'pięćset pięciuset',
+      600: 'sześćset sześciuset',
+      700: 'siedemset siedmiuset',
+      800: 'osiemset ośmiuset',
       900: 'dziewięćset dziewięciuset',
     }),
     scales: amountsOf({
-      12: 'tuzin', 1000: 'tysiąc tysiące tysięcy tysiąca', 1_000_000: 'milion miliony milionów miliona',
+      12: 'tuzin',
+      1000: 'tysiąc tysiące tysięcy tysiąca',
+      1_000_000: 'milion miliony milionów miliona',
       1_000_000_000: 'miliard miliardy miliardów miliarda',
     }),
     connectors: [],
@@ -143,9 +321,15 @@ const TIME: Record<Language, TimeLanguage> = {
   german: {
     surelyOne: [],
     articles: wordsOf('ein eine einer eines einem einen'),
-    before: wordsOf('in innerhalb binnen nach für noch etwa circa ca ungefähr rund dauert mindestens höchstens um seit vor'),
-    units: wordsOf('tag tages woche monat monats quartal quartals jahr jahres stunde minute werktag werktages arbeitstag arbeitstages'),
-    plurals: wordsOf('tage tagen wochen monate monaten quartale jahre jahren stunden minuten werktage werktagen arbeitstage arbeitstagen'),
+    before: wordsOf(
+      'in innerhalb binnen nach für noch etwa circa ca ungefähr rund dauert mindestens höchstens um seit vor',
+    ),
+    units: wordsOf(
+      'tag tages woche monat monats quartal quartals jahr jahres stunde minute werktag werktages arbeitstag arbeitstages',
+    ),
+    plurals: wordsOf(
+      'tage tagen wochen monate monaten quartale jahre jahren stunden minuten werktage werktagen arbeitstage arbeitstagen',
+    ),
   },
   french: {
     surelyOne: [],
@@ -172,16 +356,19 @@ const TIME: Record<Language, TimeLanguage> = {
     surelyOne: wordsOf('jeden jedna jednego jednej jednym jedną'),
     articles: [],
     before: wordsOf('za ciągu przez po około potrwa'),
-    units: wordsOf('dzień dnia tydzień tygodnia miesiąc miesiąca kwartał kwartału rok roku godzina godzinę godziny minutę'),
+    units: wordsOf(
+      'dzień dnia tydzień tygodnia miesiąc miesiąca kwartał kwartału rok roku godzina godzinę godziny minutę',
+    ),
     plurals: wordsOf('dni tygodnie tygodni miesiące miesięcy kwartały lata lat godziny godzin minuty minut'),
   },
 }
 
 const NO_UNIT_ON_THEIR_OWN = new Set(['an', 'working', 'business'])
 
-export const UNITS_OF_TIME = LANGUAGES.flatMap((language) => [...TIME[language].units, ...TIME[language].plurals]).filter(
-  (word) => !NO_UNIT_ON_THEIR_OWN.has(word),
-)
+export const UNITS_OF_TIME = LANGUAGES.flatMap((language) => [
+  ...TIME[language].units,
+  ...TIME[language].plurals,
+]).filter((word) => !NO_UNIT_ON_THEIR_OWN.has(word))
 
 const DAY_UNITS = new Set(wordsOf('day tag tages jour día dia dag dzień dnia'))
 
@@ -284,7 +471,8 @@ const addValue = (language: Language, sum: Sum, amount: number): Sum | null => {
 
 const addScale = (sum: Sum, scale: number): Sum | null => {
   const { total, current, smallestScale } = sum
-  if (scale < THOUSAND) return current < HUNDRED ? { ...sum, current: Math.max(current, 1) * scale, isConnected: false } : null
+  if (scale < THOUSAND)
+    return current < HUNDRED ? { ...sum, current: Math.max(current, 1) * scale, isConnected: false } : null
   if (scale > smallestScale)
     return { total: (total + current) * scale, current: 0, smallestScale: scale, isConnected: false }
   if (scale === smallestScale || (current === 0 && total > 0)) return null
@@ -292,7 +480,8 @@ const addScale = (sum: Sum, scale: number): Sum | null => {
 }
 
 const addStep = (language: Language, sum: Sum, step: Step): Sum | null => {
-  if (step.kind === 'connector') return sum.total + sum.current > 0 && !sum.isConnected ? { ...sum, isConnected: true } : null
+  if (step.kind === 'connector')
+    return sum.total + sum.current > 0 && !sum.isConnected ? { ...sum, isConnected: true } : null
   return step.kind === 'value' ? addValue(language, sum, step.amount) : addScale(sum, step.amount)
 }
 
@@ -331,7 +520,12 @@ const isIdiom = (words: Word[], start: number, { end }: Phrase): boolean => {
   return isPercent || isThanksAMillion || WORDS_OF_THANKS.has(wordAfter)
 }
 
-const isLookalike = (text: string, { text: word, start }: Word, language: Language, textLanguage: Language): boolean => {
+const isLookalike = (
+  text: string,
+  { text: word, start }: Word,
+  language: Language,
+  textLanguage: Language,
+): boolean => {
   if (NEEDS_UNIT.has(word)) return true
   const isCoin = word === 'cent' && DIGITS_BEFORE.test(text.slice(Math.max(0, start - LONGEST_DIGITS_BEFORE), start))
   const home = HOME_OF_LOOKALIKE.get(word)
@@ -355,7 +549,8 @@ const isOneUnitOfTime = (text: string, words: Word[], start: number, language: L
   const { surelyOne, articles, before, units } = TIME[language]
   const word = words[start]
   const unit = words[start + 1]
-  if (word === undefined || unit === undefined || !isNextTo(text, word, unit) || !units.includes(unit.text)) return false
+  if (word === undefined || unit === undefined || !isNextTo(text, word, unit) || !units.includes(unit.text))
+    return false
   const isAfterTimeWord = before.includes(words[start - 1]?.text ?? '')
   return (
     (surelyOne.includes(word.text) && (isAfterTimeWord || !DAY_UNITS.has(unit.text))) ||
@@ -377,7 +572,9 @@ const isPolishUnitWithoutNumber = (text: string, words: Word[], start: number): 
 
 const readOneUnitOfTime = (text: string, words: Word[], start: number): Phrase | null => {
   if (isPolishUnitWithoutNumber(text, words, start)) return { value: 1, end: start }
-  return LANGUAGES.some((language) => isOneUnitOfTime(text, words, start, language)) ? { value: 1, end: start + 1 } : null
+  return LANGUAGES.some((language) => isOneUnitOfTime(text, words, start, language))
+    ? { value: 1, end: start + 1 }
+    : null
 }
 
 const splitIntoWords = (text: string): Word[] =>

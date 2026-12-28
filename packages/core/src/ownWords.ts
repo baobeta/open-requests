@@ -60,7 +60,10 @@ const withoutMarkedLines = (body: string): string => {
 }
 
 const writtenInOneWay = (body: string): string =>
-  body.replace(/\p{Cf}/gu, '').replace(/\r\n?/g, '\n').normalize('NFC')
+  body
+    .replace(/\p{Cf}/gu, '')
+    .replace(/\r\n?/g, '\n')
+    .normalize('NFC')
 
 export const ownWordsOf = (body: string): string => {
   const text = withoutMarkedLines(writtenInOneWay(body))

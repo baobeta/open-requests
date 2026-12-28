@@ -49,7 +49,13 @@ test('shows the next step, who gets a message and why', () => {
 
 test('shows who is in copy', () => {
   const messages = [{ to: 'eva@client-a.example', copyTo: 'anna@client-a.example', text: 'It costs nothing.' }]
-  const draft = { requestId: request.id, nextStep: 'reply' as const, messages, sources: [], reason: 'The price is known' }
+  const draft = {
+    requestId: request.id,
+    nextStep: 'reply' as const,
+    messages,
+    sources: [],
+    reason: 'The price is known',
+  }
   expect(reportAgentRun({ request, result: { outcome: 'saved', draft } })).toContain(
     'reply, for eva@client-a.example with a copy to anna@client-a.example',
   )

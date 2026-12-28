@@ -48,12 +48,18 @@ test.each([
 })
 
 test('every named language is found, and only once', () => {
-  expect(findNamedLanguages('Kunt u in het Engels antwoorden? Mijn collega leest geen Nederlands, maar goed Engels.')).toEqual(['english', 'dutch'])
+  expect(
+    findNamedLanguages('Kunt u in het Engels antwoorden? Mijn collega leest geen Nederlands, maar goed Engels.'),
+  ).toEqual(['english', 'dutch'])
 })
 
-test.each(['', 'The plant in Germany', 'Das Werk in Deutschland', 'La planta de Alemania', 'Zakład w Niemczech, w Anglii i Polska', 'England, France, Poland'])(
-  'no language is named in "%s"',
-  (text) => {
-    expect(findNamedLanguages(text)).toEqual([])
-  },
-)
+test.each([
+  '',
+  'The plant in Germany',
+  'Das Werk in Deutschland',
+  'La planta de Alemania',
+  'Zakład w Niemczech, w Anglii i Polska',
+  'England, France, Poland',
+])('no language is named in "%s"', (text) => {
+  expect(findNamedLanguages(text)).toEqual([])
+})

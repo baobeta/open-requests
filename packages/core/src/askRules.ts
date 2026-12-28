@@ -31,7 +31,9 @@ const checkClients = (messages: AskedMessage[], { askerAddress, roles }: PeopleO
     const words = findCalledClients(text)
     return words.length === 0
       ? []
-      : [`Message ${index + 1} says ${listWords(words)}, but the person who asked is ${describeRole('no client', role)}`]
+      : [
+          `Message ${index + 1} says ${listWords(words)}, but the person who asked is ${describeRole('no client', role)}`,
+        ]
   })
 }
 
@@ -44,7 +46,9 @@ const checkColleagues = (messages: AskedMessage[], { askerAddress, roles }: Peop
     const words = findCalledColleagues(text)
     return words.length === 0
       ? []
-      : [`Message ${index + 1} says ${listWords(words)}, but the person who can help is ${describeRole('no colleague', role)}`]
+      : [
+          `Message ${index + 1} says ${listWords(words)}, but the person who can help is ${describeRole('no colleague', role)}`,
+        ]
   })
 }
 

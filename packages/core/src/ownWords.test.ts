@@ -22,11 +22,17 @@ test.each([
   ['a Spanish line', 'El 4/11/2026, Eva Lund escribió:'],
   ['a Spanish line with two verbs', 'El 4/11/2026, Eva Lund ha escrito:'],
   ['a Dutch line', 'Op 4 november 2026 schreef Eva Lund:'],
-  ['a Dutch line that ends with the verb', 'Op 4 nov 2026, om 10:00 heeft Eva Lund <eva@other.example> het volgende geschreven:'],
+  [
+    'a Dutch line that ends with the verb',
+    'Op 4 nov 2026, om 10:00 heeft Eva Lund <eva@other.example> het volgende geschreven:',
+  ],
   ['a Dutch line that ends with the verb and has no address', 'Op 4 nov 2026 heeft Eva Lund het volgende geschreven:'],
   ['a Polish line', 'Dnia 4 listopada 2026 Eva Lund napisała:'],
   ['a Polish line that says who writes', 'W dniu 4.11.2026 o 10:00, Eva Lund pisze:'],
-  ['a Polish line from a phone', 'Wiadomość napisana przez Eva Lund <eva@other.example> w dniu 4 lis 2026, o godz. 10:00:'],
+  [
+    'a Polish line from a phone',
+    'Wiadomość napisana przez Eva Lund <eva@other.example> w dniu 4 lis 2026, o godz. 10:00:',
+  ],
   ['a line with only a date and an address', '4 Nov 2026, 10:00, Eva Lund <eva@other.example>:'],
   ['a line with the date in digits and an address', '2026-11-04 10:00 GMT+01:00 Eva Lund <eva@other.example>:'],
   ['a head that starts with the date', 'Date: 4 Nov 2026\nSubject: Eva Lund and the cable'],
@@ -50,7 +56,9 @@ test.each([
 })
 
 test('leaves out marked lines and keeps the answer below them', () => {
-  const own = ownWordsOf(`On 4 November 2026, Eva Lund <eva@other.example>\nwrote:\n> ${WISH}\n> Eva\n\nPlease ask Tom instead.`)
+  const own = ownWordsOf(
+    `On 4 November 2026, Eva Lund <eva@other.example>\nwrote:\n> ${WISH}\n> Eva\n\nPlease ask Tom instead.`,
+  )
   expect(own).not.toContain(WISH)
   expect(own).not.toContain('Eva')
   expect(own).toContain('Please ask Tom instead.')

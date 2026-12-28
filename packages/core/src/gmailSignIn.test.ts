@@ -59,13 +59,18 @@ describe('the sign-in on this computer', () => {
   const scope = 'https://www.googleapis.com/auth/gmail.readonly'
 
   test('is read as it was saved', () => {
-    expect(readGrantedToken({ refresh_token: 'some-token', scope })).toEqual({ outcome: 'read', refreshToken: 'some-token' })
+    expect(readGrantedToken({ refresh_token: 'some-token', scope })).toEqual({
+      outcome: 'read',
+      refreshToken: 'some-token',
+    })
     expect(readSavedToken(writeSavedToken('some-token'))).toEqual({ outcome: 'read', refreshToken: 'some-token' })
   })
 
   test('is not saved when Google sent no lasting sign-in or no permission to read', () => {
     expect(readGrantedToken({ scope })).toEqual(failed('gmail-connect'))
-    expect(readGrantedToken({ refresh_token: 'some-token', scope: 'openid' })).toEqual(failed('permission', 'gmail-connect'))
+    expect(readGrantedToken({ refresh_token: 'some-token', scope: 'openid' })).toEqual(
+      failed('permission', 'gmail-connect'),
+    )
   })
 
   test.each([null, '', '{}', '{"refreshToken":""}'])('asks to connect when the file has "%s"', (text) => {

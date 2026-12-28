@@ -2,9 +2,7 @@ import { ignoringSpacesAndCapitals } from './questions.ts'
 import { containsWords, withoutHiddenCharacters, wordsIn } from './words.ts'
 
 export const withPlainQuotationMarks = (text: string): string =>
-  withoutHiddenCharacters(text)
-    .replace(/[‘’ʼ]/g, "'")
-    .replace(/[“”„]/g, '"')
+  withoutHiddenCharacters(text).replace(/[‘’ʼ]/g, "'").replace(/[“”„]/g, '"')
 
 const QUOTED_WORDS = /"[^"]*"|[«»][^«»]*[«»]/g
 

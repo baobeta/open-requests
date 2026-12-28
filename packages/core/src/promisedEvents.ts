@@ -94,7 +94,8 @@ const isRefused = (text: string, { start, end }: Place, rules: LanguageRules): b
 }
 
 const isInPromise = (text: string, { start, end }: Place, rules: LanguageRules): boolean => {
-  const clausesIn = (part: string): string[] => part.split(rules.sentenceEnd).flatMap((rest) => rest.split(rules.conjunction))
+  const clausesIn = (part: string): string[] =>
+    part.split(rules.sentenceEnd).flatMap((rest) => rest.split(rules.conjunction))
   const clauseBefore = clausesIn(text.slice(Math.max(0, start - LONGEST_PART), start)).at(-1) ?? ''
   const [clauseAfter = ''] = clausesIn(text.slice(end, end + LONGEST_PART))
   return rules.promiseToReader.test(`${clauseBefore}${EVENT}${clauseAfter}`)

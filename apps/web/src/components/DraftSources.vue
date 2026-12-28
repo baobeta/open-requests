@@ -45,7 +45,11 @@ watch(
               <span class="font-semibold">{{ source.title }}</span>
               <span v-if="source.day" class="text-quiet-ink">, {{ source.day }}</span>
             </p>
-            <p v-for="(passage, passagePosition) in source.passages" :key="passagePosition" class="mt-1 whitespace-pre-wrap">
+            <p
+              v-for="(passage, passagePosition) in source.passages"
+              :key="passagePosition"
+              class="mt-1 whitespace-pre-wrap"
+            >
               <MarkedText :text="passage" />
             </p>
           </li>

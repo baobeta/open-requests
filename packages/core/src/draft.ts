@@ -54,7 +54,11 @@ export const draftSchema = z.strictObject({
           .describe(
             'Normally null. Only when the person who asked wants somebody else to get the answer: the email address of the person who asked, and in to the address of that other person',
           ),
-        text: z.string().describe('The text of the message. Every number, date, period and address in it must come from the material'),
+        text: z
+          .string()
+          .describe(
+            'The text of the message. Every number, date, period and address in it must come from the material',
+          ),
       }),
     )
     .describe(
@@ -117,11 +121,7 @@ const findPeopleOfRequest = ({ project }: ListItem, { thread, contacts }: DraftC
   ...(thread?.emails ?? []).flatMap(({ from, to, cc }) => [from, ...to, ...cc]),
 ]
 
-const collectAnswerMaterial = (
-  request: ListItem,
-  context: DraftContext,
-  sources: Source[],
-): AnswerMaterial | null => {
+const collectAnswerMaterial = (request: ListItem, context: DraftContext, sources: Source[]): AnswerMaterial | null => {
   const asker = findPersonWhoAsked(request, context.thread)
   return asker
     ? { asker, emails: context.thread?.emails ?? [], peopleOfRequest: findPeopleOfRequest(request, context), sources }
@@ -173,7 +173,11 @@ const checkReason = ({ reason }: Draft): string[] =>
 const checkMessageTexts = ({ messages }: Draft): string[] =>
   messages.flatMap(({ text }, index) => (wordsIn(text).length > 0 ? [] : [`Message ${index + 1} has no text`]))
 
-const checkAskRecipients = (messages: DraftMessage[], answer: AnswerMaterial, { helperAddresses, project }: KnownMaterial) => {
+const checkAskRecipients = (
+  messages: DraftMessage[],
+  answer: AnswerMaterial,
+  { helperAddresses, project }: KnownMaterial,
+) => {
   const askerAddress = answer.asker.address
   const answerCount = messages.filter((message) => isAnswerFor(message, askerAddress)).length
   const unknownHelpers = messages.flatMap((message, index) =>
@@ -198,7 +202,8 @@ const checkAskRecipients = (messages: DraftMessage[], answer: AnswerMaterial, { 
 const checkRecipients = ({ nextStep, messages }: Draft, material: KnownMaterial): string[] => {
   const { answer } = material
   if (nextStep === 'person') return []
-  if (!answer) return ['It is not known who outside the firm asked, so nobody can get a message. Use the next step person']
+  if (!answer)
+    return ['It is not known who outside the firm asked, so nobody can get a message. Use the next step person']
   return nextStep === 'reply'
     ? messages.flatMap((message, index) => checkAnswerReceiver(message, index + 1, answer))
     : checkAskRecipients(messages, answer, material)
@@ -256,9 +261,7 @@ const checkFacts = (draft: Draft, material: KnownMaterial): string[] => {
 }
 
 const checkAsk = ({ nextStep, messages }: Draft, { answer, names, roles }: KnownMaterial): string[] =>
-  nextStep === 'ask' && answer
-    ? checkAskMessages(messages, { askerAddress: answer.asker.address, names, roles })
-    : []
+  nextStep === 'ask' && answer ? checkAskMessages(messages, { askerAddress: answer.asker.address, names, roles }) : []
 
 const checkLanguages = ({ messages }: Draft, { answer }: KnownMaterial): string[] =>
   answer ? checkMessageLanguages(messages, { askerAddress: answer.asker.address, emails: answer.emails }) : []

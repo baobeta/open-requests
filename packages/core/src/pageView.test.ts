@@ -64,8 +64,22 @@ const askJoris: PageDraft = {
   requestId: a,
   nextStep: 'ask',
   messages: [
-    { name: 'Anna Roth', address: 'anna@client-a.example', copyTo: null, wish: null, isAnswer: true, text: 'Hello Anna' },
-    { name: 'Joris Maas', address: 'joris@pipe-planning.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello Joris' },
+    {
+      name: 'Anna Roth',
+      address: 'anna@client-a.example',
+      copyTo: null,
+      wish: null,
+      isAnswer: true,
+      text: 'Hello Anna',
+    },
+    {
+      name: 'Joris Maas',
+      address: 'joris@pipe-planning.example',
+      copyTo: null,
+      wish: null,
+      isAnswer: false,
+      text: 'Hello Joris',
+    },
   ],
   sources: [],
   reason: 'Joris Maas plans the visit',
@@ -120,7 +134,11 @@ describe('the rail', () => {
     const material = materialOf(
       listOf([checked(ask('a', 'Lease', '2026-11-02')), checked(ask('b', 'Wind B', '2026-11-03'))]),
     )
-    expect(viewPage(material, open(material)).projects.map(({ label }) => label)).toEqual(['All projects', 'Wind B', 'Unsorted'])
+    expect(viewPage(material, open(material)).projects.map(({ label }) => label)).toEqual([
+      'All projects',
+      'Wind B',
+      'Unsorted',
+    ])
   })
 
   test('offers no choice when there is only one project', () => {
@@ -150,7 +168,9 @@ describe('the top of the list', () => {
     expect(viewPage(prepared, start).detail).toBe('3 questions, longest wait 18 days. 1 has no draft.')
     const replies = materialOf(list, { outcome: 'read', drafts: [replyToAnna], unlistedCount: 0 })
     expect(viewPage(replies, start).detail).toBe('3 questions, longest wait 18 days. 2 have no draft.')
-    expect(viewPage(prepared, chooseProject(prepared, start, 'Solar A')).detail).toBe('2 questions, longest wait 18 days')
+    expect(viewPage(prepared, chooseProject(prepared, start, 'Solar A')).detail).toBe(
+      '2 questions, longest wait 18 days',
+    )
     expect(viewPage(prepared, chooseProject(prepared, start, 'Wind B')).detail).toBe('1 question, waiting for 1 day')
   })
 
@@ -305,7 +325,10 @@ describe('the open question', () => {
       kind: 'ask',
       label: 'Next step',
       title: 'Ask Joris Maas first, then tell Anna Roth',
-      messages: [{ details: 'outside partner, joris@pipe-planning.example' }, { details: 'client, anna@client-a.example' }],
+      messages: [
+        { details: 'outside partner, joris@pipe-planning.example' },
+        { details: 'client, anna@client-a.example' },
+      ],
     })
     expect(viewPage(prepared, state).question?.missingDraft).toBeNull()
     expect(viewPage(prepared, selectRow(state, c)).question).toMatchObject({
@@ -376,7 +399,10 @@ describe('the open question', () => {
     const material = materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-02'), change)]))
     const view = viewPage(material, open(material))
     expect(view.rows).toMatchObject([{ text: title, signs: [{ kind: 'check', text: 'Check this' }] }])
-    expect(view.question).toMatchObject({ title, warning: { title: 'Check this', text: expect.stringContaining(reason) } })
+    expect(view.question).toMatchObject({
+      title,
+      warning: { title: 'Check this', text: expect.stringContaining(reason) },
+    })
   })
 
   test('is a thread without anything to clear when it could not be checked', () => {
@@ -453,7 +479,9 @@ describe('the actions', () => {
   test('a question that was once marked as needing no reply is cleared and can be put back', () => {
     const saved = JSON.stringify({ [a]: { kind: 'no-reply-needed' } })
     const state = chooseView(prepared, openPage(prepared, { marks: saved, project: null }), 'cleared')
-    expect(viewPage(prepared, state).rows).toMatchObject([{ id: a, signs: [{ kind: 'cleared', text: 'No reply needed' }] }])
+    expect(viewPage(prepared, state).rows).toMatchObject([
+      { id: a, signs: [{ kind: 'cleared', text: 'No reply needed' }] },
+    ])
     expect(labelsOf(state)).toEqual({ main: 'Put back', others: [] })
   })
 
@@ -478,7 +506,9 @@ test('repeats what was changed and for which question', () => {
   expect(viewPage(plain, fresh).notice).toBeNull()
   expect(viewPage(plain, answer(fresh, a)).notice).toEqual({ change: 'Marked as answered', question: VISIT })
   expect(viewPage(plain, waitOnTom(fresh, a)).notice).toEqual({ change: 'Waiting on Tom Falk', question: VISIT })
-  expect(viewPage(plain, changeQuestion(plain, fresh, a, { kind: 'not-a-question' })).notice?.change).toBe('Marked as not a question')
+  expect(viewPage(plain, changeQuestion(plain, fresh, a, { kind: 'not-a-question' })).notice?.change).toBe(
+    'Marked as not a question',
+  )
   expect(viewPage(plain, changeQuestion(plain, answer(fresh, a), a, null)).notice?.change).toBe('Back on the open list')
 })
 
@@ -542,7 +572,9 @@ describe('an empty view says what it means and what to do next', () => {
     const material = materialOf(listOf([checked(ask('a', 'Solar A', '2026-11-02'))]))
     const [id = ''] = material.list.items.map((item) => item.id)
     const state = changeQuestion(material, open(material), id, { kind: 'answered' })
-    expect(viewPage(material, state).empty?.text).toBe('You cleared 1 question. If that was a mistake, you can put it back.')
+    expect(viewPage(material, state).empty?.text).toBe(
+      'You cleared 1 question. If that was a mistake, you can put it back.',
+    )
     expect(follow(material, state)).toMatchObject({ view: 'cleared', selectedId: id })
   })
 
@@ -623,7 +655,9 @@ describe('the notes', () => {
   })
 
   test('say nothing about drafts when there is no question', () => {
-    const empty = materialOf(listOf([answeredWith(ask('a', 'Solar A', '2026-11-02'), { outcome: 'checked', found: [] })]))
+    const empty = materialOf(
+      listOf([answeredWith(ask('a', 'Solar A', '2026-11-02'), { outcome: 'checked', found: [] })]),
+    )
     expect(viewPage(empty, open(empty)).notes).toEqual([])
   })
 })

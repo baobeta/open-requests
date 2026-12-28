@@ -9,7 +9,9 @@ const emit = defineEmits<{ chooseView: [view: ViewName]; chooseProject: [project
 </script>
 
 <template>
-  <header class="on-pine flex flex-wrap items-center gap-x-5 gap-y-1.5 bg-pine px-4 pt-2.5 text-pine-ink md:px-5 md:py-2">
+  <header
+    class="on-pine flex flex-wrap items-center gap-x-5 gap-y-1.5 bg-pine px-4 pt-2.5 text-pine-ink md:px-5 md:py-2"
+  >
     <p class="text-lead font-bold text-surface">Open requests</p>
     <ProjectSelect
       v-if="view.projects.length > 0"

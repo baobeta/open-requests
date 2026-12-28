@@ -5,7 +5,9 @@ const LETTERS_WITH_TWO_SPELLINGS = /ae|oe|ue|ss|[\s\S]/giu
 const DOTS_ABOVE: Record<string, string> = { a: 'ä', o: 'ö', u: 'ü' }
 const VOWEL_WITHOUT_DOTS: Record<string, string> = { ä: 'a', ö: 'o', ü: 'u' }
 
-const SMALL_WORDS = wordList('van de der den von zu zur del della dell di da dos das du la le las los ten ter af av bin al el op')
+const SMALL_WORDS = wordList(
+  'van de der den von zu zur del della dell di da dos das du la le las los ten ter af av bin al el op',
+)
 const SMALL_WORD_OF_NAME = new RegExp(`^(?:${SMALL_WORDS})$`, 'iu')
 
 const FIRST_WORDS_OF_CLOSING = wordList(`
@@ -31,7 +33,9 @@ const inOneSpelling = (letter: string): string => {
 const FRENCH_TO_OR_OTHER_LETTER = /(?<!\p{L})[àÀ](?!\p{L})|([^\p{ASCII}])/gu
 
 export const withSimpleLetters = (text: string): string =>
-  text.replace(FRENCH_TO_OR_OTHER_LETTER, (written, letter?: string) => (letter === undefined ? written : inOneSpelling(letter)))
+  text.replace(FRENCH_TO_OR_OTHER_LETTER, (written, letter?: string) =>
+    letter === undefined ? written : inOneSpelling(letter),
+  )
 
 const anyOfLetters = (letters: string[]): string => `[${letters.join('')}]`
 

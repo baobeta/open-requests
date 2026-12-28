@@ -122,7 +122,8 @@ const findLaterWords = (
   knownPeople: Person[],
 ): string[] => {
   const otherReceivers = knownPeople.filter(
-    (person) => isOutside(person) && !isSameAddress(person.address, asker.address) && !isSameAddress(person.address, to),
+    (person) =>
+      isOutside(person) && !isSameAddress(person.address, asker.address) && !isSameAddress(person.address, to),
   )
   const findSentencesAboutReceiver = ({ words, findSentence }: OwnEmail, from: number): string[] =>
     [

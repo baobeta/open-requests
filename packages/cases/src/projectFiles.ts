@@ -311,18 +311,53 @@ export const projectFiles: ProjectFile[] = [
 ]
 
 export const projectContacts: Contact[] = [
-  { project: 'Biogas G', name: 'Filter Works', address: 'service@filter-works.example', provides: 'Type and data sheet of the odour filter' },
+  {
+    project: 'Biogas G',
+    name: 'Filter Works',
+    address: 'service@filter-works.example',
+    provides: 'Type and data sheet of the odour filter',
+  },
   { project: 'Heat Pump H', name: 'Joris Maas', address: 'joris@pipe-planning.example', provides: 'Pipe layout' },
-  { project: 'Heat Pump H', name: 'Bram Kok', address: 'bram@drilling.example', provides: 'Drilling dates and borehole measurements' },
+  {
+    project: 'Heat Pump H',
+    name: 'Bram Kok',
+    address: 'bram@drilling.example',
+    provides: 'Drilling dates and borehole measurements',
+  },
   { project: 'Hydrogen F', name: 'Diego Sanz', address: 'diego@plant-layout.example', provides: 'Layout plans' },
-  { project: 'Solar A', name: 'Road Office', address: 'roads@town-hall.example', provides: 'Permission for cables that cross a town road' },
+  {
+    project: 'Solar A',
+    name: 'Road Office',
+    address: 'roads@town-hall.example',
+    provides: 'Permission for cables that cross a town road',
+  },
   { project: 'Solar A', ...grid, provides: 'Price and date of the grid connection' },
-  { project: 'Solar D', name: 'Clara Voss', address: 'clara@notary.example', provides: 'Land register extracts, with all mortgages' },
+  {
+    project: 'Solar D',
+    name: 'Clara Voss',
+    address: 'clara@notary.example',
+    provides: 'Land register extracts, with all mortgages',
+  },
   { project: 'Solar D', name: 'Ivo Brandt', address: 'ivo@yield-study.example', provides: 'Yield forecasts' },
-  { project: 'Storage C', name: 'Ines Adler', address: 'ines@power-planning.example', provides: 'Electrical calculations, such as the short-circuit power' },
+  {
+    project: 'Storage C',
+    name: 'Ines Adler',
+    address: 'ines@power-planning.example',
+    provides: 'Electrical calculations, such as the short-circuit power',
+  },
   { project: 'Storage C', ...viktor, provides: 'Prices of battery containers' },
-  { project: 'Wind B', name: 'Olaf Reim', address: 'olaf@acoustics.example', provides: 'Noise measurements and the noise study' },
-  { project: 'Wind B', name: 'Crane Desk', address: 'dates@crane-company.example', provides: 'Dates when a crane is free' },
+  {
+    project: 'Wind B',
+    name: 'Olaf Reim',
+    address: 'olaf@acoustics.example',
+    provides: 'Noise measurements and the noise study',
+  },
+  {
+    project: 'Wind B',
+    name: 'Crane Desk',
+    address: 'dates@crane-company.example',
+    provides: 'Dates when a crane is free',
+  },
   { project: 'Wind E', name: 'Eva Keller', address: 'eva@structure.example', provides: 'Foundation drawings' },
   { project: 'Wind E', ...viktor, provides: 'Tower sections and their weights' },
 ]

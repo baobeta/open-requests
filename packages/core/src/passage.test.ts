@@ -31,25 +31,58 @@ test('a long line that breaks before a capital letter still belongs to the next 
 })
 
 test.each([
-  ['a short line before a capital letter', 'We do not know yet if\nSolar D is free of mortgages.', 'Solar D is free of mortgages', 'We do not know yet if\n'],
-  ['a line that ends with a date', 'Es kommt sicher nicht am\n12. November bei Ihnen an.', '12. November', 'Es kommt sicher nicht am\n'],
-  ['a heading above a normal line', 'No longer valid:\nSubstation on plot 52.', 'Substation on plot 52', 'No longer valid:\n'],
-  ['a heading above a list', 'No longer valid:\n- substation on plot 52', 'substation on plot 52', 'No longer valid:\n- '],
-  ['a heading and an empty line above a list', 'No longer valid:\n\n1. Substation on plot 52', 'Substation on plot 52', 'No longer valid:\n\n1. '],
-  ['a line without a colon above a list', 'These plans are no longer valid\n* Substation on plot 52', 'Substation on plot 52', 'These plans are no longer valid\n* '],
+  [
+    'a short line before a capital letter',
+    'We do not know yet if\nSolar D is free of mortgages.',
+    'Solar D is free of mortgages',
+    'We do not know yet if\n',
+  ],
+  [
+    'a line that ends with a date',
+    'Es kommt sicher nicht am\n12. November bei Ihnen an.',
+    '12. November',
+    'Es kommt sicher nicht am\n',
+  ],
+  [
+    'a heading above a normal line',
+    'No longer valid:\nSubstation on plot 52.',
+    'Substation on plot 52',
+    'No longer valid:\n',
+  ],
+  [
+    'a heading above a list',
+    'No longer valid:\n- substation on plot 52',
+    'substation on plot 52',
+    'No longer valid:\n- ',
+  ],
+  [
+    'a heading and an empty line above a list',
+    'No longer valid:\n\n1. Substation on plot 52',
+    'Substation on plot 52',
+    'No longer valid:\n\n1. ',
+  ],
+  [
+    'a line without a colon above a list',
+    'These plans are no longer valid\n* Substation on plot 52',
+    'Substation on plot 52',
+    'These plans are no longer valid\n* ',
+  ],
 ])('shows the words in front of the quote after %s', (_name, text, quote, before) => {
   expect(findPassages(text, quote)).toMatchObject([{ before }])
 })
 
 test('a later point of a list is shown with its heading and without the other points', () => {
-  const text = 'Hello Mia,\n\nNo longer valid:\n- fence on plot 9\n- substation on\n  plot 52\n- gate on plot 3\n\nBest regards'
+  const text =
+    'Hello Mia,\n\nNo longer valid:\n- fence on plot 9\n- substation on\n  plot 52\n- gate on plot 3\n\nBest regards'
   expect(findPassages(text, 'substation')).toEqual([
     { before: 'No longer valid:\n…\n- ', question: 'substation', after: ' on\n  plot 52' },
   ])
 })
 
 test('a list below a complete sentence is shown without that sentence', () => {
-  expect(findPassages('The visit was good.\n- Substation on plot 47', 'plot 47')).toMatchObject([{ before: '- Substation on ' }])
+  expect(findPassages('The visit was good.\n- Substation on plot 47', 'plot 47')).toMatchObject([
+    { before: '- Substation on ' },
+  ])
 })
 
 test('a quote over two lines shows both', () => {
@@ -71,7 +104,9 @@ test('finds the quote although it has other quotation marks, spaces, capitals or
   expect(findPassages(text, '"The road  isn\'t ready" in m3...')).toEqual([
     { before: 'He said: ', question: '“the\u00a0road isn’t\u200b ready” in m³…', after: '' },
   ])
-  expect(findPassages('le cou\u0302t est fixe', 'coût')).toEqual([{ before: 'le ', question: 'cou\u0302t', after: ' est fixe' }])
+  expect(findPassages('le cou\u0302t est fixe', 'coût')).toEqual([
+    { before: 'le ', question: 'cou\u0302t', after: ' est fixe' },
+  ])
 })
 
 test('marks the whole number and not a part of another one', () => {

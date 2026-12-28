@@ -4,7 +4,14 @@ import type { PageDraft, PageDraftMessage, PageDrafts } from './pageDrafts.ts'
 
 const anna = { name: 'Anna Roth', address: 'anna@client-a.example' }
 const toAnna = { ...anna, copyTo: null, wish: null, isAnswer: true, text: 'Hello Anna,\n\nwe asked Joris.' }
-const toJoris = { name: 'Joris Maas', address: 'joris@pipe-planning.example', copyTo: null, wish: null, isAnswer: false, text: 'Hello Joris' }
+const toJoris = {
+  name: 'Joris Maas',
+  address: 'joris@pipe-planning.example',
+  copyTo: null,
+  wish: null,
+  isAnswer: false,
+  text: 'Hello Joris',
+}
 
 const depth = { before: '18 boreholes, each ', question: '140 metres', after: ' deep.' }
 
@@ -135,9 +142,12 @@ describe('the sources', () => {
   })
 })
 
-test.each([reply, ask])('says under a message that AI wrote it, that nothing is sent and that it must be checked', (draft) => {
-  expect(view(draft).note).toBe('Written by AI. Nothing is sent. Check it before you send it.')
-})
+test.each([reply, ask])(
+  'says under a message that AI wrote it, that nothing is sent and that it must be checked',
+  (draft) => {
+    expect(view(draft).note).toBe('Written by AI. Nothing is sent. Check it before you send it.')
+  },
+)
 
 test('says nothing about sending when there is no message', () => {
   expect(view(person).note).toBe('Written by AI. Nothing is sent. Read the emails before you decide.')
@@ -164,7 +174,9 @@ describe('copying', () => {
 
   test('tells two messages to the same person apart', () => {
     const answerToJoris = { ...toJoris, copyTo: anna, isAnswer: true }
-    const { messages } = viewDraft({ ...ask, messages: [answerToJoris, toJoris] }, drafts, [{ ...copied, messageId: 'answer' }])
+    const { messages } = viewDraft({ ...ask, messages: [answerToJoris, toJoris] }, drafts, [
+      { ...copied, messageId: 'answer' },
+    ])
     expect(messages).toMatchObject([
       { messageId: 'question', copyLabel: 'Copy: message 1 to Joris Maas' },
       { messageId: 'answer', copyLabel: 'Copied: message 2 to Joris Maas' },
@@ -200,7 +212,9 @@ describe('the note about drafts', () => {
   })
 
   test('says that some saved drafts are missing, also when others are shown', () => {
-    expect(viewDraftsNote({ outcome: 'read', drafts: [reply], unlistedCount: 16 })?.title).toBe('16 saved drafts are not shown')
+    expect(viewDraftsNote({ outcome: 'read', drafts: [reply], unlistedCount: 16 })?.title).toBe(
+      '16 saved drafts are not shown',
+    )
   })
 
   test.each([

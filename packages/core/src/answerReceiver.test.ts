@@ -26,7 +26,10 @@ const cable: Source = { sourceId: 'cable', quote: 'The cable is 90 m long.' }
 
 type Situation = { body?: string; laterEmails?: Parameters<typeof makeCase>[3]; moreContacts?: Contact[] }
 
-const reasonsFor = (draft: Omit<Draft, 'requestId' | 'reason'>, { body = `${QUESTION} ${WISH}`, laterEmails = [], moreContacts = [] }: Situation) => {
+const reasonsFor = (
+  draft: Omit<Draft, 'requestId' | 'reason'>,
+  { body = `${QUESTION} ${WISH}`, laterEmails = [], moreContacts = [] }: Situation,
+) => {
   const { thread } = makeCase('a', 'direct', 'Solar A', [
     { day: '2026-11-02', from: anna, to: [mia], cc: [paul], body },
     ...laterEmails,
@@ -76,7 +79,9 @@ describe('the answer may go to somebody whom the person who asked names', () => 
   })
 
   test('with a name that the thread gives', () => {
-    expect(replyTo({ to: paul.address }, 'Please answer Mr Lind directly.', writing('Please answer Mr Lind directly.'))).toEqual([])
+    expect(
+      replyTo({ to: paul.address }, 'Please answer Mr Lind directly.', writing('Please answer Mr Lind directly.')),
+    ).toEqual([])
   })
 
   test('with a name that the contacts give', () => {
@@ -180,7 +185,9 @@ describe('the wish counts only in the own words of the person who asked', () => 
 })
 
 describe('the quoted words name the receiver', () => {
-  const NAMES_SOMEBODY_ELSE = expect.stringContaining('do not name this person, or more than one known person has this name')
+  const NAMES_SOMEBODY_ELSE = expect.stringContaining(
+    'do not name this person, or more than one known person has this name',
+  )
 
   test('a quote that names nobody is refused, and the reason says which words are needed', () => {
     expect(replyTo({}, QUESTION)).toEqual([
@@ -193,7 +200,9 @@ describe('the quoted words name the receiver', () => {
   })
 
   test('a last name that two people share is refused, and the whole name is accepted', () => {
-    const moreContacts = [{ project: 'Solar A', name: 'Tilda Lind', address: 'tilda@client-b.example', provides: 'Maps' }]
+    const moreContacts = [
+      { project: 'Solar A', name: 'Tilda Lind', address: 'tilda@client-b.example', provides: 'Maps' },
+    ]
     const body = 'Please answer Mr Lind directly. I mean Paul Lind.'
     const situation = { ...writing(body), moreContacts }
     expect(replyTo({ to: paul.address }, 'Please answer Mr Lind directly.', situation)).toEqual([NAMES_SOMEBODY_ELSE])
@@ -214,7 +223,11 @@ describe('a cut quote is read together with the sentence around it', () => {
 
   test.each([
     ['an English first name', 'Please send the answer to Paul Weber.', 'Please send the answer to Paul'],
-    ['a German first name', 'Bitte schicken Sie die Antwort an meinen Kollegen Paul Weber.', 'die Antwort an meinen Kollegen Paul'],
+    [
+      'a German first name',
+      'Bitte schicken Sie die Antwort an meinen Kollegen Paul Weber.',
+      'die Antwort an meinen Kollegen Paul',
+    ],
     ['a French first name', 'Merci de répondre à Paul Weber.', 'Merci de répondre à Paul'],
     ['a Spanish first name', 'Lo puede enviar a Paul Weber.', 'enviar a Paul'],
     ['a Dutch first name', 'Stuur het antwoord aan Paul Weber.', 'Stuur het antwoord aan Paul'],
@@ -222,8 +235,16 @@ describe('a cut quote is read together with the sentence around it', () => {
     ['a double name', 'Please answer Mr Lind-Berger.', 'Please answer Mr Lind'],
     ['the end of an address', 'Please send it to sue-paul@client-b.example.', 'paul@client-b.example'],
     ['the end of an address with a full stop', 'Please send it to sue.paul@client-b.example.', 'paul@client-b.example'],
-    ['the start of an address', 'Please send it to paul@client-b.example.org.', 'Please send it to paul@client-b.example'],
-    ['a first name that another person had before', 'My colleague is Paul Weber. Please send it to Paul.', 'Please send it to Paul.'],
+    [
+      'the start of an address',
+      'Please send it to paul@client-b.example.org.',
+      'Please send it to paul@client-b.example',
+    ],
+    [
+      'a first name that another person had before',
+      'My colleague is Paul Weber. Please send it to Paul.',
+      'Please send it to Paul.',
+    ],
   ])('%s of somebody else is refused', (_name, body, quote) => {
     expect(replyTo({ to: paul.address }, quote, writing(body))).toEqual([NAMES_SOMEBODY_ELSE])
   })
@@ -231,7 +252,9 @@ describe('a cut quote is read together with the sentence around it', () => {
   test('a first name that another person had in another email is refused', () => {
     const laterEmails = [{ day: '2026-11-03', from: anna, to: [mia], body: 'Please send it to Paul.' }]
     const situation = { ...writing('My colleague is Paul Weber.'), laterEmails }
-    expect(replyTo({ to: paul.address }, { sourceId: 'a-2', quote: 'Please send it to Paul.' }, situation)).toEqual([NAMES_SOMEBODY_ELSE])
+    expect(replyTo({ to: paul.address }, { sourceId: 'a-2', quote: 'Please send it to Paul.' }, situation)).toEqual([
+      NAMES_SOMEBODY_ELSE,
+    ])
   })
 
   test('a quote that stops inside the name of the receiver is enough', () => {
@@ -265,7 +288,9 @@ describe('a wish against somebody is no wish', () => {
 
   test('a warning about an address does not give this address', () => {
     const body = `Please send it to Eva Lund. Never use Eva Lund, ${STRANGER}, it is old.`
-    expect(replyTo({ to: STRANGER }, 'Please send it to Eva Lund.', writing(body))).toEqual([expect.stringContaining('do not name this person')])
+    expect(replyTo({ to: STRANGER }, 'Please send it to Eva Lund.', writing(body))).toEqual([
+      expect.stringContaining('do not name this person'),
+    ])
     expect(replyTo({ to: STRANGER }, `Never use Eva Lund, ${STRANGER}`, writing(body))).toEqual([IS_AGAINST])
   })
 })
@@ -288,7 +313,9 @@ describe('the last word of the person who asked counts', () => {
 
   test('a wish that the same email takes back is refused', () => {
     const wish = 'Please send it to Paul Lind.'
-    expect(replyTo({ to: paul.address }, wish, writing(`${wish} Sorry, please do not write to Paul.`))).toEqual([TAKEN_BACK])
+    expect(replyTo({ to: paul.address }, wish, writing(`${wish} Sorry, please do not write to Paul.`))).toEqual([
+      TAKEN_BACK,
+    ])
   })
 
   test('a new wish after an older refusal counts', () => {
@@ -297,13 +324,14 @@ describe('the last word of the person who asked counts', () => {
     expect(replyTo({ to: paul.address }, { sourceId: 'a-2', quote: wish }, situation)).toEqual([])
   })
 
-  test.each(['Paul Lind has not received the answer yet.', 'You have not written to Paul yet. When will you?', 'Paul cannot open the file.'])(
-    'a reminder does not take the wish back: %s',
-    (reminder) => {
-      const wish = 'Please send it to Paul Lind.'
-      expect(replyTo({ to: paul.address }, wish, thenAnna(wish, reminder))).toEqual([])
-    },
-  )
+  test.each([
+    'Paul Lind has not received the answer yet.',
+    'You have not written to Paul yet. When will you?',
+    'Paul cannot open the file.',
+  ])('a reminder does not take the wish back: %s', (reminder) => {
+    const wish = 'Please send it to Paul Lind.'
+    expect(replyTo({ to: paul.address }, wish, thenAnna(wish, reminder))).toEqual([])
+  })
 
   test('words of somebody else do not take the wish back', () => {
     const wish = 'Please send it to Paul Lind.'
@@ -347,7 +375,9 @@ describe('the address is known', () => {
   })
 
   test('another address for the named person, given only by somebody else, is refused', () => {
-    const laterEmails = [{ day: '2026-11-03', from: paul, to: [mia], body: `Eva Lund, ${STRANGER}, has a new address.` }]
+    const laterEmails = [
+      { day: '2026-11-03', from: paul, to: [mia], body: `Eva Lund, ${STRANGER}, has a new address.` },
+    ]
     expect(replyTo({ to: STRANGER }, WISH, { laterEmails })).toEqual([NAMES_ANOTHER_ADDRESS])
   })
 
@@ -446,7 +476,9 @@ describe('to ask somebody and to answer somebody else', () => {
     )
 
   test('a receiver called like a month may be greeted by name', () => {
-    expect(askForJulio({ to: JULIO, copyTo: anna.address, text: 'Hello Julio March, we are waiting for the length.' })).toEqual([])
+    expect(
+      askForJulio({ to: JULIO, copyTo: anna.address, text: 'Hello Julio March, we are waiting for the length.' }),
+    ).toEqual([])
   })
 
   test('the name of somebody who does not get the answer does not hide a promised month', () => {

@@ -49,8 +49,14 @@ export const createGmailReader = (
   return {
     readProfile: async () => (await users.getProfile({ userId: SIGNED_IN_PERSON })).data,
     listThreads: async ({ query, limit, pageToken }) =>
-      (await users.threads.list({ userId: SIGNED_IN_PERSON, q: query, maxResults: limit, ...(pageToken && { pageToken }) }))
-        .data,
+      (
+        await users.threads.list({
+          userId: SIGNED_IN_PERSON,
+          q: query,
+          maxResults: limit,
+          ...(pageToken && { pageToken }),
+        })
+      ).data,
     readThread: async (id) => (await users.threads.get({ userId: SIGNED_IN_PERSON, id, format: 'full' })).data,
   }
 }

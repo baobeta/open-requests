@@ -60,7 +60,9 @@ afterEach(async () => {
 const connect = async (drafts = createMemoryStore()): Promise<Client> => {
   const client = new Client({ name: 'test', version: '1' })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  await createRequestServer({ requests: { items, threads: [thread] }, drafts, files, contacts, roles }).connect(serverSide)
+  await createRequestServer({ requests: { items, threads: [thread] }, drafts, files, contacts, roles }).connect(
+    serverSide,
+  )
   await client.connect(clientSide)
   clients.push(client)
   return client

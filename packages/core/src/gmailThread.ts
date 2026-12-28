@@ -100,7 +100,10 @@ export const convertGmailThreads = (answers: unknown[], settings: ConversionSett
       .toSorted((first, second) => first.internalDate - second.internalDate)
       .map((message) => convertMessage(message, settings)),
   }))
-  const readableThreads = threads.map(({ id, emails }) => ({ id, emails: emails.filter(({ body }) => isWritten(body)) }))
+  const readableThreads = threads.map(({ id, emails }) => ({
+    id,
+    emails: emails.filter(({ body }) => isWritten(body)),
+  }))
   return {
     outcome: 'converted',
     threads: readableThreads.filter(({ emails }) => emails.length > 0),

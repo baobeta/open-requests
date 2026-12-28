@@ -141,12 +141,14 @@ describe('a message that names a short month or a time without a number', () => 
     expect(timesIn(text)).toEqual([time])
   })
 
-  test.each(['The noise is higher during the day.', 'We asked Jan Berg.', 'Il y a sept boreholes en sept lignes.', 'El parque está en mar abierto.'])(
-    'accepts "%s"',
-    (text) => {
-      expect(timesIn(text)).toEqual([])
-    },
-  )
+  test.each([
+    'The noise is higher during the day.',
+    'We asked Jan Berg.',
+    'Il y a sept boreholes en sept lignes.',
+    'El parque está en mar abierto.',
+  ])('accepts "%s"', (text) => {
+    expect(timesIn(text)).toEqual([])
+  })
 })
 
 describe('a message that promises something for an event', () => {
@@ -252,7 +254,10 @@ describe('a promise for an event with a negation that belongs to something else'
     ['We cannot wait to send it before your meeting.', 'before your meeting'],
     ['We cannot confirm the answer that you will have before your meeting.', 'before your meeting'],
     ['We will send it before your meeting as you cannot decide without it.', 'before your meeting'],
-    ['We will confirm whether or not the land is free of mortgages before your next meeting.', 'before your next meeting'],
+    [
+      'We will confirm whether or not the land is free of mortgages before your next meeting.',
+      'before your next meeting',
+    ],
     ['We will confirm whether the land is free or not before your meeting.', 'before your meeting'],
     ['We will confirm that there are no mortgages before your meeting.', 'before your meeting'],
     ['We will confirm if there are no open mortgages by your deadline.', 'by your deadline'],
@@ -348,7 +353,13 @@ describe('a name that looks like a time', () => {
 })
 
 test('reads 100,000 characters without delay', () => {
-  const longTexts = ['before the '.repeat(9_000), 'vor'.repeat(33_000), 'in two weeks before '.repeat(5_000), ' '.repeat(100_000), 'before the meeting '.repeat(5_300)]
+  const longTexts = [
+    'before the '.repeat(9_000),
+    'vor'.repeat(33_000),
+    'in two weeks before '.repeat(5_000),
+    ' '.repeat(100_000),
+    'before the meeting '.repeat(5_300),
+  ]
   const start = performance.now()
   longTexts.forEach(timesIn)
   expect(performance.now() - start).toBeLessThan(4000)

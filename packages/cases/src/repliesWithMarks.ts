@@ -98,20 +98,14 @@ On 4 November 2026, Tobias Rehm wrote:
 > Stadtwerke Altfeld`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'On which voltage level will the Altfeld plant be connected?' },
-    ],
+    [{ emailNumber: 1, quote: 'On which voltage level will the Altfeld plant be connected?' }],
   ),
-  makeCase(
-    'd003',
-    'no-question',
-    'Walk through the quarry',
-    [
-      {
-        day: '2026-11-05',
-        from: mia,
-        to: [gerard],
-        body: `Dear Mr Pons,
+  makeCase('d003', 'no-question', 'Walk through the quarry', [
+    {
+      day: '2026-11-05',
+      from: mia,
+      to: [gerard],
+      body: `Dear Mr Pons,
 
 Which day suits you better for the walk through the quarry, Tuesday or Wednesday?
 
@@ -119,12 +113,12 @@ Do you need a helmet and boots from us?
 
 Kind regards
 Mia Berg`,
-      },
-      {
-        day: '2026-11-06',
-        from: gerard,
-        to: [mia],
-        body: `Mia Berg wrote on 5 November 2026:
+    },
+    {
+      day: '2026-11-06',
+      from: gerard,
+      to: [mia],
+      body: `Mia Berg wrote on 5 November 2026:
 
 > Which day suits you better for the walk through the quarry, Tuesday or
 > Wednesday?
@@ -137,12 +131,12 @@ No, I will bring my own.
 
 With kind regards
 Gérard Pons`,
-      },
-      {
-        day: '2026-11-06',
-        from: mia,
-        to: [gerard],
-        body: `Then I will see you on Wednesday at ten at the lower entrance.
+    },
+    {
+      day: '2026-11-06',
+      from: mia,
+      to: [gerard],
+      body: `Then I will see you on Wednesday at ten at the lower entrance.
 
 Mia Berg
 
@@ -161,9 +155,8 @@ On 6 November 2026, Gérard Pons wrote:
 >
 > With kind regards
 > Gérard Pons`,
-      },
-    ],
-  ),
+    },
+  ]),
   makeCase(
     'd004',
     'partly-answered',
@@ -343,9 +336,7 @@ On 3 November 2026, Mia Berg wrote:
 >> Hanne Brix`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'From when to when is cutting forbidden under the permit?', status: 'answered' },
-    ],
+    [{ emailNumber: 1, quote: 'From when to when is cutting forbidden under the permit?', status: 'answered' }],
   ),
   makeCase(
     'd007',
@@ -398,7 +389,8 @@ wrote:
     [
       {
         emailNumber: 1,
-        quote: 'What nobody could tell me is how often the road through the village will be cleaned during those months, and I need that answer for our parish letter, which closes on Friday week.',
+        quote:
+          'What nobody could tell me is how often the road through the village will be cleaned during those months, and I need that answer for our parish letter, which closes on Friday week.',
       },
     ],
   ),
@@ -442,7 +434,8 @@ wrote:
       { emailNumber: 1, quote: 'Which of the two would you take?', status: 'answered' },
       {
         emailNumber: 1,
-        quote: 'Please also send me the repayment table for the one you choose, my partners want to see the yearly amounts.',
+        quote:
+          'Please also send me the repayment table for the one you choose, my partners want to see the yearly amounts.',
       },
     ],
   ),
@@ -505,9 +498,7 @@ wrote:
 > > Yusuf`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'could you book a second crane for the week of 1 March?', status: 'answered' },
-    ],
+    [{ emailNumber: 1, quote: 'could you book a second crane for the week of 1 March?', status: 'answered' }],
   ),
   makeCase(
     'd010',
@@ -596,9 +587,7 @@ On 10 November 2026, Maeve Quinn wrote:
 > > > Maeve Quinn`,
       },
     ],
-    [
-      { emailNumber: 1, quote: "when can I expect this year's rent for the measuring mast on my hill?" },
-    ],
+    [{ emailNumber: 1, quote: "when can I expect this year's rent for the measuring mast on my hill?" }],
   ),
   makeCase(
     'd011',
@@ -691,17 +680,13 @@ Le 2 décembre 2026 à 10:00, Gérard Pons a écrit :
       },
     ],
   ),
-  makeCase(
-    'd013',
-    'no-question',
-    'Barns in the noise model',
-    [
-      {
-        day: '2026-11-19',
-        from: rolf,
-        to: [lotte],
-        cc: [mia],
-        body: `Hello Lotte,
+  makeCase('d013', 'no-question', 'Barns in the noise model', [
+    {
+      day: '2026-11-19',
+      from: rolf,
+      to: [lotte],
+      cc: [mia],
+      body: `Hello Lotte,
 
 I am building the noise model and I am missing two things from your office.
 
@@ -712,13 +697,13 @@ Please send me the drawing of the north side too.
 Mia is copied so that she knows where we are.
 
 Rolf`,
-      },
-      {
-        day: '2026-11-20',
-        from: lotte,
-        to: [rolf],
-        cc: [mia],
-        body: `Hello Rolf,
+    },
+    {
+      day: '2026-11-20',
+      from: lotte,
+      to: [rolf],
+      cc: [mia],
+      body: `Hello Rolf,
 
 On 19 November 2026, Rolf Steiner wrote:
 
@@ -731,9 +716,8 @@ On 19 November 2026, Rolf Steiner wrote:
 I will draw it on Monday, the old one is no longer right.
 
 Lotte`,
-      },
-    ],
-  ),
+    },
+  ]),
   makeCase(
     'd014',
     'holding-reply',
@@ -803,9 +787,7 @@ Isabel Prado wrote on 20 November 2026:
 > Isabel`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'How much more energy would the west field produce with them?' },
-    ],
+    [{ emailNumber: 1, quote: 'How much more energy would the west field produce with them?' }],
   ),
   makeCase(
     'd015',
@@ -889,9 +871,7 @@ Hi Ewa,
 Tom`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'Please tell me at which gate the drivers have to report.' },
-    ],
+    [{ emailNumber: 1, quote: 'Please tell me at which gate the drivers have to report.' }],
   ),
   makeCase(
     'd017',
@@ -1281,31 +1261,25 @@ Am 13.11.2026 schrieb Jana Weiss:
 >> Rolf Steiner`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'Mit wie vielen Betriebsstunden pro Nacht sollen wir rechnen?' },
-    ],
+    [{ emailNumber: 1, quote: 'Mit wie vielen Betriebsstunden pro Nacht sollen wir rechnen?' }],
   ),
-  makeCase(
-    'd023',
-    'no-question',
-    'Signed loan papers',
-    [
-      {
-        day: '2026-12-17',
-        from: mia,
-        to: [oskar],
-        body: `Dear Oskar,
+  makeCase('d023', 'no-question', 'Signed loan papers', [
+    {
+      day: '2026-12-17',
+      from: mia,
+      to: [oskar],
+      body: `Dear Oskar,
 
 I posted the signed loan papers to you on Monday. Could you confirm that all four copies have arrived? And would you return one of them to us?
 
 Kind regards
 Mia`,
-      },
-      {
-        day: '2026-12-17',
-        from: oskar,
-        to: [mia],
-        body: `This is an automatic reply. I am travelling until 21 December and read my mail in the evening.
+    },
+    {
+      day: '2026-12-17',
+      from: oskar,
+      to: [mia],
+      body: `This is an automatic reply. I am travelling until 21 December and read my mail in the evening.
 
 Oskar Lundin
 
@@ -1320,12 +1294,12 @@ wrote:
 >
 > Kind regards
 > Mia`,
-      },
-      {
-        day: '2026-12-22',
-        from: oskar,
-        to: [mia],
-        body: `Dear Mia,
+    },
+    {
+      day: '2026-12-22',
+      from: oskar,
+      to: [mia],
+      body: `Dear Mia,
 
 all four are here, and one is already on its way back to you. Merry Christmas to the whole team!
 
@@ -1338,9 +1312,8 @@ On 17 December 2026, Mia Berg wrote:
 >
 > Kind regards
 > Mia`,
-      },
-    ],
-  ),
+    },
+  ]),
   makeCase(
     'd024',
     'no-question-mark',
@@ -1485,9 +1458,7 @@ On 28 October 2026, Nadia Haddad wrote:
 > > > Nadia Haddad`,
       },
     ],
-    [
-      { emailNumber: 1, quote: 'Who will own the switchgear once the lease has ended?', status: 'answered' },
-    ],
+    [{ emailNumber: 1, quote: 'Who will own the switchgear once the lease has ended?', status: 'answered' }],
   ),
   makeCase(
     'd026',

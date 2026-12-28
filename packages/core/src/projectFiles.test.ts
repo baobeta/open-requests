@@ -29,9 +29,12 @@ test('never shows a file of another project', () => {
   expect(search('grid', 'Solar')).toEqual([])
 })
 
-test.each(['étude', 'ETUDE', 'larmgutachten', 'Lärmgutachten', 'e\u0301tude'])('finds words with accents: %s', (words) => {
-  expect(search(words)).toEqual(['noise'])
-})
+test.each(['étude', 'ETUDE', 'larmgutachten', 'Lärmgutachten', 'e\u0301tude'])(
+  'finds words with accents: %s',
+  (words) => {
+    expect(search(words)).toEqual(['noise'])
+  },
+)
 
 test('finds a part of a long word, but not of a short one', () => {
   expect(search('gutachten')).toEqual(['noise'])

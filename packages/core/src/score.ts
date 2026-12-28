@@ -85,7 +85,9 @@ export const reasonsGateFails = ({ open, caught, listed, misses, falseAlarms, fa
   const missedInStrictKind = misses.some(({ kind }) => KINDS_WITHOUT_ANY_MISS.includes(kind))
   return [
     ...(open === 0 ? ['there was nothing to find'] : []),
-    ...(open > 0 && caught / open < MINIMUM_CAUGHT ? [`fewer than ${100 * MINIMUM_CAUGHT}% of open questions caught`] : []),
+    ...(open > 0 && caught / open < MINIMUM_CAUGHT
+      ? [`fewer than ${100 * MINIMUM_CAUGHT}% of open questions caught`]
+      : []),
     ...(listed > 0 && falseAlarms.length / listed >= MAXIMUM_FALSE_ALARMS
       ? [`${100 * MAXIMUM_FALSE_ALARMS}% or more of the list is false alarms`]
       : []),

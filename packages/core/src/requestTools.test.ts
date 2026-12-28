@@ -49,7 +49,13 @@ const material: RequestMaterial = {
 }
 const COST_ID = 'a-1 what does the fence cost?'
 const VISIT_ID = 'b-1 when is the visit?'
-const draft: Draft = { requestId: COST_ID, nextStep: 'person', messages: [], sources: [], reason: 'It needs a decision' }
+const draft: Draft = {
+  requestId: COST_ID,
+  nextStep: 'person',
+  messages: [],
+  sources: [],
+  reason: 'It needs a decision',
+}
 const noDrafts: SavedDrafts = { outcome: 'read', drafts: [] }
 
 test('lists who asked what, how long they wait and if a draft exists', () => {
@@ -57,15 +63,33 @@ test('lists who asked what, how long they wait and if a draft exists', () => {
     outcome: 'found',
     content: {
       requests: [
-        { requestId: COST_ID, project: 'Solar A', askedBy: 'Anna Roth', question: COST, daysWaiting: 10, needsPersonToCheck: false, hasDraft: true },
-        { requestId: VISIT_ID, project: UNSORTED, askedBy: 'Paul Lind', question: VISIT, daysWaiting: 7, needsPersonToCheck: false, hasDraft: false },
+        {
+          requestId: COST_ID,
+          project: 'Solar A',
+          askedBy: 'Anna Roth',
+          question: COST,
+          daysWaiting: 10,
+          needsPersonToCheck: false,
+          hasDraft: true,
+        },
+        {
+          requestId: VISIT_ID,
+          project: UNSORTED,
+          askedBy: 'Paul Lind',
+          question: VISIT,
+          daysWaiting: 7,
+          needsPersonToCheck: false,
+          hasDraft: false,
+        },
       ],
     },
   })
 })
 
 test('lists the requests of one project, with any capitals', () => {
-  expect(describeOpenRequests(material, noDrafts, ' solar a')).toMatchObject({ content: { requests: [{ requestId: COST_ID }] } })
+  expect(describeOpenRequests(material, noDrafts, ' solar a')).toMatchObject({
+    content: { requests: [{ requestId: COST_ID }] },
+  })
 })
 
 test('names the projects with open requests when the chosen one has none', () => {
@@ -77,7 +101,10 @@ test('names the projects with open requests when the chosen one has none', () =>
 
 test('says that it does not know about drafts when their file is broken', () => {
   expect(describeOpenRequests(material, { outcome: 'broken', reason: 'The file is broken' })).toMatchObject({
-    content: { requests: [{ hasDraft: null }, { hasDraft: null }], note: expect.stringContaining('The file is broken') },
+    content: {
+      requests: [{ hasDraft: null }, { hasDraft: null }],
+      note: expect.stringContaining('The file is broken'),
+    },
   })
 })
 
@@ -120,7 +147,9 @@ test('finds only files of the project, with the id to cite', () => {
   expect(describeFoundFiles(material, COST_ID, 'fence')).toEqual({
     outcome: 'found',
     content: {
-      files: [{ fileId: 'fence of Solar A', title: 'Fence', updatedAt: '2026-11-01', text: 'The fence costs 23,000 euros' }],
+      files: [
+        { fileId: 'fence of Solar A', title: 'Fence', updatedAt: '2026-11-01', text: 'The fence costs 23,000 euros' },
+      ],
     },
   })
 })
@@ -152,7 +181,10 @@ test('collects what is needed to check a draft', () => {
 })
 
 test('tells if a draft was saved, or why not', () => {
-  expect(describeDraftResult(draft, { outcome: 'saved' })).toMatchObject({ outcome: 'found', content: { savedDraftFor: COST_ID } })
+  expect(describeDraftResult(draft, { outcome: 'saved' })).toMatchObject({
+    outcome: 'found',
+    content: { savedDraftFor: COST_ID },
+  })
   expect(describeDraftResult(draft, { outcome: 'failed', reason: 'The disk is full' })).toEqual({
     outcome: 'failed',
     reasons: ['The draft was not saved. The disk is full'],

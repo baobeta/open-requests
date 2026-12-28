@@ -18,7 +18,12 @@ const choose = (label: unknown) => {
 <template>
   <div class="border-t border-pine-line pt-4">
     <p :id="headingId" class="px-2.5 pb-1.5 text-caption font-medium text-pine-quiet-ink">Projects</p>
-    <RadioGroupRoot :model-value="chosenLabel" :aria-labelledby="headingId" class="grid gap-0.5" @update:model-value="choose">
+    <RadioGroupRoot
+      :model-value="chosenLabel"
+      :aria-labelledby="headingId"
+      class="grid gap-0.5"
+      @update:model-value="choose"
+    >
       <RadioGroupItem
         v-for="{ label, count } in projects"
         :key="label"

@@ -22,7 +22,12 @@ const list = buildPageList([{ thread, answer: { outcome: 'failed', reason: 'refu
   now: new Date('2026-11-20T09:00:00Z'),
 })
 const listWithQuestion = buildPageList(
-  [{ thread, answer: { outcome: 'checked', found: [{ emailId: 'x-1', quote: 'When is the visit?', status: 'open' }] } }],
+  [
+    {
+      thread,
+      answer: { outcome: 'checked', found: [{ emailId: 'x-1', quote: 'When is the visit?', status: 'open' }] },
+    },
+  ],
   { finder: { kind: 'prepared' }, mailboxName: 'invented emails', projects: [], now: new Date('2026-11-20T09:00:00Z') },
 )
 const [requestId = ''] = listWithQuestion.items.map(({ id }) => id)
@@ -97,7 +102,12 @@ test.each([
 })
 
 test('always sends the whole file, so the browser never keeps an old one', async () => {
-  const headers = { ...local, range: 'bytes=0-1', 'if-none-match': '"old"', 'if-modified-since': new Date().toUTCString() }
+  const headers = {
+    ...local,
+    range: 'bytes=0-1',
+    'if-none-match': '"old"',
+    'if-modified-since': new Date().toUTCString(),
+  }
   expect(await visit(build(), '/', { headers })).toMatchObject({ statusCode: 200, body: PAGE })
 })
 
@@ -112,7 +122,11 @@ test.each(['/', LIST_PATH, DRAFTS_PATH])('answers a request for only the headers
 test('shows a new draft without a restart', async () => {
   let saved = noDrafts
   const server = build({ readDrafts: async () => saved, list: Promise.resolve(listWithQuestion) })
-  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body)).toEqual({ outcome: 'read', drafts: [], unlistedCount: 0 })
+  expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body)).toEqual({
+    outcome: 'read',
+    drafts: [],
+    unlistedCount: 0,
+  })
   const draft = { requestId, nextStep: 'person' as const, messages: [], sources: [], reason: 'It needs a promise' }
   saved = { outcome: 'read', drafts: [draft] }
   expect(readPageDrafts((await visit(server, DRAFTS_PATH)).body)).toEqual({

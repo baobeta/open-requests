@@ -13,7 +13,8 @@ const asPhrases = (phrases: string): string =>
     .replaceAll(' ', '\\s+')
     .replaceAll("'", "['’]")
 
-const NOT = "(?:(?:not|never|cannot|nicht|kein\\p{L}{0,2}|nie|niemals|ne|jamais|no|nunca|jamás|tampoco|niet|geen|nooit|nigdy)(?!\\p{L})|\\p{L}+n['’]t(?!\\p{L})|n['’](?=\\p{L}))"
+const NOT =
+  "(?:(?:not|never|cannot|nicht|kein\\p{L}{0,2}|nie|niemals|ne|jamais|no|nunca|jamás|tampoco|niet|geen|nooit|nigdy)(?!\\p{L})|\\p{L}+n['’]t(?!\\p{L})|n['’](?=\\p{L}))"
 const IN_PLACE_OF = asPhrases(`
   instead of
   rather than
@@ -34,7 +35,8 @@ const IN_PLACE_OF = asPhrases(`
   oprócz
 `)
 
-const NOT_LATER_OR_NOT_ONLY = '(?:not|no|nicht|niet|nie)\\s+(?:later|only|just|später|nur|allein|solo|sólo|alleen|tylko)'
+const NOT_LATER_OR_NOT_ONLY =
+  '(?:not|no|nicht|niet|nie)\\s+(?:later|only|just|später|nur|allein|solo|sólo|alleen|tylko)'
 const FRIENDLY_REQUESTS = asPhrases(`
   not hesitate
   n'hésitez pas à

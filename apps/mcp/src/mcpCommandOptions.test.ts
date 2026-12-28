@@ -4,10 +4,14 @@ import { expect, test } from 'vite-plus/test'
 const FETCHED_EMAILS_WITH_THE_PREPARED_FINDER = ['--mailbox', 'fetched', '--finder', 'prepared']
 
 test('fetched emails with the prepared finder end mcpCommand with one line', () => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, ['src/mcpCommand.ts', ...FETCHED_EMAILS_WITH_THE_PREPARED_FINDER], {
-    encoding: 'utf8',
-    env: { ...process.env, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' },
-  })
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    ['src/mcpCommand.ts', ...FETCHED_EMAILS_WITH_THE_PREPARED_FINDER],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' },
+    },
+  )
   expect(status).toBe(1)
   expect(stdout).toBe('')
   expect(stderr).toContain('only knows the invented emails')

@@ -7,10 +7,8 @@ defineProps<{ text: MarkedText }>()
 <template>
   <span
     >{{ text.before
-    }}<mark
-      v-if="text.question"
-      class="rounded-sm bg-highlighter box-decoration-clone px-0.5 text-ink"
-      >{{ text.question }}</mark
-    >{{ text.after }}</span
+    }}<mark v-if="text.question" class="rounded-sm bg-highlighter box-decoration-clone px-0.5 text-ink">{{
+      text.question
+    }}</mark>{{ text.after }}</span
   >
 </template>

@@ -20,7 +20,13 @@ const items = [
   makeRequest('b-1 noise', 'Wind B', 9),
   makeRequest('c-1 permit', 'Wind B', 5),
 ]
-const draftFor = (requestId: string): Draft => ({ requestId, nextStep: 'person', messages: [], sources: [], reason: 'x' })
+const draftFor = (requestId: string): Draft => ({
+  requestId,
+  nextStep: 'person',
+  messages: [],
+  sources: [],
+  reason: 'x',
+})
 const everything = { limit: 10, again: false }
 
 const chosenIds = (...parameters: Parameters<typeof chooseRequests>) => {

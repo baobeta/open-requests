@@ -27,6 +27,9 @@ test('reads an old draft that says nothing about a copy as a draft without a cop
 })
 
 test('reads a draft with the person who asked in copy', () => {
-  const withCopy = { ...draft, messages: [{ to: 'eva@client-a.example', copyTo: 'anna@client-a.example', text: 'Hello Eva' }] }
+  const withCopy = {
+    ...draft,
+    messages: [{ to: 'eva@client-a.example', copyTo: 'anna@client-a.example', text: 'Hello Eva' }],
+  }
   expect(draftSchema.parse(withCopy)).toEqual(withCopy)
 })
