@@ -352,15 +352,27 @@ describe('a name that looks like a time', () => {
   })
 })
 
-test('reads 100,000 characters without delay', () => {
-  const longTexts = [
-    'before the '.repeat(9_000),
-    'vor'.repeat(33_000),
-    'in two weeks before '.repeat(5_000),
-    ' '.repeat(100_000),
-    'before the meeting '.repeat(5_300),
-  ]
-  const start = performance.now()
-  longTexts.forEach(timesIn)
-  expect(performance.now() - start).toBeLessThan(4000)
+const TIMES_LONGER = 10
+const MOST_TIMES_MORE_WORK = 4 * TIMES_LONGER
+const TRIES = 3
+
+const measureWork = (work: () => unknown): number => {
+  const measured = Array.from({ length: TRIES }, () => {
+    const start = process.threadCpuUsage()
+    work()
+    const { user, system } = process.threadCpuUsage(start)
+    return user + system
+  })
+  return Math.min(...measured)
+}
+
+test.each([
+  ['before the ', 900],
+  ['vor', 3_300],
+  ['in two weeks before ', 500],
+  [' ', 10_000],
+  ['before the meeting ', 530],
+])('100,000 characters made of "%s" need only as much more work as they are more', (words, count) => {
+  const [short, long] = [count, count * TIMES_LONGER].map((times) => measureWork(() => timesIn(words.repeat(times))))
+  expect(long).toBeLessThan((short ?? 0) * MOST_TIMES_MORE_WORK)
 })

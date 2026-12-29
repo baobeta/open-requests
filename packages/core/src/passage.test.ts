@@ -125,13 +125,28 @@ test.each(['Something nobody wrote', '', ' ', '[a-z]+'])('finds nothing for "%s"
   expect(findPassages(LAND, quote)).toEqual([])
 })
 
+const TIMES_LONGER = 10
+const MOST_TIMES_MORE_WORK = 4 * TIMES_LONGER
+const TRIES = 3
+
+const measureWork = (work: () => unknown): number => {
+  const measured = Array.from({ length: TRIES }, () => {
+    const start = process.threadCpuUsage()
+    work()
+    const { user, system } = process.threadCpuUsage(start)
+    return user + system
+  })
+  return Math.min(...measured)
+}
+
 test.each([
-  ['lines', 'The fence costs 1.234 euros and\n'.repeat(5_000)],
-  ['points of a list', `Prices:\n${'- The fence costs 1.234 euros\n'.repeat(5_000)}`],
-])('reads a very long text with many %s without delay', (_name, text) => {
-  const start = performance.now()
-  expect(findPassages(text, 'fence costs').length).toBeGreaterThan(0)
-  expect(performance.now() - start).toBeLessThan(1000)
+  ['lines', 'The fence costs 1.234 euros and\n'],
+  ['points of a list', '- The fence costs 1.234 euros\n'],
+])('a very long text with many %s needs only as much more work as it is longer', (_name, line) => {
+  const readText = (lineCount: number) => findPassages(`Prices:\n${line.repeat(lineCount)}`, 'fence costs')
+  expect(readText(500 * TIMES_LONGER).length).toBeGreaterThan(0)
+  const [short, long] = [500, 500 * TIMES_LONGER].map((lineCount) => measureWork(() => readText(lineCount)))
+  expect(long).toBeLessThan((short ?? 0) * MOST_TIMES_MORE_WORK)
 })
 
 test('a quote after an emoji and an accented letter is marked at the right place', () => {
