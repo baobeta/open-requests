@@ -18,9 +18,9 @@ const emailOf = (sentAt: string): Email => ({
   subject: 'Visit',
   body: 'When?',
 })
-const store = (id: string, sentAt: string[], fetchedAt = YESTERDAY) => {
+const store = (id: string, sentAt: string[], lastEmailAt: string | null = null) => {
   const content: Thread = { id, emails: sentAt.map(emailOf) }
-  return { threadId: id, content, fetchedAt }
+  return { threadId: id, content, fetchedAt: YESTERDAY, lastEmailAt }
 }
 
 describe('a conversation is old', () => {
@@ -39,8 +39,16 @@ describe('a conversation is old', () => {
     ['has no email', { id: 'a', emails: [] }],
     ['has a time that cannot be read', { id: 'a', emails: [emailOf('some day')] }],
   ])('by the day when it was fetched, when it %s', (_name, content) => {
-    expect(findOldThreadIds([{ threadId: 'a', content, fetchedAt: LONGER_AGO }], RULE)).toEqual(['a'])
-    expect(findOldThreadIds([{ threadId: 'a', content, fetchedAt: YESTERDAY }], RULE)).toEqual([])
+    expect(findOldThreadIds([{ threadId: 'a', content, fetchedAt: LONGER_AGO, lastEmailAt: null }], RULE)).toEqual([
+      'a',
+    ])
+    expect(findOldThreadIds([{ threadId: 'a', content, fetchedAt: YESTERDAY, lastEmailAt: null }], RULE)).toEqual([])
+  })
+
+  test('by its last email, also when that one has no text that can be read', () => {
+    expect(findOldThreadIds([store('a', [LONGER_AGO], YESTERDAY)], RULE)).toEqual([])
+    expect(findOldThreadIds([store('a', [LONGER_AGO], LONGER_AGO)], RULE)).toEqual(['a'])
+    expect(findOldThreadIds([store('a', [YESTERDAY], LONGER_AGO)], RULE)).toEqual([])
   })
 
   test('and only the old ones of many are named', () => {

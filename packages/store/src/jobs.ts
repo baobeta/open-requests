@@ -15,6 +15,7 @@ export type TakenJob = {
 
 export type CheckedMail = {
   threads: Thread[]
+  lastEmailAtOf: Record<string, string>
   lastFetch: FetchOfPerson
   historyId: string | null
   isFullFetch: boolean

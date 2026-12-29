@@ -15,7 +15,14 @@ export type MergedList = KnownThreads & { hasMore: boolean; leftOutCount: number
 
 export const NOTHING_KNOWN: KnownThreads = { threadIds: [], leftOutIds: [], withoutTextOf: {} }
 
-export const NOTHING_READ: ReadThreads = { threads: [], readIds: [], goneIds: [], leftOutIds: [], withoutTextOf: {} }
+export const NOTHING_READ: ReadThreads = {
+  threads: [],
+  readIds: [],
+  goneIds: [],
+  leftOutIds: [],
+  withoutTextOf: {},
+  lastEmailAtOf: {},
+}
 
 const labelIdsSchema = z.array(z.string()).nullish()
 

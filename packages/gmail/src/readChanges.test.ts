@@ -80,6 +80,7 @@ describe('the changes of a mailbox', () => {
         threadIds: ['visit', 'fence', 'roof'],
         leftOutIds: [],
         withoutTextOf: {},
+        lastEmailAtOf: {},
         leftOutCount: 0,
         withoutTextCount: 0,
         hasMore: false,

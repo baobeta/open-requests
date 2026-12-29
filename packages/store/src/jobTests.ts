@@ -9,7 +9,7 @@ import type { Database, Queries } from './openDatabase.ts'
 import type { People } from './people.ts'
 import { createJobs } from './postgresJobs.ts'
 import { createPeople } from './postgresPeople.ts'
-import { job as jobTable, person as personTable, workerSign } from './tables.ts'
+import { job as jobTable, person as personTable, thread as threadTable, workerSign } from './tables.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const TAKERS_AT_ONCE = 8
@@ -42,6 +42,7 @@ const makeMail = (threadIds: string[], change: Partial<CheckedMail> = {}): Check
   return {
     threads: threadIds.map((id) => makeThread(id)),
     lastFetch,
+    lastEmailAtOf: {},
     historyId: '1005',
     isFullFetch: true,
     ...change,
@@ -413,6 +414,31 @@ export const testJobs = (
       expect(await readThreadIds(personId)).toEqual([])
       expect(await store.readChecks('some-finder')).toEqual({ outcome: 'read', checks: [] })
       expect(await store.readMarks()).toMatchObject({ marks: { 'a-1': { mark: { kind: 'answered' } } } })
+    })
+
+    test('the time of the last email is kept with the thread, also when only an email without text is new', async () => {
+      const personId = await planFor()
+      const readTimes = () =>
+        askDatabase(async (queries) => {
+          const rows = await queries
+            .select()
+            .from(threadTable)
+            .where(eq(threadTable.mailboxId, `person:${personId}`))
+            .orderBy(threadTable.threadId)
+          return rows.map(({ threadId, lastEmailAt }) => [threadId, lastEmailAt?.toISOString() ?? null])
+        })
+      const times = { a: at('07:00:00'), b: at('07:30:00') }
+      const first = makeMail(['a', 'b'], { lastEmailAtOf: { a: times.a, 'without-text': NOW } })
+      await jobs.finishJob(await take(), { nextDueAt: NOW, mail: first })
+      expect(await readTimes()).toEqual([
+        ['a', times.a],
+        ['b', null],
+      ])
+      await jobs.finishJob(await take(), {
+        nextDueAt: NOW,
+        mail: makeMail(['a', 'b'], { isFullFetch: false, lastEmailAtOf: { b: times.b } }),
+      })
+      expect(await readTimes()).toEqual(Object.entries(times))
     })
 
     test('a check without new emails keeps everything that was fetched', async () => {

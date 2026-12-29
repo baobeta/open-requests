@@ -5,13 +5,14 @@ import { countOf } from './wording.ts'
 
 export type KeepRule = Pick<ServerSettings, 'keepEmailsDays'> & { now: Date }
 
-export type KeptThread = { threadId: string; content: unknown; fetchedAt: string }
+export type KeptThread = { threadId: string; content: unknown; fetchedAt: string; lastEmailAt: string | null }
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60_000
 
-const findLastTime = ({ content, fetchedAt }: KeptThread): number => {
+const findLastTime = ({ content, fetchedAt, lastEmailAt }: KeptThread): number => {
   const emails = threadSchema.safeParse(content).data?.emails ?? []
-  const last = Math.max(...emails.map(({ sentAt }) => Date.parse(sentAt)))
+  const times = [...emails.map(({ sentAt }) => sentAt), ...(lastEmailAt === null ? [] : [lastEmailAt])]
+  const last = Math.max(...times.map((time) => Date.parse(time)))
   return Number.isFinite(last) ? last : Date.parse(fetchedAt)
 }
 

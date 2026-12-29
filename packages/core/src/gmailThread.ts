@@ -27,10 +27,14 @@ export type ReadThreads = {
   goneIds: string[]
   leftOutIds: string[]
   withoutTextOf: Record<string, number>
+  lastEmailAtOf: Record<string, string>
 }
 
 export type ConvertedThreads =
-  | { outcome: 'converted'; threads: Thread[]; leftOutCount: number; withoutTextCount: number }
+  | ({ outcome: 'converted'; leftOutCount: number; withoutTextCount: number } & Pick<
+      ReadThreads,
+      'threads' | 'lastEmailAtOf'
+    >)
   | Failure
 
 export const SKIPPED_LABELS = ['DRAFT', 'SPAM', 'TRASH', 'CHAT']
@@ -127,6 +131,9 @@ export const convertGmailThreads = (answers: unknown[], settings: ConversionSett
     threads: readableThreads.filter(({ emails }) => emails.length > 0),
     leftOutCount: answers.length - gmailThreads.length,
     withoutTextCount: countEmails(threads) - countEmails(readableThreads),
+    lastEmailAtOf: Object.fromEntries(
+      threads.flatMap(({ id, emails }) => emails.slice(-1).map(({ sentAt }) => [id, sentAt])),
+    ),
   }
 }
 
@@ -142,6 +149,7 @@ export const convertEachThread = (asked: AskedThread[], settings: ConversionSett
         one.outcome === 'converted' && one.withoutTextCount > 0 ? [[one.id, one.withoutTextCount]] : [],
       ),
     ),
+    lastEmailAtOf: Object.assign({}, ...converted.map((one) => (one.outcome === 'converted' ? one.lastEmailAtOf : {}))),
   }
 }
 

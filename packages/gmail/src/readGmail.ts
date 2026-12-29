@@ -18,7 +18,12 @@ import {
   UNKNOWN_GMAIL_ANSWER,
   type FetchWish,
 } from '@open-requests/core/gmailFetch'
-import { convertEachThread, findReasonForNothing, type AskedThread } from '@open-requests/core/gmailThread'
+import {
+  convertEachThread,
+  findReasonForNothing,
+  type AskedThread,
+  type ReadThreads,
+} from '@open-requests/core/gmailThread'
 import {
   isGoneAtGoogle,
   MOST_PAUSES_IN_A_ROW,
@@ -42,7 +47,7 @@ export type Waiting = {
 
 export type Stopped = { outcome: 'stopped' }
 
-export type MailRead = { outcome: 'read'; threads: Thread[] } & MergedList
+export type MailRead = { outcome: 'read' } & Pick<ReadThreads, 'threads' | 'lastEmailAtOf'> & MergedList
 
 export type GmailRead = MailRead & { ownAddress: string; historyId: string | null }
 
@@ -161,6 +166,7 @@ export const readGmail = async (
       outcome: 'read',
       ownAddress,
       threads: read.threads,
+      lastEmailAtOf: read.lastEmailAtOf,
       historyId: readHistoryId(profile.answer),
       ...mergeWithLastFetch(listed, known, { ...read, threadIds: listIds(read.threads) }),
     }
@@ -215,6 +221,7 @@ export const readChanges = async (
   return {
     outcome: 'read',
     threads: read.threads,
+    lastEmailAtOf: read.lastEmailAtOf,
     historyId,
     ...mergeWithLastFetch(listed, wish, { ...read, threadIds: listIds(read.threads) }),
   }

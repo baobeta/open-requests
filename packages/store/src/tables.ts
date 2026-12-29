@@ -25,6 +25,7 @@ export const thread = pgTable(
     contentHash: text('content_hash').notNull(),
     content: jsonb('content').notNull(),
     fetchedAt: requiredTime('fetched_at'),
+    lastEmailAt: optionalTime('last_email_at'),
   },
   (table) => [primaryKey({ columns: [table.mailboxId, table.threadId] })],
 )

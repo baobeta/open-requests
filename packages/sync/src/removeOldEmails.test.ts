@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import { keepRemovingOldEmails, type RemovalParts } from './removeOldEmails.ts'
-import { makeAccount, openTestMailboxes, testSettings, type TestMailboxes } from './testMailbox.ts'
+import { makeAccount, makeEmail, openTestMailboxes, testSettings, type TestMailboxes } from './testMailbox.ts'
 import { checkMailbox } from './checkMailbox.ts'
 
 const MINUTES_PER_DAY = 24 * 60
@@ -45,6 +45,18 @@ test('emails leave the database when their time is over, without a check and wit
   expect(await runFor(3)).toEqual({ pauses: Array.from({ length: 3 }, () => ONE_DAY_IN_MILLISECONDS), reports: [] })
   expect(await world.readThreadIds(personId)).toEqual([])
   expect((await world.readLastFetch(personId)).threadIds).toEqual([])
+})
+
+test('a conversation stays while its last email is new, also when nobody can read a text in that email', async () => {
+  const mia = makeAccount('mia')
+  world.passMinutes((testSettings.keepEmailsDays - 10) * MINUTES_PER_DAY)
+  const personId = await world.signIn(mia)
+  const picture = { ...makeEmail('picture', ''), sentAt: world.readNow() }
+  world.google.openMailbox(mia).addEmail('visit-of-mia', picture)
+  await world.planNow(personId)
+  await checkMailbox(await world.takeJob(), world.parts)
+  await runFor(1)
+  expect(await world.readThreadIds(personId)).toEqual(['visit-of-mia'])
 })
 
 test('the files are cleaned only after something was removed', async () => {

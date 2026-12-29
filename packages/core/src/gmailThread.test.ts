@@ -58,6 +58,7 @@ test('turns a Gmail thread into the threads of this project', () => {
     outcome: 'converted',
     leftOutCount: 0,
     withoutTextCount: 0,
+    lastEmailAtOf: { t1: '2026-11-02T09:00:00.000Z' },
     threads: [
       {
         id: 't1',
@@ -120,6 +121,7 @@ test('leaves out a thread in which nothing is left to read', () => {
     threads: [],
     leftOutCount: 0,
     withoutTextCount: 1,
+    lastEmailAtOf: { t1: '2026-11-02T09:00:00.000Z' },
   })
 })
 
@@ -131,6 +133,7 @@ test.each(['DRAFT', 'SPAM', 'TRASH', 'CHAT'])(
       threads: [],
       leftOutCount: 0,
       withoutTextCount: 0,
+      lastEmailAtOf: {},
     })
   },
 )
@@ -236,9 +239,9 @@ test('converts threads one by one, so each one that could not be read keeps its 
     isGone: false,
   })
   const read = [
-    thread('visit', message({}), message({ id: 'm2', part: plain('') })),
+    thread('visit', message({}), message({ id: 'm2', day: 3, part: plain('') })),
     thread('fence', message({ id: 'm3' })),
-    thread('no-text', message({ part: plain(' ') })),
+    thread('no-text', message({ part: plain(' ') }), message({ id: 'm4', day: 9, labelIds: ['TRASH'] })),
     { id: 'gone', answer: null, isGone: true },
     { id: 'odd', answer: 'thread', isGone: false },
   ]
@@ -251,6 +254,11 @@ test('converts threads one by one, so each one that could not be read keeps its 
     goneIds: ['gone'],
     leftOutIds: ['gone', 'odd'],
     withoutTextOf: { visit: 1, 'no-text': 1 },
+    lastEmailAtOf: {
+      visit: '2026-11-05T09:00:00.000Z',
+      fence: '2026-11-02T09:00:00.000Z',
+      'no-text': '2026-11-02T09:00:00.000Z',
+    },
   })
 })
 

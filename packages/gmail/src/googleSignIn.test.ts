@@ -360,6 +360,7 @@ test('the invented mailbox at the fake Google has the threads that it was given'
     threads: asGmailKnowsThem,
     leftOutCount: 0,
     withoutTextCount: 0,
+    lastEmailAtOf: Object.fromEntries(asGmailKnowsThem.map(({ id, emails }) => [id, emails.at(-1)?.sentAt])),
   })
 })
 

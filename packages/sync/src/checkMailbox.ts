@@ -94,11 +94,11 @@ export const checkMailbox = async (job: TakenJob, parts: CheckParts): Promise<En
       const problem = nameProblemOfCheck(read)
       return problem === 'sign-in' ? askForSignIn(prepared.sealedToken) : problemOf(problem)
     }
-    const { threads, historyId } = read
+    const { threads, lastEmailAtOf, historyId } = read
     const lastFetch = describeFetch(read, wish, readCurrentTime().toISOString())
     return {
       outcome: 'read',
-      mail: { threads, lastFetch, historyId, isFullFetch },
+      mail: { threads, lastEmailAtOf, lastFetch, historyId, isFullFetch },
     }
   }
 

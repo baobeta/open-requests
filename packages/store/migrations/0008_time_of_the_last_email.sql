@@ -1,0 +1,1 @@
+ALTER TABLE "thread" ADD COLUMN "last_email_at" timestamp with time zone;

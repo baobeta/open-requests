@@ -1,4 +1,4 @@
-import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import type { Thread } from '@open-requests/core/mail'
 import { findOldThreadIds, forgetThreads, type KeepRule } from '@open-requests/core/oldEmails'
 import { findOwnerOfMailbox, readFetchOfPerson } from '@open-requests/core/people'
@@ -41,6 +41,26 @@ export const writeThreads = async (
   }
 }
 
+export const writeLastEmailTimes = async (
+  transaction: Queries,
+  mailboxId: string,
+  lastEmailAtOf: Record<string, string>,
+): Promise<void> => {
+  for (const [threadId, lastEmailAt] of Object.entries(lastEmailAtOf)) {
+    const time = new Date(lastEmailAt)
+    await transaction
+      .update(thread)
+      .set({ lastEmailAt: time })
+      .where(
+        and(
+          eq(thread.mailboxId, mailboxId),
+          eq(thread.threadId, threadId),
+          sql`${thread.lastEmailAt} is distinct from ${sql.param(time, thread.lastEmailAt)}`,
+        ),
+      )
+  }
+}
+
 const removeOldThreadsOf = async (transaction: Queries, mailboxId: string, rule: KeepRule): Promise<number> => {
   const ofOwner = eq(gmailConnection.personId, findOwnerOfMailbox(mailboxId) ?? '')
   const [connection] = await transaction
@@ -49,10 +69,19 @@ const removeOldThreadsOf = async (transaction: Queries, mailboxId: string, rule:
     .where(ofOwner)
     .for('update')
   const rows = await transaction
-    .select({ threadId: thread.threadId, content: thread.content, fetchedAt: thread.fetchedAt })
+    .select({
+      threadId: thread.threadId,
+      content: thread.content,
+      fetchedAt: thread.fetchedAt,
+      lastEmailAt: thread.lastEmailAt,
+    })
     .from(thread)
     .where(eq(thread.mailboxId, mailboxId))
-  const stored = rows.map((row) => ({ ...row, fetchedAt: row.fetchedAt.toISOString() }))
+  const stored = rows.map(({ fetchedAt, lastEmailAt, ...row }) => ({
+    ...row,
+    fetchedAt: fetchedAt.toISOString(),
+    lastEmailAt: lastEmailAt?.toISOString() ?? null,
+  }))
   const oldIds = findOldThreadIds(stored, rule)
   if (oldIds.length === 0) return 0
   const removed = await transaction
