@@ -219,21 +219,46 @@ test.each(['30', '3651', '0', '-90', '90.5', 'forever'])(
 )
 
 describe('the proxy that may tell the address of a visitor', () => {
-  test.each(['127.0.0.1', '::1', '10.1.0.0/16', 'fd00::/8', 'loopback', 'uniquelocal', 'linklocal'])(
-    'can be %s',
-    (proxy) => {
-      expect(readServerSettings({ ...complete, TRUSTED_PROXY: proxy }, PORT)).toMatchObject({
-        settings: { trustedProxies: [proxy] },
-      })
-    },
-  )
+  test.each([
+    '127.0.0.1',
+    '::1',
+    '10.1.0.0/16',
+    '10.0.0.0/8',
+    'fd00:1234::/32',
+    '2001:db8:1::/48',
+    '::ffff:10.0.0.0/104',
+    '::ffff:a00:0/112',
+    'loopback',
+    'uniquelocal',
+    'linklocal',
+  ])('can be %s', (proxy) => {
+    expect(readServerSettings({ ...complete, TRUSTED_PROXY: proxy }, PORT)).toMatchObject({
+      settings: { trustedProxies: [proxy] },
+    })
+  })
 
-  test.each(['true', '1', '*', '0.0.0.0/0', '::/0', '10.0.0.0/7', 'proxy.example', '10.0.0.256', '10.0.0.1,all'])(
-    'cannot be "%s", because then anybody could choose their address',
-    (proxy) => {
-      expect(readReason({ TRUSTED_PROXY: proxy })).toMatch(/^TRUSTED_PROXY must be/)
-    },
-  )
+  test.each([
+    'true',
+    '1',
+    '*',
+    '0.0.0.0/0',
+    '::/0',
+    '10.0.0.0/7',
+    'proxy.example',
+    '10.0.0.256',
+    '10.0.0.1,all',
+    '2000::/8',
+    '2001::/31',
+    '::ffff:0:0/96',
+    '::ffff:0.0.0.0/96',
+    '::ffff:10.0.0.0/103',
+    '0:0:0:0:0:FFFF:0:0/97',
+    '::/32',
+    '::fffe:0:0/95',
+    '::1/80',
+  ])('cannot be "%s", because then anybody could choose their address', (proxy) => {
+    expect(readReason({ TRUSTED_PROXY: proxy })).toMatch(/^TRUSTED_PROXY must be/)
+  })
 })
 
 describe('secrets in files', () => {

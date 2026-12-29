@@ -9,6 +9,7 @@ import { PLACE_OF_INVENTED_GOOGLE, PROBLEM_OF_INVENTED_GOOGLE } from './invented
 import { LOCAL_ADDRESS, readPort } from './localServer.ts'
 import { WORKER_NEEDS_SERVER } from './mailboxCheck.ts'
 import { FREE_FINDER } from './mailboxChoice.ts'
+import { isProxy, PROBLEM_OF_TRUSTED_PROXY } from './proxyNetworks.ts'
 import { fillInSecrets, SECRETS, type Environment, type ProblemOfSecret, type SecretFiles } from './secretFiles.ts'
 
 export type ServerSettings = {
@@ -76,20 +77,6 @@ const readWholeNumber = (text: string, lowest: number, highest: number): number 
   const written = WHOLE_NUMBER.test(text) ? Number(text) : Number.NaN
   return written >= lowest && written <= highest ? written : null
 }
-
-const NAMES_OF_NETWORKS = ['loopback', 'linklocal', 'uniquelocal']
-const SHORTEST_PREFIX_OF_A_NETWORK = 8
-
-const PROBLEM_OF_TRUSTED_PROXY = `TRUSTED_PROXY must be the IP address or the network of your own proxy and nothing else, for example 10.0.0.7 or 10.0.0.0/16. Several are separated by commas. Also possible: ${NAMES_OF_NETWORKS.join(', ')}. A network cannot be larger than /${SHORTEST_PREFIX_OF_A_NETWORK}`
-
-const ipAddressSchema = z.union([z.ipv4(), z.ipv6()])
-const networkSchema = z.union([z.cidrv4(), z.cidrv6()])
-
-const isSmallNetwork = (text: string): boolean =>
-  networkSchema.safeParse(text).success && Number(text.split('/')[1]) >= SHORTEST_PREFIX_OF_A_NETWORK
-
-const isProxy = (text: string): boolean =>
-  NAMES_OF_NETWORKS.includes(text) || ipAddressSchema.safeParse(text).success || isSmallNetwork(text)
 
 const EVERY_ADDRESS_OF_THIS_COMPUTER = '0.0.0.0'
 
