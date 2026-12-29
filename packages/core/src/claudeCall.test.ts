@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import { findPriceOfModel, MODELS_WITH_PRICE } from './aiSpending.ts'
 import { inventedPeople, makeCase } from './case.ts'
 import {
+  canBeFromClaude,
   CLAUDE_DID_NOT_ANSWER,
   CLAUDE_NOT_REACHED,
   CONVERSATION_REFUSED,
@@ -90,6 +91,8 @@ const failedWith = (status: number | null, change: { cause?: string; type?: stri
   ...change,
 })
 
+const PAGE_OF_A_NETWORK = { hasReadEvent: false, requestId: null, contentType: 'text/html' }
+
 describe('after a call that failed', () => {
   test.each([400, 413])(
     'the answer %i belongs to the conversation: free, kept for today, and the others go on',
@@ -131,6 +134,20 @@ describe('after a call that failed', () => {
       answer: CLAUDE_NOT_REACHED,
       answerForTheRest: CLAUDE_NOT_REACHED,
     })
+  })
+
+  test.each([
+    ['it has a request id', { requestId: 'req_invented' }],
+    ['an event was read', { hasReadEvent: true }],
+    ['it is a stream of events, in which the library hides signs of life', { contentType: 'text/event-stream' }],
+    ['the kind of the stream is written in another way', { contentType: 'Text/Event-Stream; charset=utf-8' }],
+  ])('an answer without a message can be from Claude when %s', (_name, change) => {
+    expect(canBeFromClaude({ ...PAGE_OF_A_NETWORK, ...change })).toBe(true)
+  })
+
+  test('a page of a network, or an answer that does not say what it is, cannot be from Claude', () => {
+    expect(canBeFromClaude(PAGE_OF_A_NETWORK)).toBe(false)
+    expect(canBeFromClaude({ ...PAGE_OF_A_NETWORK, contentType: null })).toBe(false)
   })
 
   test.each(['unknown cause', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_SOCKET', 'EPIPE'])(

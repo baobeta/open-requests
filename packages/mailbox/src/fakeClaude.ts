@@ -17,11 +17,15 @@ type Reply = {
 
 type StreamEvent = { type: string } & Record<string, unknown>
 
-type BrokenStream = { events: StreamEvent[]; afterwards: 'end' | 'cut-connection' | 'silence' | 'only-signs-of-life' }
+type BrokenStream = {
+  events: StreamEvent[]
+  afterwards: 'end' | 'cut-connection' | 'silence' | 'only-signs-of-life'
+  headers?: Record<string, string>
+}
 
 type Answer =
   | { status: number; body: object }
-  | { page: string }
+  | { page: string; headers?: Record<string, string> }
   | { reply: Reply }
   | BrokenStream
   | 'cut-connection'
@@ -49,7 +53,7 @@ export const replyWith = (text: string, stopReason = 'end_turn'): { reply: Reply
 
 export const NO_QUESTIONS = replyWith('{"questions": []}')
 
-const SIGN_OF_LIFE: StreamEvent = { type: 'ping' }
+export const SIGN_OF_LIFE: StreamEvent = { type: 'ping' }
 const PAUSE_BETWEEN_SIGNS_OF_LIFE_IN_MILLISECONDS = 10
 const TOKENS_WRITTEN_AT_THE_START = 1
 const SOME_LETTERS = /.{1,5}/gs
@@ -91,8 +95,8 @@ export const breakOffWith = (type: string): Answer => ({
 const writeEvent = (response: ServerResponse, event: StreamEvent): boolean =>
   response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
 
-const stream = (response: ServerResponse, { events, afterwards }: BrokenStream): void => {
-  response.writeHead(200, { 'content-type': 'text/event-stream' })
+const stream = (response: ServerResponse, { events, afterwards, headers }: BrokenStream): void => {
+  response.writeHead(200, { 'content-type': 'text/event-stream', ...headers })
   for (const event of events) writeEvent(response, event)
   if (afterwards === 'end') response.end()
   if (afterwards === 'cut-connection') response.write('', () => response.destroy())
@@ -123,7 +127,7 @@ export const startFakeClaude = async (): Promise<FakeClaude> => {
     if (answer === 'silence') return
     if ('events' in answer) return stream(response, answer)
     if ('page' in answer) {
-      response.writeHead(200, { 'content-type': 'text/html' })
+      response.writeHead(200, { 'content-type': 'text/html', ...answer.headers })
       response.end(answer.page)
       return
     }

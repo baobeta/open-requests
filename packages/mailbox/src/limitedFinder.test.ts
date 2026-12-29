@@ -14,7 +14,15 @@ import { LONGEST_CONVERSATION_IN_BYTES } from '@open-requests/core/claudePrompt'
 import type { FinderAnswer } from '@open-requests/core/questions'
 import type { CostOfCheck, HighestPrice, Spending } from '@open-requests/store/people'
 import { checkThreads } from './checkThreads.ts'
-import { breakOffWith, NO_QUESTIONS, refuseWith, SECRET_WORDS, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
+import {
+  breakOffWith,
+  NO_QUESTIONS,
+  refuseWith,
+  SECRET_WORDS,
+  SIGN_OF_LIFE,
+  startFakeClaude,
+  type FakeClaude,
+} from './fakeClaude.ts'
 import { createClaudeFinder, createFinderWithin, createFinderWithoutRetries } from './finders.ts'
 import { createLimitedFinder } from './limitedFinder.ts'
 
@@ -330,6 +338,18 @@ describe('a failed call of the real library', () => {
     const { checkAll, sumOf } = prepareLibrary()
     expect(await checkAll(1)).toEqual([CLAUDE_DID_NOT_ANSWER])
     expect(sumOf(TODAY)).toBe(HIGHEST_CENTS)
+  })
+
+  test.each<[string, FakeClaude['behavior']['answer']]>([
+    ['a stream with a request id', { events: [], afterwards: 'end', headers: { 'request-id': 'req_invented' } }],
+    ['a page with a request id', { page: '<html></html>\n', headers: { 'request-id': 'req_invented' } }],
+    ['only signs of life', { events: [SIGN_OF_LIFE, SIGN_OF_LIFE], afterwards: 'end' }],
+  ])('after %s and then a normal end keeps the highest price, because it can be from Claude', async (_name, answer) => {
+    claude.behavior.answer = answer
+    const { checkAll, sumOf, reported } = prepareLibrary()
+    expect(await checkAll(1)).toEqual([CLAUDE_DID_NOT_ANSWER])
+    expect(sumOf(TODAY)).toBe(HIGHEST_CENTS)
+    expect(reported).toEqual(['A conversation could not be checked (unknown cause)'])
   })
 
   test('without a connection costs nothing, and the rest of this load is not sent', async () => {

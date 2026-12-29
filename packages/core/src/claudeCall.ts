@@ -14,6 +14,8 @@ export type AfterFailedCall = {
   answerForTheRest: FailedAnswer | null
 }
 
+export type AnswerWithoutMessage = { hasReadEvent: boolean; requestId: string | null; contentType: string | null }
+
 export const CONVERSATION_TOO_LONG: FailedAnswer = {
   outcome: 'failed',
   reason:
@@ -68,6 +70,7 @@ const STATUSES_ABOUT_THE_CONVERSATION = [400, 413]
 export const NO_ANSWER_IN_TIME = 'no answer in time'
 export const NOT_AN_ANSWER_OF_CLAUDE = 'not an answer of Claude'
 
+const STREAM_OF_EVENTS = /^text\/event-stream\s*(?:;|$)/i
 const STATUSES_OF_A_TIMEOUT = [408, 504]
 const TYPE_OF_A_TIMEOUT = 'timeout_error'
 
@@ -123,6 +126,9 @@ const stopLoad = (answer: FailedAnswer): AfterFailedCall => ({
   answer,
   answerForTheRest: answer,
 })
+
+export const canBeFromClaude = ({ hasReadEvent, requestId, contentType }: AnswerWithoutMessage): boolean =>
+  hasReadEvent || requestId !== null || STREAM_OF_EVENTS.test(contentType ?? '')
 
 export const decideAfterFailedCall = (failedCall: FailedCall): AfterFailedCall => {
   const { status, cause } = failedCall
