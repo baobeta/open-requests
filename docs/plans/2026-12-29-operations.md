@@ -26,8 +26,20 @@
 | `server.close()` of Node.js ends unused connections only once. A connection that a browser keeps open afterwards, or one that was never used, holds the server open. | Tried: stopping waited for the whole time until this was handled |
 | Control and C under `vp run` reaches the program as one signal, not as two. | Tried in a terminal |
 | Google writes free text into the field `error` of an answer. | The test with marked secrets found it in our log |
-
-Everything else about `pg_dump` and Caddy must be read in their own documentation before it is used, and the plan's table gets a line for each.
+| Caddy's `reverse_proxy` passes the headers of a request on unchanged, also `Host`. It sets `X-Forwarded-For`, `-Proto` and `-Host` itself and ignores what a visitor writes there, unless `trusted_proxies` is set. | Caddy documentation, "reverse_proxy", and tried |
+| For `localhost` and names such as `*.localhost` and `*.internal`, Caddy makes a certificate with its own authority and keeps it in `/data`. `skip_install_trust` stops it from adding this authority to the computer. | Caddy documentation, "Automatic HTTPS" and "Global options" |
+| For other names it asks a public authority. With the TLS-ALPN challenge, port 443 alone is enough, but it must be reachable from the internet. | Caddy documentation, "Automatic HTTPS" |
+| Without `grace_period`, Caddy waits for open connections without an end when it stops. `admin off` also turns off changing the settings while it runs. `{$NAME}` is replaced before the file is read. | Caddy documentation, "Global options" and "Caddyfile concepts" |
+| When the page is down, Caddy writes the whole address, with the sign-in code, and the headers into its error log. The log format `filter` can delete them. | Tried, and Caddy documentation, "log" |
+| Caddy in a container without rights cannot start without `NET_BIND_SERVICE`, also for a high port. | Tried |
+| A variable in the terminal wins over `--env-file` of Docker Compose. So the trial starts Docker with only the variables that Docker needs. | Docker documentation, "Environment variables precedence", and tried |
+| `docker compose up --wait` accepts services that end with 0. It also reports success while a program starts again and again because of a wrong setting. | Tried with Compose 2.35.1 |
+| Browsers and macOS lead every name below `localhost` to the own computer. | Tried with Chrome and curl |
+| Google accepts only redirect addresses whose ending is on the public suffix list, or `localhost`. | Google documentation, "Using OAuth 2.0 for Web Server Applications" |
+| `pg_dump` is consistent while others write. `--snapshot` uses the snapshot of another session, so the numbers of rows can be of the same moment. The format `custom` is compressed. Roles are not in the dump. | Postgres 17 documentation, "pg_dump", and tried |
+| `pg_restore` goes on after a problem unless `--exit-on-error` is set. | Postgres 17 documentation, "pg_restore" |
+| When the disk is full, Postgres refuses new connections with the code 53100, while `pg_isready` still calls it ready. It goes on by itself when there is room again. | Tried with a disk of 120 MB |
+| A test process with an in-process database needs 1.4 GB of memory. One start takes 0.5 seconds alone, about 2 with 5 processes, 4 to 5 with 10, and up to 30 with 20. | Measured on this computer with 16 GB |
 
 ## Decisions
 
@@ -125,3 +137,54 @@ Tasks 1 to 7 are built. Everything was tested with the invented Google and the f
 - **The tests of the page start many databases at the same time.** On a computer with much other work, the start of one can take longer than its limit of 10 seconds. This happened in 2 runs. The same files passed alone, and no limit was raised.
 
 **Not tried:** a real proxy, a container, Safari and Firefox, `Strict-Transport-Security` in a browser, and the real Google.
+
+## Results of the second half (29 December 2026)
+
+Tasks 8 to 11 are built. Everything was tested with the invented Google, invented secrets and the word rules. No real Google call and no paid run was made.
+
+| Task | What there is now |
+| --- | --- |
+| Preparation | `LISTEN_ADDRESS`. Every secret can come from a file. `/readyz` answers 503 when the worker is dead or the checks are badly late: the worker writes a sign of life into the database every 30 seconds |
+| 8. Images | One Dockerfile for `server`, `worker` and, only for the trial, `invented-google`. `vp run image-check` searches every layer |
+| 9. Compose | `deploy/compose.yaml` for a team, `deploy/compose.trial.yaml` on top of it for the trial. `vp run trial-up`, `trial-check` and `trial-down` |
+| 10. Backups | `vp run backup` and `vp run backup-check`, tested by `vp run backup-test` |
+| 11. Texts | "Run it for a team" in the README, the checklist, and [docs/operations.md](../operations.md). The commands in both were run on a copy of the containers, except those at Google and `git pull` |
+
+**One address for the invented Google.** The browser and the containers both use `http://invented-google.localhost:8090`. A browser leads every name below `localhost` to its own computer, where Docker publishes the port. Inside of Docker the same name is an alias of the container, with the same port.
+
+**The unstable tests.** Each test process with a database needs 1.4 GB. One package started 9 of them at once, and 4 packages run together, so the computer moved 8.9 GB of memory to the disk. Now at most three run at once in a package. That costs no time: 45.8 seconds before and after. The limits for one start and one test were raised to 30 and 20 seconds, with the measurements in the commits.
+
+**What `vp run trial-check` proves through Caddy**
+
+- The sign-in, the list, a mark, a new email that the worker finds, the sign-out and the deletion.
+- The page refuses another `Host`, so the proxy passes it on.
+- One address gets 60 sign-ins in a minute, also when it invents `X-Forwarded-For`. Another address behind the same proxy is not limited by that.
+- `docker compose stop` ends the page and the worker with 0 within 10 seconds.
+- No log of any container holds a secret, a cookie, a code, an address or a question.
+
+**Looked at in Chrome through Caddy:** the sign-in and the list at 1440, the list at 1024 and at 500. A new question appeared by itself in the open page. The console of the page was empty. `Strict-Transport-Security` was seen with `curl` at a name that is not `localhost`.
+
+**What differs from the plan**
+
+- **Postgres in the compose file has its own certificate.** The tool refuses a server on another computer without a checked certificate, and a container counts as one. This rule was not made weaker.
+- **There is a third image,** for the invented Google. A team never builds it.
+- **The images take Node.js from the official image, but the system from Debian,** so npm and its tools are not in them.
+- **The programs in the images start with `--needs-server`.** With it, the page and the migrations refuse the folder database.
+- **The commands that need Docker have their own package,** `apps/operations`. `vp run store-check` moved there and uses the Postgres version of a team.
+- **`vp run backup` runs `pg_dump` inside of a container,** so this computer needs no Postgres programs.
+
+**Solved from the first half:** the listen address, secrets from files, the sign of the worker in `/readyz`, the unstable start of the test databases, and a real proxy.
+
+**Open on purpose**
+
+- **Claude is not connected in the compose file.** Real emails may not go there before the checklist is done.
+- **Backups are not encrypted, not planned for each day by the tool, and never deleted by it.**
+- **The database user of the tool may do everything in its own database server.** Nobody outside of Docker can reach it.
+- **Changing the token key in containers means that everybody signs in again.** `TOKEN_KEY_BEFORE` is not in the compose file.
+- **`up --wait` reports success when the worker has a wrong setting.** `/readyz` and `docker compose ps` show it.
+- **`pg_dump` of version 17 cannot read a newer Postgres server.**
+- **The page is away during an update,** and there is one page and one worker on one computer.
+- **The pinned images get no security updates by themselves.** Somebody must raise the versions.
+- **After a new start of the invented Google in the trial, the sign-in fails until the page starts again,** because it makes a new key each time. The real Google announces a new key before it uses it.
+
+**Never tried:** a cloud, a real domain with a public certificate, the real Google through Caddy, real Claude, a Linux computer as the host, a processor of another kind than ARM, Safari and Firefox, and more than two people at the same time.
