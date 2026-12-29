@@ -13,6 +13,7 @@ export type FailedAnswer = {
   reason: string
   isPaid?: true
   isRefused?: true
+  isOutcomeUnknown?: true
   wasLongerThanBytes?: number
 }
 

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { AI_LIMIT_REACHED, nameDayOfSpending, type AiFinder } from '@open-requests/core/aiSpending'
-import { CLAUDE_NOT_REACHED } from '@open-requests/core/claudeCall'
+import { CLAUDE_DID_NOT_ANSWER, CLAUDE_NOT_REACHED } from '@open-requests/core/claudeCall'
 import { DRAFTS_PATH, LIST_PATH } from '@open-requests/core/localServer'
 import type { FinderAnswer } from '@open-requests/core/questions'
 import { refuseWith, startFakeClaude, type FakeClaude } from '@open-requests/mailbox/fakeClaude'
@@ -17,6 +17,7 @@ const aiFinder: AiFinder = {
   centsPerPersonAndDay: 10,
   centsPerDay: 25,
 }
+const HIGHEST_CENTS = 4
 const TODAY = nameDayOfSpending(new Date(STARTED_AT))
 
 let world: TestWorld
@@ -106,6 +107,18 @@ describe('with the real library and an invented Claude', () => {
     expect((await readList(browser)).notChecked).toEqual([])
     expect(claude.askedCount()).toBe(1)
     expect(await world.people.spendingOf(personId).readCents(TODAY)).toMatchObject({ cents: expect.closeTo(0.02) })
+    await server.close()
+  })
+
+  test('a conversation that Claude did not answer is counted once, however often the page asks on this day', async () => {
+    claude.behavior.answer = 'cut-connection'
+    const { browser, server, personId } = await signInAtServer(world.createServer({ aiFinder }))
+    const { reason } = CLAUDE_DID_NOT_ANSWER
+    expect((await readList(browser)).notChecked).toMatchObject([{ reason }])
+    await browser.open(DRAFTS_PATH)
+    expect((await readList(browser)).notChecked).toMatchObject([{ reason }])
+    expect(claude.askedCount()).toBe(1)
+    expect(await world.people.spendingOf(personId).readCents(TODAY)).toMatchObject({ cents: HIGHEST_CENTS })
     await server.close()
   })
 

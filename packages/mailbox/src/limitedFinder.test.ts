@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/tes
 import { AI_LIMIT_REACHED, type AiFinder } from '@open-requests/core/aiSpending'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import {
+  CLAUDE_DID_NOT_ANSWER,
   CLAUDE_NOT_REACHED,
   CONVERSATION_REFUSED,
   CONVERSATION_TOO_LONG,
@@ -10,7 +11,6 @@ import {
 } from '@open-requests/core/claudeCall'
 import { LONGEST_CONVERSATION_IN_BYTES } from '@open-requests/core/claudePrompt'
 import type { FinderAnswer } from '@open-requests/core/questions'
-import { THREAD_NOT_CHECKED } from '@open-requests/core/threadChecks'
 import type { CostOfCheck, Spending } from '@open-requests/store/people'
 import { checkThreads } from './checkThreads.ts'
 import { refuseWith, SECRET_WORDS, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
@@ -167,7 +167,7 @@ test('a conversation that is too long is not sent and costs nothing', async () =
 
 test('a check that failed after Claude told its cost is counted with the real price', async () => {
   const { check, sumOf, reported } = prepare({ makeFinder: breakAfterAnswer() })
-  expect(await check(makeThread('a'))).toEqual(THREAD_NOT_CHECKED)
+  expect(await check(makeThread('a'))).toEqual(CLAUDE_DID_NOT_ANSWER)
   expect(sumOf(TODAY)).toBe(REAL_CENTS)
   expect(reported).toEqual(['A conversation could not be checked (unknown cause)'])
 })
@@ -260,7 +260,7 @@ describe('a failed call of the real library', () => {
   test('that breaks off stays counted with the highest possible price', async () => {
     claude.behavior.answer = 'cut-connection'
     const { checkAll, sumOf } = prepareLibrary()
-    expect(await checkAll(3)).toEqual([THREAD_NOT_CHECKED, THREAD_NOT_CHECKED, AI_LIMIT_REACHED])
+    expect(await checkAll(3)).toEqual([CLAUDE_DID_NOT_ANSWER, CLAUDE_DID_NOT_ANSWER, AI_LIMIT_REACHED])
     expect(claude.askedCount()).toBe(2)
     expect(sumOf(TODAY)).toBe(2 * HIGHEST_CENTS)
   })

@@ -15,7 +15,11 @@ export type HashedThread = { thread: Thread; contentHash: string }
 
 export type StoredThread = HashedThread & { fetchedAt: string }
 
-type SignThatItComesAgain = { isPaid: true } | { isRefused: true } | { wasLongerThanBytes: number }
+type SignThatItComesAgain =
+  | { isPaid: true }
+  | { isRefused: true }
+  | { isOutcomeUnknown: true }
+  | { wasLongerThanBytes: number }
 
 export type StoredAnswer = CheckedAnswer | (Failure & SignThatItComesAgain)
 
@@ -56,6 +60,7 @@ export const mustStore = (answer: FinderAnswer): answer is StoredAnswer =>
   answer.outcome === 'checked' ||
   answer.isPaid === true ||
   answer.isRefused === true ||
+  answer.isOutcomeUnknown === true ||
   answer.wasLongerThanBytes !== undefined
 
 const isStillUsed = ({ result, checkedAt }: StoredCheck, now: Date): boolean => {
@@ -121,6 +126,7 @@ const storedAnswerSchema: z.ZodType<StoredAnswer> = z.union([
   }),
   describeFailedAnswer({ isPaid: z.literal(true) }),
   describeFailedAnswer({ isRefused: z.literal(true) }),
+  describeFailedAnswer({ isOutcomeUnknown: z.literal(true) }),
   describeFailedAnswer({ wasLongerThanBytes: z.number() }),
 ])
 

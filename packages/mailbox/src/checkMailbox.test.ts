@@ -1,5 +1,10 @@
 import { afterAll, expect, test, vi } from 'vite-plus/test'
-import { CONVERSATION_REFUSED, CONVERSATION_TOO_LONG, REFUSED_FOR_UNKNOWN_REASON } from '@open-requests/core/claudeCall'
+import {
+  CLAUDE_DID_NOT_ANSWER,
+  CONVERSATION_REFUSED,
+  CONVERSATION_TOO_LONG,
+  REFUSED_FOR_UNKNOWN_REASON,
+} from '@open-requests/core/claudeCall'
 import { CLAUDE_INSTRUCTIONS_VERSION } from '@open-requests/core/claudePrompt'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Thread } from '@open-requests/core/mail'
@@ -174,6 +179,7 @@ test('a paid answer that cannot be used is stored, so the next read of the same 
 
 test.each<[string, FailedAnswer, string[]]>([
   ['Claude refused', CONVERSATION_REFUSED, ['a']],
+  ['Claude did not answer', CLAUDE_DID_NOT_ANSWER, ['a']],
   ['is too long', CONVERSATION_TOO_LONG, []],
 ])('a conversation that %s is not looked at again today', async (_name, failure, askedTomorrow) => {
   const store = createNewStore()

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import { findPriceOfModel, MODELS_WITH_PRICE } from './aiSpending.ts'
 import { inventedPeople, makeCase } from './case.ts'
 import {
+  CLAUDE_DID_NOT_ANSWER,
   CLAUDE_NOT_REACHED,
   CONVERSATION_REFUSED,
   CONVERSATION_TOO_LONG,
@@ -16,7 +17,7 @@ import {
 } from './claudeCall.ts'
 import type { FinderAnswer } from './questions.ts'
 import { countBytes, describeThread, LONGEST_CONVERSATION_IN_BYTES, LONGEST_REPLY_IN_TOKENS } from './claudePrompt.ts'
-import { mustStore, THREAD_NOT_CHECKED } from './threadChecks.ts'
+import { mustStore } from './threadChecks.ts'
 
 const { mia, anna } = inventedPeople
 const makeThread = (body: string) =>
@@ -124,7 +125,7 @@ describe('after a call that failed', () => {
     (cause) => {
       expect(decideAfterFailedCall(failedWith(null, { cause }))).toEqual({
         isReservationKept: true,
-        answer: THREAD_NOT_CHECKED,
+        answer: CLAUDE_DID_NOT_ANSWER,
         answerForTheRest: null,
       })
     },

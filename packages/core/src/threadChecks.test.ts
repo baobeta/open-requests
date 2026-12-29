@@ -77,11 +77,17 @@ test('a failed answer that was paid is shown and not paid again on the same day'
 })
 
 const refusal = { outcome: 'failed' as const, reason: 'Claude refused this conversation', isRefused: true as const }
+const noAnswer = { outcome: 'failed' as const, reason: 'Claude did not answer', isOutcomeUnknown: true as const }
 
-test('a conversation that Claude refused is not sent again on the same day', () => {
-  const choose = (now: Date) => chooseThreadsToCheck([hashed(thread)], [{ ...check, result: refusal }], FINDER, now)
-  expect(choose(NOW)).toEqual({ toCheck: [], known: [{ thread, answer: refusal }] })
-  expect(choose(NEXT_DAY)).toEqual({ toCheck: [thread], known: [] })
+test.each([
+  ['Claude refused', refusal],
+  ['Claude did not answer, so that it is perhaps paid,', noAnswer],
+])('a conversation that %s is not sent again on the same day', (_name, failure) => {
+  const choose = (wanted: Thread, now: Date) =>
+    chooseThreadsToCheck([hashed(wanted)], [{ ...check, result: failure }], FINDER, now)
+  expect(choose(thread, NOW)).toEqual({ toCheck: [], known: [{ thread, answer: failure }] })
+  expect(choose(thread, NEXT_DAY)).toEqual({ toCheck: [thread], known: [] })
+  expect(choose(threadWithReply, NOW)).toEqual({ toCheck: [threadWithReply], known: [] })
 })
 
 test('a conversation that is too long is not looked at again until it or the longest size changes', () => {
@@ -97,6 +103,7 @@ test('only answers that would come again are stored', () => {
   expect(mustStore(result)).toBe(true)
   expect(mustStore(paidFailure)).toBe(true)
   expect(mustStore(refusal)).toBe(true)
+  expect(mustStore(noAnswer)).toBe(true)
   expect(mustStore({ outcome: 'failed', reason: 'Too long', wasLongerThanBytes: 5 })).toBe(true)
   expect(mustStore(THREAD_NOT_CHECKED)).toBe(false)
 })
@@ -165,7 +172,8 @@ test('reads threads and results from the rows of the database', () => {
     { thread, contentHash: 'x', fetchedAt: CHECKED_AT },
   ])
   expect(readCheckRows([{ ...check, checkedAt: time }])).toEqual([check])
-  for (const failure of [paidFailure, refusal, { outcome: 'failed' as const, reason: 'Long', wasLongerThanBytes: 5 }]) {
+  const tooLong = { outcome: 'failed' as const, reason: 'Long', wasLongerThanBytes: 5 }
+  for (const failure of [paidFailure, refusal, noAnswer, tooLong]) {
     const failedCheck = { ...check, result: failure }
     expect(readCheckRows([{ ...failedCheck, checkedAt: time }])).toEqual([failedCheck])
   }

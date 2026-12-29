@@ -4,7 +4,7 @@ import { countBytes, countMostTokens, describeThread, LONGEST_CONVERSATION_IN_BY
 import type { Failure } from './commandResult.ts'
 import type { Thread } from './mail.ts'
 import type { FailedAnswer, FinderAnswer, ThreadResult } from './questions.ts'
-import { isRefusal, THREAD_NOT_CHECKED, type FailedCall } from './threadChecks.ts'
+import { isRefusal, type FailedCall } from './threadChecks.ts'
 
 export type CallPlan = { outcome: 'may-ask'; highestCents: number } | FailedAnswer
 
@@ -37,6 +37,13 @@ export const CLAUDE_NOT_REACHED: FailedAnswer = {
   outcome: 'failed',
   reason:
     'Claude could not be reached, so this conversation was not checked. Open the page again in some minutes to try once more',
+}
+
+export const CLAUDE_DID_NOT_ANSWER: FailedAnswer = {
+  outcome: 'failed',
+  reason:
+    'Claude did not answer for this conversation, so it was not checked. It is tried again when you open the page tomorrow',
+  isOutcomeUnknown: true,
 }
 
 export const REFUSED_FOR_UNKNOWN_REASON: FailedAnswer = {
@@ -108,7 +115,7 @@ export const decideAfterFailedCall = (failedCall: FailedCall): AfterFailedCall =
   if (status !== null && STATUSES_ABOUT_THE_CONVERSATION.includes(status))
     return { isReservationKept: false, answer: CONVERSATION_REFUSED, answerForTheRest: null }
   if (status !== null || CAUSES_BEFORE_ANYTHING_IS_SENT.includes(cause)) return stopLoad(CLAUDE_NOT_REACHED)
-  return { isReservationKept: true, answer: THREAD_NOT_CHECKED, answerForTheRest: null }
+  return { isReservationKept: true, answer: CLAUDE_DID_NOT_ANSWER, answerForTheRest: null }
 }
 
 const isAnsweredByClaude = (answer: FinderAnswer): boolean => answer.outcome === 'checked' || answer.isPaid === true
