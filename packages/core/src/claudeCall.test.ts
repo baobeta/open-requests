@@ -12,6 +12,7 @@ import {
   describePriceAboveReserved,
   judgeRefusals,
   NO_ANSWER_IN_TIME,
+  NOT_AN_ANSWER_OF_CLAUDE,
   planCall,
   PRICE_ABOVE_LIMIT,
   readFailedCall,
@@ -123,6 +124,14 @@ describe('after a call that failed', () => {
       })
     },
   )
+
+  test('a page that did not come from Claude costs nothing, and nothing else is sent now', () => {
+    expect(decideAfterFailedCall(failedWith(null, { cause: NOT_AN_ANSWER_OF_CLAUDE }))).toEqual({
+      isReservationKept: false,
+      answer: CLAUDE_NOT_REACHED,
+      answerForTheRest: CLAUDE_NOT_REACHED,
+    })
+  })
 
   test.each(['unknown cause', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_SOCKET', 'EPIPE'])(
     'when it is not known what Claude did, the highest possible price stays: %s',

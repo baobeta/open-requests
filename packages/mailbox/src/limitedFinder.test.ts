@@ -316,6 +316,22 @@ describe('a failed call of the real library', () => {
     },
   )
 
+  test('because a page of the network answered instead of Claude costs nothing, and the rest of this load is not sent', async () => {
+    claude.behavior.answer = { page: `<html>\n<body>${SECRET_WORDS}, sign in to this network</body>\n</html>\n` }
+    const { checkAll, sumOf, reported } = prepareLibrary()
+    expect(await checkAll(67)).toEqual(Array.from({ length: 67 }, () => CLAUDE_NOT_REACHED))
+    expect(claude.askedCount()).toBeLessThanOrEqual(5)
+    expect(sumOf(TODAY)).toBe(0)
+    expect(reported).toContain('A conversation could not be checked (not an answer of Claude)')
+  })
+
+  test('after a connection that broke before the first word keeps the highest price, because Claude may have read it', async () => {
+    claude.behavior.answer = { events: [], afterwards: 'cut-connection' }
+    const { checkAll, sumOf } = prepareLibrary()
+    expect(await checkAll(1)).toEqual([CLAUDE_DID_NOT_ANSWER])
+    expect(sumOf(TODAY)).toBe(HIGHEST_CENTS)
+  })
+
   test('without a connection costs nothing, and the rest of this load is not sent', async () => {
     await claude.stopListening()
     const { checkAll, sumOf, reported } = prepareLibrary()

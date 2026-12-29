@@ -1,7 +1,8 @@
-import Anthropic from '@anthropic-ai/sdk'
+import Anthropic, { APIError } from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { prepareAnswer } from '@open-requests/cases/prepared'
 import { readTokensUsed, type TokensUsed } from '@open-requests/core/aiSpending'
+import { NOT_AN_ANSWER_OF_CLAUDE } from '@open-requests/core/claudeCall'
 import {
   claudeAnswerSchema,
   describeThread,
@@ -71,6 +72,22 @@ export const createFinder = createFinderWith(() => {
   return (request) => client.messages.create(request)
 })
 
+const isEndWithoutProblem = (error: unknown): boolean =>
+  error instanceof Error && !(error instanceof APIError) && error.cause === undefined
+
+const readStream = async (stream: ReturnType<Anthropic['messages']['stream']>): Promise<Anthropic.Message> => {
+  let hasClaudeAnswered = false
+  stream.on('streamEvent', () => {
+    hasClaudeAnswered = true
+  })
+  try {
+    return await stream.finalMessage()
+  } catch (error) {
+    if (hasClaudeAnswered || !isEndWithoutProblem(error)) throw error
+    throw Object.assign(new Error(NOT_AN_ANSWER_OF_CLAUDE), { code: NOT_AN_ANSWER_OF_CLAUDE })
+  }
+}
+
 export const createFinderWithin = ({ longestSilence, longestCall }: TimeLimits): MakeFinder =>
   createFinderWith(() => {
     const client = new Anthropic({
@@ -79,7 +96,7 @@ export const createFinderWithin = ({ longestSilence, longestCall }: TimeLimits):
       timeout: longestSilence,
       streamIdleTimeout: longestSilence,
     })
-    return (request) => client.messages.stream(request, { signal: AbortSignal.timeout(longestCall) }).finalMessage()
+    return (request) => readStream(client.messages.stream(request, { signal: AbortSignal.timeout(longestCall) }))
   })
 
 export const createFinderWithoutRetries = createFinderWithin({

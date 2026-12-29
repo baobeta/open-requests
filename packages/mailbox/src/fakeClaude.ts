@@ -19,7 +19,13 @@ type StreamEvent = { type: string } & Record<string, unknown>
 
 type BrokenStream = { events: StreamEvent[]; afterwards: 'end' | 'cut-connection' | 'silence' | 'only-signs-of-life' }
 
-type Answer = { status: number; body: object } | { reply: Reply } | BrokenStream | 'cut-connection' | 'silence'
+type Answer =
+  | { status: number; body: object }
+  | { page: string }
+  | { reply: Reply }
+  | BrokenStream
+  | 'cut-connection'
+  | 'silence'
 
 export type FakeClaude = {
   behavior: { answer: Answer }
@@ -113,6 +119,11 @@ export const startFakeClaude = async (): Promise<FakeClaude> => {
     }
     if (answer === 'silence') return
     if ('events' in answer) return stream(response, answer)
+    if ('page' in answer) {
+      response.writeHead(200, { 'content-type': 'text/html' })
+      response.end(answer.page)
+      return
+    }
     if ('reply' in answer && lastRequest.stream === true)
       return stream(response, { events: listStreamEvents(answer), afterwards: 'end' })
     const { status, body } = 'reply' in answer ? { status: 200, body: answer.reply } : answer

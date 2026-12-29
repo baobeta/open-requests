@@ -66,11 +66,13 @@ const STARTS_OF_SPENDING_LIMIT_MESSAGE = [
 const STATUSES_ABOUT_THE_CONVERSATION = [400, 413]
 
 export const NO_ANSWER_IN_TIME = 'no answer in time'
+export const NOT_AN_ANSWER_OF_CLAUDE = 'not an answer of Claude'
 
 const STATUSES_OF_A_TIMEOUT = [408, 504]
 const TYPE_OF_A_TIMEOUT = 'timeout_error'
 
-const CAUSES_BEFORE_ANYTHING_IS_SENT = [
+const CAUSES_BEFORE_CLAUDE_READS_ANYTHING = [
+  NOT_AN_ANSWER_OF_CLAUDE,
   'ECONNREFUSED',
   'ENOTFOUND',
   'EAI_AGAIN',
@@ -129,7 +131,7 @@ export const decideAfterFailedCall = (failedCall: FailedCall): AfterFailedCall =
   if (status !== null && isAboutSpendingLimit(failedCall)) return stopLoad(SPENDING_LIMIT_AT_ANTHROPIC)
   if (status !== null && STATUSES_ABOUT_THE_CONVERSATION.includes(status))
     return { isReservationKept: false, answer: CONVERSATION_REFUSED, answerForTheRest: null }
-  if (status !== null || CAUSES_BEFORE_ANYTHING_IS_SENT.includes(cause)) return stopLoad(CLAUDE_NOT_REACHED)
+  if (status !== null || CAUSES_BEFORE_CLAUDE_READS_ANYTHING.includes(cause)) return stopLoad(CLAUDE_NOT_REACHED)
   return { isReservationKept: true, answer: CLAUDE_DID_NOT_ANSWER, answerForTheRest: null }
 }
 
