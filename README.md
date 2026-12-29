@@ -8,6 +8,12 @@ Why this problem: [docs/interview-answer.md](docs/interview-answer.md). How it i
 
 It can also prepare the next step for each question: a reply, a message to the person who has the missing input, or a note that you must decide. See [Prepare replies](#prepare-replies).
 
+**Try it in two minutes,** with Node 24 and [Vite+](https://viteplus.dev/guide/) installed:
+
+1. Run `vp install` and then `vp run start` in the root of the repository.
+2. Open http://127.0.0.1:4310.
+3. Nothing in it is real: the people and emails are invented, and it needs no account, no key and no money.
+
 ## Set up
 
 You need Node 24 and [Vite+](https://viteplus.dev/guide/), which gives you the `vp` command. Run everything in the root of the repository.
@@ -18,6 +24,8 @@ vp run start
 ```
 
 Open the address that the terminal prints, normally http://127.0.0.1:4310. Press Control and C in the terminal to stop.
+
+**After each update of this tool, run `vp install` again** before any other command, because the update can need other packages.
 
 `vp run start` uses prepared answers, so it is free and needs no key. Three threads show a problem on purpose: one unclear question, one with words that are not in the email, and one thread that could not be checked.
 
@@ -252,7 +260,7 @@ The emails of each person are checked every 15 minutes, or as often as `CHECK_EV
 - **How a person stops it:** with "Delete my emails and sign out". Signing out does not stop it. Without a new sign-in it ends after 14 days, and the emails that were fetched stay in the database until they are older than `KEEP_EMAILS_DAYS`. The sign-in screen and the menu say this too.
 - **Old emails are deleted** by the same program that checks the emails, when it starts and once a day. A conversation goes with its results when its last email is older than `KEEP_EMAILS_DAYS`. This also happens for people who do not sign in any more, and nothing is deleted in Gmail. Your choices stay, with the text of the question. The page says for how many days emails are kept.
 - **When a check fails,** the tool tries again after 1, 2, 4, 8 and 16 minutes, and then at the usual time. The page keeps the earlier list and shows a quiet note with "Try again". When only a person can solve the problem, for example because Google ended the permission, the checks stop until that person signs in again or a try with the button works. The menu then says so, with the reason and what to do.
-- **After you change a setting or update this tool,** start the page and the worker again. After an update with a Postgres server, run `vp run migrate` between stopping and starting them.
+- **After you change a setting or update this tool,** start the page and the worker again. After an update, run `vp install` between stopping and starting them, and with a Postgres server then also `vp run migrate`.
 - **After a deletion** the next sign-in fetches everything again, so each "delete and sign in" costs a full fetch at Google.
 
 **With Claude instead of the word rules,** each conversation is checked once, when a person opens the list, and again only after it changed. So the first list can take some minutes. One limit counts for each person and one for everybody together, on each day in UTC. When one of them is reached, the other conversations are listed as not checked until the next day.
