@@ -17,10 +17,11 @@ import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/goog
 import { checkMailbox } from '@open-requests/mailbox/checkMailbox'
 import { inventedMailbox } from '@open-requests/mailbox/mailbox'
 import { openPeople, openStore } from '@open-requests/store/openStore'
+import { readSecretFiles } from '@open-requests/store/readSecretFiles'
 import { createProgramLog, createReport, endOnUnexpectedError } from '@open-requests/sync/programLog'
 import { stopOnSignal } from '@open-requests/sync/stopOnSignal'
-import { readTokenKeyFile } from '@open-requests/sync/tokenKeyFile'
 import { nameError } from './errorNames.ts'
+import { giveKeyToLibraryOfClaude } from './keyOfClaude.ts'
 import { createPageServer, isPageBuilt, startServer, stopServer } from './pageServer.ts'
 import { openPageWithChecks } from './pageWithChecks.ts'
 
@@ -62,7 +63,7 @@ const startOrStop = async (server: FastifyInstance, { port, listenAddress, publi
 }
 
 const startWithSignIn = async (pageDirectory: string, port: number, settings: ServerSettings): Promise<void> => {
-  const opened = openPeople(process.env)
+  const opened = await openPeople(process.env)
   if (opened.outcome === 'failed') stop(opened.reason)
   await stopOnOldDatabase(opened)
   const page = openPageWithChecks({
@@ -82,7 +83,7 @@ const startWithSignIn = async (pageDirectory: string, port: number, settings: Se
 }
 
 const startWithoutSignIn = async (pageDirectory: string, port: number, finder: string): Promise<void> => {
-  const storage = openStore(process.env, 'invented')
+  const storage = await openStore(process.env, 'invented')
   if (storage.outcome === 'failed') stop(storage.reason)
   await stopOnOldDatabase(storage)
   const { store, readState, close } = storage
@@ -124,14 +125,13 @@ export const startPage = async (pageDirectory: string): Promise<void> => {
   const choice = chooseMailbox(wish, 'prepared')
   if (choice.outcome === 'failed') stop(choice.reason)
   const port = readPort(wish.port) ?? stop('--port must be a whole number from 1 to 65535')
+  const secretFiles = await readSecretFiles(process.env)
   const signIn =
     choice.mailbox === 'gmail'
-      ? readServerSettings(process.env, port, {
-          wishedFinder: wish.finder,
-          tokenKeyFile: await readTokenKeyFile(process.env),
-        })
+      ? readServerSettings(process.env, port, { wishedFinder: wish.finder, secretFiles })
       : null
   if (signIn?.outcome === 'failed') stop(signIn.reason)
+  giveKeyToLibraryOfClaude(process.env, secretFiles)
   if (!(await isPageBuilt(pageDirectory))) stop(PAGE_NOT_BUILT)
   if (signIn === null) await startWithoutSignIn(pageDirectory, port, choice.finder)
   else await startWithSignIn(pageDirectory, port, signIn.settings)

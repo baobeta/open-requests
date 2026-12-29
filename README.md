@@ -188,7 +188,6 @@ To look at the sign-in first without a Google account, run `vp run sign-in-trial
 | `GOOGLE_CLIENT_ID` | The client ID of step 6 |
 | `GOOGLE_CLIENT_SECRET` | The client secret of step 6 |
 | `TOKEN_KEY` | The key that seals the Gmail permission of each person in the database. Make one with `openssl rand -base64 32` |
-| `TOKEN_KEY_FILE` | Instead of `TOKEN_KEY`: the full path of a file that holds the key and nothing else, for example a Docker secret. Set only one of the two |
 | `SIGN_IN_ADDRESSES` | The Google addresses of the people who may sign in, separated by commas. Nobody else can |
 | `GMAIL_LABEL` | The name of the Gmail label. Only threads with this label are read, for everybody. After a change, the emails of the new label are fetched when a person opens the page |
 | `FIRM_DOMAIN` | Can be left out. The email domain of the firm, for example `firm.example`. People with such an address count as colleagues. Without it, everybody except the owner of the mailbox counts as outside. Never use a public domain such as gmail.com |
@@ -201,6 +200,8 @@ To look at the sign-in first without a Google account, run `vp run sign-in-trial
 | `AI_LIMIT_PER_PERSON_AND_DAY` | The most that Claude may cost for one person on one day, in whole US cents from 1 to 1000. A model in `FINDER` needs it. How much is sensible: see [Checking in the background](#checking-in-the-background) |
 | `AI_LIMIT_PER_DAY` | The most that Claude may cost on one day for everybody together, in whole US cents from 1 to 10000. A model in `FINDER` needs it. This sum belongs to no person, so it stays when somebody deletes their emails here and signs in again |
 | `TOKEN_KEY_BEFORE` | Only while you change the key: see below |
+
+**Secrets can come from files,** for example from Docker secrets. Add `_FILE` to the name of the setting, and give the full path of a file that holds the secret and nothing else: `GOOGLE_CLIENT_SECRET_FILE`, `TOKEN_KEY_FILE`, `TOKEN_KEY_BEFORE_FILE`, `ANTHROPIC_API_KEY_FILE` and `DATABASE_URL_FILE`. Set the secret or its file, never both. `DATABASE_URL_FILE` works for every command, and `ANTHROPIC_API_KEY_FILE` only for `vp run start`.
 
 **Then use it.**
 

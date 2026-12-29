@@ -103,7 +103,8 @@ const readInventedSettings = ({ port, checkEveryMinutes }: TrialChoice): ServerS
   checkEveryMinutes,
 })
 
-const openPeopleIn = (folder: string) => expectNoFailure(openPeople({ DATABASE_URL: pathToFileURL(folder).href }))
+const openPeopleIn = async (folder: string) =>
+  expectNoFailure(await openPeople({ DATABASE_URL: pathToFileURL(folder).href }))
 
 export const openTrial = async (
   pageDirectory: string,
@@ -125,7 +126,7 @@ export const openTrial = async (
     settings,
     google: createGoogleSignIn(settings, google.addresses),
     createReader: (refreshToken) => createGmailReader(settings.client, refreshToken, google.addresses),
-    opened: openPeopleIn(databaseFolder),
+    opened: await openPeopleIn(databaseFolder),
     longestPause: LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS,
     log,
   })

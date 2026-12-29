@@ -20,7 +20,7 @@ await runCommand(async (): Promise<CommandResult> => {
   if (finder.kind === 'unknown') return { outcome: 'failed', reason: describeUnknownFinder(finder) }
   const opened = openMailbox(choice.mailbox)
   if (opened.outcome === 'failed') return opened
-  const storage = openStore(process.env, choice.mailbox)
+  const storage = await openStore(process.env, choice.mailbox)
   if (storage.outcome === 'failed') return storage
   const { store } = storage
   const { projects, readNow, readThreads } = opened.mailbox

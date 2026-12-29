@@ -8,6 +8,7 @@ import type { GoogleClient } from './gmailSignIn.ts'
 import { LOCAL_ADDRESS, readPort } from './localServer.ts'
 import { WORKER_NEEDS_SERVER } from './mailboxCheck.ts'
 import { FREE_FINDER } from './mailboxChoice.ts'
+import { fillInSecrets, SECRETS, type Environment, type ProblemOfSecret, type SecretFiles } from './secretFiles.ts'
 
 export type ServerSettings = {
   client: GoogleClient
@@ -29,12 +30,6 @@ export type WorkerSettings = Omit<
   'publicAddress' | 'listenAddress' | 'firmDomain' | 'trustedProxies' | 'aiFinder'
 >
 
-export type SettingFile = { outcome: 'read'; text: string } | Failure
-
-type Environment = Record<string, string | undefined>
-
-type KeyFile = { tokenKeyFile?: SettingFile | null }
-
 const DOMAIN_PART = '[a-z0-9](?:[a-z0-9-]*[a-z0-9])?'
 const DOMAIN = `(?:${DOMAIN_PART}\\.)+${DOMAIN_PART}`
 const WHOLE_DOMAIN = new RegExp(`^${DOMAIN}$`)
@@ -44,17 +39,10 @@ const THIS_COMPUTER = ['localhost', LOCAL_ADDRESS]
 const USUAL_PORTS: Record<string, number> = { http: 80, https: 443 }
 const KEY_OF_32_BYTES = /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/
 
-const FORM_OF_A_KEY = '32 random bytes as base64. Make one with: openssl rand -base64 32'
+const describeWrongKey = (name: string): string =>
+  `${name} must be 32 random bytes as base64. Make one with: openssl rand -base64 32`
 
-const describeWrongKey = (name: string): string => `${name} must be ${FORM_OF_A_KEY}`
-
-const PROBLEM_OF_KEY_IN_FILE = `TOKEN_KEY_FILE must name a file with ${FORM_OF_A_KEY}`
-
-const PROBLEM_OF_TWO_KEYS = 'Only one of TOKEN_KEY and TOKEN_KEY_FILE can be set'
-
-const describeUnreadKeyFile = (cause: string): string => `The file in TOKEN_KEY_FILE cannot be read (${cause})`
-
-const FILE_NOT_OPENED = 'not opened'
+const SECRETS_OF_THE_WORKER = SECRETS.filter((secret) => secret !== 'ANTHROPIC_API_KEY')
 
 const PROBLEM_OF_PUBLIC_ADDRESS = `PUBLIC_ADDRESS must be a scheme, a host and a port and nothing else, for example https://requests.example. Only ${THIS_COMPUTER.join(' and ')} can have http`
 
@@ -203,22 +191,12 @@ const wholeNumber = (name: string, usual: number, lowest: number, highest: numbe
     .transform((text) => readWholeNumber(text, lowest, highest))
     .pipe(z.number({ error: `${name} must be a whole number from ${lowest} to ${highest}` }))
 
-type ChosenKey = { key: string } | { problem: string }
-
-const chosenKeySchema = z
-  .custom<ChosenKey>((chosen) => chosen !== undefined, { error: MISSING })
-  .transform((chosen, context) => {
-    if ('key' in chosen) return chosen.key
-    context.addIssue(chosen.problem)
-    return z.NEVER
-  })
-
 const sharedSettings = {
   [LOGGING_OF_GOOGLE]: z.undefined({ error: PROBLEM_OF_LOGGING_OF_GOOGLE }).optional(),
   [LOGGING_OF_CLAUDE]: z.undefined({ error: PROBLEM_OF_LOGGING_OF_CLAUDE }).optional(),
   GOOGLE_CLIENT_ID: requiredText,
   GOOGLE_CLIENT_SECRET: requiredText,
-  TOKEN_KEY: chosenKeySchema,
+  TOKEN_KEY: requiredText.regex(KEY_OF_32_BYTES, { error: describeWrongKey('TOKEN_KEY') }),
   TOKEN_KEY_BEFORE: z
     .string()
     .regex(KEY_OF_32_BYTES, { error: describeWrongKey('TOKEN_KEY_BEFORE') })
@@ -269,23 +247,24 @@ const readWritten = (environment: Environment): Environment =>
     Object.entries(environment).flatMap(([name, text = '']) => (text.trim() === '' ? [] : [[name, text.trim()]])),
   )
 
-const chooseKey = (written: Environment, file: SettingFile | null): ChosenKey | undefined => {
-  const { TOKEN_KEY: key, TOKEN_KEY_FILE: path } = written
-  if (path === undefined) {
-    if (key === undefined) return undefined
-    return KEY_OF_32_BYTES.test(key) ? { key } : { problem: describeWrongKey('TOKEN_KEY') }
-  }
-  if (key !== undefined) return { problem: PROBLEM_OF_TWO_KEYS }
-  if (file?.outcome !== 'read') return { problem: describeUnreadKeyFile(file?.reason ?? FILE_NOT_OPENED) }
-  const keyInFile = file.text.trim()
-  return KEY_OF_32_BYTES.test(keyInFile) ? { key: keyInFile } : { problem: PROBLEM_OF_KEY_IN_FILE }
-}
+const hasProblem = (problems: ProblemOfSecret[], name: string): boolean =>
+  problems.some(({ secret }) => secret === name)
 
-const describeProblems = (error: z.ZodError | undefined, others: (string | null)[]): Failure => {
+type OtherProblems = { secrets: ProblemOfSecret[]; others: (string | null)[] }
+
+const describeProblems = (error: z.ZodError | undefined, { secrets, others }: OtherProblems): Failure => {
   const issues = error?.issues ?? []
-  const missing = issues.filter(({ message }) => message === MISSING).map(({ path }) => path.join('.'))
+  const missing = issues
+    .filter(({ message }) => message === MISSING)
+    .map(({ path }) => path.join('.'))
+    .filter((name) => !hasProblem(secrets, name))
   const wrong = issues.filter(({ message }) => message !== MISSING).map(({ message }) => message)
-  const problems = [missing.length === 0 ? null : describeMissing(missing), ...wrong, ...others]
+  const problems = [
+    missing.length === 0 ? null : describeMissing(missing),
+    ...wrong,
+    ...secrets.map(({ text }) => text),
+    ...others,
+  ]
   return { outcome: 'failed', reason: problems.filter((problem) => problem !== null).join('. ') }
 }
 
@@ -313,24 +292,25 @@ const findDatabaseProblemOfWorker = (environment: Environment): string | null =>
 export const readServerSettings = (
   environment: Environment,
   port: number,
-  { wishedFinder, tokenKeyFile = null }: KeyFile & { wishedFinder?: string | undefined } = {},
+  { wishedFinder, secretFiles = {} }: { wishedFinder?: string | undefined; secretFiles?: SecretFiles } = {},
 ): { outcome: 'read'; settings: ServerSettings } | Failure => {
-  const written = readWritten(environment)
-  const read = pageSchema.safeParse({
-    PUBLIC_ADDRESS: `http://${LOCAL_ADDRESS}:${port}`,
-    ...written,
-    TOKEN_KEY: chooseKey(written, tokenKeyFile),
-  })
+  const filled = fillInSecrets(environment, secretFiles)
+  const secrets = filled.problems
+  const written = readWritten(filled.environment)
+  const read = pageSchema.safeParse({ PUBLIC_ADDRESS: `http://${LOCAL_ADDRESS}:${port}`, ...written })
   const chosenFinder = readAiFinder({
     needsClaude: wishedFinder !== FREE_FINDER,
     finder: written.FINDER ?? '',
     limitForPerson: written.AI_LIMIT_PER_PERSON_AND_DAY ?? '',
     limitForEverybody: written.AI_LIMIT_PER_DAY ?? '',
-    hasCredential: CREDENTIALS_OF_CLAUDE.some((name) => written[name] !== undefined),
+    hasCredential: CREDENTIALS_OF_CLAUDE.some((name) => written[name] !== undefined || hasProblem(secrets, name)),
   })
-  const databaseProblem = findDatabaseProblem(environment)
-  if (!read.success || 'problem' in chosenFinder || databaseProblem !== null)
-    return describeProblems(read.error, ['problem' in chosenFinder ? chosenFinder.problem : null, databaseProblem])
+  const databaseProblem = findDatabaseProblem(written)
+  if (!read.success || 'problem' in chosenFinder || databaseProblem !== null || secrets.length > 0)
+    return describeProblems(read.error, {
+      secrets,
+      others: ['problem' in chosenFinder ? chosenFinder.problem : null, databaseProblem],
+    })
   const { data } = read
   return {
     outcome: 'read',
@@ -347,12 +327,14 @@ export const readServerSettings = (
 
 export const readWorkerSettings = (
   environment: Environment,
-  { tokenKeyFile = null }: KeyFile = {},
+  secretFiles: SecretFiles = {},
 ): { outcome: 'read'; settings: WorkerSettings } | Failure => {
-  const written = readWritten(environment)
-  const read = workerSchema.safeParse({ ...written, TOKEN_KEY: chooseKey(written, tokenKeyFile) })
-  const databaseProblem = findDatabaseProblemOfWorker(environment)
-  return read.success && databaseProblem === null
+  const filled = fillInSecrets(environment, secretFiles, SECRETS_OF_THE_WORKER)
+  const secrets = filled.problems
+  const written = readWritten(filled.environment)
+  const read = workerSchema.safeParse(written)
+  const databaseProblem = hasProblem(secrets, 'DATABASE_URL') ? null : findDatabaseProblemOfWorker(written)
+  return read.success && databaseProblem === null && secrets.length === 0
     ? { outcome: 'read', settings: describeSharedSettings(read.data) }
-    : describeProblems(read.error, [databaseProblem])
+    : describeProblems(read.error, { secrets, others: [databaseProblem] })
 }

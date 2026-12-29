@@ -22,6 +22,11 @@ const NO_SETTINGS = {
   TOKEN_KEY: '',
   TOKEN_KEY_BEFORE: '',
   TOKEN_KEY_FILE: '',
+  TOKEN_KEY_BEFORE_FILE: '',
+  GOOGLE_CLIENT_SECRET_FILE: '',
+  ANTHROPIC_API_KEY_FILE: '',
+  DATABASE_URL_FILE: '',
+  LISTEN_ADDRESS: '',
   TRUSTED_PROXY: '',
   CHECK_EVERY_MINUTES: '',
   KEEP_EMAILS_DAYS: '',
@@ -105,6 +110,25 @@ test(
   () => {
     const answer = start(['--mailbox', 'gmail'], { ...INVENTED_SETTINGS, ...PAID_FINDER })
     expectOneLine(answer, 'A Claude model in FINDER needs ANTHROPIC_API_KEY')
+  },
+)
+
+test(
+  'secrets in files that are not there are all named at once, without a path',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  () => {
+    const answer = start(['--mailbox', 'gmail'], {
+      ...INVENTED_SETTINGS,
+      ...PAID_FINDER,
+      GOOGLE_CLIENT_SECRET: '',
+      GOOGLE_CLIENT_SECRET_FILE: '/nowhere/some-secret',
+      ANTHROPIC_API_KEY_FILE: '/nowhere/some-secret',
+      DATABASE_URL: '',
+      DATABASE_URL_FILE: '/nowhere/some-secret',
+    })
+    for (const name of ['GOOGLE_CLIENT_SECRET_FILE', 'ANTHROPIC_API_KEY_FILE', 'DATABASE_URL_FILE'])
+      expectOneLine(answer, `The file in ${name} cannot be read (ENOENT)`)
+    expect(answer.stderr).not.toMatch(/some-secret|is missing|is not set/)
   },
 )
 

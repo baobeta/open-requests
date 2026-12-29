@@ -16,7 +16,7 @@ try {
   if (choice.outcome === 'failed') throw new Error(choice.reason)
   const opened = openMailbox(choice.mailbox)
   if (opened.outcome === 'failed') throw new Error(opened.reason)
-  const storage = openStore(process.env, choice.mailbox)
+  const storage = await openStore(process.env, choice.mailbox)
   if (storage.outcome === 'failed') throw new Error(storage.reason)
   const { store } = storage
   const readCurrentTime = (): Date => new Date()

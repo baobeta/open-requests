@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { readServerSettings, readWorkerSettings, type SettingFile } from './serverSettings.ts'
+import type { SecretFiles } from './secretFiles.ts'
+import { readServerSettings, readWorkerSettings } from './serverSettings.ts'
 
 const PORT = 4310
 const KEY = `${'A'.repeat(42)}E=`
@@ -234,33 +235,73 @@ describe('the proxy that may tell the address of a visitor', () => {
   )
 })
 
-describe('the key in a file', () => {
-  const withoutKey = { ...complete, TOKEN_KEY: undefined, TOKEN_KEY_FILE: '/run/secrets/token-key' }
-  const readWith = (tokenKeyFile: SettingFile | null, environment: Record<string, string | undefined> = withoutKey) =>
-    readServerSettings(environment, PORT, { tokenKeyFile })
+describe('secrets in files', () => {
+  const PATH = '/run/secrets/marked-path'
+  const CREDENTIAL = 'invented-credential'
+  const DATABASE_URL = 'postgres://some-user:some-password@127.0.0.1:5432/requests'
+  const read = (text: string) => ({ outcome: 'read', text }) as const
+  const inFiles = {
+    ...complete,
+    GOOGLE_CLIENT_SECRET: undefined,
+    TOKEN_KEY: undefined,
+    GOOGLE_CLIENT_SECRET_FILE: PATH,
+    TOKEN_KEY_FILE: PATH,
+    TOKEN_KEY_BEFORE_FILE: PATH,
+    ANTHROPIC_API_KEY_FILE: PATH,
+    DATABASE_URL_FILE: PATH,
+    FINDER: 'claude-haiku-5-5',
+    AI_LIMIT_PER_PERSON_AND_DAY: '20',
+    AI_LIMIT_PER_DAY: '100',
+  }
+  const files: SecretFiles = {
+    GOOGLE_CLIENT_SECRET: read(`${SECRET}\n`),
+    TOKEN_KEY: read(`${KEY}\n`),
+    TOKEN_KEY_BEFORE: read(EARLIER_KEY),
+    ANTHROPIC_API_KEY: read(CREDENTIAL),
+    DATABASE_URL: read(DATABASE_URL),
+  }
 
-  test('is used like a key in the settings, without the line break at its end', () => {
-    expect(readWith({ outcome: 'read', text: `${KEY}\n` })).toEqual({ outcome: 'read', settings })
+  test('are used like secrets in the settings', () => {
+    expect(readServerSettings(inFiles, PORT, { secretFiles: files })).toMatchObject({
+      outcome: 'read',
+      settings: {
+        client: { clientId: 'some-id', clientSecret: SECRET },
+        tokenKey: KEY,
+        tokenKeyBefore: EARLIER_KEY,
+        aiFinder: { finder: 'claude-haiku-5-5' },
+      },
+    })
   })
 
-  test('is refused when it is wrong or empty, and the refusal does not repeat it', () => {
-    for (const text of ['short-key', '']) {
-      const read = readWith({ outcome: 'read', text })
-      expect(read).toEqual(failed('^TOKEN_KEY_FILE must name a file with 32 random bytes as base64'))
-      expect(JSON.stringify(read)).not.toContain('short-key')
-    }
+  test('are refused together with every other problem, once each and without a value or a path', () => {
+    const wrong = { ...files, TOKEN_KEY: read('short-key'), GOOGLE_CLIENT_SECRET: read(''), DATABASE_URL: undefined }
+    const answer = readServerSettings({ ...inFiles, GMAIL_LABEL: '' }, PORT, {
+      secretFiles: { ...wrong, ANTHROPIC_API_KEY: { outcome: 'failed', reason: 'ENOENT' } },
+    })
+    if (answer.outcome !== 'failed') throw new Error('These settings were accepted')
+    expect(answer.reason.split('. ')).toEqual([
+      'GMAIL_LABEL is missing',
+      'Put the settings into the .env file, as the README explains',
+      'TOKEN_KEY must be 32 random bytes as base64',
+      'Make one with: openssl rand -base64 32',
+      'The file in DATABASE_URL_FILE cannot be read (not opened)',
+      'The file in GOOGLE_CLIENT_SECRET_FILE is empty',
+      'The file in ANTHROPIC_API_KEY_FILE cannot be read (ENOENT)',
+    ])
+    expect(answer.reason).not.toMatch(/short-key|marked-path/)
   })
 
-  test('is refused when the file cannot be read, without its path', () => {
-    const read = readWith({ outcome: 'failed', reason: 'ENOENT' })
-    expect(read).toEqual({ outcome: 'failed', reason: 'The file in TOKEN_KEY_FILE cannot be read (ENOENT)' })
-    expect(readWith(null)).toEqual(failed('^The file in TOKEN_KEY_FILE cannot be read'))
-  })
-
-  test('is refused beside a key in the settings, because nobody could know which one is used', () => {
-    expect(readWith({ outcome: 'read', text: KEY }, { ...withoutKey, TOKEN_KEY: EARLIER_KEY })).toEqual(
+  test('are refused beside the same secret in the settings', () => {
+    expect(readServerSettings({ ...inFiles, TOKEN_KEY: EARLIER_KEY }, PORT, { secretFiles: files })).toEqual(
       failed('^Only one of TOKEN_KEY and TOKEN_KEY_FILE can be set'),
     )
+  })
+
+  test('name a wrong address of the database without its password', () => {
+    const secretFiles = { ...files, DATABASE_URL: read('postgres://mia:some-password@db.example/requests') }
+    const answer = readServerSettings(inFiles, PORT, { secretFiles })
+    expect(answer).toEqual(failed('^DATABASE_URL must contain sslmode=verify-full'))
+    expect(JSON.stringify(answer)).not.toMatch(/some-password|db\.example/)
   })
 })
 
@@ -301,12 +342,21 @@ describe('the worker', () => {
     expect(JSON.stringify(read)).not.toMatch(/some-password|db\.example/)
   })
 
-  test('takes the key from a file too', () => {
-    const environment = { ...complete, DATABASE_URL, TOKEN_KEY: '', TOKEN_KEY_FILE: '/run/secrets/token-key' }
-    expect(readWorkerSettings(environment, { tokenKeyFile: { outcome: 'read', text: KEY } })).toEqual({
-      outcome: 'read',
-      settings: own,
+  test('takes secrets from files too, and names a problem of a file only once', () => {
+    const environment = { ...complete, TOKEN_KEY: '', TOKEN_KEY_FILE: '/key', DATABASE_URL_FILE: '/address' }
+    const TOKEN_KEY = { outcome: 'read', text: KEY } as const
+    expect(
+      readWorkerSettings(environment, { TOKEN_KEY, DATABASE_URL: { outcome: 'read', text: DATABASE_URL } }),
+    ).toEqual({ outcome: 'read', settings: own })
+    expect(readWorkerSettings(environment, { TOKEN_KEY })).toEqual({
+      outcome: 'failed',
+      reason: 'The file in DATABASE_URL_FILE cannot be read (not opened)',
     })
+  })
+
+  test('is not stopped by a file that only the page uses', () => {
+    const environment = { ...complete, DATABASE_URL, ANTHROPIC_API_KEY_FILE: '/key' }
+    expect(readWorkerSettings(environment)).toEqual({ outcome: 'read', settings: own })
   })
 })
 

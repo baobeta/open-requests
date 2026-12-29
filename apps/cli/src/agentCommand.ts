@@ -32,7 +32,7 @@ if (modelProblem) stop(modelProblem)
 const limit = Number(values.limit)
 if (!Number.isInteger(limit) || limit < 1) stop('--limit must be a whole number of 1 or more')
 
-const storage = openStore(process.env, 'invented')
+const storage = await openStore(process.env, 'invented')
 if (storage.outcome === 'failed') stop(storage.reason)
 const { store } = storage
 const saved = await store.readDrafts()
