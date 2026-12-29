@@ -11,9 +11,11 @@ import {
   SECURITY_HEADERS,
   SESSION_PATH,
   SIGN_IN_PATH,
+  SIGN_OUT_PATH,
 } from '@open-requests/core/localServer'
+import { hashSecret } from '@open-requests/store/hashes'
 import { startServer } from './pageServer.ts'
-import { mia, openTestWorld, SESSION, type TestWorld } from './testWorld.ts'
+import { mia, openTestWorld, SESSION, tom, type TestWorld } from './testWorld.ts'
 
 const PROXY = '10.0.0.7'
 const REQUESTS_OF_A_SIGN_IN = 2
@@ -149,6 +151,78 @@ test(
     expect((await visit(server, '/')).statusCode).toBe(200)
   },
 )
+
+describe('while somebody sends invented sessions from the same address', LONGEST_TEST, () => {
+  const most = MOST_REQUESTS_PER_MINUTE['unknown-session']
+  const cookieOf = (token = '') => `${SESSION}=${token}`
+  const inventSessions = (server: FastifyInstance) => {
+    let count = 0
+    return () => visit(server, LIST_PATH, { cookie: cookieOf(`guess-${(count += 1)}`) })
+  }
+
+  test('a person who just signed in or was just here can go on, and the invented sessions stay refused', async () => {
+    const { server } = world
+    const { browser } = await world.signInAs(mia)
+    const known = cookieOf(browser.cookies.get(SESSION))
+    const guess = inventSessions(server)
+    expect(await visitOften(most, guess)).toEqual(new Set([401]))
+    expect((await guess()).statusCode).toBe(429)
+    expect((await visit(server, SESSION_PATH, { cookie: known })).json()).toMatchObject({ outcome: 'signed-in' })
+    expect((await visit(server, LIST_PATH, { cookie: known })).statusCode).toBe(200)
+    expect((await guess()).statusCode).toBe(429)
+    const { browser: browserOfTom } = await world.signInAs(tom)
+    const justSignedIn = cookieOf(browserOfTom.cookies.get(SESSION))
+    expect((await visit(server, LIST_PATH, { cookie: justSignedIn })).statusCode).toBe(200)
+  })
+
+  test('the requests of a known person make no room for more invented sessions', async () => {
+    const server = world.createServer()
+    const { browser } = await world.signInAs(mia)
+    const known = cookieOf(browser.cookies.get(SESSION))
+    const guess = inventSessions(server)
+    expect(await visitOften(most / 2, guess)).toEqual(new Set([401]))
+    expect(await visitOften(10, () => visit(server, LIST_PATH, { cookie: known }))).toEqual(new Set([200]))
+    expect(await visitOften(most / 2, guess)).toEqual(new Set([401]))
+    expect((await guess()).statusCode).toBe(429)
+    await server.close()
+  })
+
+  test('a session loses this right at once when the person signs out', async () => {
+    const { server } = world
+    const { browser } = await world.signInAs(mia)
+    const ended = cookieOf(browser.cookies.get(SESSION))
+    await visitOften(most, inventSessions(server))
+    expect((await visit(server, LIST_PATH, { cookie: ended })).statusCode).toBe(200)
+    expect((await browser.send(SIGN_OUT_PATH, { method: 'POST' })).statusCode).toBe(200)
+    const readSession = vi.spyOn(world.people, 'readSession')
+    expect((await visit(server, LIST_PATH, { cookie: ended })).statusCode).toBe(429)
+    expect(readSession).not.toHaveBeenCalled()
+  })
+
+  test('a session that was ended elsewhere loses this right when the database refuses it', async () => {
+    const { server } = world
+    const { browser } = await world.signInAs(mia)
+    const token = browser.cookies.get(SESSION) ?? ''
+    await visitOften(most, inventSessions(server))
+    await world.people.endSession(hashSecret(token))
+    expect((await visit(server, LIST_PATH, { cookie: cookieOf(token) })).statusCode).toBe(401)
+    expect((await visit(server, LIST_PATH, { cookie: cookieOf(token) })).statusCode).toBe(429)
+  })
+
+  test('a session that is too old loses this right when it is refused', async () => {
+    const { server } = world
+    const { browser } = await world.signInAs(mia)
+    const cookie = cookieOf(browser.cookies.get(SESSION))
+    await visitOften(most, inventSessions(server))
+    vi.spyOn(world.people, 'readSession').mockImplementationOnce(async () => ({
+      outcome: 'read',
+      session: { createdAt: '2026-11-19T09:00:00.000Z', lastUsedAt: '2026-11-19T09:00:00.000Z' },
+      person: { personId: await world.personIdOf(browser), address: mia.address },
+    }))
+    expect((await visit(server, LIST_PATH, { cookie })).statusCode).toBe(401)
+    expect((await visit(server, LIST_PATH, { cookie })).statusCode).toBe(429)
+  })
+})
 
 describe('the address of a visitor', LONGEST_TEST, () => {
   const most = MOST_REQUESTS_PER_MINUTE['sign-in']

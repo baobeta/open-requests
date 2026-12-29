@@ -4,6 +4,8 @@ import { decideSignIn } from './signIn.ts'
 
 export type SessionDecision = { outcome: 'valid'; mustWriteUse: boolean } | { outcome: 'ended' }
 
+export type KnownSession = { tokenHash: string; knownAt: string }
+
 export type LimitsOfEnded = { lastUseOfSession: string; startOfSession: string }
 
 export type Cookie = {
@@ -13,8 +15,10 @@ export type Cookie = {
 
 export const LONGEST_TIME_WITHOUT_USE_IN_MINUTES = 60
 export const LONGEST_SESSION_IN_MINUTES = 8 * 60
+export const MOST_REMEMBERED_SESSIONS = 1000
 
 const LIFE_OF_ATTEMPT_COOKIE_IN_MINUTES = 60
+const TIME_A_SESSION_STAYS_JUST_KNOWN_IN_MINUTES = 5
 const SHORTEST_TIME_BETWEEN_WRITES_IN_MINUTES = 1
 const MILLISECONDS_PER_MINUTE = 60_000
 const SECONDS_PER_MINUTE = 60
@@ -38,6 +42,20 @@ export const decideVisit = (
   now: Date,
 ): SessionDecision =>
   decideSignIn(person, settings).outcome === 'allowed' ? decideSession(session, now) : { outcome: 'ended' }
+
+const isJustKnown = ({ knownAt }: KnownSession, now: Date): boolean =>
+  minutesBetween(knownAt, now) < TIME_A_SESSION_STAYS_JUST_KNOWN_IN_MINUTES
+
+export const wasJustKnown = (known: KnownSession[], tokenHash: string, now: Date): boolean =>
+  known.some((session) => session.tokenHash === tokenHash && isJustKnown(session, now))
+
+export const forgetSession = (known: KnownSession[], tokenHash: string): KnownSession[] =>
+  known.filter((session) => session.tokenHash !== tokenHash)
+
+export const rememberSession = (known: KnownSession[], tokenHash: string, now: Date): KnownSession[] => {
+  const others = forgetSession(known, tokenHash).filter((session) => isJustKnown(session, now))
+  return [...others, { tokenHash, knownAt: now.toISOString() }].slice(-MOST_REMEMBERED_SESSIONS)
+}
 
 const subtractMinutes = (now: Date, minutes: number): string =>
   new Date(now.getTime() - minutes * MILLISECONDS_PER_MINUTE).toISOString()

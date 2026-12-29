@@ -13,13 +13,18 @@ type Limiter = ReturnType<FastifyInstance['createRateLimit']>
 
 type Question = (request: FastifyRequest) => boolean
 
-export type VisitorQuestions = { answersStartedSignIn: Question; hasSessionCookie: Question; hasKnownSession: Question }
+export type VisitorQuestions = {
+  answersStartedSignIn: Question
+  hasSessionCookie: Question
+  wasSessionJustKnown: Question
+}
 
 export const addAddressLimits = (
   server: FastifyInstance,
-  { answersStartedSignIn, hasSessionCookie, hasKnownSession }: VisitorQuestions,
+  { answersStartedSignIn, hasSessionCookie, wasSessionJustKnown }: VisitorQuestions,
 ): ((request: FastifyRequest) => Promise<number | null>) => {
   const limiters: Partial<Record<LimitName, Limiter>> = {}
+  const countedAsUnknownSession = new WeakSet<FastifyRequest>()
 
   const nameLimit = (request: FastifyRequest): LimitName | null =>
     chooseLimit({
@@ -28,6 +33,7 @@ export const addAddressLimits = (
       route: request.routeOptions.url,
       answersStartedSignIn: answersStartedSignIn(request),
       hasSessionCookie: hasSessionCookie(request),
+      wasSessionJustKnown: wasSessionJustKnown(request),
     })
 
   server.register(fastifyRateLimit, { global: false })
@@ -39,11 +45,12 @@ export const addAddressLimits = (
     limiters[LIMIT_FOR_UNKNOWN_SESSIONS] = limit(MOST_REQUESTS_PER_MINUTE[LIMIT_FOR_UNKNOWN_SESSIONS])
   })
   server.addHook('onResponse', async (request) => {
-    if (hasKnownSession(request) && nameLimit(request) === LIMIT_FOR_UNKNOWN_SESSIONS)
+    if (countedAsUnknownSession.has(request) && wasSessionJustKnown(request))
       await limiters[LIMIT_FOR_UNKNOWN_SESSIONS]?.(request, { refund: true })
   })
   return async (request) => {
     const name = nameLimit(request)
+    if (name === LIMIT_FOR_UNKNOWN_SESSIONS) countedAsUnknownSession.add(request)
     const counted = name === null ? null : await limiters[name]?.(request)
     return counted && !counted.isAllowed && counted.isExceeded ? counted.ttlInSeconds : null
   }

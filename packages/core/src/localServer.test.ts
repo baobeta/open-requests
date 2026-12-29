@@ -125,12 +125,13 @@ describe('a limit for each address', () => {
     ['the list', 'GET', LIST_PATH, null],
     ['a question whether the page runs', 'GET', HEALTH_PATH, null],
   ])('%s', (_name, method, path, limit) => {
-    const request = { method, path, route: path.split('?')[0], answersStartedSignIn: true, hasSessionCookie: false }
-    expect(chooseLimit(request)).toBe(limit)
+    const visitor = { answersStartedSignIn: true, hasSessionCookie: false, wasSessionJustKnown: false }
+    expect(chooseLimit({ method, path, route: path.split('?')[0], ...visitor })).toBe(limit)
   })
 
   test('goes by the route that answers, and not by how the address was written', () => {
-    const facts = { method: 'GET', answersStartedSignIn: false, hasSessionCookie: true }
+    const visitor = { answersStartedSignIn: false, hasSessionCookie: true, wasSessionJustKnown: true }
+    const facts = { method: 'GET', ...visitor }
     for (const path of ['/api/sign%2Din', `http://127.0.0.1:4310${SIGN_IN_PATH}`])
       expect(chooseLimit({ ...facts, path, route: SIGN_IN_PATH })).toBe('sign-in')
   })
@@ -141,13 +142,20 @@ describe('a limit for each address', () => {
     ['an address that does not exist', '/api/unknown', undefined, 'unknown-session'],
     ['the page', '/', '/*', null],
   ])('counts a cookie of a session at %s, because the database must look for it', (_name, path, route, limit) => {
-    const request = { method: 'GET', path, route, answersStartedSignIn: false }
+    const request = { method: 'GET', path, route, answersStartedSignIn: false, wasSessionJustKnown: false }
     expect(chooseLimit({ ...request, hasSessionCookie: true })).toBe(limit)
     expect(chooseLimit({ ...request, hasSessionCookie: false })).toBeNull()
+    expect(chooseLimit({ ...request, hasSessionCookie: true, wasSessionJustKnown: true })).toBeNull()
+  })
+
+  test('for changes also counts for a session that was just known', () => {
+    const visitor = { answersStartedSignIn: false, hasSessionCookie: true, wasSessionJustKnown: true }
+    expect(chooseLimit({ method: 'PUT', path: MARKS_PATH, route: MARKS_PATH, ...visitor })).toBe('change')
   })
 
   test('does not count an answer that belongs to no sign-in, because a page of somebody else can cause it', () => {
-    const answer = { method: 'GET', path: SIGN_IN_ANSWER_PATH, answersStartedSignIn: false, hasSessionCookie: false }
+    const visitor = { answersStartedSignIn: false, hasSessionCookie: false, wasSessionJustKnown: false }
+    const answer = { method: 'GET', path: SIGN_IN_ANSWER_PATH, ...visitor }
     expect(chooseLimit({ ...answer, route: SIGN_IN_ANSWER_PATH })).toBeNull()
     expect(chooseLimit({ ...answer, route: SIGN_IN_PATH })).toBe('sign-in')
   })

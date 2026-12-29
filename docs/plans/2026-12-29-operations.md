@@ -202,7 +202,7 @@ Two AI agents reviewed the whole phase, each without knowing the other: one for 
 | `TRUSTED_PROXY=::ffff:0:0/96` trusted every IPv4 address | A network must be small: /8 with IPv4 in both spellings, /32 with IPv6 |
 | A restored backup brought ended sessions back | `vp run after-restore` ends them all. The guide has it as a step, and says why |
 | The guide said that the database password "alone opens nothing" | Corrected, with the steps to change it. The page and the worker have a user without rights, the database takes only encrypted connections, and the page believes only the fixed address of Caddy |
-| Requests with invented sessions had no limit | 600 in a minute for each address. A known session does not count |
+| Requests with invented sessions had no limit | 600 in a minute for each address. The page remembers for 5 minutes which sessions the database knew, at most 1,000 of them. A remembered session is neither counted nor stopped by this limit, and the database still checks it at each request. Any other session, also a real one after 5 minutes without a request or after a new start of the page, counts until the database knows it, and is refused while its address is over the limit |
 
 **Code review**
 

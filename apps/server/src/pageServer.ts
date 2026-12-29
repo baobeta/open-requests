@@ -118,7 +118,7 @@ const NO_CHECKS: Pick<HealthParts, 'readNextDue' | 'readSignOfLife' | 'settings'
 const NOBODY_SIGNS_IN: VisitorQuestions = {
   answersStartedSignIn: () => false,
   hasSessionCookie: () => false,
-  hasKnownSession: () => false,
+  wasSessionJustKnown: () => false,
 }
 const NOBODY_KNOWN = 'A mailbox was asked for without a session'
 
@@ -319,7 +319,7 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
     visitorQuestions: {
       answersStartedSignIn: (request) => findStartedSignIn(request, settings) !== null,
       hasSessionCookie: sessions.hasCookie,
-      hasKnownSession: sessions.isKnown,
+      wasSessionJustKnown: sessions.wasJustKnown,
     },
   })
   addHealthRoutes(server, {

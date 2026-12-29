@@ -82,6 +82,7 @@ export type CountedRequest = Pick<PageRequest, 'method' | 'path'> & {
   route: string | undefined
   answersStartedSignIn: boolean
   hasSessionCookie: boolean
+  wasSessionJustKnown: boolean
 }
 
 export type PageRequest = {
@@ -146,12 +147,14 @@ export const chooseLimit = ({
   route,
   answersStartedSignIn,
   hasSessionCookie,
+  wasSessionJustKnown,
 }: CountedRequest): LimitName | null => {
   if (!READING_METHODS.includes(method)) return 'change'
   if (route === SIGN_IN_PATH || (route === SIGN_IN_ANSWER_PATH && answersStartedSignIn)) return 'sign-in'
   if (route === READY_PATH) return 'health'
-  const asksDatabaseForSession = hasSessionCookie && (route === SESSION_PATH || needsSession(path))
-  return asksDatabaseForSession ? LIMIT_FOR_UNKNOWN_SESSIONS : null
+  const mayBeInvented = hasSessionCookie && !wasSessionJustKnown
+  const asksDatabaseForSession = route === SESSION_PATH || needsSession(path)
+  return mayBeInvented && asksDatabaseForSession ? LIMIT_FOR_UNKNOWN_SESSIONS : null
 }
 
 const isOpenToOtherPages = (address: string): boolean => {
