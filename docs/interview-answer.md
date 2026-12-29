@@ -115,7 +115,7 @@ On 29 December 2026 it is a small application, still tested only on invented ema
 - **Paid AI has a spending limit** a day, for each person and for everybody together.
 - **Somebody else can run it.** It has containers, HTTPS, health routes, a backup with a restore check, and an operator's guide.
 
-**How it was checked:** the last recorded run had 6,363 automatic tests, and all passed. All four phases, the database, the sign-in, the background checks and running it for a team, had an independent code review and security review, by AI agents and not by people. The findings were fixed, or are written down as open. The trials used an invented Google.
+**How it was checked:** the last recorded run had 6,381 automatic tests, and all passed. All four phases, the database, the sign-in, the background checks and running it for a team, had an independent code review and security review, by AI agents and not by people. The findings were fixed, or are written down as open. The trials used an invented Google.
 
 **What was not done:**
 
