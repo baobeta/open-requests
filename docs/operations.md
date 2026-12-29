@@ -1,8 +1,96 @@
-# When something goes wrong
+# Run it for a team
 
-This page is for the person who runs the tool for a team, set up as in [Run it for a team](../README.md#run-it-for-a-team). You do not need to know the code.
+This starts everything on one computer with Docker: the page, the worker, a Postgres database, and Caddy, which gives the page its HTTPS address. Only Caddy can be reached from outside.
 
-## Before you start
+**Look at it first.** Nothing in the trial is real, and it needs no settings:
+
+```bash
+vp run trial-up
+vp run trial-check
+vp run trial-down
+```
+
+Open https://localhost:8443 after the first command. The browser warns once, because the certificate was made on this computer. The invented Google is at port 8090. The first start takes some minutes, and Docker needs about 3 GB of free room. When it says "No space left on device", the disk of Docker is full: remove images there that you do not need. `trial-check` can take 8 minutes and deletes the data of the invented people. `trial-down` removes the containers, the database, the images and the invented secrets.
+
+## Set it up
+
+**Before you use it with real people,** go through [Before real email is used](before-real-email.md). You need:
+
+- A computer with Docker, and with Node 24 and Vite+ for the backups.
+- A name for the page under a real domain, such as `requests.firm.example`, that leads to this computer. Google accepts no invented ending such as `.internal`.
+- A Google client from [Your own Gmail](gmail.md), steps 1 to 6. The redirect URI is `https://requests.firm.example/api/sign-in/answer`.
+
+**1. Make the secrets,** in a folder outside of this repository. The command `cat` waits: paste the client secret of Google, press Enter, then Control and D.
+
+```bash
+mkdir -p ~/open-requests/secrets
+chmod 700 ~/open-requests ~/open-requests/secrets
+cd ~/open-requests/secrets
+openssl rand -hex 24 > database-password
+openssl rand -hex 24 > program-password
+echo "postgres://open_requests:$(cat database-password)@database/open_requests?sslmode=verify-full&sslrootcert=/certificate/database.crt" > database-url
+echo "postgres://open_requests_program:$(cat program-password)@database/open_requests?sslmode=verify-full&sslrootcert=/certificate/database.crt" > program-database-url
+openssl rand -base64 32 > token-key
+cat > google-client-secret
+chmod 444 *
+cd -
+```
+
+There are two passwords, because the database has two users. `open_requests` may do everything, and only the short steps at the start use it. `open_requests_program` can read and change the rows, and the page and the worker use only that one. The files are readable, because the programs in the containers run as another user. The folder is closed, so other users of the computer cannot reach them. **Keep a copy of `token-key` in a safe place, apart from the backups.**
+
+**2. Write the settings** into `~/open-requests/settings.env`. They mean the same as in [Your own Gmail](gmail.md).
+
+```bash
+PUBLIC_ADDRESS=https://requests.firm.example
+SECRETS_FOLDER=/home/you/open-requests/secrets
+GOOGLE_CLIENT_ID=the-client-id-from-google
+SIGN_IN_ADDRESSES=mia@firm.example,tom@firm.example
+GMAIL_LABEL=Clients
+FIRM_DOMAIN=firm.example
+```
+
+`CHECK_EVERY_MINUTES` and `KEEP_EMAILS_DAYS` can be added. For another port than 443, set `HTTPS_PORT=8443` and write the same port into `PUBLIC_ADDRESS`. `HTTPS_ON=127.0.0.1` lets only this computer open the page. The network between Caddy and the page has the addresses `10.213.47.*`. When something else of yours has them already, choose others with the first three numbers: `FRONT_NETWORK=10.213.99`. A variable with the same name in your terminal wins over this file.
+
+**3. Start it,** in the root of this repository:
+
+```bash
+docker compose --env-file ~/open-requests/settings.env --file deploy/compose.yaml up --build --detach --wait
+curl https://requests.firm.example/readyz
+```
+
+The answer is `{"isReady":true,"oldestDueCheckInSeconds":null}`. Then sign in yourself first.
+
+**The certificate:** Caddy gets it by itself from a public authority. For that, port 443 must be reachable from the internet under this name. This was not tried yet. For a page that only your own network can reach, add your own certificate with [`tls`](https://caddyserver.com/docs/caddyfile/directives/tls) in `deploy/Caddyfile`.
+
+**4. Let a program watch `/readyz`** and call somebody when it does not answer 200. It also notices when the worker stands still. What to do then is in [When something goes wrong](#when-something-goes-wrong), together with updates, a full database and a leaked key.
+
+**5. Make a backup every day.**
+
+```bash
+export BACKUP_FOLDER=/var/backups/open-requests DATABASE_CONTAINER=open-requests-database-1
+vp run backup
+vp run backup-check
+```
+
+`backup-check` compares the checksum of the newest backup, restores it into a new database without a network, compares the number of rows in each table, and removes that database again. It says how old the backup is. It fails when a newer backup was not finished. When Postgres gives a warning during `backup`, you see it, and the backup is made.
+
+| Setting | What it is |
+| --- | --- |
+| `BACKUP_FOLDER` | The full path of a folder outside of this repository. Only your user can open the files. A folder that other people can change is refused |
+| `DATABASE_CONTAINER` | The container with the database. For a Postgres server without a container, leave it out and set `DATABASE_URL` or `DATABASE_URL_FILE` |
+
+- **A backup holds the text of emails, and it is not encrypted.** Keep it on an encrypted disk.
+- **It also holds emails that were deleted since,** by a person or because they were old, until you delete the backup. The tool never deletes a backup. Decide for how long you keep them.
+- **Never keep the token key beside a backup.** Whoever has both can read the Gmail of everybody who signed in.
+- A database in a folder, without a server, has no such command. Stop the page and copy the folder.
+
+**What this does not have:** Claude is not connected here, so only the word rules check the emails. One computer runs everything, so the page is away while that computer is.
+
+## When something goes wrong
+
+This part is for the person who runs the tool for a team, set up as in [Set it up](#set-it-up). You do not need to know the code.
+
+### Before you start
 
 The commands here use two short forms. Set them once in each terminal, with your own paths:
 
@@ -35,7 +123,7 @@ In `open-requests ps --all`, `database`, `server`, `worker` and `proxy` must be 
 
 The log never holds the text of an email, a name or an address. You can show it to somebody who helps you.
 
-## The worker stopped
+### The worker stopped
 
 **What you see:** `/readyz` answers 503 with `"problem":"worker"`, about two minutes after the worker stopped. The same happens when the clock of the worker is more than two minutes ahead: then the log of the server says "in the future", and you correct the clock. People still see their earlier lists, but no new emails arrive.
 
@@ -45,7 +133,7 @@ The log never holds the text of an email, a name or an address. You can show it 
 
 Docker starts the worker again after a crash and after a restart of the computer. It does not when somebody stopped it by hand.
 
-## The checks are late
+### The checks are late
 
 **What you see:** `/readyz` answers 503 with `"problem":"late-checks"`. The worker runs, but a check has waited for more than three times `CHECK_EVERY_MINUTES`.
 
@@ -53,7 +141,7 @@ Docker starts the worker again after a crash and after a restart of the computer
 2. Without another reason there are too many people for one worker. Set a higher `CHECK_EVERY_MINUTES` in `settings.env`, for example `30`.
 3. Use the new setting: `open-requests up --detach --wait`
 
-## The database is full
+### The database is full
 
 **What you see:** `/readyz` answers 503 with `"problem":"database"`. The log of the worker holds the code `53100`. The log of the database says "No space left on device". `open-requests ps` can still call the database healthy.
 
@@ -68,7 +156,7 @@ Docker starts the worker again after a crash and after a restart of the computer
 
 5. To keep less from now on, set a lower `KEEP_EMAILS_DAYS`, at least 31, and run `open-requests up --detach --wait`. The worker deletes every conversation whose last email is older, when it starts. A conversation that waits for an answer stays until then, also when Gmail does not list it any more. The database uses the room again for new emails, but the disk does not look emptier.
 
-## Google refuses
+### Google refuses
 
 **What you see:** the page says that new emails cannot be checked, and the log of the worker says `The check ... failed` with one of these words:
 
@@ -91,7 +179,7 @@ open-requests up --detach --wait --force-recreate server worker
 
 After `client`, `disabled` and `firm` the checks of a person start again when that person chooses "Check for new email" or signs in.
 
-## The token key leaked
+### The token key leaked
 
 The token key seals the permission to read Gmail. Somebody who has the key **and** the database or a backup can read the Gmail of everybody who signed in. **A new key alone does not help,** because the old permissions still count at Google. Keep this order:
 
@@ -114,7 +202,7 @@ The token key seals the permission to read Gmail. Somebody who has the key **and
 
 When the key did not leak and you only want another one, steps 3 to 5 are enough, without the new client secret. Everybody must sign in again then too.
 
-## A database password leaked
+### A database password leaked
 
 Whoever could read a password file could read the token key beside it. **Then do [the steps for the token key](#the-token-key-leaked) too.**
 
@@ -135,7 +223,7 @@ open-requests up --detach --wait --force-recreate migrate rights server worker
 
 The line before the last must answer `ALTER ROLE`. Then ask `/readyz`. It answers 200 within a minute. Nobody must sign in again.
 
-## A backup must be restored
+### A backup must be restored
 
 **What you lose:** everything since the backup. New emails are fetched again from Gmail. The choices that people made since then are gone.
 
@@ -158,7 +246,7 @@ The line before the last must answer `ALTER ROLE`. Then ask `/readyz`. It answer
 
 **On a new computer,** set up the tool first, with the token key that you kept apart, and start it once. Then begin with step 3. With another token key everything works too, but everybody must sign in again.
 
-## A new version is installed
+### A new version is installed
 
 The page cannot be used for some minutes. Tell people before.
 
