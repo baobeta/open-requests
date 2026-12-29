@@ -47,6 +47,13 @@ const expectRefusal = async (command: string, settings: Record<string, string>, 
   expect(complaints).toContain(words)
 }
 
+test('nothing is changed after a restore without a database server, and one line says why', async () => {
+  const { exitCode, output, complaints } = await run('afterRestoreCommand', {})
+  expect({ exitCode, output }).toEqual({ exitCode: 1, output: '' })
+  expect(complaints).toContain('needs a Postgres server')
+  expect(complaints.split('\n')).toHaveLength(1)
+})
+
 test('a way into the repository through a link is refused before anything is made there', async () => {
   const link = join(folder, 'link')
   await symlink(REPOSITORY, link)

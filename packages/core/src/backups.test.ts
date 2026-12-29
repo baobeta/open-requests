@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
+  describeAfterRestore,
   canOthersWrite,
   compareRowCounts,
   describeBadChecksum,
@@ -171,6 +172,14 @@ test('the operator reads how old the checked backup is', () => {
   expect(describeGoodBackup({ name, path: `/backups/${name}.dump`, rowCounts: { a: 2 }, now })).toBe(
     `The backup /backups/${name}.dump can be restored. It was made 3 days ago. 2 rows in 1 table came back, the same as at the time of the backup`,
   )
+})
+
+test.each([
+  [0, 'No session came back with the backup'],
+  [1, '1 session that came back with the backup was ended'],
+  [3, '3 sessions that came back with the backup were ended'],
+])('the operator reads how many people must sign in again after a restore: %i', (count, words) => {
+  expect(describeAfterRestore(count)).toContain(words)
 })
 
 describe('the record beside a dump', () => {

@@ -75,6 +75,26 @@ test.each<[string, () => Record<string, string>]>([
   expect(checked.output).toContain('can be restored')
 })
 
+test.each<[string, () => Record<string, string>]>([
+  ['behind an address', () => ({ DATABASE_URL: address })],
+  ['in a container', () => ({ DATABASE_CONTAINER: CONTAINER })],
+])('sessions that came back with a backup do not count any more in a database %s', async (_name, settings) => {
+  await askDatabase('CREATE TABLE IF NOT EXISTS sign_in_attempt (id integer)')
+  await askDatabase('INSERT INTO sign_in_attempt VALUES (1)')
+  await askDatabase("INSERT INTO person VALUES ('mia', 'some-subject', 'mia@firm.example', now(), now())")
+  await askDatabase("INSERT INTO session VALUES ('some-hash', 'mia', now(), now())")
+  const ended = await run('afterRestoreCommand', settings())
+  const [sessions, attempts, people] = await Promise.all(
+    ['session', 'sign_in_attempt', 'person'].map((table) => askDatabase(`SELECT count(*) FROM ${table}`)),
+  )
+  await askDatabase('DROP TABLE sign_in_attempt')
+  await askDatabase('DELETE FROM person')
+  expect(ended).toMatchObject({ exitCode: 0, complaints: '' })
+  expect(ended.output).toContain('1 session that came back with the backup was ended')
+  expect({ sessions, attempts, people }).toEqual({ sessions: '0', attempts: '0', people: '1' })
+  expect(await run('afterRestoreCommand', settings())).toMatchObject({ exitCode: 0, complaints: '' })
+})
+
 test('a backup is of one moment, also while the tool goes on writing', async () => {
   await askDatabase('CREATE TABLE end_of_writing (id integer)')
   const writer = askDatabase(WRITE_WITHOUT_A_PAUSE)

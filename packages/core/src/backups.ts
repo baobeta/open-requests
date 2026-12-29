@@ -58,7 +58,7 @@ export const FOLDER_OPEN_TO_OTHERS = failed(
 )
 
 const NO_SERVER = failed(
-  'vp run backup needs a Postgres server, in DATABASE_URL or in DATABASE_CONTAINER. For a database in a folder, stop the page and copy the folder',
+  'This command needs a Postgres server, in DATABASE_URL or in DATABASE_CONTAINER. For a database in a folder, stop the page and copy the folder',
 )
 
 const TWO_DATABASES = failed('Only one of DATABASE_CONTAINER and DATABASE_URL can be set')
@@ -200,6 +200,19 @@ export const describeWarnings = (warnings: string): string => `Postgres says:\n$
 
 export const describeBackup = (path: string, counts: RowCounts): string =>
   `The backup is in ${path}. It holds ${countRows(counts)}, also the text of emails. Check it with: vp run backup-check`
+
+export const describeAfterRestore = (endedCount: number): string => {
+  const ended =
+    endedCount === 0
+      ? 'No session came back with the backup'
+      : `${countOf(endedCount, 'session')} that came back with the backup ${endedCount === 1 ? 'was' : 'were'} ended`
+  return `${ended}. Everybody signs in again. Now the page and the worker can start`
+}
+
+export const describeFailedEnding = (complaints: string): Failure =>
+  failed(
+    `The sessions of the backup still count. Do not start the page before this command worked. Postgres says:\n${complaints}`,
+  )
 
 const readTimeOfBackup = (name: string): string => name.replace(NAME_OF_BACKUP, '$1T$2:$3:$4Z')
 

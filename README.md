@@ -78,7 +78,8 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run trial-down` | Removes the trial with its database, images and secrets | Free |
 | `vp run backup` | Writes a compressed backup of the Postgres database into `BACKUP_FOLDER`. Needs Docker | Free |
 | `vp run backup-check` | Restores the newest backup into a temporary database, compares its checksum and the number of rows, and says how old it is. Needs Docker | Free |
-| `vp run backup-test` | Tests both backup commands with a real Postgres server in a container. Needs Docker | Free |
+| `vp run after-restore` | Ends the sessions that came back with a restored backup. See [When something goes wrong](docs/operations.md#a-backup-must-be-restored). Needs Docker | Free |
+| `vp run backup-test` | Tests the commands for backups with a real Postgres server in a container. Needs Docker | Free |
 | `vp check --fix` | Formats the files and applies the safe lint fixes | Free |
 
 A commit hook formats and lints the files you stage. `vp install` sets it up. It does not run the tests, so `vp run verify` stays your job.

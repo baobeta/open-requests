@@ -47,6 +47,10 @@ export default defineConfig({
         command: 'node --env-file-if-exists=.env apps/operations/src/backupCheckCommand.ts',
         cache: false,
       },
+      'after-restore': {
+        command: 'node --env-file-if-exists=.env apps/operations/src/afterRestoreCommand.ts',
+        cache: false,
+      },
       'sign-in-trial': {
         command: 'node apps/server/src/signInTrialCommand.ts',
         dependsOn: ['@open-requests/web#build'],

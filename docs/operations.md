@@ -132,9 +132,10 @@ When the key did not leak and you only want another one, steps 3 to 5 are enough
    ```
 
    None of the three prints anything when it works.
-5. Start everything: `open-requests up --detach --wait`
-6. Ask `/readyz`. It answers 200. Open the page and look at your own list.
-7. **Tell the people who deleted their emails since the backup.** Their emails are back, and they must delete them again. The permission at Google is not back.
+5. End the sessions that came back: `vp run after-restore`. **Do not leave this out.** The backup also holds the sessions of its day. Somebody who signed out since then, for example on a computer that other people use, would be signed in there again. Everybody signs in again after this step. The permission at Google stays, so Google does not ask for it again.
+6. Start everything: `open-requests up --detach --wait`
+7. Ask `/readyz`. It can answer 503 with `late-checks` for some minutes, because every check is late after a restore. Then it answers 200. Open the page and look at your own list.
+8. **Tell the people who deleted their emails since the backup.** Their emails are back, and they must delete them again. The permission at Google is not back.
 
 **On a new computer,** set up the tool first, with the token key that you kept apart, and start it once. Then begin with step 3. With another token key everything works too, but everybody must sign in again.
 
