@@ -1,5 +1,7 @@
 # Prepare replies
 
+The tool can prepare the next step for each question: a reply, a message to the person who has the missing input, or a note that you must decide.
+
 Claude reads one question at a time, looks in the project files and saves one draft. There are two ways to start it.
 
 **1. With the agent command.** It needs the key in `.env`, and **every run costs money**.
