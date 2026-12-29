@@ -199,7 +199,7 @@ flowchart LR
   B["Browser"] -->|HTTPS| Caddy
   subgraph Compose["Docker Compose"]
     Caddy --> S["server"]
-    M["migrate (runs once)"] --> P[("Postgres")]
+    M["migrate, then rights (run once)"] --> P[("Postgres")]
     S --> P
     W["worker"] --> P
   end
