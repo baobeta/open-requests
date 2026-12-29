@@ -67,11 +67,14 @@ test.each([
   },
 )
 
-test(
-  'the worker does not start on a database that is behind, and names the command that helps',
+test.each([
+  ['behind', 0, /^The database is behind this program by \d+ migrations\.[^\n]+vp run migrate[^\n]+\n$/],
+  ['ahead', Number.MAX_SAFE_INTEGER, /^The database is newer than this program\.[^\n]+\n$/],
+])(
+  'the worker does not start on a database that is %s, and says what helps',
   { timeout: LONGEST_TEST_IN_MILLISECONDS },
-  async () => {
-    const server = await startFakePostgres({ lastMigration: 0 })
+  async (_state, lastMigration, words) => {
+    const server = await startFakePostgres({ lastMigration })
     const worker = spawn(process.execPath, COMMAND, {
       ...TIME_LIMIT,
       env: chooseEnvironment({ DATABASE_URL: server.address }),
@@ -81,7 +84,7 @@ test(
     const [exitCode] = await once(worker, 'close')
     server.close()
     expect(exitCode).toBe(1)
-    expect(complained).toMatch(/^The database is behind this program by \d+ migrations\.[^\n]+vp run migrate[^\n]+\n$/)
+    expect(complained).toMatch(words)
   },
 )
 

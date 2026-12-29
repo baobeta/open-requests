@@ -11,7 +11,7 @@ import {
   readPort,
 } from '@open-requests/core/localServer'
 import { chooseMailbox, DEFAULT_MAILBOX } from '@open-requests/core/mailboxChoice'
-import { findOldDatabase, type MigrationState } from '@open-requests/core/migrations'
+import { refuseOtherDatabase, type MigrationState } from '@open-requests/core/migrations'
 import type { PageList } from '@open-requests/core/pageList'
 import { readServerSettings, type ServerSettings } from '@open-requests/core/serverSettings'
 import { createGmailReader, createGoogleSignIn } from '@open-requests/gmail/googleClient'
@@ -45,10 +45,10 @@ const readOptions = () =>
 
 type OpenedStorage = { isFolder: boolean; readState: () => Promise<MigrationState | Failure> }
 
-const stopOnOldDatabase = async ({ isFolder, readState }: OpenedStorage): Promise<void> => {
+const stopOnOtherDatabase = async ({ isFolder, readState }: OpenedStorage): Promise<void> => {
   if (isFolder) return
-  const oldDatabase = findOldDatabase(await readState())
-  if (oldDatabase !== null) stop(oldDatabase.reason)
+  const otherDatabase = refuseOtherDatabase(await readState())
+  if (otherDatabase !== null) stop(otherDatabase.reason)
 }
 
 const log = createProgramLog()
@@ -67,7 +67,7 @@ const startOrStop = async (server: FastifyInstance, { port, listenAddress, publi
 const startWithSignIn = async (pageDirectory: string, port: number, settings: ServerSettings): Promise<void> => {
   const opened = await openPeople(process.env)
   if (opened.outcome === 'failed') stop(opened.reason)
-  await stopOnOldDatabase(opened)
+  await stopOnOtherDatabase(opened)
   const addresses = chooseGoogle(settings.inventedGoogle)
   const page = openPageWithChecks({
     pageDirectory,
@@ -89,7 +89,7 @@ const startWithSignIn = async (pageDirectory: string, port: number, settings: Se
 const startWithoutSignIn = async (pageDirectory: string, port: number, finder: string): Promise<void> => {
   const storage = await openStore(process.env, 'invented')
   if (storage.outcome === 'failed') stop(storage.reason)
-  await stopOnOldDatabase(storage)
+  await stopOnOtherDatabase(storage)
   const { store, readState, close } = storage
   const checkedMail = Promise.withResolvers<PageList>()
   const server = createPageServer({

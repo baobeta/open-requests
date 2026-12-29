@@ -4,10 +4,10 @@
 
 | Database | Who runs the missing steps |
 | --- | --- |
-| A Postgres server | Only `vp run migrate`. The page, the worker and the other commands check when they open the database, and refuse one that is behind. While it runs, the command holds a lock in the database, so a second one waits and then finds nothing to do |
+| A Postgres server | Only `vp run migrate`. The page, the worker and the other commands check when they open the database, and refuse one that is behind or ahead. While it runs, the command holds a lock in the database, so a second one waits and then finds nothing to do |
 | A folder | Every program, when it opens the folder. Only one program can have it open, so nobody else can be in the way |
 
-A program accepts a database that is newer than itself. So write each change in a way that the version before it can still work with: add first, and remove in a later version.
+A program refuses a database that is newer than itself, on a server and in a folder. So stop the page and the worker before you migrate, and restore the backup from before the update to go back to an older version. [When something goes wrong](../../docs/operations.md#a-new-version-is-installed) has the steps.
 
 To change a table:
 

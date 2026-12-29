@@ -2,7 +2,8 @@ import { fileURLToPath } from 'node:url'
 import { max, sql } from 'drizzle-orm'
 import { readMigrationFiles, type MigrationConfig } from 'drizzle-orm/migrator'
 import { bigint, pgSchema } from 'drizzle-orm/pg-core'
-import { compareMigrations, type MigrationState } from '@open-requests/core/migrations'
+import type { Failure } from '@open-requests/core/commandResult'
+import { compareMigrations, refuseNewerDatabase, type MigrationState } from '@open-requests/core/migrations'
 import { nameCause } from './errorCause.ts'
 import type { Queries } from './openDatabase.ts'
 
@@ -33,10 +34,22 @@ const readLastMigration = async (queries: Queries): Promise<number | null> => {
 export const readMigrationState = async (queries: Queries): Promise<MigrationState> =>
   compareMigrations(await readLastMigration(queries), listKnownMigrations())
 
-export const migrateAlone = async (queries: Queries, migrate: () => Promise<void>): Promise<number> => {
-  await queries.execute(sql`select pg_advisory_lock(${ONE_PROGRAM_MIGRATES})`)
+export type Migrated = { outcome: 'migrated'; addedCount: number }
+
+export const migrateUnlessNewer = async (
+  queries: Queries,
+  migrate: () => Promise<void>,
+): Promise<Migrated | Failure> => {
   const state = await readMigrationState(queries)
+  const refusal = refuseNewerDatabase(state)
+  if (refusal !== null) return refusal
   if (state.outcome === 'behind') await migrate()
+  return { outcome: 'migrated', addedCount: state.outcome === 'behind' ? state.missingCount : 0 }
+}
+
+export const migrateAlone = async (queries: Queries, migrate: () => Promise<void>): Promise<Migrated | Failure> => {
+  await queries.execute(sql`select pg_advisory_lock(${ONE_PROGRAM_MIGRATES})`)
+  const migrated = await migrateUnlessNewer(queries, migrate)
   await queries.execute(sql`select pg_advisory_unlock(${ONE_PROGRAM_MIGRATES})`)
-  return state.outcome === 'behind' ? state.missingCount : 0
+  return migrated
 }

@@ -5,8 +5,10 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
+import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import type { DatabaseChoice } from '@open-requests/core/databaseChoice'
+import { listKnownMigrations } from './migrate.ts'
 import { DATABASE_FOLDER, openDatabase, type Database } from './openDatabase.ts'
 import { createStore } from './postgresStore.ts'
 import { mark } from './tables.ts'
@@ -62,6 +64,21 @@ const addMark = async (database: Database, questionId: string): Promise<void> =>
   })
   await opened.release()
 }
+
+test('a folder that a newer version of this program changed is refused, and stays as it is', async () => {
+  const database = openFolder()
+  await addMark(database, 'some-question')
+  const opened = await database.open()
+  if (opened.outcome === 'failed') throw new Error(opened.reason)
+  const newer = Math.max(...listKnownMigrations()) + 1
+  await opened.queries.execute(
+    sql`insert into drizzle.__drizzle_migrations (hash, created_at) values ('newer', ${newer})`,
+  )
+  await opened.release()
+  const refused = { outcome: 'failed', reason: expect.stringContaining('The database is newer than this program') }
+  expect(await database.open()).toEqual(refused)
+  expect(await openFolder().open()).toEqual(refused)
+})
 
 const runNode = promisify(execFile)
 const ADD_MARKS_IN_OTHER_PROGRAM = `

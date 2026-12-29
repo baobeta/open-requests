@@ -190,8 +190,15 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
     return { printed, exitCode, page: await page.text() }
   }
 
-  test.each(['gmail', 'invented'])('does not start on a database that is behind (%s)', async (mailbox) => {
-    const server = await startFakePostgres({ lastMigration: 0 })
+  const BEHIND = /^The database is behind this program by \d+ migrations\.[^\n]+vp run migrate[^\n]+\n$/
+  const AHEAD = /^The database is newer than this program\.[^\n]+\n$/
+
+  test.each([
+    ['behind', 'gmail', 0, BEHIND],
+    ['behind', 'invented', 0, BEHIND],
+    ['ahead', 'gmail', Number.MAX_SAFE_INTEGER, AHEAD],
+  ])('does not start on a database that is %s (%s)', async (_state, mailbox, lastMigration, words) => {
+    const server = await startFakePostgres({ lastMigration })
     const program = startReal(server.address, await findFreePort(), mailbox)
     let printed = ''
     let complained = ''
@@ -200,7 +207,7 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
     const [exitCode] = await once(program, 'close')
     server.close()
     expect({ exitCode, printed }).toEqual({ exitCode: 1, printed: '' })
-    expect(complained).toMatch(/^The database is behind this program by \d+ migrations\.[^\n]+vp run migrate[^\n]+\n$/)
+    expect(complained).toMatch(words)
   })
 
   test('checks the emails itself with a database in a folder, uses the free finder that was asked for, and ends', async () => {

@@ -10,7 +10,7 @@ import { migrate as migrateFolder } from 'drizzle-orm/pglite/migrator'
 import { Pool } from 'pg'
 import type { Failure } from '@open-requests/core/commandResult'
 import type { DatabaseChoice } from '@open-requests/core/databaseChoice'
-import { findOldDatabase, type MigrationState } from '@open-requests/core/migrations'
+import { refuseOtherDatabase, type MigrationState } from '@open-requests/core/migrations'
 import {
   describeBlockedLock,
   describeBusyDatabase,
@@ -19,7 +19,7 @@ import {
 } from '@open-requests/core/storeFailure'
 import { nameCause } from './errorCause.ts'
 import { takeLock } from './fileLock.ts'
-import { GENERATED_MIGRATIONS, migrateAlone, readMigrationState } from './migrate.ts'
+import { GENERATED_MIGRATIONS, migrateAlone, migrateUnlessNewer, readMigrationState, type Migrated } from './migrate.ts'
 
 export const DATABASE_FOLDER = fileURLToPath(new URL('../../../data/database', import.meta.url))
 
@@ -86,7 +86,7 @@ const keepOpen = ({ borrow, prepare, close }: Connections): Database => {
   const findProblem = async (): Promise<Failure | null> => {
     preparation ??= readStateUntilCurrent()
     const state = await preparation
-    return state.outcome === 'failed' ? state : findOldDatabase(state)
+    return state.outcome === 'failed' ? state : refuseOtherDatabase(state)
   }
   return {
     isFolder: false,
@@ -128,15 +128,12 @@ const connectToPostgres = (address: string, longestWaitForAnswer: number) => {
   }
 }
 
-export type Migrated = { outcome: 'migrated'; addedCount: number }
-
 export const migratePostgres = async (address: string): Promise<Migrated | Failure> => {
   const { borrow, close } = connectToPostgres(address, LONGEST_MIGRATION_IN_MILLISECONDS)
   try {
-    const addedCount = await useAndRelease(await borrow(), (queries) =>
+    return await useAndRelease(await borrow(), (queries) =>
       migrateAlone(queries, () => migrateServer(queries, GENERATED_MIGRATIONS)),
     )
-    return { outcome: 'migrated', addedCount }
   } catch (error) {
     return describeFailedMigration(nameCause(error))
   } finally {
@@ -184,8 +181,10 @@ const openFolderAlone = async (folder: string, longestWait: number): Promise<Ope
       }
     }
     try {
-      await migrate()
-      return { outcome: 'opened', queries, release }
+      const migrated = await migrateUnlessNewer(queries, migrate)
+      if (migrated.outcome === 'migrated') return { outcome: 'opened', queries, release }
+      await release()
+      return migrated
     } catch (error) {
       await close()
       throw error
