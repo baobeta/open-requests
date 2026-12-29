@@ -441,6 +441,31 @@ export const testJobs = (
       expect(await readTimes()).toEqual(Object.entries(times))
     })
 
+    test('a question that waits for longer than Gmail lists its email stays, with its result and its choice', async () => {
+      const personId = await planFor()
+      const store = people.storeOf(personId)
+      await jobs.finishJob(await take(), { nextDueAt: NOW, mail: makeMail(['waiting', 'listed']) })
+      const result = { outcome: 'checked' as const, found: [] }
+      const check = { threadId: 'waiting', finder: 'some-finder', contentHash: 'some-hash', result, checkedAt: NOW }
+      await store.saveCheck(check)
+      await store.changeMark({
+        questionId: 'w-1',
+        mark: { kind: 'waiting', on: 'Tom' },
+        seenVersion: 0,
+        changedAt: NOW,
+      })
+      const mail = makeMail(['listed'])
+      mail.lastFetch.fetchedAt = '2026-12-05T09:00:00.000Z'
+      expect(await jobs.finishJob(await take(), { nextDueAt: NOW, mail })).toEqual(SAVED)
+      expect(await readThreadIds(personId)).toEqual(['listed', 'waiting'])
+      expect((await readConnection(personId)).lastFetch).toEqual({
+        ...mail.lastFetch,
+        threadIds: ['listed', 'waiting'],
+      })
+      expect(await store.readChecks('some-finder')).toMatchObject({ checks: [{ threadId: 'waiting' }] })
+      expect(await store.readMarks()).toMatchObject({ marks: { 'w-1': { mark: { kind: 'waiting' } } } })
+    })
+
     test('a check without new emails keeps everything that was fetched', async () => {
       const personId = await planFor()
       await jobs.finishJob(await take(), { nextDueAt: NOW, mail: makeMail(['a']) })

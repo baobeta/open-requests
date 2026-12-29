@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { and, eq, gte, sql, type SQL } from 'drizzle-orm'
 import type { NextDue, SignOfLife } from '@open-requests/core/health'
 import { lockJob, readStoredProblem } from '@open-requests/core/mailboxCheck'
-import { nameMailboxOf, NO_CONNECTION } from '@open-requests/core/people'
+import { nameMailboxOf, NO_CONNECTION, readFetchOfPerson } from '@open-requests/core/people'
 import { createTableQueries } from './askTable.ts'
 import type { CheckedMail, Jobs, TakenJob } from './jobs.ts'
-import { keepOwner, removeOtherThreads, writeLastEmailTimes, writeThreads } from './mailboxRows.ts'
+import { keepOwner, removeUnlistedThreads, writeLastEmailTimes, writeThreads } from './mailboxRows.ts'
 import type { Database, Queries } from './openDatabase.ts'
 import { gmailConnection, job, person, workerSign } from './tables.ts'
 
@@ -99,16 +99,24 @@ const writeMail = async (
   personId: string,
   { threads, lastEmailAtOf, lastFetch, historyId, isFullFetch }: CheckedMail,
 ): Promise<void> => {
-  const allowed = await transaction
-    .update(gmailConnection)
-    .set({ lastFetch, historyId, ...(isFullFetch && { fullFetchAt: new Date(lastFetch.fetchedAt) }) })
+  const [connection] = await transaction
+    .select({ lastFetch: gmailConnection.lastFetch })
+    .from(gmailConnection)
     .where(and(eq(gmailConnection.personId, personId), eq(gmailConnection.needsSignIn, false)))
-    .returning({ personId: gmailConnection.personId })
-  if (allowed.length === 0) return
+    .for('update')
+  if (connection === undefined) return
   const mailboxId = nameMailboxOf(personId)
   await writeThreads(transaction, mailboxId, threads, lastFetch.fetchedAt)
   await writeLastEmailTimes(transaction, mailboxId, lastEmailAtOf)
-  await removeOtherThreads(transaction, mailboxId, lastFetch.threadIds)
+  const before = readFetchOfPerson(connection.lastFetch)
+  await transaction
+    .update(gmailConnection)
+    .set({
+      lastFetch: await removeUnlistedThreads(transaction, mailboxId, before, lastFetch),
+      historyId,
+      ...(isFullFetch && { fullFetchAt: new Date(lastFetch.fetchedAt) }),
+    })
+    .where(eq(gmailConnection.personId, personId))
 }
 
 export const createJobs = (database: Database): Jobs => {

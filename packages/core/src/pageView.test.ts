@@ -946,7 +946,7 @@ describe('the own emails of a person', () => {
   test('show the day when they were checked, and the invented ones the day of the list', () => {
     const shown = materialOf({ ...list, ownMail })
     expect(viewPage(shown, fresh).origin[0]?.text).toMatch(
-      /conversations?, checked on 9 November\. A conversation is deleted here 90 days after its last email\.$/,
+      /conversations?, checked on 9 November\. A conversation is deleted here 90 days after its last email\. While .* take its label away\.$/,
     )
     expect(viewPage(plain, fresh).origin[0]?.text).toMatch(/conversations?, as of \d+ \w+\.$/)
   })

@@ -66,7 +66,7 @@ Docker starts the worker again after a crash and after a restart of the computer
    open-requests exec database psql -U open_requests -c "select relname, pg_size_pretty(pg_total_relation_size(relid)) from pg_statio_user_tables order by pg_total_relation_size(relid) desc limit 5"
    ```
 
-5. To keep less from now on, set a lower `KEEP_EMAILS_DAYS`, at least 31, and run `open-requests up --detach --wait`. The worker deletes the older emails when it starts. The database uses the room again for new emails, but the disk does not look emptier.
+5. To keep less from now on, set a lower `KEEP_EMAILS_DAYS`, at least 31, and run `open-requests up --detach --wait`. The worker deletes every conversation whose last email is older, when it starts. A conversation that waits for an answer stays until then, also when Gmail does not list it any more. The database uses the room again for new emails, but the disk does not look emptier.
 
 ## Google refuses
 

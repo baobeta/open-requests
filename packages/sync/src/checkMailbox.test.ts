@@ -14,6 +14,7 @@ import {
 
 const GMAIL = '/gmail/v1/users/me'
 const CHECKED = { outcome: 'checked' }
+const MINUTES_PER_DAY = 24 * 60
 const LONG_AGO = '2026-01-01T00:00:00.000Z'
 const EXPIRED = { status: 400, body: { error: 'invalid_grant' } }
 const failed = { outcome: 'failed' as const, reason: 'The disk is full' }
@@ -83,6 +84,19 @@ describe('a check of a mailbox', () => {
     expect(await checkAgain()).toEqual(CHECKED)
     expect(world.google.requests.filter(({ path }) => path.startsWith(`${GMAIL}/threads/`))).toEqual([])
     expect((await world.readLastFetch(personId)).fetchedAt).toBe('2026-11-20T09:30:00.000Z')
+  })
+
+  test('keeps a question that waits for longer than Gmail lists its email', async () => {
+    await check()
+    world.google.behavior.answers[`${GMAIL}/threads`] = { status: 200, body: { threads: [{ id: 'visit-of-mia' }] } }
+    expect(await checkAgain()).toEqual(CHECKED)
+    expect(await world.readThreadIds(personId)).toEqual(['visit-of-mia'])
+    world.google.behavior.answers[`${GMAIL}/threads`] = { status: 200, body: {} }
+    for (const days of [12, 1]) {
+      expect(await checkAgain({}, days * MINUTES_PER_DAY)).toEqual(CHECKED)
+      expect(await world.readThreadIds(personId)).toEqual(['visit-of-mia'])
+      expect((await world.readLastFetch(personId)).threadIds).toEqual(['visit-of-mia'])
+    }
   })
 
   test('reads everything when Gmail does not know any more what changed', async () => {

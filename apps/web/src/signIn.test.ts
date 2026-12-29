@@ -168,7 +168,9 @@ describe('a person who is signed out', () => {
     expect(document.querySelector('h1')?.textContent).toContain('Open requests')
     expect(text()).toMatch(/only reads.*label “Clients”/)
     expect(text()).toContain('checked every 15 minutes in the background, also after you sign out')
-    expect(text()).toContain('A conversation is deleted here 90 days after its last email.')
+    expect(text()).toContain(
+      'A conversation is deleted here 90 days after its last email. While its last email is less than 29 days old, it also leaves when you delete it in Gmail or take its label away.',
+    )
     expect(asked).toEqual([SESSION_PATH])
     expect(document.activeElement).toBe(document.body)
     expect(document.title).toBe('Open requests')

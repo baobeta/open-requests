@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import type { Email, Thread } from './mail.ts'
-import { describeKeptEmails, findOldThreadIds, forgetThreads } from './oldEmails.ts'
+import { describeKeptEmails, findOldThreadIds, forgetThreads, sortOutUnlisted } from './oldEmails.ts'
+import type { FetchOfPerson } from './people.ts'
 
 const NOW = new Date('2026-11-20T09:00:00.000Z')
 const RULE = { keepEmailsDays: 90, now: NOW }
@@ -57,6 +58,59 @@ describe('a conversation is old', () => {
   })
 })
 
+describe('a conversation that Gmail does not list any more', () => {
+  const FETCHED_AT = NOW.toISOString()
+  const EXACTLY_29_DAYS_AGO = '2026-10-22T09:00:00.000Z'
+  const LONGER_THAN_29_DAYS_AGO = '2026-10-22T08:59:59.999Z'
+  const before: FetchOfPerson = {
+    fetchedAt: YESTERDAY,
+    query: 'label:"Clients" newer_than:30d',
+    label: 'Clients',
+    threadIds: ['listed', 'a'],
+    hasMore: false,
+    leftOutCount: 0,
+    withoutTextCount: 0,
+    leftOutIds: [],
+    withoutTextOf: {},
+  }
+  const fetched = { ...before, fetchedAt: FETCHED_AT, threadIds: ['listed'] }
+  const listed = store('listed', [LONGER_THAN_29_DAYS_AGO])
+
+  test('stays with its result when its last email is only too old for the list', () => {
+    const stored = [store('a', [LONGER_THAN_29_DAYS_AGO]), listed]
+    expect(sortOutUnlisted(stored, before, fetched)).toEqual({
+      removedIds: [],
+      lastFetch: { ...fetched, threadIds: ['listed', 'a'] },
+    })
+  })
+
+  test.each([
+    ['its last email is new, so it was deleted or lost its label', [EXACTLY_29_DAYS_AGO], null],
+    ['its last email has no text but is new', [LONGER_THAN_29_DAYS_AGO], YESTERDAY],
+  ])('leaves when %s', (_name, sentAt, lastEmailAt) => {
+    expect(sortOutUnlisted([store('a', sentAt, lastEmailAt), listed], before, fetched)).toEqual({
+      removedIds: ['a'],
+      lastFetch: fetched,
+    })
+  })
+
+  test('leaves when the settings name another label now, whatever its age is', () => {
+    const ofOtherLabel = { ...fetched, label: 'Projects' }
+    const stored = [store('a', [LONGER_THAN_29_DAYS_AGO]), listed]
+    expect(sortOutUnlisted(stored, before, ofOtherLabel)).toEqual({ removedIds: ['a'], lastFetch: ofOtherLabel })
+    expect(sortOutUnlisted(stored, null, fetched)).toEqual({ removedIds: ['a'], lastFetch: fetched })
+  })
+
+  test.each([
+    ['it has no readable text any more', { withoutTextOf: { a: 1 } }],
+    ['it was gone before it could be read', { leftOutIds: ['a'] }],
+  ])('leaves when Gmail did list it but %s, whatever its age is', (_name, change) => {
+    const stored = [store('a', [LONGER_THAN_29_DAYS_AGO]), listed]
+    const read = { ...fetched, ...change }
+    expect(sortOutUnlisted(stored, before, read)).toEqual({ removedIds: ['a'], lastFetch: read })
+  })
+})
+
 test('a list without the old conversations is still complete, and nothing else in it changes', () => {
   const lastFetch = {
     fetchedAt: YESTERDAY,
@@ -74,6 +128,8 @@ test('a list without the old conversations is still complete, and nothing else i
 })
 
 test('a person reads how long emails are kept', () => {
-  expect(describeKeptEmails(90)).toBe('A conversation is deleted here 90 days after its last email.')
+  expect(describeKeptEmails(90)).toBe(
+    'A conversation is deleted here 90 days after its last email. While its last email is less than 29 days old, it also leaves when you delete it in Gmail or take its label away.',
+  )
   expect(describeKeptEmails(31)).toContain('31 days')
 })
