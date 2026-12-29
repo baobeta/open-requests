@@ -120,7 +120,7 @@ When the key did not leak and you only want another one, steps 3 to 5 are enough
 
 **What you lose:** everything since the backup. New emails are fetched again from Gmail. The choices that people made since then are gone.
 
-1. Check that the newest backup can be read: `vp run backup-check`. It must say "can be restored", and it names the file.
+1. Check that the newest backup can be read: `vp run backup-check`. It must say "can be restored". It names the file and says how old it is. When it says that a newer backup was not finished, delete the files with that name and run it again.
 2. When the database still runs, keep its present state too: `vp run backup`. Then use the file from step 1, not the newest one.
 3. Stop the programs that write: `open-requests stop server worker`
 4. Replace the database. **This deletes what is in it now.** Put the name of your file into the last line:

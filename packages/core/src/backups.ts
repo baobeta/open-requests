@@ -3,7 +3,7 @@ import type { Failure } from './commandResult.ts'
 import { chooseDatabase } from './databaseChoice.ts'
 import { parseJson } from './json.ts'
 import type { Environment } from './secretFiles.ts'
-import { countOf } from './wording.ts'
+import { countOf, describeAge } from './wording.ts'
 
 export type BackupSource = { kind: 'container'; container: string } | { kind: 'address'; address: string }
 
@@ -19,6 +19,8 @@ export type ServerOfDatabase = {
 
 export type RowCounts = Record<string, number>
 
+export type BackupRecord = { rowCounts: RowCounts; checksum: string }
+
 export type ConnectionFromContainer = {
   settings: Record<string, string>
   certificate: { kind: 'known-authorities' } | { kind: 'file'; path: string } | null
@@ -32,10 +34,16 @@ const NAME_OF_CONTAINER = /^[a-zA-Z0-9][\w.-]*$/
 const THIS_COMPUTER = /^(?:localhost|127\.[\d.]+|\[::1\])$/i
 const THIS_COMPUTER_SEEN_FROM_A_CONTAINER = 'host.docker.internal'
 const USUAL_PORT = '5432'
-const NAME_OF_BACKUP = /^(open-requests-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.dump$/
+const NAME_OF_BACKUP = /^open-requests-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z$/
+const WRITING_OF_GROUP_AND_OTHERS = 0o022
 
 export const ENDING_OF_DUMP = '.dump'
-export const ENDING_OF_ROW_COUNTS = '.json'
+export const ENDING_OF_UNFINISHED_DUMP = '.dump.part'
+export const ENDING_OF_RECORD = '.json'
+const ENDINGS = [ENDING_OF_DUMP, ENDING_OF_UNFINISHED_DUMP, ENDING_OF_RECORD]
+
+export const START_OF_ROW_COUNTS = 'open-requests-row-counts-start'
+export const END_OF_ROW_COUNTS = 'open-requests-row-counts-end'
 
 const WRONG_FOLDER = failed(
   'BACKUP_FOLDER must be the full path of a folder for the backups, for example /var/backups/open-requests',
@@ -43,6 +51,10 @@ const WRONG_FOLDER = failed(
 
 export const FOLDER_IN_REPOSITORY = failed(
   'BACKUP_FOLDER must be outside of the repository, because a backup holds the text of emails and could get into Git or into an image',
+)
+
+export const FOLDER_OPEN_TO_OTHERS = failed(
+  'BACKUP_FOLDER can be changed by other people of this computer, who could then exchange a backup. Allow it only to yourself with: chmod 700, and the path of the folder',
 )
 
 const NO_SERVER = failed(
@@ -59,7 +71,13 @@ export const NO_BACKUP = failed('There is no complete backup in BACKUP_FOLDER. M
 
 export const UNREADABLE_ROW_COUNTS = failed('The numbers of rows could not be read')
 
+export const UNREADABLE_RECORD = failed(
+  'The file beside the dump, with the numbers of rows and the checksum, could not be read. Make a new backup with: vp run backup',
+)
+
 export const isInsideOf = (outer: string, inner: string): boolean => inner === outer || inner.startsWith(`${outer}/`)
+
+export const canOthersWrite = (rights: number): boolean => (rights & WRITING_OF_GROUP_AND_OTHERS) !== 0
 
 const withoutLastSlash = (path: string): string => path.replace(/\/+$/, '')
 
@@ -114,18 +132,53 @@ export const describeConnection = (
 export const nameBackup = (now: Date): string =>
   `open-requests-${now.toISOString().slice(0, 'yyyy-mm-ddThh:mm:ss'.length).replaceAll(':', '-')}Z`
 
+const listNamesOfBackups = (files: string[]): string[] => {
+  const names = ENDINGS.flatMap((ending) =>
+    files.filter((file) => file.endsWith(ending)).map((file) => file.slice(0, -ending.length)),
+  )
+  return [...new Set(names)].filter((name) => NAME_OF_BACKUP.test(name)).toSorted()
+}
+
+const isCompleteIn = (files: string[], name: string): boolean =>
+  [ENDING_OF_DUMP, ENDING_OF_RECORD].every((ending) => files.includes(`${name}${ending}`))
+
 export const findNewestBackup = (files: string[]): string | null =>
-  files
-    .flatMap((file) => NAME_OF_BACKUP.exec(file)?.[1] ?? [])
-    .filter((name) => files.includes(`${name}${ENDING_OF_ROW_COUNTS}`))
-    .toSorted()
-    .at(-1) ?? null
+  listNamesOfBackups(files).findLast((name) => isCompleteIn(files, name)) ?? null
+
+export const findUnfinishedBackupAfter = (complete: string, files: string[]): string | null =>
+  listNamesOfBackups(files).findLast((name) => name > complete && !isCompleteIn(files, name)) ?? null
+
+export const describeUnfinishedBackup = (name: string): Failure =>
+  failed(
+    `The backup ${name} was not finished, or it is still being made. See why, delete its files and make a new one with: vp run backup`,
+  )
 
 const rowCountsSchema = z
   .record(z.string(), z.number().int().nonnegative())
   .refine((counts) => Object.keys(counts).length > 0)
 
 export const readRowCounts = (text: string): RowCounts | null => rowCountsSchema.safeParse(parseJson(text)).data ?? null
+
+const backupRecordSchema = z.strictObject({
+  rowCounts: rowCountsSchema,
+  checksum: z.string().regex(/^[0-9a-f]{64}$/),
+})
+
+export const readBackupRecord = (text: string): BackupRecord | null =>
+  backupRecordSchema.safeParse(parseJson(text)).data ?? null
+
+export const writeBackupRecord = (record: BackupRecord): string => `${JSON.stringify(record, null, 2)}\n`
+
+export const separateRowCounts = (text: string): { rowCounts: RowCounts | null; warnings: string } => {
+  const lines = text.split('\n')
+  const start = lines.indexOf(START_OF_ROW_COUNTS)
+  const end = lines.indexOf(END_OF_ROW_COUNTS)
+  if (start === -1 || end < start) return { rowCounts: null, warnings: text }
+  return {
+    rowCounts: readRowCounts(lines.slice(start + 1, end).join('\n')),
+    warnings: [...lines.slice(0, start), ...lines.slice(end + 1)].join('\n'),
+  }
+}
 
 const describeDifference = (table: string, before: number | undefined, after: number | undefined): string | null => {
   if (before === after) return null
@@ -143,11 +196,22 @@ const countRows = (counts: RowCounts): string => {
   return `${countOf(rowCount, 'row')} in ${countOf(Object.keys(counts).length, 'table')}`
 }
 
+export const describeWarnings = (warnings: string): string => `Postgres says:\n${warnings}`
+
 export const describeBackup = (path: string, counts: RowCounts): string =>
   `The backup is in ${path}. It holds ${countRows(counts)}, also the text of emails. Check it with: vp run backup-check`
 
-export const describeGoodBackup = (path: string, counts: RowCounts): string =>
-  `The backup ${path} can be restored. ${countRows(counts)} came back, the same as at the time of the backup`
+const readTimeOfBackup = (name: string): string => name.replace(NAME_OF_BACKUP, '$1T$2:$3:$4Z')
+
+export type CheckedBackup = { name: string; path: string; rowCounts: RowCounts; now: Date }
+
+export const describeGoodBackup = ({ name, path, rowCounts, now }: CheckedBackup): string =>
+  `The backup ${path} can be restored. It was made ${describeAge(readTimeOfBackup(name), now)}. ${countRows(rowCounts)} came back, the same as at the time of the backup`
+
+export const describeBadChecksum = (path: string): Failure =>
+  failed(
+    `The backup ${path} is not as it was written, because its checksum is another one. Do not restore it. Use an older backup, and check the disk`,
+  )
 
 export const describeBadBackup = (path: string, differences: string[]): Failure =>
   failed(`The backup ${path} came back differently: ${differences.join(', ')}`)

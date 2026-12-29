@@ -1,13 +1,22 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
+  canOthersWrite,
   compareRowCounts,
+  describeBadChecksum,
   describeConnection,
+  describeGoodBackup,
   findNewestBackup,
+  findUnfinishedBackupAfter,
   isInsideOf,
   nameBackup,
   readBackupFolder,
   readBackupSource,
+  readBackupRecord,
   readRowCounts,
+  separateRowCounts,
+  END_OF_ROW_COUNTS,
+  START_OF_ROW_COUNTS,
+  writeBackupRecord,
 } from './backups.ts'
 
 const REPOSITORY = '/home/mia/open-requests'
@@ -32,6 +41,17 @@ describe('the folder for backups', () => {
       expect(readBackupFolder({ BACKUP_FOLDER: folder }, REPOSITORY)).toEqual(failed('outside of the repository'))
     },
   )
+
+  test.each([
+    [0o700, false],
+    [0o755, false],
+    [0o40700, false],
+    [0o770, true],
+    [0o702, true],
+    [0o41777, true],
+  ])('with the rights %o is open to the writing of others: %s', (rights, isOpen) => {
+    expect(canOthersWrite(rights)).toBe(isOpen)
+  })
 
   test('is compared by whole names of folders', () => {
     expect(isInsideOf('/a/b', '/a/b/c')).toBe(true)
@@ -126,7 +146,74 @@ test('the newest complete backup is found by its name, and a cut one is ignored'
   expect(findNewestBackup(['open-requests-2026-12-30T00-00-00Z.dump.part'])).toBeNull()
 })
 
+describe('a backup that was not finished', () => {
+  const [older, newer] = ['open-requests-2026-12-28T09-05-03Z', 'open-requests-2026-12-29T00-00-00Z']
+  const complete = [`${older}.dump`, `${older}.json`]
+
+  test.each([
+    ['the start of a dump', [`${newer}.dump.part`]],
+    ['the start of a dump and the numbers', [`${newer}.dump.part`, `${newer}.json`]],
+    ['only the numbers', [`${newer}.json`]],
+    ['a dump without the numbers', [`${newer}.dump`]],
+  ])('is noticed when it left %s and is newer than the good one', (_name, left) => {
+    expect(findUnfinishedBackupAfter(older, [...complete, ...left])).toBe(newer)
+  })
+
+  test('does not matter when it is older than the good one, and other files do not matter either', () => {
+    const good = [`${newer}.dump`, `${newer}.json`]
+    expect(findUnfinishedBackupAfter(newer, [...good, `${older}.dump.part`, 'zoo.json', 'zoo.dump.part'])).toBeNull()
+  })
+})
+
+test('the operator reads how old the checked backup is', () => {
+  const name = 'open-requests-2026-12-28T09-05-03Z'
+  const now = new Date('2026-12-31T10:00:00.000Z')
+  expect(describeGoodBackup({ name, path: `/backups/${name}.dump`, rowCounts: { a: 2 }, now })).toBe(
+    `The backup /backups/${name}.dump can be restored. It was made 3 days ago. 2 rows in 1 table came back, the same as at the time of the backup`,
+  )
+})
+
+describe('the record beside a dump', () => {
+  const record = { rowCounts: { 'public.thread': 3 }, checksum: 'ab'.repeat(32) }
+
+  test('comes back as it was written', () => {
+    expect(readBackupRecord(writeBackupRecord(record))).toEqual(record)
+  })
+
+  test.each(['', '{"public.thread": 3}', '{"rowCounts": {"public.thread": 3}}', '{"rowCounts": {}, "checksum": "ab"}'])(
+    'is refused when it is %s',
+    (text) => {
+      expect(readBackupRecord(text)).toBeNull()
+    },
+  )
+
+  test('tells the operator when the dump is not the one that was written', () => {
+    expect(describeBadChecksum('/backups/a.dump')).toEqual(failed('/backups/a.dump is not as it was written'))
+  })
+})
+
 describe('the numbers of rows', () => {
+  test('are found between the warnings of Postgres, and every warning is kept for the operator', () => {
+    const text = [
+      'WARNING:  database "requests" has a collation version mismatch',
+      START_OF_ROW_COUNTS,
+      '{"public.thread": 3}',
+      END_OF_ROW_COUNTS,
+      'HINT:  some advice',
+    ].join('\n')
+    expect(separateRowCounts(text)).toEqual({
+      rowCounts: { 'public.thread': 3 },
+      warnings: 'WARNING:  database "requests" has a collation version mismatch\nHINT:  some advice',
+    })
+  })
+
+  test.each(['', '{"public.thread": 3}', `${START_OF_ROW_COUNTS}\n{"public.thread": 3}`])(
+    'are missing when they do not stand between their two lines: %s',
+    (text) => {
+      expect(separateRowCounts(text)).toEqual({ rowCounts: null, warnings: text })
+    },
+  )
+
   test('are read only when they are numbers', () => {
     expect(readRowCounts('{"public.thread": 3}')).toEqual({ 'public.thread': 3 })
     for (const text of ['', '{}', '[]', '{"public.thread": "3"}', 'null']) expect(readRowCounts(text)).toBeNull()

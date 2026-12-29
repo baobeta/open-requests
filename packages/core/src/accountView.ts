@@ -6,7 +6,7 @@ import { LONGEST_SIGN_IN_IN_MINUTES, PERMISSIONS_AT_GOOGLE } from './gmailSignIn
 import { describeBackgroundChecks } from './mailboxCheck.ts'
 import { describeKeptEmails } from './oldEmails.ts'
 import { CHECK_NOT_STARTED, SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES, SIGN_IN_AGAIN } from './personFetch.ts'
-import { countOf, endWithFullStop, quoted } from './wording.ts'
+import { MILLISECONDS_PER_MINUTE, countMinutesSince, countOf, describeAge, endWithFullStop, quoted } from './wording.ts'
 
 export type AccountView = {
   personId: string
@@ -66,9 +66,6 @@ export const describeSignInRefusal = (code: string, permission = ''): string | n
     : reason
 }
 
-const MINUTES_PER_HOUR = 60
-const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
-const MILLISECONDS_PER_MINUTE = 60_000
 export const EARLIER_EMAILS = 'The list shows the emails from before.'
 
 export const CHECK_FOR_NEW_EMAIL = 'Check for new email'
@@ -77,18 +74,6 @@ export const DELETE_AND_SIGN_OUT = 'Delete my emails and sign out'
 export const FIRST_FETCH_RUNS: Note = {
   title: 'Your emails are being fetched',
   text: 'This can take a few minutes. The list opens by itself.',
-}
-
-const countMinutesSince = (time: string, now: Date): number =>
-  Math.floor((now.getTime() - Date.parse(time)) / MILLISECONDS_PER_MINUTE)
-
-const describeAge = (time: string, now: Date): string => {
-  const minutes = countMinutesSince(time, now)
-  if (minutes < 1) return 'just now'
-  if (minutes < MINUTES_PER_HOUR) return `${countOf(minutes, 'minute')} ago`
-  return minutes < MINUTES_PER_DAY
-    ? `${countOf(Math.floor(minutes / MINUTES_PER_HOUR), 'hour')} ago`
-    : `${countOf(Math.floor(minutes / MINUTES_PER_DAY), 'day')} ago`
 }
 
 const NOT_CHECKED_IN_BACKGROUND = 'Your emails are not checked until you sign in again.'

@@ -77,7 +77,7 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run trial-check` | Goes through the running trial like a person: signs in, marks, waits for a new email, deletes, stops and starts. Takes up to 8 minutes | Free |
 | `vp run trial-down` | Removes the trial with its database, images and secrets | Free |
 | `vp run backup` | Writes a compressed backup of the Postgres database into `BACKUP_FOLDER`. Needs Docker | Free |
-| `vp run backup-check` | Restores the newest backup into a temporary database and compares the number of rows. Needs Docker | Free |
+| `vp run backup-check` | Restores the newest backup into a temporary database, compares its checksum and the number of rows, and says how old it is. Needs Docker | Free |
 | `vp run backup-test` | Tests both backup commands with a real Postgres server in a container. Needs Docker | Free |
 | `vp check --fix` | Formats the files and applies the safe lint fixes | Free |
 
@@ -481,11 +481,11 @@ vp run backup
 vp run backup-check
 ```
 
-`backup-check` restores the newest backup into a new database without a network, compares the number of rows in each table, and removes that database again.
+`backup-check` compares the checksum of the newest backup, restores it into a new database without a network, compares the number of rows in each table, and removes that database again. It says how old the backup is. It fails when a newer backup was not finished. When Postgres gives a warning during `backup`, you see it, and the backup is made.
 
 | Setting | What it is |
 | --- | --- |
-| `BACKUP_FOLDER` | The full path of a folder outside of this repository. Only your user can open the files |
+| `BACKUP_FOLDER` | The full path of a folder outside of this repository. Only your user can open the files. A folder that other people can change is refused |
 | `DATABASE_CONTAINER` | The container with the database. For a Postgres server without a container, leave it out and set `DATABASE_URL` or `DATABASE_URL_FILE` |
 
 - **A backup holds the text of emails, and it is not encrypted.** Keep it on an encrypted disk.

@@ -6,16 +6,23 @@ import { rootCertificates } from 'node:tls'
 import {
   describeBackup,
   describeConnection,
+  describeWarnings,
   ENDING_OF_DUMP,
-  ENDING_OF_ROW_COUNTS,
+  ENDING_OF_RECORD,
+  ENDING_OF_UNFINISHED_DUMP,
+  END_OF_ROW_COUNTS,
   nameBackup,
   readBackupSource,
+  separateRowCounts,
+  START_OF_ROW_COUNTS,
+  UNREADABLE_ROW_COUNTS,
+  writeBackupRecord,
   type BackupSource,
   type ServerOfDatabase,
 } from '@open-requests/core/backups'
 import { fillInSecrets } from '@open-requests/core/secretFiles'
 import { readSecretFiles } from '@open-requests/store/readSecretFiles'
-import { COUNT_ROWS, expectRowCounts, ONLY_OWNER_MAY_READ, openBackupFolder } from './backupParts.ts'
+import { computeChecksum, COUNT_ROWS, ONLY_OWNER_MAY_READ, openBackupFolder } from './backupParts.ts'
 import { removeContainer, runDocker } from './docker.ts'
 import { runCommand } from './runCommand.ts'
 import type { Finished } from './runProgram.ts'
@@ -34,7 +41,9 @@ SELECT pg_export_snapshot() AS snapshot \\gset
 DO $$ BEGIN RAISE EXCEPTION 'pg_dump failed'; END $$;
 \\endif
 \\o |cat >&2
+\\qecho ${START_OF_ROW_COUNTS}
 ${COUNT_ROWS}
+\\qecho ${END_OF_ROW_COUNTS}
 \\o
 COMMIT;
 `
@@ -111,7 +120,7 @@ await runCommand({
     const source = await readSource()
     const folder = await openBackupFolder()
     const path = join(folder, nameBackup(new Date()))
-    const unfinished = `${path}${ENDING_OF_DUMP}.part`
+    const unfinished = `${path}${ENDING_OF_UNFINISHED_DUMP}`
     const file = await open(unfinished, 'wx', ONLY_OWNER_MAY_READ)
     try {
       const { exitCode, complaints } = await dump(source, {
@@ -120,14 +129,14 @@ await runCommand({
         signal,
       })
       if (exitCode !== 0) throw new Error(`The backup was not made\n${complaints}`)
-      const counts = expectRowCounts(complaints)
+      const { rowCounts, warnings } = separateRowCounts(complaints)
+      if (warnings !== '') console.error(describeWarnings(warnings))
+      if (rowCounts === null) throw new Error(UNREADABLE_ROW_COUNTS.reason)
       await file.sync()
-      await writeFile(`${path}${ENDING_OF_ROW_COUNTS}`, `${JSON.stringify(counts, null, 2)}\n`, {
-        flag: 'wx',
-        mode: ONLY_OWNER_MAY_READ,
-      })
+      const record = writeBackupRecord({ rowCounts, checksum: await computeChecksum(unfinished) })
+      await writeFile(`${path}${ENDING_OF_RECORD}`, record, { flag: 'wx', mode: ONLY_OWNER_MAY_READ })
       await rename(unfinished, `${path}${ENDING_OF_DUMP}`)
-      console.log(describeBackup(`${path}${ENDING_OF_DUMP}`, counts))
+      console.log(describeBackup(`${path}${ENDING_OF_DUMP}`, rowCounts))
       return 0
     } finally {
       await file.close()

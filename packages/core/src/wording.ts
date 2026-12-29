@@ -72,6 +72,22 @@ export const startWithCapital = (text: string): string => `${text.charAt(0).toUp
 export const countOf = (amount: number, singular: string, plural = `${singular}s`): string =>
   `${amount} ${amount === 1 ? singular : plural}`
 
+const MINUTES_PER_HOUR = 60
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
+export const MILLISECONDS_PER_MINUTE = 60_000
+
+export const countMinutesSince = (time: string, now: Date): number =>
+  Math.floor((now.getTime() - Date.parse(time)) / MILLISECONDS_PER_MINUTE)
+
+export const describeAge = (time: string, now: Date): string => {
+  const minutes = countMinutesSince(time, now)
+  if (minutes < 1) return 'just now'
+  if (minutes < MINUTES_PER_HOUR) return `${countOf(minutes, 'minute')} ago`
+  return minutes < MINUTES_PER_DAY
+    ? `${countOf(Math.floor(minutes / MINUTES_PER_HOUR), 'hour')} ago`
+    : `${countOf(Math.floor(minutes / MINUTES_PER_DAY), 'day')} ago`
+}
+
 export const joinDetails = (...details: (string | null)[]): string => details.filter(Boolean).join(', ')
 
 export const onOneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()

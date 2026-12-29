@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm, stat, truncate, writeFile } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vite-plus/test'
-import { findNewestBackup } from '@open-requests/core/backups'
+import { findNewestBackup, type BackupRecord } from '@open-requests/core/backups'
 import { migratePostgres } from '@open-requests/store/openDatabase'
 import { askDocker, removeContainer } from './docker.ts'
 import { runProgram } from './runProgram.ts'
@@ -67,7 +67,9 @@ test.each<[string, () => Record<string, string>]>([
   const files = await readdir(folder)
   expect(files).toHaveLength(2)
   for (const file of files) expect((await stat(join(folder, file))).mode & RIGHTS).toBe(0o600)
-  expect(JSON.parse(await readFile(`${await readNewest()}.json`, 'utf8'))).toMatchObject({ 'public.thread': 0 })
+  expect(JSON.parse(await readFile(`${await readNewest()}.json`, 'utf8'))).toMatchObject({
+    rowCounts: { 'public.thread': 0 },
+  })
   const checked = await run('backupCheckCommand')
   expect(checked).toMatchObject({ exitCode: 0, complaints: '' })
   expect(checked.output).toContain('can be restored')
@@ -85,19 +87,42 @@ test('a backup is of one moment, also while the tool goes on writing', async () 
   expect(await run('backupCheckCommand')).toMatchObject({ exitCode: 0, complaints: '' })
 })
 
+test('one changed bit in the descriptions of a backup is noticed', async () => {
+  await run('backupCommand', { DATABASE_CONTAINER: CONTAINER })
+  const file = `${await readNewest()}.dump`
+  const dump = await readFile(file)
+  const place = dump.indexOf('CREATE TABLE public.note')
+  expect(place).toBeGreaterThan(0)
+  dump.writeUInt8(dump.readUInt8(place) ^ 1, place)
+  await writeFile(file, dump)
+  expect(await run('backupCheckCommand')).toMatchObject({
+    exitCode: 1,
+    complaints: expect.stringContaining('is not as it was written'),
+  })
+})
+
+test('a warning of Postgres is shown, and the backup is made', async () => {
+  await askDatabase("UPDATE pg_database SET datcollversion = '1' WHERE datname = 'postgres'")
+  const made = await run('backupCommand', { DATABASE_CONTAINER: CONTAINER })
+  await askDatabase('ALTER DATABASE postgres REFRESH COLLATION VERSION')
+  expect(made).toMatchObject({ exitCode: 0, complaints: expect.stringContaining('collation version') })
+  expect(await run('backupCheckCommand')).toMatchObject({ exitCode: 0, complaints: '' })
+})
+
 test('a damaged backup is noticed', async () => {
   await run('backupCommand', { DATABASE_CONTAINER: CONTAINER })
   await truncate(`${await readNewest()}.dump`, SMALL_PART_IN_BYTES)
   const checked = await run('backupCheckCommand')
   expect(checked).toMatchObject({ exitCode: 1, output: '' })
-  expect(checked.complaints).toContain('pg_restore')
+  expect(checked.complaints).toContain('is not as it was written')
 })
 
 test('a backup that holds fewer rows than it should is noticed, and the table is named', async () => {
   await run('backupCommand', { DATABASE_CONTAINER: CONTAINER })
   const file = `${await readNewest()}.json`
-  const counts = JSON.parse(await readFile(file, 'utf8')) as Record<string, number>
-  await writeFile(file, JSON.stringify({ ...counts, 'public.note': (counts['public.note'] ?? 0) + 1 }))
+  const record = JSON.parse(await readFile(file, 'utf8')) as BackupRecord
+  const rowCounts = { ...record.rowCounts, 'public.note': (record.rowCounts['public.note'] ?? 0) + 1 }
+  await writeFile(file, JSON.stringify({ ...record, rowCounts }))
   const checked = await run('backupCheckCommand')
   expect(checked).toMatchObject({ exitCode: 1, output: '' })
   expect(checked.complaints).toContain('public.note had')
