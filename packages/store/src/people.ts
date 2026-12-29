@@ -29,7 +29,7 @@ export type Spending = {
     limits: AiLimits,
   ) => Promise<{ outcome: 'reserved' } | { outcome: 'limit-reached' } | Failure>
   readCents: (day: string) => Promise<({ outcome: 'read' } & SpentCents) | Failure>
-  add: (cost: CostOfCheck) => Promise<Saved | Failure>
+  add: (cost: CostOfCheck) => Promise<Saved | { outcome: 'person-is-gone' } | Failure>
 }
 
 export type People = {

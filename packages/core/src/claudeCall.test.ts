@@ -8,6 +8,7 @@ import {
   CONVERSATION_TOO_LONG,
   correctReservedPrice,
   decideAfterFailedCall,
+  describeCorrection,
   describePriceAboveReserved,
   judgeRefusals,
   NO_ANSWER_IN_TIME,
@@ -224,6 +225,16 @@ describe('the reserved price', () => {
     const corrected = { tokens, cents: -7 }
     expect(correctReservedPrice({ highestCents: 10, tokens, isReservationKept: true }, price)).toEqual(corrected)
     expect(correctReservedPrice({ highestCents: 10, tokens, isReservationKept: false }, price)).toEqual(corrected)
+  })
+
+  test('and what became of its correction are told in the log only when something is special', () => {
+    expect(describeCorrection({ outcome: 'saved' })).toBeNull()
+    expect(describeCorrection({ outcome: 'failed', reason: 'The disk is full' })).toMatch(
+      /highest possible price stays counted. The disk is full$/,
+    )
+    const gone = describeCorrection({ outcome: 'person-is-gone' })
+    expect(gone).toMatch(/person was deleted.*the sum for everybody has the real price/)
+    expect(gone).not.toContain('stays counted')
   })
 
   test('is named in the log when the real one is higher, and only then', () => {

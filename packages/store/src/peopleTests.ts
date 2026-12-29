@@ -572,7 +572,7 @@ export const testPeople = (
       expect(await store.saveDraft(draft, LATER)).toEqual(gone)
       expect(await store.addMissingDrafts([draft], LATER)).toEqual(gone)
       expect(await store.changeMark(change)).toEqual(gone)
-      expect(await peopleOfOther.spendingOf(personId).add(cost)).toEqual(gone)
+      expect(await peopleOfOther.spendingOf(personId).add(cost)).toEqual({ outcome: 'person-is-gone' })
       expect(Object.values(await countRowsOf(personId))).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0])
     })
 

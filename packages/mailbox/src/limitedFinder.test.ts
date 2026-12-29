@@ -224,6 +224,12 @@ test('a check whose answer tells no numbers of tokens stays counted with the hig
   expect(reportedTokens).toEqual([])
 })
 
+test('when the person was deleted during the check, the log does not say that the highest price stays', async () => {
+  const { check, reported } = prepare({ change: { add: async () => ({ outcome: 'person-is-gone' }) } })
+  expect(await check(makeThread('a'))).toEqual(CHECKED)
+  expect(reported).toEqual([expect.stringMatching(/person was deleted.*real price/)])
+})
+
 test('a price above the reserved one is counted, and one line of the log names the amounts', async () => {
   const { check, sumOf, reported } = prepare({ usedTokens: [{ input: 10, output: 20_000 }] })
   expect(await check(makeThread('a'))).toEqual(CHECKED)

@@ -2,9 +2,9 @@ import { explainReachedLimit, nameDayOfSpending, type AiFinder, type TokensUsed 
 import {
   correctReservedPrice,
   decideAfterFailedCall,
+  describeCorrection,
   describePriceAboveReserved,
   planCall,
-  reportUncorrectedPrice,
 } from '@open-requests/core/claudeCall'
 import type { Thread } from '@open-requests/core/mail'
 import type { FailedAnswer, FinderAnswer } from '@open-requests/core/questions'
@@ -49,10 +49,11 @@ export const createLimitedFinder =
         const [tokens] = used
         if (tokens) reportTokens(tokens)
         const change = correctReservedPrice({ highestCents: reserved.cents, tokens, isReservationKept }, aiFinder.price)
-        const surprise = describePriceAboveReserved({ highestCents: reserved.cents, change })
-        if (surprise !== null) reportFailure(surprise)
-        const corrected = change && (await spending.add({ ...reserved, ...change }))
-        if (corrected?.outcome === 'failed') reportFailure(reportUncorrectedPrice(corrected))
+        const notes = [
+          describePriceAboveReserved({ highestCents: reserved.cents, change }),
+          change && describeCorrection(await spending.add({ ...reserved, ...change })),
+        ]
+        for (const note of notes) if (note !== null) reportFailure(note)
       }
     }
 

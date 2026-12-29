@@ -11,6 +11,7 @@ import { spending, spendingOfEverybody } from './tables.ts'
 const RESERVED = { outcome: 'reserved' } as const
 const LIMIT_REACHED = { outcome: 'limit-reached' } as const
 const SAVED = { outcome: 'saved' } as const
+const PERSON_IS_GONE = { outcome: 'person-is-gone' } as const
 
 const addCents = (rows: SpentCents[]) => ({
   outcome: 'read' as const,
@@ -91,7 +92,7 @@ export const createSpending = (database: Database, personId: string): Spending =
               target: spendingOfEverybody.day,
               set: { cents: sql`${spendingOfEverybody.cents} + ${cents}` },
             })
-          if (!(await keepOwner(transaction, personId))) return NO_CONNECTION
+          if (!(await keepOwner(transaction, personId))) return PERSON_IS_GONE
           await transaction
             .insert(spending)
             .values({ personId, day, finder, inputTokens: tokens.input, outputTokens: tokens.output, cents })

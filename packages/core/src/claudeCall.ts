@@ -164,5 +164,15 @@ export const describePriceAboveReserved = ({
     ? null
     : `A check with Claude cost ${(highestCents + change.cents).toFixed(DECIMALS_OF_A_PRICE)} US cents, more than the ${highestCents.toFixed(DECIMALS_OF_A_PRICE)} that were counted before it`
 
-export const reportUncorrectedPrice = ({ reason }: Failure): string =>
-  `The real price of a check with Claude could not be saved, so the highest possible price stays counted. ${reason}`
+type Correction = { outcome: 'saved' } | { outcome: 'person-is-gone' } | Failure
+
+export const describeCorrection = (correction: Correction): string | null => {
+  switch (correction.outcome) {
+    case 'saved':
+      return null
+    case 'person-is-gone':
+      return 'A person was deleted while Claude checked a conversation. The sums of this person are gone, and the sum for everybody has the real price'
+    case 'failed':
+      return `The real price of a check with Claude could not be saved, so the highest possible price stays counted. ${correction.reason}`
+  }
+}
