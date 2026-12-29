@@ -64,6 +64,7 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run cases` | Prints the invented emails and their known answers | Free |
 | `vp run verify` | Checks format and lint, compiles every package and runs all tests. Run it before every commit | Free |
 | `vp run store-check` | Tests the database code with a real Postgres server in a container. Needs Docker. Run it before you commit a change to `packages/store` | Free |
+| `vp run image-check` | Builds the two container images with marked secrets lying around, and searches every layer for them. Also checks that the programs run without rights and refuse to start without a database server. Needs Docker | Free |
 | `vp check --fix` | Formats the files and applies the safe lint fixes | Free |
 
 A commit hook formats and lints the files you stage. `vp install` sets it up. It does not run the tests, so `vp run verify` stays your job.

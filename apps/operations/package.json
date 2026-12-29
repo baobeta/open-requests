@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "store-check": "node src/storeCheckCommand.ts",
+    "image-check": "node src/imageCheckCommand.ts",
     "typecheck": "tsc --noEmit",
     "test": "vp test run"
   },
