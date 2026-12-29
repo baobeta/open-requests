@@ -15,8 +15,19 @@
 | The server starts with `logger: false` today. Fastify has a built-in structured logger (pino). | `apps/server/src/pageServer.ts` |
 | There is no health route and no limit on requests per address today. | Searched the code |
 | Docker 28 is installed on this computer. | `docker --version` |
+| `@fastify/rate-limit` 11.3.1 can work without a limit on every route: with `global: false`, `createRateLimit` gives a function that only answers whether an address is over its limit. It then sets no headers and sends no answer, so the program does both. | Its README and its code |
+| It counts by `request.ip`. IPv6 addresses are counted together by network, /64 when nothing is set. | Its README and its code |
+| It keeps the counts in the memory of the process, at most 5,000 addresses for each limit. A restart starts at zero. Each `createRateLimit` has its own counts. | Its code |
+| Fastify reads the address of a visitor from `X-Forwarded-For` only with `trustProxy`. It takes addresses, networks and names such as `loopback`. The value `true` believes everybody. | Fastify documentation, "Server" |
+| `@fastify/helmet` 13 sets the headers of helmet 8 with a policy that is wider than ours, for example `style-src` with `unsafe-inline`. It works inside Fastify, so an answer to a broken request does not get its headers. | Its README and the README of helmet |
+| The lines that Fastify writes by itself hold the whole address with the query string, and raw errors. A `LogController` can replace them. | Fastify documentation, "Logging", and its code |
+| pino can look at every entry before it is written, with `hooks.logMethod`. With `sync: true` a line is written before the process ends. | pino documentation, "API", and tried |
+| The migrator of Drizzle takes no lock. It compares the time of the last saved migration with its files and runs all missing files in one transaction. | Its code |
+| `server.close()` of Node.js ends unused connections only once. A connection that a browser keeps open afterwards, or one that was never used, holds the server open. | Tried: stopping waited for the whole time until this was handled |
+| Control and C under `vp run` reaches the program as one signal, not as two. | Tried in a terminal |
+| Google writes free text into the field `error` of an answer. | The test with marked secrets found it in our log |
 
-Everything else about `@fastify/rate-limit`, `@fastify/helmet`, pino's redaction, `pg_dump` and Caddy must be read in their own documentation before it is used, and the plan's table gets a line for each.
+Everything else about `pg_dump` and Caddy must be read in their own documentation before it is used, and the plan's table gets a line for each.
 
 ## Decisions
 
@@ -63,3 +74,54 @@ Each task starts with a failing test. `vp run verify` before every commit.
 | A limit per address locks out a whole office behind one address | Generous named limits, and the README says how to change them. |
 | The folder database and containers get mixed up | The container programs refuse to start without `DATABASE_URL`. |
 | Removing old emails removes something a person still needs | Marks stay, the default is 90 days, and the page's origin text says how long emails are kept. |
+
+## Results of the first half (29 December 2026)
+
+Tasks 1 to 7 are built. Everything was tested with the invented Google and the free finder. No real Google call and no paid run was made. The README explains the new settings, commands and routes.
+
+| Task | What there is now |
+| --- | --- |
+| 1. Settings | One pure function for the page and one for the worker. Both name every problem at once, without a value. New: `TOKEN_KEY_FILE`, `TRUSTED_PROXY`, `KEEP_EMAILS_DAYS` |
+| 2. Migrations | `vp run migrate`, with a lock in the database, so two of them take turns. The page and the worker refuse to start on a database that is behind, and `/readyz` says so when it happens later |
+| 3. Logs | JSON lines on the standard output. An entry is written only when it has exactly the allowed fields, everything else is dropped or replaced by a fixed text. Tests with marked secrets for the page and the worker, also with a failing database and a failing Google |
+| 4. Health | `/healthz` and `/readyz`. `/readyz` says how many seconds the oldest due check is late |
+| 5. Stopping | Page and worker end by themselves, after 8 seconds at the latest. A second signal ends them at once. Tests with the real programs measure the time |
+| 6. Limits and headers | For each address and minute: 60 requests for the sign-in, 300 changes, 120 questions about the health. Every answer has the security headers, also the one to a broken request |
+| 7. Old emails | The program that checks the emails deletes old conversations and their results at its start and every 24 hours. Marks stay. The page says so before the sign-in, in the menu and beside the origin of the list |
+
+| Check | Result |
+| --- | --- |
+| `vp run verify` | 5,964 tests pass |
+| `vp run store-check` with a real Postgres | 128 tests pass |
+| `vp run cases`, `vp run list`, `vp run list --finder rules` | The same output as before this phase |
+| Page in Chrome, invented emails | List, mark, undo and the window "Waiting on someone" at 1440, 1024 and 500. The console was empty and no rule of the Content-Security-Policy was broken |
+| Page in Chrome, invented Google on another port | The way to the invented Google and back at 1440. List and menu at 1440, 1024 and 500, a mark and the sign-out at 500. The console of the page was empty. After the last changes of Phase 5 were joined, only the width 1024 was looked at again. The menu text while no worker runs was not seen, only tested |
+
+**What differs from the plan**
+
+- **The headers are set by our own code, not by `@fastify/helmet`.** They were already stricter than its usual ones, and they must also be on answers that Fastify does not send. New are `Cross-Origin-Opener-Policy`, `X-Frame-Options` and, only for an https address that is not this computer, `Strict-Transport-Security`.
+- **The trial needs no exception in the Content-Security-Policy.** The sign-in is a link and not a form, so `form-action 'none'` stays everywhere.
+- **Only a database that is behind stops the start.** One that cannot be reached does not, because it may come back. The page then answers with an error, and `/readyz` with 503.
+- **The folder database still changes its own tables at the start,** because only one program opens it. `vp run migrate` says that there is nothing to do.
+- **The other commands also refuse a server database that is behind,** for example `vp run list`.
+- **`KEEP_EMAILS_DAYS` starts at 31.** Fewer days would delete emails that the next check fetches again.
+- **The forced end comes after 8 seconds, not after 10,** so that it comes before the end that a container forces.
+- **Text for the person at the terminal goes to the error output now,** so that the standard output holds only JSON lines.
+- **While no worker runs, the menu says that old conversations are not deleted either.** The sentence about the days would not be true then.
+
+**Open on purpose**
+
+- **The page listens only on `127.0.0.1`.** Tasks 8 and 9 need a setting for the address on which it listens. The proxy must pass on the `Host` header.
+- **Only `TOKEN_KEY` can come from a file.** `TOKEN_KEY_BEFORE`, `GOOGLE_CLIENT_SECRET`, `ANTHROPIC_API_KEY` and `DATABASE_URL` cannot.
+- **The worker has no health route.** That it stands still is seen only in `/readyz` of the page, which stays at 200 then.
+- **`/readyz` notices a database that hangs only after the time limits of the connection,** 10 seconds to connect and 30 seconds for an answer.
+- **The limits count in the memory of one process.** A second page would count for itself. They can be changed only in the code.
+- **A broken HTTP request is not counted,** and the page with invented emails ignores `TRUSTED_PROXY`.
+- **A check that is cut off by the stop keeps its lock,** so the next one for this person can wait up to 10 minutes.
+- **The texts that Fastify writes about its own problems are not in the log,** only that there was one. This makes a search for a fault harder.
+- **All reports have the level `error`,** also an expected one such as a refused sign-in.
+- **A conversation whose newest email has no text that can be read** can be fetched and deleted again every day.
+- **The address, the sealed permission and the marks of people who do not come back stay.** Only their emails and results are deleted.
+- **The tests of the page start many databases at the same time.** On a computer with much other work, the start of one can take longer than its limit of 10 seconds. This happened in 2 runs. The same files passed alone, and no limit was raised.
+
+**Not tried:** a real proxy, a container, Safari and Firefox, `Strict-Transport-Security` in a browser, and the real Google.
