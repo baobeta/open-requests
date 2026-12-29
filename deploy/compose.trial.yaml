@@ -1,0 +1,26 @@
+x-address: &address
+  INVENTED_GOOGLE_ADDRESS: http://invented-google.localhost:${INVENTED_GOOGLE_PORT:?}
+
+services:
+  invented-google:
+    image: open-requests-invented-google:${VERSION:-latest}
+    build: { context: .., target: invented-google }
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      <<: *address
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google-client-secret
+    secrets: [google-client-secret]
+    ports: ['127.0.0.1:${INVENTED_GOOGLE_PORT:?}:${INVENTED_GOOGLE_PORT:?}']
+    networks:
+      front: { aliases: [invented-google.localhost] }
+      outside: { aliases: [invented-google.localhost] }
+
+  server:
+    environment: *address
+
+  worker:
+    environment: *address

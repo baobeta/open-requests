@@ -6,6 +6,9 @@
   "scripts": {
     "store-check": "node src/storeCheckCommand.ts",
     "image-check": "node src/imageCheckCommand.ts",
+    "trial-up": "node src/trialUpCommand.ts",
+    "trial-check": "node src/trialCheckCommand.ts",
+    "trial-down": "node src/trialDownCommand.ts",
     "typecheck": "tsc --noEmit",
     "test": "vp test run"
   },

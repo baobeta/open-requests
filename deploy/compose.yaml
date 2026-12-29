@@ -1,0 +1,148 @@
+name: open-requests
+
+x-safe-program: &safe-program
+  init: true
+  read_only: true
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  logging: &small-logs
+    driver: local
+    options: { max-size: 10m, max-file: '5' }
+
+x-images:
+  server: &server-image
+    image: open-requests-server:${VERSION:-latest}
+    build: { context: .., target: server }
+  worker: &worker-image
+    image: open-requests-worker:${VERSION:-latest}
+    build: { context: .., target: worker }
+
+x-settings: &settings
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+  GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google-client-secret
+  TOKEN_KEY_FILE: /run/secrets/token-key
+  DATABASE_URL_FILE: /run/secrets/database-url
+  SIGN_IN_ADDRESSES: ${SIGN_IN_ADDRESSES:?}
+  GMAIL_LABEL: ${GMAIL_LABEL:?}
+  CHECK_EVERY_MINUTES: ${CHECK_EVERY_MINUTES:-}
+  KEEP_EMAILS_DAYS: ${KEEP_EMAILS_DAYS:-}
+
+services:
+  certificate:
+    image: postgres:17.12-bookworm
+    entrypoint: [sh, /makeCertificate.sh]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    security_opt: ['no-new-privileges:true']
+    logging: *small-logs
+    volumes:
+      - ./makeCertificate.sh:/makeCertificate.sh:ro
+      - certificate:/certificate
+      - key:/key
+
+  database:
+    image: postgres:17.12-bookworm
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/certificate/database.crt, -c, ssl_key_file=/key/database.key]
+    restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    logging: *small-logs
+    shm_size: 256m
+    environment:
+      POSTGRES_USER: open_requests
+      POSTGRES_DB: open_requests
+      POSTGRES_PASSWORD_FILE: /run/secrets/database-password
+    secrets: [database-password]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - certificate:/certificate:ro
+      - key:/key:ro
+    networks: [data]
+    depends_on:
+      certificate: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, pg_isready, --quiet, --host, 127.0.0.1, --username, open_requests]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+
+  migrate:
+    <<: [*safe-program, *worker-image]
+    command: [packages/store/src/migrateCommand.ts, --needs-server]
+    restart: 'no'
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database-url
+    secrets: [database-url]
+    volumes: ['certificate:/certificate:ro']
+    networks: [data]
+    depends_on:
+      database: { condition: service_healthy }
+
+  server:
+    <<: [*safe-program, *server-image]
+    environment:
+      <<: *settings
+      PUBLIC_ADDRESS: ${PUBLIC_ADDRESS:?}
+      FIRM_DOMAIN: ${FIRM_DOMAIN:-}
+      TRUSTED_PROXY: uniquelocal
+    secrets: [database-url, google-client-secret, token-key]
+    volumes: ['certificate:/certificate:ro']
+    networks: [front, data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - --eval
+        - "fetch('http://127.0.0.1:4310/healthz').then(({ ok }) => process.exit(ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+
+  worker:
+    <<: [*safe-program, *worker-image]
+    environment: *settings
+    secrets: [database-url, google-client-secret, token-key]
+    volumes: ['certificate:/certificate:ro']
+    networks: [outside, data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  proxy:
+    <<: *safe-program
+    image: caddy:2.11.9-alpine
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      PUBLIC_ADDRESS: ${PUBLIC_ADDRESS:?}
+    ports: ['${HTTPS_ON:-0.0.0.0}:${HTTPS_PORT:-443}:${HTTPS_PORT:-443}']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy:/data
+    networks: [front]
+    depends_on:
+      server: { condition: service_healthy }
+
+networks:
+  front:
+  outside:
+  data:
+    internal: true
+
+volumes:
+  data:
+  certificate:
+  key:
+  proxy:
+
+secrets:
+  database-password:
+    file: ${SECRETS_FOLDER:?}/database-password
+  database-url:
+    file: ${SECRETS_FOLDER:?}/database-url
+  google-client-secret:
+    file: ${SECRETS_FOLDER:?}/google-client-secret
+  token-key:
+    file: ${SECRETS_FOLDER:?}/token-key
