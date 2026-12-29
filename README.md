@@ -144,7 +144,6 @@ flowchart LR
 - **A conversation can leave the list too early in two cases.** In the first, its last email with the Gmail label is older than 30 days, and a newer email in it has no label. In the second, more than 200 conversations have the label: only the 200 newest stay.
 - **It never ran in a cloud, with a real domain or with a Linux computer as the host.** Safari and Firefox were not tried.
 - **Emails in the database and in backups are not encrypted.** Go through [the checklist](docs/before-real-email.md) before you use real emails.
-- **It has no licence.** You can read the code, but you have no permission to use it in your own work.
 
 ## Guides
 
@@ -169,3 +168,7 @@ flowchart LR
 - [Problem analysis](docs/problem-analysis.md) and [research details](docs/research-details.md): the longer reasons and the sources
 - [Design context](docs/design-context.md): who uses the page and how it should look
 - [The plans](docs/plans): one for each phase, with results and open points. Start with [the prototype and its tests](docs/plans/2026-12-27-open-requests-prototype.md)
+
+## Licence
+
+[MIT](LICENSE). You may use, change and share the code, as long as you keep the licence text with it.
