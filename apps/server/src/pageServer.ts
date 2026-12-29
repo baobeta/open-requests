@@ -81,6 +81,7 @@ type CommonParts = {
   readCurrentTime: () => Date
   readState: HealthParts['readState']
   log: FastifyBaseLogger
+  longestRequestInMilliseconds?: number
 }
 
 export type PageServerParts = CommonParts & Omit<ShownMailbox, 'readList'> & { list: Promise<PageList> }
@@ -105,6 +106,8 @@ type Access = {
   visitorQuestions: VisitorQuestions
 }
 
+const LONGEST_REQUEST_IN_MILLISECONDS = 30_000
+const LOOKS_PER_LONGEST_REQUEST = 6
 const LONGEST_WAIT_FOR_ANSWERS_IN_MILLISECONDS = 3_000
 const PAUSE_BETWEEN_LOOKS_IN_MILLISECONDS = 100
 const NO_CHECKS: Pick<HealthParts, 'readNextDue' | 'readSignOfLife' | 'settings'> = {
@@ -156,7 +159,7 @@ const refuseAfterFailure = async (
 }
 
 const createServer = (
-  { pageDirectory, readCurrentTime, log }: CommonParts,
+  { pageDirectory, readCurrentTime, log, longestRequestInMilliseconds = LONGEST_REQUEST_IN_MILLISECONDS }: CommonParts,
   { publicAddress, trustedProxies, findVisitor, openMailbox, visitorQuestions }: Access,
 ): FastifyInstance => {
   const describeSignIn = (hasSession: boolean): SignInState | null =>
@@ -176,11 +179,16 @@ const createServer = (
     genReqId: makeRequestId,
     trustProxy: trustedProxies.length > 0 && trustedProxies,
     return503OnClosing: false,
-    http: { requireHostHeader: false },
+    requestTimeout: longestRequestInMilliseconds,
+    http: {
+      requireHostHeader: false,
+      headersTimeout: longestRequestInMilliseconds,
+      connectionsCheckingInterval: longestRequestInMilliseconds / LOOKS_PER_LONGEST_REQUEST,
+    },
     frameworkErrors: (error, request, reply) => refuse(reply, answerError(error, request, false)),
     clientErrorHandler: (_error, socket) => {
-      if (!socket.writable) return
-      socket.end(writeBrokenRequestAnswer())
+      if (!socket.writable) return socket.destroy()
+      socket.end(writeBrokenRequestAnswer(), () => socket.destroy())
       createReport(log)(BROKEN_REQUEST_REFUSED)
     },
   })

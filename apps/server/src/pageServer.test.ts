@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { connect, type AddressInfo } from 'node:net'
+import { connect, type AddressInfo, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify'
@@ -397,6 +397,42 @@ test('only listens on this computer, and refuses broken requests safely', async 
   const withoutHost = await sendRaw(portOf(server), `GET ${LIST_PATH} HTTP/1.1\r\nConnection: close\r\n\r\n`)
   expect(withoutHost).toMatch(/^HTTP\/1\.1 403 /)
   expect(withoutHost).toContain(policy)
+})
+
+const countConnections = (server: FastifyInstance): Promise<number> =>
+  new Promise((resolve, reject) =>
+    server.server.getConnections((error, count) => (error ? reject(error) : resolve(count))),
+  )
+
+const keepOneSideOpen = (port: number, text: string): Promise<Socket> =>
+  new Promise((resolve, reject) => {
+    const socket = connect({ port, host: LOCAL_ADDRESS, allowHalfOpen: true })
+      .on('error', reject)
+      .on('connect', () => socket.write(text, () => resolve(socket)))
+      .resume()
+  })
+
+test('a visitor who sends a broken request cannot keep the connection', async () => {
+  const server = build()
+  await startServer(server, 0)
+  const sockets = await Promise.all(
+    Array.from({ length: 20 }, () => keepOneSideOpen(portOf(server), 'nonsense\r\n\r\n')),
+  )
+  await vi.waitFor(async () => expect(await countConnections(server)).toBe(0))
+  for (const socket of sockets) socket.destroy()
+})
+
+test('a visitor who never finishes a request cannot keep the connection', async () => {
+  const server = build({ longestRequestInMilliseconds: 300 })
+  await startServer(server, 0)
+  const unfinished = [
+    `GET ${LIST_PATH} HTTP/1.1\r\nHost: 127.0.0.1:4310\r\n`,
+    `PUT ${MARKS_PATH} HTTP/1.1\r\nHost: 127.0.0.1:4310\r\nOrigin: http://127.0.0.1:4310\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{`,
+  ]
+  const sockets = await Promise.all(unfinished.map((text) => keepOneSideOpen(portOf(server), text)))
+  await vi.waitFor(async () => expect(await countConnections(server)).toBe(2))
+  await vi.waitFor(async () => expect(await countConnections(server)).toBe(0), { timeout: 5_000 })
+  for (const socket of sockets) socket.destroy()
 })
 
 test.each([
