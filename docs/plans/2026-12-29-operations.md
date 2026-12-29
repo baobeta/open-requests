@@ -48,7 +48,7 @@
 | How many images? | Two: `server` (with the built page) and `worker`. One Dockerfile with two targets. | The plan of the monorepo says one image per app. They share every layer but the last. |
 | Which database in containers? | Postgres only. The folder database stays for a single computer. | The folder database can be opened by one program, and the worker is a second one. |
 | Who runs the migrations? | A separate command `vp run migrate`, run once before the programs start. The server and the worker refuse to start on a database that is behind. | Two programs that migrate at the same moment is a known way to break a database. |
-| Settings | One pure function per program reads all settings with zod and returns either the settings or a list of every problem, in words, without the values. | The outline asks for it. A secret must never appear in an error. |
+| Settings | One pure function per program reads all settings, most of them with zod, and returns either the settings or a list of every problem, in words, without the values. | The outline asks for it. A secret must never appear in an error. `FINDER`, the two limits for the AI and `DATABASE_URL` are read by own rules, because they depend on each other or on the way the program is started. |
 | Logs | Fastify's logger, JSON lines, one line per request with method, route pattern, status, duration and a request id. Never the query string, body, headers, cookies, addresses or subjects. A test sends a request full of marked secrets and searches the log for them. | "Structured logs without email text, names or tokens" needs a proof, not a promise. |
 | Health | `GET /healthz` answers 200 when the process runs. `GET /readyz` answers 200 only when the database answers and migrations are current, and says how old the oldest due check is. Neither needs a session, and neither shows a count of people. | An orchestrator needs both. An open route must not leak who uses the tool. |
 | Stopping | On SIGTERM the server stops taking requests, the loop stops within seconds (built in Phase 5), the pool closes, the process ends with 0. A second signal ends it at once. | A container gets 10 seconds by default. |
@@ -128,11 +128,10 @@ Tasks 1 to 7 are built. Everything was tested with the invented Google and the f
 - **The worker has no health route.** That it stands still is seen only in `/readyz` of the page, which stays at 200 then.
 - **`/readyz` notices a database that hangs only after the time limits of the connection,** 10 seconds to connect and 30 seconds for an answer.
 - **The limits count in the memory of one process.** A second page would count for itself. They can be changed only in the code.
-- **A broken HTTP request is not counted,** and the page with invented emails ignores `TRUSTED_PROXY`.
+- **A broken HTTP request is not counted,** but its connection is closed. The page with invented emails ignores `TRUSTED_PROXY`.
 - **A check that is cut off by the stop keeps its lock,** so the next one for this person can wait up to 10 minutes.
 - **The texts that Fastify writes about its own problems are not in the log,** only that there was one. This makes a search for a fault harder.
 - **All reports have the level `error`,** also an expected one such as a refused sign-in.
-- **A conversation whose newest email has no text that can be read** can be fetched and deleted again every day.
 - **The address, the sealed permission and the marks of people who do not come back stay.** Only their emails and results are deleted.
 - **The tests of the page start many databases at the same time.** On a computer with much other work, the start of one can take longer than its limit of 10 seconds. This happened in 2 runs. The same files passed alone, and no limit was raised.
 
@@ -179,7 +178,6 @@ Tasks 8 to 11 are built. Everything was tested with the invented Google, invente
 
 - **Claude is not connected in the compose file.** Real emails may not go there before the checklist is done.
 - **Backups are not encrypted, not planned for each day by the tool, and never deleted by it.**
-- **The database user of the tool may do everything in its own database server.** Nobody outside of Docker can reach it.
 - **Changing the token key in containers means that everybody signs in again.** `TOKEN_KEY_BEFORE` is not in the compose file.
 - **`up --wait` reports success when the worker has a wrong setting.** `/readyz` and `docker compose ps` show it.
 - **`pg_dump` of version 17 cannot read a newer Postgres server.**
@@ -188,3 +186,63 @@ Tasks 8 to 11 are built. Everything was tested with the invented Google, invente
 - **After a new start of the invented Google in the trial, the sign-in fails until the page starts again,** because it makes a new key each time. The real Google announces a new key before it uses it.
 
 **Never tried:** a cloud, a real domain with a public certificate, the real Google through Caddy, real Claude, a Linux computer as the host, a processor of another kind than ARM, Safari and Firefox, and more than two people at the same time.
+
+## Reviews and fixes (29 December 2026)
+
+Two AI agents reviewed the whole phase, each without knowing the other: one for security, one for the code. They found nothing critical and nothing high, 5 medium and 20 low problems. All are fixed, each with a test that failed before or that fails when the fix is taken out.
+
+**Security review**
+
+| Finding | What was done |
+| --- | --- |
+| Medium: 1,020 started sign-ins pushed a real person's sign-in out of the table, so nobody could sign in | A started sign-in is now in a sealed cookie of the browser, not in the database. The table `sign_in_attempt` is gone (migration 0007) |
+| Another web page could use up the sign-in limit of an office | An answer of Google without an own started sign-in is not counted, and it touches nothing |
+| A signed-in person could go around the limit with `/api/sign%2Din` | The limit is chosen by the route, not by the written address |
+| Broken and unfinished connections stayed open | They are closed after the answer, and after 30 seconds at the latest |
+| `TRUSTED_PROXY=::ffff:0:0/96` trusted every IPv4 address | A network must be small: /8 with IPv4 in both spellings, /32 with IPv6 |
+| A restored backup brought ended sessions back | `vp run after-restore` ends them all. The guide has it as a step, and says why |
+| The guide said that the database password "alone opens nothing" | Corrected, with the steps to change it. The page and the worker have a user without rights, the database takes only encrypted connections, and the page believes only the fixed address of Caddy |
+| Requests with invented sessions had no limit | 600 in a minute for each address. A known session does not count |
+
+**Code review**
+
+| Finding | What was done |
+| --- | --- |
+| Medium: a question that waited for longer than 30 days disappeared, although the page said 90 | See "Conversations that Gmail does not list any more" below |
+| Medium: a conversation whose newest email has no text could be deleted, fetched and paid again every day | The time of the newest email is kept, also when that email has no text (migration 0008) |
+| Medium: a warning of Postgres made `vp run backup` fail | The warning is shown, and the backup is made |
+| Medium: no test noticed when nobody started the removal of old emails | There is one now |
+| `backup-check` was silent about a newer unfinished backup and about the age | It fails, and it says the age |
+| One changed bit in a backup could pass | A checksum is kept beside the backup and compared |
+| A sign of life from the future hid a dead worker | More than 2 minutes ahead is a problem |
+| A database newer than the program was accepted | The programs, `vp run migrate` and the folder database refuse it |
+| A sign-in page of a guest network counted as a paid answer of Claude | It costs nothing, and the rest of the load is not sent |
+| Missing tests: the time limits of a call to Claude, the length of the window of the limits, the key of Claude from a file, the files in `deploy/`, the lock of `vp run migrate` | Added. All run in `vp run verify` |
+| `/readyz` after a restore, two texts and one time plan outside of the core, a test that depended on the speed of the computer | Corrected |
+
+**Conversations that Gmail does not list any more.** Each check asks Gmail for the last 30 days. A conversation that is missing in the answer is deleted only while its last email is less than 29 days old: then its label was removed or it was deleted in Gmail. An older one has only aged out. It stays with its results and marks until `KEEP_EMAILS_DAYS`. One day is left as a margin, because Gmail does not say at which hour its days end. After a change of `GMAIL_LABEL`, only conversations with the new label stay.
+
+**The sealed cookie of a sign-in.** AES-256-GCM, with a key that is derived from `TOKEN_KEY` only for this purpose. It counts for 5 minutes and is removed after the answer of Google. During a change of the key, the old one still opens it. An answer that was used is remembered in the memory of the page for 5 minutes, at most 1,000 of them, and is refused a second time.
+
+**How it was checked**
+
+| Check | Result |
+| --- | --- |
+| `vp run verify` | 6,363 tests pass |
+| `vp run store-check` with a real Postgres | 126 tests pass |
+| `vp run backup-test` | 11 tests pass |
+| `vp run trial-check` through Caddy | Every line is ok. With the setting from before, a container beside Caddy got 70 of 70 sign-ins with invented addresses. Now it gets 60 |
+| `vp run image-check` | Both images are fine |
+| A restore on the trial, as in the guide | Without `after-restore`, the cookie of somebody who had signed out worked again. With it, it did not |
+| New passwords for the database on the trial, as in the guide | `/readyz` answers 200 afterwards |
+
+**Open on purpose**
+
+- **A conversation whose label is removed after it aged out stays** until its last email is older than `KEEP_EMAILS_DAYS`. The tool cannot see such a change.
+- **A conversation can still disappear early in two cases.** When its last email with the label is older than 30 days, but a newer email in it has no label. And when more than 200 conversations have the label: those that are not among the 200 newest are deleted.
+- **After a new start of the page, only Google stops an answer that is used twice.** The memory of used answers is empty then. Google accepts each code once. Somebody would also need the sealed cookie of the same browser.
+- **A page that already runs is not stopped when the database gets newer.** `/readyz` answers 503 then. The guide stops the programs first.
+- **A database in a folder that is newer than the program** is refused when it is opened, not at the start of the page.
+- **`vp run after-restore` works only with a Postgres server.** Whoever copies a folder back also gets its old sessions back.
+- **Other tests in the core still have a time limit of 1 or 2 seconds.** The two that failed on a busy computer are changed.
+- **The numbers of the network between Caddy and the page are fixed.** When they are taken on a computer, `FRONT_NETWORK` changes them.
