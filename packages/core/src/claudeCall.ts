@@ -151,5 +151,18 @@ export const correctReservedPrice = (
   return isReservationKept ? null : { tokens: { input: 0, output: 0 }, cents: -highestCents }
 }
 
+const DECIMALS_OF_A_PRICE = 4
+
+export const describePriceAboveReserved = ({
+  highestCents,
+  change,
+}: {
+  highestCents: number
+  change: { cents: number } | null
+}): string | null =>
+  change === null || change.cents <= 0
+    ? null
+    : `A check with Claude cost ${(highestCents + change.cents).toFixed(DECIMALS_OF_A_PRICE)} US cents, more than the ${highestCents.toFixed(DECIMALS_OF_A_PRICE)} that were counted before it`
+
 export const reportUncorrectedPrice = ({ reason }: Failure): string =>
   `The real price of a check with Claude could not be saved, so the highest possible price stays counted. ${reason}`

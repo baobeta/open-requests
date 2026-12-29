@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { prepareAnswer } from '@open-requests/cases/prepared'
-import type { TokensUsed } from '@open-requests/core/aiSpending'
+import { readTokensUsed, type TokensUsed } from '@open-requests/core/aiSpending'
 import {
   claudeAnswerSchema,
   describeThread,
@@ -38,7 +38,8 @@ export const createClaudeFinder =
       messages: [{ role: 'user', content: describeThread(thread) }],
       output_config: { effort: THINKING_EFFORT, format: describeAnswerFormat() },
     })
-    reportTokens({ input: response.usage.input_tokens, output: response.usage.output_tokens })
+    const tokens = readTokensUsed(response)
+    if (tokens) reportTokens(tokens)
     const text = response.content.find((block) => block.type === 'text')?.text
     return readClaudeReply(thread, { stopReason: response.stop_reason, text })
   }

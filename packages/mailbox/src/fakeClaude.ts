@@ -12,7 +12,7 @@ type Reply = {
   role: 'assistant'
   stop_reason: string
   content: { type: 'text'; text: string }[]
-  usage: { input_tokens: number; output_tokens: number }
+  usage: { input_tokens?: number; output_tokens?: number }
 }
 
 type StreamEvent = { type: string } & Record<string, unknown>

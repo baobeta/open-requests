@@ -7,6 +7,7 @@ import {
   findPriceOfModel,
   MODELS_WITH_PRICE,
   OTHERS_ARE_CHECKED_NOW,
+  readTokensUsed,
   nameDayOfSpending,
   type AiFinder,
 } from './aiSpending.ts'
@@ -49,6 +50,31 @@ describe('a price that does not fit into the limit', () => {
     ['the person has nothing left', { cents: 17, centsOfEverybody: 50 }, [{ day: DAY, cents: 30 }]],
   ])('has to wait for tomorrow when %s', (_name, spent, open) => {
     expect(explain(spent, open)).toEqual(AI_LIMIT_REACHED)
+  })
+})
+
+describe('the numbers of tokens that Claude tells', () => {
+  const read = (usage: unknown, stopReason: string | null = 'end_turn') =>
+    readTokensUsed({ id: 'message', stop_reason: stopReason, usage })
+
+  test('are taken from a finished answer', () => {
+    expect(read({ input_tokens: 900, output_tokens: 0, service_tier: 'standard' })).toEqual({ input: 900, output: 0 })
+  })
+
+  test.each<[string, unknown]>([
+    ['are missing', undefined],
+    ['are empty', {}],
+    ['are not whole', { input_tokens: 0.5, output_tokens: 80 }],
+    ['are below zero', { input_tokens: -1_000_000, output_tokens: 80 }],
+    ['are texts', { input_tokens: '900', output_tokens: 80 }],
+    ['are not numbers', { input_tokens: 900, output_tokens: Number.NaN }],
+    ['are endless', { input_tokens: 900, output_tokens: Number.POSITIVE_INFINITY }],
+  ])('are not believed when they %s', (_name, usage) => {
+    expect(read(usage)).toBeNull()
+  })
+
+  test('are not believed before the answer is finished', () => {
+    expect(read({ input_tokens: 900, output_tokens: 1 }, null)).toBeNull()
   })
 })
 

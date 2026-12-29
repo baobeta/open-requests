@@ -8,6 +8,7 @@ import {
   CONVERSATION_TOO_LONG,
   correctReservedPrice,
   decideAfterFailedCall,
+  describePriceAboveReserved,
   judgeRefusals,
   NO_ANSWER_IN_TIME,
   planCall,
@@ -223,6 +224,15 @@ describe('the reserved price', () => {
     const corrected = { tokens, cents: -7 }
     expect(correctReservedPrice({ highestCents: 10, tokens, isReservationKept: true }, price)).toEqual(corrected)
     expect(correctReservedPrice({ highestCents: 10, tokens, isReservationKept: false }, price)).toEqual(corrected)
+  })
+
+  test('is named in the log when the real one is higher, and only then', () => {
+    expect(describePriceAboveReserved({ highestCents: 4, change: { cents: 1.5 } })).toBe(
+      'A check with Claude cost 5.5000 US cents, more than the 4.0000 that were counted before it',
+    )
+    expect(describePriceAboveReserved({ highestCents: 4, change: { cents: 0 } })).toBeNull()
+    expect(describePriceAboveReserved({ highestCents: 4, change: { cents: -3 } })).toBeNull()
+    expect(describePriceAboveReserved({ highestCents: 4, change: null })).toBeNull()
   })
 
   test('is given back when nothing was paid, and stays when nobody knows', () => {

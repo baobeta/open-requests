@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { Failure } from './commandResult.ts'
 
 export type TokensUsed = { input: number; output: number }
@@ -47,6 +48,18 @@ export const calculateCents = ({ input, output }: TokensUsed, price: AiPrice): n
   const { largeRequest } = price
   const used = largeRequest !== null && input > largeRequest.aboveInputTokens ? largeRequest : price
   return (input * used.inputCentsPerMillion + output * used.outputCentsPerMillion) / TOKENS_PER_PRICE
+}
+
+const numberOfTokens = z.number().int().nonnegative()
+
+const finishedAnswerSchema = z.object({
+  stop_reason: z.string(),
+  usage: z.object({ input_tokens: numberOfTokens, output_tokens: numberOfTokens }),
+})
+
+export const readTokensUsed = (answer: unknown): TokensUsed | null => {
+  const { data } = finishedAnswerSchema.safeParse(answer)
+  return data ? { input: data.usage.input_tokens, output: data.usage.output_tokens } : null
 }
 
 export const nameDayOfSpending = (now: Date): string => now.toISOString().slice(0, LENGTH_OF_A_DAY)

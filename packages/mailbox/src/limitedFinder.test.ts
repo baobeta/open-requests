@@ -14,7 +14,7 @@ import { LONGEST_CONVERSATION_IN_BYTES } from '@open-requests/core/claudePrompt'
 import type { FinderAnswer } from '@open-requests/core/questions'
 import type { CostOfCheck, HighestPrice, Spending } from '@open-requests/store/people'
 import { checkThreads } from './checkThreads.ts'
-import { breakOffWith, refuseWith, SECRET_WORDS, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
+import { breakOffWith, NO_QUESTIONS, refuseWith, SECRET_WORDS, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
 import { createClaudeFinder, createFinderWithin, createFinderWithoutRetries } from './finders.ts'
 import { createLimitedFinder } from './limitedFinder.ts'
 
@@ -224,6 +224,15 @@ test('a check whose answer tells no numbers of tokens stays counted with the hig
   expect(reportedTokens).toEqual([])
 })
 
+test('a price above the reserved one is counted, and one line of the log names the amounts', async () => {
+  const { check, sumOf, reported } = prepare({ usedTokens: [{ input: 10, output: 20_000 }] })
+  expect(await check(makeThread('a'))).toEqual(CHECKED)
+  expect(sumOf(TODAY)).toBe(5)
+  expect(reported).toEqual([
+    'A check with Claude cost 5.0000 US cents, more than the 4.0000 that were counted before it',
+  ])
+})
+
 test('Claude is not asked when the price could not be counted before', async () => {
   const { check, askClaude } = prepare({ change: { reserve: async () => DISK_IS_FULL } })
   expect(await check(makeThread('a'))).toEqual(DISK_IS_FULL)
@@ -324,6 +333,17 @@ describe('a failed call of the real library', () => {
     expect(claude.askedCount()).toBe(1)
     expect(sumOf(TODAY)).toBe(HIGHEST_CENTS)
     expect(reported).toEqual([`A conversation could not be checked (${cause})`])
+  })
+
+  test.each<[string, Partial<Record<'input_tokens' | 'output_tokens', number>>]>([
+    ['below zero', { input_tokens: 900, output_tokens: -1_000_000 }],
+    ['missing', {}],
+  ])('or an answer whose numbers are %s stays counted, and the answer is used', async (_name, usage) => {
+    claude.behavior.answer = { reply: { ...NO_QUESTIONS.reply, usage } }
+    const { check, sumOf, reportedTokens } = prepareLibrary()
+    expect(await check(makeThread('a'))).toEqual(CHECKED)
+    expect(sumOf(TODAY)).toBe(HIGHEST_CENTS)
+    expect(reportedTokens).toEqual([])
   })
 
   test('that breaks off stays counted with the highest possible price', async () => {
