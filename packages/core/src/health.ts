@@ -1,5 +1,5 @@
 import type { Failure } from './commandResult.ts'
-import { findOldDatabase, type MigrationState } from './migrations.ts'
+import { refuseOtherDatabase, type MigrationState } from './migrations.ts'
 import { countOf } from './wording.ts'
 
 export const HEALTH_PATH = '/healthz'
@@ -10,6 +10,7 @@ export const RUNNING = { isRunning: true }
 export const PAUSE_BETWEEN_SIGNS_OF_LIFE_IN_MILLISECONDS = 30_000
 
 const LONGEST_SILENCE_OF_WORKER_IN_SECONDS = 120
+const MOST_SECONDS_THAT_CLOCKS_DIFFER = 120
 const PAUSES_THAT_A_CHECK_CAN_WAIT = 3
 const SECONDS_PER_MINUTE = 60
 const MILLISECONDS_PER_SECOND = 1000
@@ -48,6 +49,8 @@ const refuseReady = (problem: 'database' | 'migrations' | 'worker', cause: strin
 const findSilenceOfWorker = ({ aliveAt }: SignOfLife, now: Date): string | null => {
   if (aliveAt === null) return 'The worker never gave a sign of life'
   const silence = measureSecondsSince(aliveAt, now)
+  if (silence < -MOST_SECONDS_THAT_CLOCKS_DIFFER)
+    return `The last sign of life of the worker is ${countOf(-silence, 'second')} in the future. Compare the clocks of the page and the worker`
   return silence > LONGEST_SILENCE_OF_WORKER_IN_SECONDS
     ? `The worker gave its last sign of life ${countOf(silence, 'second')} ago`
     : null
@@ -74,8 +77,8 @@ export const decideReadiness = (
   now: Date,
 ): Readiness => {
   if (state.outcome === 'failed') return refuseReady('database', state.reason)
-  const oldDatabase = findOldDatabase(state)
-  if (oldDatabase !== null) return refuseReady('migrations', oldDatabase.reason)
+  const otherDatabase = refuseOtherDatabase(state)
+  if (otherDatabase !== null) return refuseReady('migrations', otherDatabase.reason)
   if (nextDue.outcome === 'failed') return refuseReady('database', nextDue.reason)
   if (signOfLife?.outcome === 'failed') return refuseReady('database', signOfLife.reason)
   const silence = signOfLife === null ? null : findSilenceOfWorker(signOfLife, now)

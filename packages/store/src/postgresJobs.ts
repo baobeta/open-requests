@@ -204,10 +204,7 @@ export const createJobs = (database: Database): Jobs => {
         await queries
           .insert(workerSign)
           .values({ program: PROGRAM, aliveAt })
-          .onConflictDoUpdate({
-            target: workerSign.program,
-            set: { aliveAt: sql`greatest(${workerSign.aliveAt}, excluded.alive_at)` },
-          })
+          .onConflictDoUpdate({ target: workerSign.program, set: { aliveAt } })
         return SAVED
       }),
     readSignOfLife: () =>

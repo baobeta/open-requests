@@ -30,6 +30,7 @@ describe('the page is ready', () => {
   test.each([
     ['the worker was seen two minutes ago', { outcome: 'read', aliveAt: '2026-11-12T08:58:00.000Z' } as const],
     ['the clock of the worker is a little ahead', { outcome: 'read', aliveAt: '2026-11-12T09:00:05.000Z' } as const],
+    ['the clock of the worker is two minutes ahead', { outcome: 'read', aliveAt: '2026-11-12T09:02:00.000Z' } as const],
     ['the page checks the emails itself, so there is no worker', null],
   ])('when %s', (_name, signOfLife) => {
     expect(decide({ signOfLife }).answer).toMatchObject({ isReady: true })
@@ -55,6 +56,21 @@ describe('the page is not ready, and says only the kind of the problem', () => {
     expect(decide({ signOfLife: { outcome: 'read', aliveAt: '2026-11-12T08:57:59.000Z' } })).toEqual({
       cause: 'The worker gave its last sign of life 121 seconds ago',
       answer: { isReady: false, problem: 'worker' },
+    })
+  })
+
+  test('when the last sign of the worker lies in the future, because it could hide that the worker stopped', () => {
+    expect(decide({ signOfLife: { outcome: 'read', aliveAt: '2026-11-12T09:02:01.000Z' } })).toEqual({
+      cause:
+        'The last sign of life of the worker is 121 seconds in the future. Compare the clocks of the page and the worker',
+      answer: { isReady: false, problem: 'worker' },
+    })
+  })
+
+  test('when the database is newer than the program', () => {
+    expect(decideReadiness({ outcome: 'ahead' }, checks, NOW)).toEqual({
+      cause: expect.stringContaining('The database is newer than this program'),
+      answer: { isReady: false, problem: 'migrations' },
     })
   })
 

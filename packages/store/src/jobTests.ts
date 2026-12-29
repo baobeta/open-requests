@@ -151,13 +151,14 @@ export const testJobs = (
       })
     })
 
-    test('the last sign of life of the worker is kept, and an earlier one does not replace it', async () => {
+    test('the newest answer about the worker counts, also after its clock was set back', async () => {
       await askDatabase((queries) => queries.delete(workerSign))
       expect(await jobs.readSignOfLife()).toEqual({ outcome: 'read', aliveAt: null })
       expect(await jobs.saveSignOfLife(NOW)).toEqual(SAVED)
       expect(await jobsOfOther.saveSignOfLife(NEXT_CHECK)).toEqual(SAVED)
-      expect(await jobs.saveSignOfLife(NOW)).toEqual(SAVED)
       expect(await jobs.readSignOfLife()).toEqual({ outcome: 'read', aliveAt: NEXT_CHECK })
+      expect(await jobs.saveSignOfLife(NOW)).toEqual(SAVED)
+      expect(await jobs.readSignOfLife()).toEqual({ outcome: 'read', aliveAt: NOW })
     })
 
     test('the job of a person who waits in front of the page comes first, and then the oldest', async () => {
