@@ -1,4 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises'
+import type Anthropic from '@anthropic-ai/sdk'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { AI_LIMIT_REACHED, type AiFinder } from '@open-requests/core/aiSpending'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
@@ -14,7 +15,7 @@ import type { FinderAnswer } from '@open-requests/core/questions'
 import type { CostOfCheck, Spending } from '@open-requests/store/people'
 import { checkThreads } from './checkThreads.ts'
 import { breakOffWith, refuseWith, SECRET_WORDS, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
-import { createFinderWithin, createFinderWithoutRetries } from './finders.ts'
+import { createClaudeFinder, createFinderWithin, createFinderWithoutRetries } from './finders.ts'
 import { createLimitedFinder } from './limitedFinder.ts'
 
 const { mia, anna } = inventedPeople
@@ -33,6 +34,7 @@ const aiFinder: AiFinder = {
   centsPerDay: 100,
 }
 const TODAY = '2026-11-12'
+const TOMORROW = '2026-11-13'
 
 const answerSlowly = async (): Promise<FinderAnswer> => {
   await wait(5)
@@ -106,9 +108,14 @@ const prepare = ({
     reportedTokens,
     askClaude,
     startNextDay: () => {
-      now = new Date('2026-11-13T00:00:00.000Z')
+      now = new Date(`${TOMORROW}T00:00:00.000Z`)
     },
   }
+}
+
+const answerWithoutNumbers: Parts['makeFinder'] = (_name, reportTokens) => {
+  const answer = { stop_reason: 'end_turn', content: [{ type: 'text', text: '{"questions": []}' }] }
+  return createClaudeFinder(async () => answer as unknown as Anthropic.Message, aiFinder.finder, reportTokens)
 }
 
 const breakAfterAnswer = (): Parts['makeFinder'] => (_name, reportTokens) => async () => {
@@ -145,6 +152,18 @@ test('a conversation waits for the real price of the others instead of being cal
   expect(askClaude).toHaveBeenCalledTimes(5)
 })
 
+test('a check that ends after midnight is corrected on the day on which its price was reserved', async () => {
+  const answer = Promise.withResolvers<FinderAnswer>()
+  const { check, askClaude, startNextDay, sumOf } = prepare({ answer: () => answer.promise })
+  const checked = check(makeThread('a'))
+  await vi.waitFor(() => expect(askClaude).toHaveBeenCalled())
+  expect(sumOf(TODAY)).toBe(HIGHEST_CENTS)
+  startNextDay()
+  answer.resolve(CHECKED)
+  await checked
+  expect([sumOf(TODAY), sumOf(TOMORROW)]).toEqual([REAL_CENTS, 0])
+})
+
 test('Claude is asked again on the next day', async () => {
   const { check, checkAll, startNextDay } = prepare()
   expect(await checkAll(8)).toContain(AI_LIMIT_REACHED)
@@ -170,6 +189,13 @@ test('a check that failed after Claude told its cost is counted with the real pr
   expect(await check(makeThread('a'))).toEqual(CLAUDE_DID_NOT_ANSWER)
   expect(sumOf(TODAY)).toBe(REAL_CENTS)
   expect(reported).toEqual(['A conversation could not be checked (unknown cause)'])
+})
+
+test('a check whose answer tells no numbers of tokens stays counted with the highest possible price', async () => {
+  const { check, sumOf, reportedTokens } = prepare({ makeFinder: answerWithoutNumbers })
+  await check(makeThread('a'))
+  expect(sumOf(TODAY)).toBe(HIGHEST_CENTS)
+  expect(reportedTokens).toEqual([])
 })
 
 test('Claude is not asked when the price could not be counted before', async () => {

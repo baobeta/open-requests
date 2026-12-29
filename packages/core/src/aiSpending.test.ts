@@ -3,6 +3,7 @@ import {
   calculateCents,
   describeFinderOfPeople,
   findPriceOfModel,
+  MODELS_WITH_PRICE,
   nameDayOfSpending,
   type AiFinder,
 } from './aiSpending.ts'
@@ -31,8 +32,22 @@ describe('the price of a check', () => {
     expect(calculateCents({ input: 1_001, output: 0 }, { ...price, largeRequest: null })).toBeCloseTo(0.1001)
   })
 
+  test('is the one that Anthropic published, for every model with a price', () => {
+    const pricesOfAnthropic = {
+      'claude-haiku-5-5': {
+        inputCentsPerMillion: 10,
+        outputCentsPerMillion: 50,
+        largeRequest: { aboveInputTokens: 100_000, inputCentsPerMillion: 50, outputCentsPerMillion: 250 },
+      },
+      'claude-sonnet-5-6': { inputCentsPerMillion: 200, outputCentsPerMillion: 1_000, largeRequest: null },
+      'claude-opus-5-6': { inputCentsPerMillion: 400, outputCentsPerMillion: 2_000, largeRequest: null },
+    }
+    expect(Object.fromEntries(MODELS_WITH_PRICE.map((model) => [model, findPriceOfModel(model)]))).toEqual(
+      pricesOfAnthropic,
+    )
+  })
+
   test('is known for the usual models only, and never guessed', () => {
-    expect(findPriceOfModel('claude-haiku-5-5')).toMatchObject({ inputCentsPerMillion: 10, outputCentsPerMillion: 50 })
     expect(findPriceOfModel('claude-invented')).toBeNull()
     expect(findPriceOfModel('toString')).toBeNull()
   })
