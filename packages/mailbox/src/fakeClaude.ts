@@ -31,6 +31,7 @@ export type FakeClaude = {
   behavior: { answer: Answer }
   askedCount: () => number
   readLastRequest: () => Record<string, unknown>
+  readLastKey: () => string | undefined
   environment: Record<string, string>
   stopListening: () => Promise<void>
   close: () => Promise<void>
@@ -108,10 +109,12 @@ export const startFakeClaude = async (): Promise<FakeClaude> => {
   const behavior: FakeClaude['behavior'] = { answer: NO_QUESTIONS }
   let askedCount = 0
   let lastRequest: Record<string, unknown> = {}
+  let lastKey: string | undefined
   const server = createServer(async (request, response) => {
     const sent = await request.toArray()
     lastRequest = JSON.parse(Buffer.concat(sent).toString()) as Record<string, unknown>
     askedCount += 1
+    lastKey = request.headers.authorization?.replace('Bearer ', '')
     const { answer } = behavior
     if (answer === 'cut-connection') {
       request.socket.destroy()
@@ -142,6 +145,7 @@ export const startFakeClaude = async (): Promise<FakeClaude> => {
     behavior,
     askedCount: () => askedCount,
     readLastRequest: () => lastRequest,
+    readLastKey: () => lastKey,
     environment: {
       ANTHROPIC_API_KEY: INVENTED_KEY,
       ANTHROPIC_AUTH_TOKEN: '',

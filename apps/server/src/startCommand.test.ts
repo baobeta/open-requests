@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { USES_INVENTED_GOOGLE } from '@open-requests/core/inventedGoogle'
 import { SIGN_IN_PATH } from '@open-requests/core/localServer'
 import { CHECKS_NEED_WORKER } from '@open-requests/core/mailboxCheck'
+import { startFakeClaude } from '@open-requests/mailbox/fakeClaude'
 import { startFakePostgres } from '@open-requests/store/fakePostgres'
 import { findFreePort } from './testPorts.ts'
 
@@ -155,9 +156,15 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
   })
   afterEach(() => rm(folder, { recursive: true }))
 
-  const startReal = (address: string, port: number, mailbox: string, change: Record<string, string> = {}) => {
+  const startReal = (
+    address: string,
+    port: number,
+    mailbox: string,
+    change: Record<string, string> = {},
+    finder = 'rules',
+  ) => {
     const code = `import { startPage } from './src/startPage.ts'; await startPage(${JSON.stringify(folder)})`
-    const options = ['--mailbox', mailbox, '--finder', 'rules', '--port', String(port)]
+    const options = ['--mailbox', mailbox, '--finder', finder, '--port', String(port)]
     return spawn(process.execPath, ['--input-type=module', '--eval', code, '--', ...options], {
       env: chooseEnvironment({ ...INVENTED_SETTINGS, FINDER: PAID_FINDER.FINDER, DATABASE_URL: address, ...change }),
       timeout: LONGEST_RUN_IN_MILLISECONDS,
@@ -208,6 +215,22 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
     server.close()
     expect({ exitCode, printed }).toEqual({ exitCode: 1, printed: '' })
     expect(complained).toMatch(words)
+  })
+
+  test('gives the key in a file to the library of Claude', async () => {
+    const claude = await startFakeClaude()
+    const keyFile = join(folder, 'key-of-claude')
+    await writeFile(keyFile, 'invented-key-in-a-file\n')
+    const database = pathToFileURL(join(folder, 'database')).href
+    const settings = { ...claude.environment, ANTHROPIC_API_KEY: '', ANTHROPIC_API_KEY_FILE: keyFile }
+    const program = startReal(database, await findFreePort(), 'invented', settings, PAID_FINDER.FINDER)
+    try {
+      await expect.poll(claude.readLastKey, { timeout: LONGEST_RUN_IN_MILLISECONDS }).toBe('invented-key-in-a-file')
+    } finally {
+      program.kill('SIGTERM')
+      await once(program, 'close')
+      await claude.close()
+    }
   })
 
   test('checks the emails itself with a database in a folder, uses the free finder that was asked for, and ends', async () => {
