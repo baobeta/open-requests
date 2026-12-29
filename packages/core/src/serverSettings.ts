@@ -5,6 +5,7 @@ import { chooseDatabase, CONTAINER_NEEDS_SERVER, expectServer } from './database
 import { readFinderChoice } from './finder.ts'
 import { DAYS_OF_FETCHED_EMAILS, findLabelProblem } from './gmailFetch.ts'
 import type { GoogleClient } from './gmailSignIn.ts'
+import { PLACE_OF_INVENTED_GOOGLE, PROBLEM_OF_INVENTED_GOOGLE } from './inventedGoogle.ts'
 import { LOCAL_ADDRESS, readPort } from './localServer.ts'
 import { WORKER_NEEDS_SERVER } from './mailboxCheck.ts'
 import { FREE_FINDER } from './mailboxChoice.ts'
@@ -23,6 +24,7 @@ export type ServerSettings = {
   keepEmailsDays: number
   trustedProxies: string[]
   aiFinder: AiFinder | null
+  inventedGoogle: string | null
 }
 
 export type WorkerSettings = Omit<
@@ -57,6 +59,9 @@ const PROBLEM_OF_LOGGING_OF_CLAUDE = `${LOGGING_OF_CLAUDE} must not be set, beca
 const PROBLEM_OF_SIGN_IN_ADDRESSES = 'SIGN_IN_ADDRESSES must be email addresses and nothing else, separated by commas'
 
 const PROBLEM_OF_FIRM_DOMAIN = 'FIRM_DOMAIN must be only the part after the @ of an email address'
+
+const PROBLEM_OF_OPEN_TRIAL =
+  'INVENTED_GOOGLE_ADDRESS can be set only while PUBLIC_ADDRESS is on this computer, because everybody can sign in as everybody there'
 
 const DEFAULT_CHECK_EVERY_MINUTES = 15
 const SHORTEST_TIME_BETWEEN_CHECKS_IN_MINUTES = 5
@@ -223,6 +228,7 @@ const sharedSettings = {
     FEWEST_DAYS_TO_KEEP_EMAILS,
     MOST_DAYS_TO_KEEP_EMAILS,
   ),
+  INVENTED_GOOGLE_ADDRESS: z.string().regex(PLACE_OF_INVENTED_GOOGLE, { error: PROBLEM_OF_INVENTED_GOOGLE }).optional(),
 }
 
 const workerSchema = z.object(sharedSettings)
@@ -241,6 +247,11 @@ const pageSchema = z.object({
     .refine((proxies) => proxies.every(isProxy), { error: PROBLEM_OF_TRUSTED_PROXY }),
   LISTEN_ADDRESS: z.union([z.ipv4(), z.ipv6()], { error: PROBLEM_OF_LISTEN_ADDRESS }).default(LOCAL_ADDRESS),
 })
+
+const isOnThisComputer = (publicAddress: string): boolean => {
+  const [, , host = ''] = SCHEME_HOST_AND_PORT.exec(publicAddress) ?? []
+  return THIS_COMPUTER.includes(host)
+}
 
 const readWritten = (environment: Environment): Environment =>
   Object.fromEntries(
@@ -276,6 +287,7 @@ const describeSharedSettings = (read: z.output<typeof workerSchema>): WorkerSett
   label: read.GMAIL_LABEL,
   checkEveryMinutes: read.CHECK_EVERY_MINUTES,
   keepEmailsDays: read.KEEP_EMAILS_DAYS,
+  inventedGoogle: read.INVENTED_GOOGLE_ADDRESS ?? null,
 })
 
 const findDatabaseProblem = (environment: Environment, refusalWithoutServer: Failure | null): string | null => {
@@ -295,6 +307,8 @@ export const readServerSettings = (
   const secrets = filled.problems
   const written = readWritten(filled.environment)
   const read = pageSchema.safeParse({ PUBLIC_ADDRESS: `http://${LOCAL_ADDRESS}:${port}`, ...written })
+  const isOpenTrial =
+    read.success && read.data.INVENTED_GOOGLE_ADDRESS !== undefined && !isOnThisComputer(read.data.PUBLIC_ADDRESS)
   const chosenFinder = readAiFinder({
     needsClaude: wishedFinder !== FREE_FINDER,
     finder: written.FINDER ?? '',
@@ -305,10 +319,14 @@ export const readServerSettings = (
   const databaseProblem = hasProblem(secrets, 'DATABASE_URL')
     ? null
     : findDatabaseProblem(written, needsServer ? CONTAINER_NEEDS_SERVER : null)
-  if (!read.success || 'problem' in chosenFinder || databaseProblem !== null || secrets.length > 0)
+  if (!read.success || 'problem' in chosenFinder || databaseProblem !== null || isOpenTrial || secrets.length > 0)
     return describeProblems(read.error, {
       secrets,
-      others: ['problem' in chosenFinder ? chosenFinder.problem : null, databaseProblem],
+      others: [
+        'problem' in chosenFinder ? chosenFinder.problem : null,
+        databaseProblem,
+        isOpenTrial ? PROBLEM_OF_OPEN_TRIAL : null,
+      ],
     })
   const { data } = read
   return {

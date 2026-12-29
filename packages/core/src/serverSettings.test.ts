@@ -28,6 +28,7 @@ const settings = {
   keepEmailsDays: 90,
   trustedProxies: [],
   aiFinder: null,
+  inventedGoogle: null,
 }
 
 const failed = (...words: string[]) => ({
@@ -302,6 +303,55 @@ describe('secrets in files', () => {
     const answer = readServerSettings(inFiles, PORT, { secretFiles })
     expect(answer).toEqual(failed('^DATABASE_URL must contain sslmode=verify-full'))
     expect(JSON.stringify(answer)).not.toMatch(/some-password|db\.example/)
+  })
+})
+
+describe('the invented Google', () => {
+  const readWith = (change: Record<string, string>) => readServerSettings({ ...complete, ...change }, PORT)
+
+  test.each([
+    'http://invented-google.localhost:8090',
+    'http://localhost:8090',
+    'http://127.0.0.1:8090',
+    'http://a.b.localhost',
+  ])('can be at %s, for the page and for the worker', (address) => {
+    const change = { INVENTED_GOOGLE_ADDRESS: ` ${address} ` }
+    expect(readWith(change)).toEqual({ outcome: 'read', settings: { ...settings, inventedGoogle: address } })
+    expect(readWorkerSettings({ ...complete, ...change, DATABASE_URL: 'postgres://localhost/requests' })).toMatchObject(
+      {
+        outcome: 'read',
+        settings: { inventedGoogle: address },
+      },
+    )
+  })
+
+  test.each([
+    'http://google.example',
+    'https://invented-google.localhost',
+    'http://localhost.example:8090',
+    'http://127.0.0.1.example',
+    'http://localhost:8090/path',
+    'http://mia@localhost:8090',
+    'http://some-host@127.0.0.1',
+    'http://10.0.0.7:8090',
+    'http://.localhost',
+  ])('cannot be at %s, because codes and tokens would leave this computer', (address) => {
+    expect(readWith({ INVENTED_GOOGLE_ADDRESS: address })).toEqual(failed('INVENTED_GOOGLE_ADDRESS must be'))
+    expect(
+      readWorkerSettings({
+        ...complete,
+        INVENTED_GOOGLE_ADDRESS: address,
+        DATABASE_URL: 'postgres://localhost/requests',
+      }),
+    ).toEqual(failed('INVENTED_GOOGLE_ADDRESS must be'))
+  })
+
+  test('is refused for a page that other computers can open, because anybody could sign in as anybody', () => {
+    const invented = { INVENTED_GOOGLE_ADDRESS: 'http://localhost:8090' }
+    expect(readWith({ ...invented, PUBLIC_ADDRESS: 'https://requests.example' })).toEqual(
+      failed('INVENTED_GOOGLE_ADDRESS', 'only', 'on this computer'),
+    )
+    expect(readWith({ ...invented, PUBLIC_ADDRESS: 'https://localhost:8443' })).toMatchObject({ outcome: 'read' })
   })
 })
 

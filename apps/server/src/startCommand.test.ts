@@ -2,13 +2,16 @@ import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { connect, createServer, type AddressInfo } from 'node:net'
+import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vite-plus/test'
+import { USES_INVENTED_GOOGLE } from '@open-requests/core/inventedGoogle'
+import { SIGN_IN_PATH } from '@open-requests/core/localServer'
 import { CHECKS_NEED_WORKER } from '@open-requests/core/mailboxCheck'
 import { startFakePostgres } from '@open-requests/store/fakePostgres'
+import { findFreePort } from './testPorts.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 30_000
 const LONGEST_RUN_IN_MILLISECONDS = 20_000
@@ -27,6 +30,7 @@ const NO_SETTINGS = {
   ANTHROPIC_API_KEY_FILE: '',
   DATABASE_URL_FILE: '',
   LISTEN_ADDRESS: '',
+  INVENTED_GOOGLE_ADDRESS: '',
   TRUSTED_PROXY: '',
   CHECK_EVERY_MINUTES: '',
   KEEP_EMAILS_DAYS: '',
@@ -143,15 +147,6 @@ test(
 
 const NO_SERVER_ANSWERS_HERE = 'postgres://some-user:some-password@127.0.0.1:1/nowhere'
 
-const findFreePort = async (): Promise<number> => {
-  const server = createServer().listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const { port } = server.address() as AddressInfo
-  server.close()
-  await once(server, 'close')
-  return port
-}
-
 describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECONDS }, () => {
   let folder: string
   beforeEach(async () => {
@@ -160,11 +155,11 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
   })
   afterEach(() => rm(folder, { recursive: true }))
 
-  const startReal = (address: string, port: number, mailbox: string) => {
+  const startReal = (address: string, port: number, mailbox: string, change: Record<string, string> = {}) => {
     const code = `import { startPage } from './src/startPage.ts'; await startPage(${JSON.stringify(folder)})`
     const options = ['--mailbox', mailbox, '--finder', 'rules', '--port', String(port)]
     return spawn(process.execPath, ['--input-type=module', '--eval', code, '--', ...options], {
-      env: chooseEnvironment({ ...INVENTED_SETTINGS, FINDER: PAID_FINDER.FINDER, DATABASE_URL: address }),
+      env: chooseEnvironment({ ...INVENTED_SETTINGS, FINDER: PAID_FINDER.FINDER, DATABASE_URL: address, ...change }),
       timeout: LONGEST_RUN_IN_MILLISECONDS,
       killSignal: 'SIGKILL',
     })
@@ -216,6 +211,20 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
     expect(run.printed).not.toMatch(/Claude|some-secret|mia@/)
   })
 
+  test('sends a person to the invented Google of a trial, and says that nothing is real', async () => {
+    const port = await findFreePort()
+    const inventedGoogle = 'http://invented-google.localhost:8090'
+    const database = pathToFileURL(join(folder, 'database')).href
+    const program = startReal(database, port, 'gmail', { INVENTED_GOOGLE_ADDRESS: inventedGoogle })
+    let printed = ''
+    program.stderr.on('data', (text: Buffer) => (printed += text.toString()))
+    await expect.poll(() => printed, { timeout: LONGEST_RUN_IN_MILLISECONDS }).toContain(USES_INVENTED_GOOGLE)
+    const answer = await fetch(`http://127.0.0.1:${port}${SIGN_IN_PATH}`, { redirect: 'manual' })
+    program.kill('SIGTERM')
+    await once(program, 'close')
+    expect(answer.headers.get('location')).toContain(`${inventedGoogle}/permission?`)
+  })
+
   test('ends soon with the invented emails too', async () => {
     const run = await runUntilStopped(pathToFileURL(join(folder, 'database')).href, 'SIGTERM', 'invented')
     expect(run).toMatchObject({ exitCode: 0, page: '<h1>Page</h1>' })
@@ -248,10 +257,11 @@ const listFilesBehind = (file: URL, known = new Set<string>()): Set<string> => {
   return known
 }
 
-test('the invented Google can only be reached from the trial, and never from vp run start', () => {
+test('the invented Google itself is a part of the trials, and never of vp run start', () => {
   const nameFilesBehind = (name: string) =>
     [...listFilesBehind(new URL(name, import.meta.url))].map((address) => address.split('/').at(-1))
   expect(nameFilesBehind('./startCommand.ts')).toContain('googleClient.ts')
   expect(nameFilesBehind('./startCommand.ts').filter((name) => /fake|trial/i.test(name ?? ''))).toEqual([])
   expect(nameFilesBehind('./signInTrialCommand.ts')).toContain('fakeGoogle.ts')
+  expect(nameFilesBehind('./trialGoogleCommand.ts')).toContain('fakeGoogle.ts')
 })

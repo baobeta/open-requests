@@ -1,3 +1,4 @@
+import { chooseGoogle, USES_INVENTED_GOOGLE } from '@open-requests/core/inventedGoogle'
 import { WORKER_RUNS } from '@open-requests/core/mailboxCheck'
 import { findOldDatabase } from '@open-requests/core/migrations'
 import { readWorkerSettings } from '@open-requests/core/serverSettings'
@@ -31,9 +32,11 @@ const worker = startWorker({
   people,
   jobs,
   settings,
-  createReader: (refreshToken) => createGmailReader(settings.client, refreshToken),
+  createReader: (refreshToken) =>
+    createGmailReader(settings.client, refreshToken, chooseGoogle(settings.inventedGoogle)),
   longestPause: LONGEST_PAUSE_IN_MILLISECONDS,
   report,
 })
 stopOnSignal(worker.stop)
 console.error(WORKER_RUNS)
+if (settings.inventedGoogle !== null) console.error(USES_INVENTED_GOOGLE)

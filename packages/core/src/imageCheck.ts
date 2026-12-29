@@ -23,7 +23,7 @@ const EXIT_CODE_OF_A_REFUSAL = 1
 const FILES_THAT_MUST_STAY_OUT = [
   /(?:^|\/)\.env(?:\.|$)/,
   /^app\/(?:\.git|data|drafts|docs)\//,
-  /^app\/(?:apps|packages)\/(?!.*node_modules).*(?:\/(?:fake|signInTrial|test[A-Z])[^/]*|\.test\.ts)$/,
+  /^app\/(?:apps|packages)\/(?!.*node_modules).*(?:\/(?:fake|signInTrial|trial|test[A-Z])[^/]*|\.test\.ts)$/,
   /\/node_modules\/(?:vite-plus|typescript|vitest)\/package\.json$/,
 ]
 

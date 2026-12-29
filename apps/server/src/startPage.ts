@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util'
 import type { FastifyInstance } from 'fastify'
 import { describeFinderOfPeople } from '@open-requests/core/aiSpending'
 import type { Failure } from '@open-requests/core/commandResult'
+import { chooseGoogle, USES_INVENTED_GOOGLE } from '@open-requests/core/inventedGoogle'
 import {
   DEFAULT_PORT,
   describeStartFailure,
@@ -67,11 +68,12 @@ const startWithSignIn = async (pageDirectory: string, port: number, settings: Se
   const opened = await openPeople(process.env)
   if (opened.outcome === 'failed') stop(opened.reason)
   await stopOnOldDatabase(opened)
+  const addresses = chooseGoogle(settings.inventedGoogle)
   const page = openPageWithChecks({
     pageDirectory,
     settings,
-    google: createGoogleSignIn(settings),
-    createReader: (refreshToken) => createGmailReader(settings.client, refreshToken),
+    google: createGoogleSignIn(settings, addresses),
+    createReader: (refreshToken) => createGmailReader(settings.client, refreshToken, addresses),
     opened,
     longestPause: LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS,
     log,
@@ -79,6 +81,7 @@ const startWithSignIn = async (pageDirectory: string, port: number, settings: Se
   await startOrStop(page.server, { ...settings, port })
   const missingProgram = page.startChecks()
   if (missingProgram !== null) console.error(missingProgram)
+  if (settings.inventedGoogle !== null) console.error(USES_INVENTED_GOOGLE)
   console.error(describeFinderOfPeople(settings.aiFinder))
   stopOnSignal(page.stop)
 }

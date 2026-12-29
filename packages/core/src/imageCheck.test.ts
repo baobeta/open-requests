@@ -47,6 +47,7 @@ describe('a problem of an image is named:', () => {
     'app/data/database/PG_VERSION',
     'app/packages/gmail/src/fakeGoogle.ts',
     'app/apps/server/src/signInTrial.ts',
+    'app/apps/server/src/trialGoogleCommand.ts',
     'app/apps/server/src/testWorld.ts',
     'app/packages/core/src/list.test.ts',
     'app/node_modules/.pnpm/node_modules/vite-plus/package.json',

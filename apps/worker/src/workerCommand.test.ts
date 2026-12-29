@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { expect, test } from 'vite-plus/test'
+import { USES_INVENTED_GOOGLE } from '@open-requests/core/inventedGoogle'
 import { startFakePostgres } from '@open-requests/store/fakePostgres'
 import { listKnownMigrations } from '@open-requests/store/migrate'
 
@@ -26,6 +27,7 @@ const SETTINGS = {
   ANTHROPIC_AUTH_TOKEN: '',
   ANTHROPIC_LOG: '',
   KEEP_EMAILS_DAYS: '',
+  INVENTED_GOOGLE_ADDRESS: '',
   TOKEN_KEY_FILE: '',
   TOKEN_KEY_BEFORE_FILE: '',
   GOOGLE_CLIENT_SECRET_FILE: '',
@@ -82,6 +84,18 @@ test(
     expect(complained).toMatch(/^The database is behind this program by \d+ migrations\.[^\n]+vp run migrate[^\n]+\n$/)
   },
 )
+
+test('the worker of a trial says that its Google is invented', { timeout: LONGEST_TEST_IN_MILLISECONDS }, async () => {
+  const worker = spawn(process.execPath, COMMAND, {
+    ...TIME_LIMIT,
+    env: chooseEnvironment({ INVENTED_GOOGLE_ADDRESS: 'http://invented-google.localhost:8090' }),
+  })
+  let printed = ''
+  worker.stderr.on('data', (text: Buffer) => (printed += text.toString()))
+  await expect.poll(() => printed, { timeout: LONGEST_RUN_IN_MILLISECONDS }).toContain(USES_INVENTED_GOOGLE)
+  worker.kill('SIGTERM')
+  await once(worker, 'exit')
+})
 
 test.each(['SIGINT', 'SIGTERM'] as const)(
   'the worker goes on without a database, tells no secret, and ends soon after %s',

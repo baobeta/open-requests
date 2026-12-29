@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { setTimeout as wait } from 'node:timers/promises'
 import { GMAIL_READ_ONLY_SCOPE, type GoogleClient } from '@open-requests/core/gmailSignIn'
+import { describeInventedGoogle } from '@open-requests/core/inventedGoogle'
 import {
   answerWith as answer,
   createFakeMailbox,
@@ -40,9 +41,12 @@ export type FakeGoogle = {
   close: () => Promise<void>
 }
 
+export type PlaceOfFakeGoogle = { listenAddress: string; port: number; publicAddress: string }
+
 type Permission = { given: FakeBehavior; query: Record<string, string> }
 
 const LOCAL_ADDRESS = '127.0.0.1'
+const ANY_FREE_PORT = 0
 const ISSUER = 'https://accounts.google.com'
 const LIFETIME_OF_TOKENS_IN_SECONDS = 3600
 const KEY_LENGTH_IN_BITS = 2048
@@ -76,7 +80,11 @@ const createIdentityKey = () => {
 const writePage = (content: string): string =>
   `<!doctype html><title>${TITLE_OF_PAGES}</title><h1>${TITLE_OF_PAGES}</h1>${content}`
 
-export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount): Promise<FakeGoogle> => {
+export const startFakeGoogle = async (
+  client: GoogleClient,
+  account: FakeAccount,
+  { listenAddress = LOCAL_ADDRESS, port = ANY_FREE_PORT, publicAddress }: Partial<PlaceOfFakeGoogle> = {},
+): Promise<FakeGoogle> => {
   const { certificates, signIdentity } = createIdentityKey()
   const requests: FakeRequest[] = []
   const behavior: FakeBehavior = {
@@ -251,20 +259,12 @@ export const startFakeGoogle = async (client: GoogleClient, account: FakeAccount
         'Cache-Control': `max-age=${LIFETIME_OF_TOKENS_IN_SECONDS}`,
       })
       .end(JSON.stringify(body))
-  }).listen(0, LOCAL_ADDRESS)
+  }).listen(port, listenAddress)
   await once(server, 'listening')
-  const address = `http://${LOCAL_ADDRESS}:${(server.address() as AddressInfo).port}`
+  const address = publicAddress ?? `http://${LOCAL_ADDRESS}:${(server.address() as AddressInfo).port}`
 
   return {
-    addresses: {
-      endpoints: {
-        oauth2AuthBaseUrl: `${address}/permission`,
-        oauth2TokenUrl: `${address}/token`,
-        oauth2FederatedSignonPemCertsUrl: `${address}/certificates`,
-        oauth2RevokeUrl: `${address}/revoke`,
-      },
-      rootUrl: `${address}/`,
-    },
+    addresses: describeInventedGoogle(address),
     arrivalsAddress: `${address}${ARRIVALS_PATH}`,
     requests,
     behavior,

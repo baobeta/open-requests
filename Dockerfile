@@ -27,7 +27,7 @@ COPY apps/server apps/server
 COPY apps/worker apps/worker
 COPY packages packages
 RUN rm -r packages/agent
-RUN find . -type f \( -name 'fake*.ts' -o -name 'test[A-Z]*.ts' -o -name '*Tests.ts' -o -name 'signInTrial*.ts' \) -delete
+RUN find . -type f \( -name 'fake*.ts' -o -name 'test[A-Z]*.ts' -o -name '*Tests.ts' -o -name 'signInTrial*.ts' -o -name 'trial*.ts' \) -delete
 
 FROM debian:bookworm-20261218-slim AS programs
 WORKDIR /app
@@ -38,6 +38,13 @@ COPY --from=dependencies /app .
 COPY --from=sources /app .
 USER 10001:10001
 ENTRYPOINT ["node"]
+
+FROM programs AS invented-google
+COPY packages/gmail/src/fakeGoogle.ts packages/gmail/src/fakeMailbox.ts packages/gmail/src/
+COPY apps/server/src/trialGoogle.ts apps/server/src/trialGoogleCommand.ts apps/server/src/
+ENV LISTEN_ADDRESS=0.0.0.0
+EXPOSE 8090
+CMD ["apps/server/src/trialGoogleCommand.ts"]
 
 FROM programs AS worker
 CMD ["apps/worker/src/workerCommand.ts"]
