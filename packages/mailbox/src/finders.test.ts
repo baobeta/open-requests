@@ -120,6 +120,39 @@ describe('an answer that arrives piece by piece', () => {
   })
 })
 
+describe('the patience with Claude', () => {
+  const ONE_MINUTE_IN_MILLISECONDS = 60_000
+  const THREE_MINUTES_IN_MILLISECONDS = 180_000
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  test.each<[string, FakeClaude['behavior']['answer']]>([
+    ['before the first word', 'silence'],
+    ['in the middle of an answer', { events: listStreamEvents(replyWith('{}')).slice(0, 3), afterwards: 'silence' }],
+  ])('ends after one minute of silence %s, and not earlier', async (_name, answer) => {
+    claude.behavior.answer = answer
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const ended = vi.fn()
+    const call = createFinderWithoutRetries('claude-invented', vi.fn())(thread).catch(ended)
+    await expect.poll(() => claude.askedCount()).toBe(1)
+    await new Promise((resolve) => setImmediate(resolve))
+    await vi.advanceTimersByTimeAsync(ONE_MINUTE_IN_MILLISECONDS - 1_000)
+    expect(ended).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_000)
+    await call
+    expect(ended).toHaveBeenCalledTimes(1)
+  })
+
+  test('is three minutes for a whole answer', async () => {
+    const limit = vi.spyOn(AbortSignal, 'timeout')
+    await createFinderWithoutRetries('claude-invented', vi.fn())(thread)
+    expect(limit.mock.calls).toEqual([[THREE_MINUTES_IN_MILLISECONDS]])
+  })
+})
+
 describe('a request that Claude refused for a moment', () => {
   beforeEach(() => {
     claude.behavior.answer = refuseWith(529)
