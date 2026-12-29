@@ -21,7 +21,7 @@ import App from './App.vue'
 const { mia, anna } = inventedPeople
 const { happyDOM: browser } = window as unknown as Pick<BrowserWindow, 'happyDOM'>
 
-const emailUse = { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false }
+const emailUse = { label: 'Clients', checkEveryMinutes: 15, keepEmailsDays: 90, isSentToClaude: false }
 const SIGN_IN_NEEDED = needSignIn(emailUse)
 const NOW = new Date('2026-11-20T09:10:00.000Z')
 const LONGEST_PAUSE_BETWEEN_QUESTIONS = 5_000
@@ -44,7 +44,13 @@ const listOf = (...quotes: string[]): PageList =>
       mailboxName: 'Gmail of mia@firm.example, label Clients',
       projects: [],
       now: NOW,
-      ownMail: { label: 'Clients', fetchedAt: NOW.toISOString(), leftOutCount: 0, withoutTextCount: 0 },
+      ownMail: {
+        label: 'Clients',
+        fetchedAt: NOW.toISOString(),
+        leftOutCount: 0,
+        withoutTextCount: 0,
+        keepEmailsDays: 90,
+      },
     },
   )
 
@@ -162,7 +168,7 @@ describe('a person who is signed out', () => {
     expect(document.querySelector('h1')?.textContent).toContain('Open requests')
     expect(text()).toMatch(/only reads.*label “Clients”/)
     expect(text()).toContain('checked every 15 minutes in the background, also after you sign out')
-    expect(text()).toContain('Fetched emails stay stored here until you delete them.')
+    expect(text()).toContain('A conversation is deleted here 90 days after its last email.')
     expect(asked).toEqual([SESSION_PATH])
     expect(document.activeElement).toBe(document.body)
     expect(document.title).toBe('Open requests')

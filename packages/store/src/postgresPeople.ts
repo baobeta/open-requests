@@ -4,7 +4,7 @@ import { nameMailboxOf, readFetchOfPerson, type GmailConnection } from '@open-re
 import { findLimitsOfEnded, MOST_STARTED_SIGN_INS } from '@open-requests/core/session'
 import { readThreadRows } from '@open-requests/core/threadChecks'
 import { createTableQueries } from './askTable.ts'
-import { selectThreads } from './mailboxRows.ts'
+import { removeOldThreads, selectThreads } from './mailboxRows.ts'
 import type { Database, Queries } from './openDatabase.ts'
 import type { People } from './people.ts'
 import { createSpending } from './postgresSpending.ts'
@@ -210,6 +210,12 @@ export const createPeople = (database: Database): People => {
           return SAVED
         }),
       ),
+    removeOldThreads: async (rule) => {
+      const exists = await database.exists()
+      if (exists === false) return { outcome: 'removed', count: 0 }
+      if (exists !== true) return exists
+      return ask('thread', async (queries) => ({ outcome: 'removed', count: await removeOldThreads(queries, rule) }))
+    },
     removeTraces: async () =>
       database.isFolder
         ? ask('person', async (queries) => {

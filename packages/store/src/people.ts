@@ -1,5 +1,6 @@
 import type { AiLimits, SpentCents, TokensUsed } from '@open-requests/core/aiSpending'
 import type { Failure } from '@open-requests/core/commandResult'
+import type { KeepRule } from '@open-requests/core/oldEmails'
 import type {
   GmailConnection,
   GoogleIdentity,
@@ -57,6 +58,7 @@ export type People = {
   ) => Promise<Saved | { outcome: 'other-token-is-there' } | Failure>
   requireSignIn: (subject: string) => Promise<Saved | Missing | Failure>
   deletePerson: (personId: string) => Promise<Saved | Failure>
+  removeOldThreads: (rule: KeepRule) => Promise<{ outcome: 'removed'; count: number } | Failure>
   removeTraces: () => Promise<Saved | Failure>
   storeOf: (personId: string) => Store
   spendingOf: (personId: string) => Spending

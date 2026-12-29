@@ -20,10 +20,10 @@ test.each(['', 'something-else', 'constructor', '__proto__', '<b>refused</b>'])(
   },
 )
 
-const emailUse = { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false }
+const emailUse = { label: 'Clients', checkEveryMinutes: 15, keepEmailsDays: 90, isSentToClaude: false }
 const SIGN_IN_NEEDED = { outcome: 'sign-in-needed', emailUse }
 const BACKGROUND =
-  'Your emails are checked every 15 minutes in the background, also after you sign out. This stops when you delete your emails here, or after 14 days without a sign-in. Fetched emails stay stored here until you delete them.'
+  'Your emails are checked every 15 minutes in the background, also after you sign out. This stops when you delete your emails here, or after 14 days without a sign-in. A conversation is deleted here 90 days after its last email.'
 const NOW = new Date('2026-11-20T09:10:00.000Z')
 const mailbox = {
   fetchedAt: '2026-11-20T09:00:00.000Z',
@@ -206,7 +206,7 @@ describe('what the page shows about the sign-in', () => {
     expect(seeMailbox({ needsSignIn: true })).toMatchObject({
       account: {
         background:
-          'Your emails are not checked until you sign in again. Fetched emails stay stored here until you delete them.',
+          'Your emails are not checked until you sign in again. A conversation is deleted here 90 days after its last email.',
       },
     })
   })
@@ -217,13 +217,13 @@ describe('what the page shows about the sign-in', () => {
     ).toMatchObject({
       account: {
         background:
-          'The checks in the background have stopped. Your firm does not allow this. Ask the administrator. After that, choose “Check for new email”, and the checks go on. Fetched emails stay stored here until you delete them.',
+          'The checks in the background have stopped. Your firm does not allow this. Ask the administrator. After that, choose “Check for new email”, and the checks go on. A conversation is deleted here 90 days after its last email.',
       },
     })
     expect(seeMailbox({ isPlanned: false })).toMatchObject({
       account: {
         background:
-          'The checks in the background have stopped. Sign out and sign in again, and they go on. Fetched emails stay stored here until you delete them.',
+          'The checks in the background have stopped. Sign out and sign in again, and they go on. A conversation is deleted here 90 days after its last email.',
       },
     })
   })

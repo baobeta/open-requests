@@ -7,6 +7,7 @@ const MILLISECONDS_PER_MINUTE = 60_000
 const LONGEST_WAIT = { timeout: 15_000, interval: 10 }
 const LONGEST_TEST = { timeout: 30_000 }
 const SLOW_IN_MILLISECONDS = 100
+const LONGER_THAN_THIS_TEST_IS_USED_IN_DAYS = 3_650
 const PAUSE_IN_MILLISECONDS = 50
 
 let world: TestMailboxes
@@ -26,7 +27,7 @@ const startWith = (close: () => Promise<void>) =>
   startWorker({
     people: { ...world.people, close },
     jobs: world.jobs,
-    settings: testSettings,
+    settings: { ...testSettings, keepEmailsDays: LONGER_THAN_THIS_TEST_IS_USED_IN_DAYS },
     createReader: world.parts.createReader,
     longestPause: PAUSE_IN_MILLISECONDS,
     report: vi.fn(),

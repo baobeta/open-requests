@@ -21,7 +21,7 @@ const signedIn = (change: object = {}) => ({
   outcome: 'signed-in',
   personId: 'id-of-mia',
   address: 'mia@firm.example',
-  emailUse: { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false },
+  emailUse: { label: 'Clients', checkEveryMinutes: 15, keepEmailsDays: 90, isSentToClaude: false },
   mailbox: {
     fetchedAt: '2026-11-20T09:00:00.000Z',
     hasMore: false,
@@ -36,7 +36,7 @@ const signedIn = (change: object = {}) => ({
 })
 const SIGN_IN_NEEDED = {
   outcome: 'sign-in-needed',
-  emailUse: { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false },
+  emailUse: { label: 'Clients', checkEveryMinutes: 15, keepEmailsDays: 90, isSentToClaude: false },
 }
 const STARTED = JSON.stringify({ outcome: 'started' })
 const NOT_STARTED = JSON.stringify({ outcome: 'not-started', reason: 'Too early' })

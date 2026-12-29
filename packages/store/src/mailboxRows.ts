@@ -1,9 +1,11 @@
-import { and, eq, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import type { Thread } from '@open-requests/core/mail'
+import { findOldThreadIds, forgetThreads, type KeepRule } from '@open-requests/core/oldEmails'
+import { findOwnerOfMailbox, readFetchOfPerson } from '@open-requests/core/people'
 import { chooseThreadsToSave } from '@open-requests/core/threadChecks'
 import { hashThread } from './hashes.ts'
 import type { Queries } from './openDatabase.ts'
-import { person, thread } from './tables.ts'
+import { gmailConnection, person, thread } from './tables.ts'
 
 const byId = (first: Thread, second: Thread): number => Number(first.id > second.id) - Number(first.id < second.id)
 
@@ -37,6 +39,43 @@ export const writeThreads = async (
       .values({ mailboxId, threadId: content.id, ...entry })
       .onConflictDoUpdate({ target: [thread.mailboxId, thread.threadId], set: entry })
   }
+}
+
+const removeOldThreadsOf = async (transaction: Queries, mailboxId: string, rule: KeepRule): Promise<number> => {
+  const ofOwner = eq(gmailConnection.personId, findOwnerOfMailbox(mailboxId) ?? '')
+  const [connection] = await transaction
+    .select({ lastFetch: gmailConnection.lastFetch })
+    .from(gmailConnection)
+    .where(ofOwner)
+    .for('update')
+  const rows = await transaction
+    .select({ threadId: thread.threadId, content: thread.content, fetchedAt: thread.fetchedAt })
+    .from(thread)
+    .where(eq(thread.mailboxId, mailboxId))
+  const stored = rows.map((row) => ({ ...row, fetchedAt: row.fetchedAt.toISOString() }))
+  const oldIds = findOldThreadIds(stored, rule)
+  if (oldIds.length === 0) return 0
+  const removed = await transaction
+    .delete(thread)
+    .where(and(eq(thread.mailboxId, mailboxId), inArray(thread.threadId, oldIds)))
+    .returning({ threadId: thread.threadId })
+  const lastFetch = readFetchOfPerson(connection?.lastFetch)
+  if (lastFetch !== null)
+    await transaction
+      .update(gmailConnection)
+      .set({ lastFetch: forgetThreads(lastFetch, oldIds) })
+      .where(ofOwner)
+  return removed.length
+}
+
+export const removeOldThreads = async (queries: Queries, rule: KeepRule): Promise<number> => {
+  const mailboxes = await queries.selectDistinct({ mailboxId: thread.mailboxId }).from(thread)
+  let count = 0
+  for (const { mailboxId } of mailboxes) {
+    if (findOwnerOfMailbox(mailboxId) === null) continue
+    count += await queries.transaction((transaction) => removeOldThreadsOf(transaction, mailboxId, rule))
+  }
+  return count
 }
 
 export const removeOtherThreads = async (

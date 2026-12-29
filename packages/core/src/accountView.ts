@@ -4,6 +4,7 @@ import type { Note } from './draftView.ts'
 import { DAYS_OF_FETCHED_EMAILS, HIGHEST_THREAD_LIMIT } from './gmailFetch.ts'
 import { LONGEST_SIGN_IN_IN_MINUTES, PERMISSIONS_AT_GOOGLE } from './gmailSignIn.ts'
 import { describeBackgroundChecks } from './mailboxCheck.ts'
+import { describeKeptEmails } from './oldEmails.ts'
 import { CHECK_NOT_STARTED, SHORTEST_TIME_BETWEEN_FETCHES_IN_MINUTES, SIGN_IN_AGAIN } from './personFetch.ts'
 import { countOf, endWithFullStop, quoted } from './wording.ts'
 
@@ -95,7 +96,6 @@ const NOBODY_CHECKS_IN_BACKGROUND = 'Your emails are not checked in the backgrou
 const CHECKS_STOPPED = 'The checks in the background have stopped.'
 const AFTER_THE_PROBLEM = `After that, choose “${CHECK_FOR_NEW_EMAIL}”, and the checks go on.`
 const AFTER_A_SIGN_IN = 'Sign out and sign in again, and they go on.'
-const EMAILS_STAY = 'Fetched emails stay stored here until you delete them.'
 const SENT_TO_CLAUDE =
   'These emails are sent to Claude, an AI service of the company Anthropic, to find the open questions.'
 
@@ -166,7 +166,7 @@ const describeMailboxNotes = (mailbox: MailboxState): AccountNote[] => {
 
 const describeSignIn = ({ label, isSentToClaude, ...setting }: EmailUse): string[] => [
   `Sign in to see who is waiting for your answer. This tool only reads your Gmail, and only the emails with the label ${quoted(label)}.`,
-  `${describeBackgroundChecks(setting)} ${EMAILS_STAY}`,
+  `${describeBackgroundChecks(setting)} ${describeKeptEmails(setting.keepEmailsDays)}`,
   ...(isSentToClaude ? [SENT_TO_CLAUDE] : []),
 ]
 
@@ -181,7 +181,7 @@ export const buildAccountView = ({ answer, isAnswered, isDeleting, message }: Ac
     personId,
     address,
     status: describeStatus(mailbox, now),
-    background: `${describeChecks(mailbox, emailUse)} ${EMAILS_STAY}`,
+    background: `${describeChecks(mailbox, emailUse)} ${describeKeptEmails(emailUse.keepEmailsDays)}`,
     isFetching: mailbox.isFetching,
     isDeleting,
     canFetch: !mailbox.isFetching && !mailbox.needsSignIn,

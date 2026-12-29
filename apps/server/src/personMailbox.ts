@@ -13,7 +13,7 @@ import type { TakeTurn } from './turns.ts'
 
 export type PersonMailboxParts = {
   people: Pick<People, 'readMailbox' | 'storeOf' | 'spendingOf'>
-  settings: Pick<ServerSettings, 'label' | 'firmDomain' | 'aiFinder'>
+  settings: Pick<ServerSettings, 'label' | 'firmDomain' | 'keepEmailsDays' | 'aiFinder'>
   readCurrentTime: () => Date
   reportFailure: (description: string) => void
   takeTurn: TakeTurn
@@ -32,6 +32,7 @@ export const openPersonMailbox = (
   }: PersonMailboxParts,
 ): ShownMailbox => {
   const store = people.storeOf(personId)
+  const { keepEmailsDays } = settings
   const material = { projects: [], files: [], contacts: [], roles: [] }
 
   const readThreads = async () => {
@@ -42,7 +43,7 @@ export const openPersonMailbox = (
       return {
         outcome: 'read' as const,
         threads: [],
-        ownMail: { label: settings.label, fetchedAt: null, leftOutCount: 0, withoutTextCount: 0 },
+        ownMail: { label: settings.label, fetchedAt: null, leftOutCount: 0, withoutTextCount: 0, keepEmailsDays },
       }
     const { lastFetch } = read.connection
     const chosen = chooseFetchedThreads(lastFetch, read.threads)
@@ -55,6 +56,7 @@ export const openPersonMailbox = (
             fetchedAt: lastFetch.fetchedAt,
             leftOutCount: lastFetch.leftOutCount,
             withoutTextCount: lastFetch.withoutTextCount,
+            keepEmailsDays,
           },
         }
   }

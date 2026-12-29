@@ -18,7 +18,7 @@ const mailbox = {
   nextFetchAt: null,
   isPlanned: true,
 }
-const emailUse = { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false }
+const emailUse = { label: 'Clients', checkEveryMinutes: 15, keepEmailsDays: 90, isSentToClaude: false }
 const signedIn = { outcome: 'signed-in', personId: 'id-of-mia', address: 'mia@firm.example', emailUse, mailbox }
 
 test.each([NO_SIGN_IN_NEEDED, needSignIn(emailUse), signedIn])('the page reads what the server says: %o', (answer) => {
@@ -33,7 +33,7 @@ test.each(['', '{ broken', '{}', '{"outcome":"signed-in"}', '{"outcome":"other"}
 )
 
 test('the page learns what happens with the emails, and nothing about the price', () => {
-  const settings = { label: 'Clients', checkEveryMinutes: 15, aiFinder: null }
+  const settings = { label: 'Clients', checkEveryMinutes: 15, keepEmailsDays: 90, aiFinder: null }
   expect(describeEmailUse(settings)).toEqual(emailUse)
   const price = { inputCentsPerMillion: 10, outputCentsPerMillion: 50, largeRequest: null }
   const aiFinder = { finder: 'claude-haiku-5-5', price, centsPerPersonAndDay: 20, centsPerDay: 50 }

@@ -114,6 +114,15 @@ export const testPeople = (
         queries.update(connectionTable).set({ lastFetch: noted }).where(eq(connectionTable.personId, personId)),
       )
 
+    const NOW_OF_REMOVAL = new Date('2027-01-02T09:00:00.000Z')
+    const KEEP_60_DAYS = { keepEmailsDays: 60, now: NOW_OF_REMOVAL }
+    const { thread: newThread } = makeCase('b', 'direct', 'Fence', [{ ...question, day: '2026-12-20' }])
+
+    const readThreadIds = async (mailbox: Pick<ReturnType<People['storeOf']>, 'readThreads'>) => {
+      const read = await mailbox.readThreads()
+      return read.outcome === 'read' ? read.threads.map((stored) => stored.thread.id) : read
+    }
+
     const signInSomebody = () => {
       const subject = randomUUID()
       return signInAs(subject, `${subject}@firm.example`)
@@ -752,6 +761,68 @@ export const testPeople = (
       )
       expect(refused).toEqual({ outcome: 'failed', reason: expect.stringContaining('the table person') })
       expect(JSON.stringify(refused)).not.toMatch(/mia|token/)
+    })
+
+    describe('old emails', () => {
+      beforeEach(async () => {
+        await askDatabase(async (queries) => queries.delete(threadTable))
+      })
+
+      test('leave every mailbox with their results, and the marks and the new emails stay', async () => {
+        const owners = [await signInSomebody(), await signInSomebody()]
+        for (const personId of owners) {
+          await fillMailbox(personId)
+          await people.storeOf(personId).saveThreads([thread, newThread], EARLIER)
+          await noteFetch(personId, lastFetch)
+        }
+        expect(await people.removeOldThreads(KEEP_60_DAYS)).toEqual({ outcome: 'removed', count: 2 })
+        for (const personId of owners) {
+          expect(await readThreadIds(people.storeOf(personId))).toEqual(['b'])
+          expect(await countRowsOf(personId)).toMatchObject({ connection: 1, job: 1, thread: 1, check: 0, mark: 1 })
+          expect(await people.readConnection(personId)).toMatchObject({
+            connection: { lastFetch: { ...lastFetch, threadIds: ['b'] } },
+          })
+        }
+        expect(await people.removeOldThreads(KEEP_60_DAYS)).toEqual({ outcome: 'removed', count: 0 })
+      })
+
+      test('stay when they are young enough, and nothing is written', async () => {
+        const personId = await signInSomebody()
+        await fillMailbox(personId)
+        await noteFetch(personId, lastFetch)
+        expect(await people.removeOldThreads({ keepEmailsDays: 61, now: NOW_OF_REMOVAL })).toEqual({
+          outcome: 'removed',
+          count: 0,
+        })
+        expect(await countRowsOf(personId)).toMatchObject({ thread: 1, check: 1 })
+        expect(await people.readConnection(personId)).toMatchObject({ connection: { lastFetch } })
+      })
+
+      test('of the invented mailbox always stay', async () => {
+        const invented = createStore(database, 'invented')
+        await invented.saveThreads([thread], EARLIER)
+        await people.removeOldThreads(KEEP_60_DAYS)
+        expect(await readThreadIds(invented)).toEqual(['a'])
+      })
+
+      test('that nobody owns any more leave too, and a mailbox without a finished fetch is no problem', async () => {
+        const personId = await signInSomebody()
+        await fillMailbox(personId)
+        const mailboxId = `person:${randomUUID()}`
+        await createStore(database, mailboxId).saveThreads([thread], EARLIER)
+        expect(await people.removeOldThreads(KEEP_60_DAYS)).toEqual({ outcome: 'removed', count: 2 })
+        expect(await readThreadIds(createStore(database, mailboxId))).toEqual([])
+      })
+
+      test('are removed once when two programs do it at the same moment', async () => {
+        for (let round = 0; round < ROUNDS_OF_A_RACE; round += 1) {
+          const personId = await signInSomebody()
+          await fillMailbox(personId)
+          const removed = await Promise.all([people, peopleOfOther].map((one) => one.removeOldThreads(KEEP_60_DAYS)))
+          const counts = removed.map((one) => (one.outcome === 'removed' ? one.count : Number.NaN))
+          expect(counts.toSorted((first, second) => first - second)).toEqual([0, 1])
+        }
+      })
     })
   })
 }

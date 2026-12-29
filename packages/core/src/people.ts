@@ -49,6 +49,9 @@ const MAILBOX_OF_PERSON = 'person:'
 
 export const nameMailboxOf = (personId: string): string => `${MAILBOX_OF_PERSON}${personId}`
 
+export const findOwnerOfMailbox = (mailboxId: string): string | null =>
+  mailboxId.startsWith(MAILBOX_OF_PERSON) ? mailboxId.slice(MAILBOX_OF_PERSON.length) : null
+
 const fetchOfPersonSchema: z.ZodType<FetchOfPerson> = z.object({
   fetchedAt: z.iso.datetime(),
   query: z.string(),

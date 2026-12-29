@@ -883,14 +883,23 @@ test('does not suggest the paid agent for the own emails of a person, because it
   expect(viewPage(plain, fresh).notes).toMatchObject([{ text: expect.stringContaining('vp run agent') }])
   expect(
     viewPage(
-      materialOf({ ...list, ownMail: { label: 'Clients', fetchedAt: null, leftOutCount: 0, withoutTextCount: 0 } }),
+      materialOf({
+        ...list,
+        ownMail: { label: 'Clients', fetchedAt: null, leftOutCount: 0, withoutTextCount: 0, keepEmailsDays: 90 },
+      }),
       fresh,
     ).notes,
   ).toEqual([])
 })
 
 describe('the own emails of a person', () => {
-  const ownMail = { label: 'Clients', fetchedAt: '2026-11-09T08:00:00.000Z', leftOutCount: 0, withoutTextCount: 0 }
+  const ownMail = {
+    label: 'Clients',
+    fetchedAt: '2026-11-09T08:00:00.000Z',
+    leftOutCount: 0,
+    withoutTextCount: 0,
+    keepEmailsDays: 90,
+  }
 
   test('that have none with the label do not look like finished work, and the page says what to do', () => {
     const nothing = materialOf({ ...listOf([]), ownMail })
@@ -936,7 +945,9 @@ describe('the own emails of a person', () => {
 
   test('show the day when they were checked, and the invented ones the day of the list', () => {
     const shown = materialOf({ ...list, ownMail })
-    expect(viewPage(shown, fresh).origin[0]?.text).toMatch(/conversations?, checked on 9 November\.$/)
+    expect(viewPage(shown, fresh).origin[0]?.text).toMatch(
+      /conversations?, checked on 9 November\. A conversation is deleted here 90 days after its last email\.$/,
+    )
     expect(viewPage(plain, fresh).origin[0]?.text).toMatch(/conversations?, as of \d+ \w+\.$/)
   })
 })
@@ -1116,7 +1127,13 @@ describe('the day of a change', () => {
       timeZone: 'Asia/Tokyo',
       list: {
         ...plain.list,
-        ownMail: { label: 'Clients', fetchedAt: '2026-12-04T15:00:00.000Z', leftOutCount: 0, withoutTextCount: 0 },
+        ownMail: {
+          label: 'Clients',
+          fetchedAt: '2026-12-04T15:00:00.000Z',
+          leftOutCount: 0,
+          withoutTextCount: 0,
+          keepEmailsDays: 90,
+        },
         threads: plain.list.threads.map((thread) => ({
           ...thread,
           emails: thread.emails.map((email) => ({ ...email, sentAt: '2026-11-02T15:30:00.000Z' })),

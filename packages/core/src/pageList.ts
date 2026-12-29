@@ -5,7 +5,13 @@ import { buildList, entriesOf, type OpenList, type Project } from './list.ts'
 import type { Thread } from './mail.ts'
 import type { ThreadResult } from './questions.ts'
 
-export type OwnMail = { label: string; fetchedAt: string | null; leftOutCount: number; withoutTextCount: number }
+export type OwnMail = {
+  label: string
+  fetchedAt: string | null
+  leftOutCount: number
+  withoutTextCount: number
+  keepEmailsDays: number
+}
 
 export type PageList = OpenList & {
   finder: FinderDescription
@@ -44,6 +50,7 @@ const pageListSchema: z.ZodType<PageList> = z.object({
       fetchedAt: z.string().nullable(),
       leftOutCount: z.number(),
       withoutTextCount: z.number(),
+      keepEmailsDays: z.number(),
     })
     .optional(),
   checkedAt: z.string(),

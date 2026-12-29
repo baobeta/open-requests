@@ -57,7 +57,13 @@ test('the page still knows which person owns the mailbox, and who is a colleague
     projects: [],
     now: new Date(0),
   } satisfies ListSettings
-  const ownMail = { label: 'Clients', fetchedAt: '2026-11-12T09:00:00.000Z', leftOutCount: 2, withoutTextCount: 1 }
+  const ownMail = {
+    label: 'Clients',
+    fetchedAt: '2026-11-12T09:00:00.000Z',
+    leftOutCount: 2,
+    withoutTextCount: 1,
+    keepEmailsDays: 90,
+  }
   const sent = JSON.stringify(buildPageList([{ thread: ownThread, answer }], { ...settings, ownMail }))
   expect(readPageList(sent)?.ownMail).toEqual(ownMail)
   expect(readPageList(sent)?.threads[0]?.emails[0]).toMatchObject({ to: [owner], cc: [{ ...tom, isColleague: true }] })

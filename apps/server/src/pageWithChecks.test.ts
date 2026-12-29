@@ -16,6 +16,7 @@ const MILLISECONDS_PER_MINUTE = 60_000
 const LONGEST_WAIT = { timeout: 15_000, interval: 10 }
 const LONGEST_TEST = { timeout: 30_000 }
 const SLOW_IN_MILLISECONDS = 100
+const LONGER_THAN_THIS_TEST_IS_USED_IN_DAYS = 3_650
 const PAUSE_IN_MILLISECONDS = 50
 
 let world: TestMailboxes
@@ -42,7 +43,7 @@ const openPage = (isFolder: boolean, aiFinder: AiFinder | null = null) => {
   const { log, reported } = collectLog()
   const page = openPageWithChecks({
     pageDirectory,
-    settings: { ...testSettings, aiFinder },
+    settings: { ...testSettings, keepEmailsDays: LONGER_THAN_THIS_TEST_IS_USED_IN_DAYS, aiFinder },
     google: createGoogleSignIn(testSettings, google.addresses),
     createReader: parts.createReader,
     opened: { isFolder, readState: async () => ({ outcome: 'current' }), people: { ...people, close }, jobs },

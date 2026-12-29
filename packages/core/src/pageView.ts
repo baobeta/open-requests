@@ -18,6 +18,7 @@ import { describeMark, readPersonName, type Mark } from './marks.ts'
 import { findDraft, findHelper, findRoleOnPage, type PageDraft, type PageDrafts } from './pageDrafts.ts'
 import { EMAILS_MISSING } from './localServer.ts'
 import type { ServerAnswer } from './markMessages.ts'
+import { describeKeptEmails } from './oldEmails.ts'
 import type { PageList } from './pageList.ts'
 import { findChangeTime, hasUnsavedChange } from './pageMarks.ts'
 import {
@@ -808,10 +809,13 @@ const describeWithoutText = ({ ownMail }: PageList): string => {
   return count === 0 ? '' : ` ${countOf(count, 'email')} without readable text ${count === 1 ? 'is' : 'are'} left out.`
 }
 
+const describeKeeping = ({ ownMail }: PageList): string =>
+  ownMail ? ` ${describeKeptEmails(ownMail.keepEmailsDays)}` : ''
+
 const describeOrigin = ({ list, drafts, timeZone }: PageMaterial): Note[] => [
   {
     title: startWithCapital(list.mailboxName),
-    text: `${countOf(list.threadCount, 'conversation')}, ${describeDay(list, timeZone)}.${describeWithoutText(list)}`,
+    text: `${countOf(list.threadCount, 'conversation')}, ${describeDay(list, timeZone)}.${describeWithoutText(list)}${describeKeeping(list)}`,
   },
   { title: `Questions found by: ${list.finder.name}`, text: describeSource(list.finder, hasAnyDraft(drafts)) },
 ]

@@ -83,7 +83,7 @@ describe('a sign-in', () => {
     expect(await browser.open('/')).toMatchObject({ statusCode: 200, body: PAGE })
     expect(readAccountAnswer((await browser.open(SESSION_PATH)).body)).toEqual({
       outcome: 'sign-in-needed',
-      emailUse: { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false },
+      emailUse: { label: 'Clients', checkEveryMinutes: 15, keepEmailsDays: 90, isSentToClaude: false },
     })
   })
 
@@ -304,7 +304,7 @@ describe('a session', () => {
     const answer = await browser.send(SIGN_OUT_PATH, { method: 'POST' })
     expect(readAccountAnswer(answer.body)).toEqual({
       outcome: 'sign-in-needed',
-      emailUse: { label: 'Clients', checkEveryMinutes: 15, isSentToClaude: false },
+      emailUse: { label: 'Clients', checkEveryMinutes: 15, keepEmailsDays: 90, isSentToClaude: false },
     })
     expect(browser.cookies.size).toBe(0)
     browser.cookies.set(SESSION, token)
@@ -443,7 +443,7 @@ describe('two people', () => {
     const [listOfMia, listOfTom] = await Promise.all([readList(ofMia), readList(ofTom)])
     expect(listOfMia).toMatchObject({
       mailboxName: 'Gmail of mia@mail.example, label Clients',
-      ownMail: { label: 'Clients', fetchedAt: STARTED_AT, leftOutCount: 0, withoutTextCount: 0 },
+      ownMail: { label: 'Clients', fetchedAt: STARTED_AT, leftOutCount: 0, withoutTextCount: 0, keepEmailsDays: 90 },
       threadCount: 1,
       items: [{ quote: 'When is the visit of mia?' }],
     })

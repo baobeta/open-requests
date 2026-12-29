@@ -15,7 +15,12 @@ const mailboxSchema = z.object({
   isPlanned: z.boolean(),
 })
 
-const emailUseSchema = z.object({ label: z.string(), checkEveryMinutes: z.number(), isSentToClaude: z.boolean() })
+const emailUseSchema = z.object({
+  label: z.string(),
+  checkEveryMinutes: z.number(),
+  keepEmailsDays: z.number(),
+  isSentToClaude: z.boolean(),
+})
 
 const accountAnswerSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('no-sign-in-needed') }),
@@ -40,10 +45,12 @@ export const NO_SIGN_IN_NEEDED: AccountAnswer = { outcome: 'no-sign-in-needed' }
 export const describeEmailUse = ({
   label,
   checkEveryMinutes,
+  keepEmailsDays,
   aiFinder,
-}: Pick<ServerSettings, 'label' | 'checkEveryMinutes' | 'aiFinder'>): EmailUse => ({
+}: Pick<ServerSettings, 'label' | 'checkEveryMinutes' | 'keepEmailsDays' | 'aiFinder'>): EmailUse => ({
   label,
   checkEveryMinutes,
+  keepEmailsDays,
   isSentToClaude: aiFinder !== null,
 })
 
@@ -77,7 +84,7 @@ export const reportPermissionLeft = (cause: string): string =>
   `The permission of a deleted person is still at Google (${cause}). The person can remove it at ${PERMISSIONS_AT_GOOGLE}`
 
 export const reportTracesLeft = (cause: string): string =>
-  `Emails of a deleted person can still be in the files of the database (${cause})`
+  `Deleted emails can still be in the files of the database (${cause})`
 
 export const readDeletionAnswer = (text: string): DeletionAnswer | null =>
   deletionSchema.safeParse(parseJson(text)).data ?? null

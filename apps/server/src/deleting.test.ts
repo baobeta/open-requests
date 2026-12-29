@@ -213,9 +213,7 @@ test('a person is deleted also when the traces could not be removed, and the ter
   vi.spyOn(world.people, 'removeTraces').mockResolvedValueOnce({ outcome: 'failed', reason: 'The disk is full' })
   expect((await deleteAccount(browser)).json()).toEqual(EVERYTHING_GONE)
   expect(listRevokedTokens()).toHaveLength(1)
-  expect(world.reported).toEqual([
-    'Emails of a deleted person can still be in the files of the database (The disk is full)',
-  ])
+  expect(world.reported).toEqual(['Deleted emails can still be in the files of the database (The disk is full)'])
 })
 
 test('nobody can delete without a session', async () => {
