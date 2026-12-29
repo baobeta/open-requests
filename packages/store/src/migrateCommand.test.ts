@@ -32,6 +32,28 @@ test('a Postgres server that is up to date stays as it is', { timeout: LONGEST_T
   expect(run).toEqual({ exitCode: 0, printed: 'The database was up to date already', complained: '' })
 })
 
+test(
+  'two migrations take turns, because each looks at the database only while it holds the lock',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  async () => {
+    const asked: string[] = []
+    const server = await startFakePostgres({
+      lastMigration: Math.max(...listKnownMigrations()),
+      losesConnectionAt: (text) => {
+        asked.push(text)
+        return false
+      },
+    })
+    await migrate(server.address)
+    server.close()
+    expect(asked).toEqual([
+      expect.stringContaining('select pg_advisory_lock('),
+      expect.stringContaining('__drizzle_migrations'),
+      expect.stringContaining('select pg_advisory_unlock('),
+    ])
+  },
+)
+
 test('a server that is newer than the program is refused', { timeout: LONGEST_TEST_IN_MILLISECONDS }, async () => {
   const server = await startFakePostgres({ lastMigration: Math.max(...listKnownMigrations()) + 1 })
   const run = await migrate(server.address)
