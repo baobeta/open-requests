@@ -207,6 +207,7 @@ const LOST_STEPS = {
   'plan-checks': 'The checks could not be planned',
   'read-next-check': 'The next check could not be read',
   'remove-old-emails': 'The old emails could not be removed',
+  'sign-of-life': 'The sign of life of the worker could not be saved',
 }
 
 export const reportLostDatabase = (step: keyof typeof LOST_STEPS, { reason }: Failure): string =>
@@ -219,7 +220,9 @@ export const PAUSE_AFTER_BREAK_IN_MILLISECONDS = MINUTES_AFTER_BREAK * MILLISECO
 export const reportBrokenChecks = (cause: string): string =>
   `The checks of the mailboxes broke and start again in ${countOf(MINUTES_AFTER_BREAK, 'minute')} (${cause})`
 
-export const chooseCheckingProgram = ({ isFolder }: { isFolder: boolean }): 'page' | 'worker' =>
+export type CheckingProgram = 'page' | 'worker'
+
+export const chooseCheckingProgram = ({ isFolder }: { isFolder: boolean }): CheckingProgram =>
   isFolder ? 'page' : 'worker'
 
 export const CHECKS_NEED_WORKER =

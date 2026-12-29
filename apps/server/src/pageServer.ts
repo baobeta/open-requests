@@ -6,7 +6,6 @@ import fastifyStatic from '@fastify/static'
 import fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
 import { describeEmailUse, needSignIn, NO_SIGN_IN_NEEDED } from '@open-requests/core/accountMessages'
 import type { Failure, ReadFailure } from '@open-requests/core/commandResult'
-import type { NextDue } from '@open-requests/core/health'
 import {
   ACCOUNT_PATH,
   buildSecurityHeaders,
@@ -39,6 +38,7 @@ import {
   type Refusal,
   type SignInState,
 } from '@open-requests/core/localServer'
+import type { CheckingProgram } from '@open-requests/core/mailboxCheck'
 import { readMarkWish } from '@open-requests/core/markMessages'
 import { buildPageDrafts } from '@open-requests/core/pageDrafts'
 import { hasQuestion, type PageList } from '@open-requests/core/pageList'
@@ -88,7 +88,8 @@ export type PageServerWithSignInParts = CommonParts & {
   settings: ServerSettings
   google: GoogleSignIn
   people: People
-  jobs: Pick<Jobs, 'planJob' | 'readJob' | 'readNextDue'>
+  jobs: Pick<Jobs, 'planJob' | 'readJob' | 'readNextDue' | 'readSignOfLife'>
+  checkingProgram: CheckingProgram
   checks: Pick<Checks, 'wake' | 'stopCheckOf'>
   makeFinder?: typeof createFinder
 }
@@ -104,7 +105,11 @@ type Access = {
 
 const LONGEST_WAIT_FOR_ANSWERS_IN_MILLISECONDS = 3_000
 const PAUSE_BETWEEN_LOOKS_IN_MILLISECONDS = 100
-const NO_CHECKS: NextDue = { outcome: 'read', nextDueAt: null }
+const NO_CHECKS: Pick<HealthParts, 'readNextDue' | 'readSignOfLife' | 'settings'> = {
+  readNextDue: async () => ({ outcome: 'read', nextDueAt: null }),
+  readSignOfLife: null,
+  settings: { checkEveryMinutes: 0 },
+}
 const NOBODY_KNOWN = 'A mailbox was asked for without a session'
 
 const describeRequest = ({
@@ -254,7 +259,7 @@ export const createPageServer = ({ list, ...parts }: PageServerParts): FastifyIn
     findVisitor: async () => ({ outcome: 'known' }),
     openMailbox: () => mailbox,
   })
-  addHealthRoutes(server, { ...parts, readNextDue: async () => NO_CHECKS })
+  addHealthRoutes(server, { ...parts, ...NO_CHECKS })
   server.get(SESSION_PATH, async () => NO_SIGN_IN_NEEDED)
   return server
 }
@@ -296,7 +301,11 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
         openReservations,
       }),
   })
-  addHealthRoutes(server, { ...parts, readNextDue: parts.jobs.readNextDue })
+  addHealthRoutes(server, {
+    ...parts,
+    readNextDue: parts.jobs.readNextDue,
+    readSignOfLife: parts.checkingProgram === 'worker' ? parts.jobs.readSignOfLife : null,
+  })
   addSignInRoutes(server, { ...parts, sessions, personChecks })
   server.get(SESSION_PATH, async (request, reply) => {
     const visitor = await sessions.findVisitor(request)

@@ -1,18 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, gte, sql, type SQL } from 'drizzle-orm'
-import type { NextDue } from '@open-requests/core/health'
+import type { NextDue, SignOfLife } from '@open-requests/core/health'
 import { lockJob, readStoredProblem } from '@open-requests/core/mailboxCheck'
 import { nameMailboxOf, NO_CONNECTION } from '@open-requests/core/people'
 import { createTableQueries } from './askTable.ts'
 import type { CheckedMail, Jobs, TakenJob } from './jobs.ts'
 import { keepOwner, removeOtherThreads, writeThreads } from './mailboxRows.ts'
 import type { Database, Queries } from './openDatabase.ts'
-import { gmailConnection, job, person } from './tables.ts'
+import { gmailConnection, job, person, workerSign } from './tables.ts'
 
 const SAVED = { outcome: 'saved' } as const
 const JOB_LOST = { outcome: 'job-lost' } as const
 const HELD = { outcome: 'held' } as const
 const KIND = 'check-mailbox'
+const PROGRAM = 'worker'
 const MISSING = { outcome: 'missing' } as const
 const NOTHING_PLANNED: NextDue = { outcome: 'read', nextDueAt: null }
 
@@ -188,6 +189,25 @@ export const createJobs = (database: Database): Jobs => {
       if (exists === false) return NOTHING_PLANNED
       return exists === true ? ask('job', readNextDue) : exists
     },
+    saveSignOfLife: (now) =>
+      ask('worker_sign', async (queries) => {
+        const aliveAt = new Date(now)
+        await queries
+          .insert(workerSign)
+          .values({ program: PROGRAM, aliveAt })
+          .onConflictDoUpdate({
+            target: workerSign.program,
+            set: { aliveAt: sql`greatest(${workerSign.aliveAt}, excluded.alive_at)` },
+          })
+        return SAVED
+      }),
+    readSignOfLife: () =>
+      readTable(
+        'worker_sign',
+        ([sign]: { aliveAt: Date }[]): SignOfLife => ({ outcome: 'read', aliveAt: readTime(sign?.aliveAt ?? null) }),
+        async (queries) =>
+          queries.select({ aliveAt: workerSign.aliveAt }).from(workerSign).where(eq(workerSign.program, PROGRAM)),
+      ),
     askForJob: (taken) =>
       ask('job', async (queries) => {
         const held = await queries.select({ jobId: job.jobId }).from(job).where(isHeldBy(taken))

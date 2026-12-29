@@ -138,9 +138,18 @@ A program that watches the page can ask two addresses. They need no session and 
 | Address | Answer |
 | --- | --- |
 | `/healthz` | `200` while the page runs, also without a database |
-| `/readyz` | `200` when the database answers and is up to date, for example `{"isReady":true,"oldestDueCheckInSeconds":120}`. Otherwise `503` with the problem `database` or `migrations`, and the log says more |
+| `/readyz` | `200` when everything works, for example `{"isReady":true,"oldestDueCheckInSeconds":120}`. Otherwise `503` with one of the problems below, for example `{"isReady":false,"problem":"worker"}`, and the log says more |
 
-`oldestDueCheckInSeconds` says how long the oldest check that is due has waited, or `null` when none is due. When it keeps growing past the seconds of `CHECK_EVERY_MINUTES`, the worker does not run or cannot keep up. This alone does not make the answer `503`, because the page still works without new checks.
+| `problem` | What it means |
+| --- | --- |
+| `database` | The database does not answer |
+| `migrations` | The database is behind the program. Run `vp run migrate` |
+| `worker` | With a Postgres server only: the worker does not run. It writes a sign of life into the database every 30 seconds, and the last one is older than 2 minutes |
+| `late-checks` | The oldest check that is due has waited for more than three times `CHECK_EVERY_MINUTES`. The worker runs, but cannot keep up |
+
+`oldestDueCheckInSeconds` says how long the oldest check that is due has waited, or `null` when none is due.
+
+**Watch `/readyz` to call a person, and use `/healthz` to decide whether the page gets visitors.** Without the worker the page still shows the earlier lists.
 
 ## Limits for each address
 
@@ -277,7 +286,7 @@ This deletes the data of all people, and all drafts and choices. To delete only 
 2. If you use a Postgres server, run this in its database. It empties the tables of this tool:
 
    ```sql
-   truncate table thread, thread_check, draft, mark, person, gmail_connection, session, sign_in_attempt, job, spending, spending_of_everybody;
+   truncate table thread, thread_check, draft, mark, person, gmail_connection, session, sign_in_attempt, job, worker_sign, spending, spending_of_everybody;
    ```
 3. Everybody who signed in removes the app in [their Google Account](https://myaccount.google.com/linkedapps), because this way does not withdraw the permission at Google.
 4. Backups of `data/` or of the server still have the emails. Delete them too.

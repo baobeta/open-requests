@@ -39,6 +39,7 @@ test('the worker checks the emails that are due, and closes the database when it
   const close = vi.fn(async () => {})
   const worker = startWith(close)
   await vi.waitFor(async () => expect(await world.readThreadIds(personId)).toHaveLength(2), LONGEST_WAIT)
+  expect(await world.jobs.readSignOfLife()).toEqual({ outcome: 'read', aliveAt: expect.any(String) })
   await worker.stop()
   expect(close).toHaveBeenCalledTimes(1)
 })

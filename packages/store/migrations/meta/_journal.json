@@ -43,6 +43,13 @@
       "when": 1798497990216,
       "tag": "0005_drop_unused_label",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798504864070,
+      "tag": "0006_sign_of_the_worker",
+      "breakpoints": true
     }
   ]
 }

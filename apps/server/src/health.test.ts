@@ -55,6 +55,27 @@ test('a page with an old database is not ready', async () => {
   await server.close()
 })
 
+test('a page whose checks are badly late is not ready, and says how late they are', async () => {
+  await waitForFetch((await world.signInAs(mia)).browser)
+  world.passMinutes(61)
+  expect(await ask(READY_PATH)).toEqual({
+    statusCode: 503,
+    answer: { isReady: false, problem: 'late-checks', oldestDueCheckInSeconds: 46 * 60 },
+  })
+})
+
+test('a page that leaves the checks to a worker is ready only while the worker gives signs of life', async () => {
+  const server = world.createServer({}, world.people, undefined, world.database.readState, 'worker')
+  const withoutWorker = { statusCode: 503, answer: { isReady: false, problem: 'worker' } }
+  expect(await ask(READY_PATH, server)).toEqual(withoutWorker)
+  await world.jobs.saveSignOfLife(world.readNow())
+  expect(await ask(READY_PATH, server)).toMatchObject({ statusCode: 200, answer: { isReady: true } })
+  world.passMinutes(3)
+  expect(await ask(READY_PATH, server)).toEqual(withoutWorker)
+  expect(world.reported.at(-1)).toContain('The worker gave its last sign of life 180 seconds ago')
+  await server.close()
+})
+
 test('many probes at the same moment are one question to the database', async () => {
   let questionCount = 0
   const askForReadiness = createHealthQuestion({
@@ -63,6 +84,8 @@ test('many probes at the same moment are one question to the database', async ()
       return { outcome: 'current' }
     },
     readNextDue: async () => ({ outcome: 'read', nextDueAt: null }),
+    readSignOfLife: null,
+    settings: { checkEveryMinutes: 15 },
     readCurrentTime: () => new Date(),
   })
   await Promise.all([askForReadiness(), askForReadiness(), askForReadiness()])

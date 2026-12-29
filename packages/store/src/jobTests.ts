@@ -9,7 +9,7 @@ import type { Database, Queries } from './openDatabase.ts'
 import type { People } from './people.ts'
 import { createJobs } from './postgresJobs.ts'
 import { createPeople } from './postgresPeople.ts'
-import { job as jobTable, person as personTable } from './tables.ts'
+import { job as jobTable, person as personTable, workerSign } from './tables.ts'
 
 const LONGEST_TEST_IN_MILLISECONDS = 60_000
 const TAKERS_AT_ONCE = 8
@@ -148,6 +148,15 @@ export const testJobs = (
         outcome: 'read',
         nextDueAt: lockedUntil,
       })
+    })
+
+    test('the last sign of life of the worker is kept, and an earlier one does not replace it', async () => {
+      await askDatabase((queries) => queries.delete(workerSign))
+      expect(await jobs.readSignOfLife()).toEqual({ outcome: 'read', aliveAt: null })
+      expect(await jobs.saveSignOfLife(NOW)).toEqual(SAVED)
+      expect(await jobsOfOther.saveSignOfLife(NEXT_CHECK)).toEqual(SAVED)
+      expect(await jobs.saveSignOfLife(NOW)).toEqual(SAVED)
+      expect(await jobs.readSignOfLife()).toEqual({ outcome: 'read', aliveAt: NEXT_CHECK })
     })
 
     test('the job of a person who waits in front of the page comes first, and then the oldest', async () => {

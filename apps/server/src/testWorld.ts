@@ -7,6 +7,7 @@ import { vi } from 'vite-plus/test'
 import { readAccountAnswer, type AccountAnswer } from '@open-requests/core/accountMessages'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import { LIST_PATH, SESSION_PATH } from '@open-requests/core/localServer'
+import type { CheckingProgram } from '@open-requests/core/mailboxCheck'
 import { readPageList, type PageList } from '@open-requests/core/pageList'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { startFakeGoogle, type FakeAccount, type FakeGoogle } from '@open-requests/gmail/fakeGoogle'
@@ -76,6 +77,7 @@ export type TestWorld = {
     people?: People,
     makeFinder?: PageServerWithSignInParts['makeFinder'],
     readState?: Database['readState'],
+    checkingProgram?: CheckingProgram,
   ) => FastifyInstance
   signInAs: (account: FakeAccount) => Promise<{ browser: TestBrowser; answer: LightMyRequestResponse }>
   personIdOf: (browser: TestBrowser) => Promise<string>
@@ -131,6 +133,7 @@ export const openTestWorld = async (): Promise<TestWorld> => {
     peopleOfServer = people,
     makeFinder,
     readState = database.readState,
+    checkingProgram = 'page',
   ) => {
     const settings = { ...testSettings, ...change }
     const checks = startChecksOf(settings, peopleOfServer)
@@ -144,6 +147,7 @@ export const openTestWorld = async (): Promise<TestWorld> => {
       people: peopleOfServer,
       jobs,
       checks,
+      checkingProgram,
       makeFinder,
     })
     server.addHook('onClose', checks.stop)

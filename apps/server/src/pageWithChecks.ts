@@ -35,6 +35,7 @@ export const openPageWithChecks = ({
   log,
 }: PageWithChecksParts): PageWithChecks => {
   const { people, jobs, readState } = opened
+  const checkingProgram = chooseCheckingProgram(opened)
   let checks = CHECKED_BY_ANOTHER_PROGRAM
   const server = createPageServerWithSignIn({
     pageDirectory,
@@ -45,12 +46,13 @@ export const openPageWithChecks = ({
     google,
     people,
     jobs,
+    checkingProgram,
     checks: { wake: () => checks.wake(), stopCheckOf: (personId) => checks.stopCheckOf(personId) },
   })
   return {
     server,
     startChecks: () => {
-      if (chooseCheckingProgram(opened) === 'worker') return CHECKS_NEED_WORKER
+      if (checkingProgram === 'worker') return CHECKS_NEED_WORKER
       checks = startMailboxChecks({ people, jobs, settings, createReader, longestPause, report: createReport(log) })
       return null
     },

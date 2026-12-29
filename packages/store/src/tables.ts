@@ -121,6 +121,11 @@ export const job = pgTable(
   (table) => [check('job_kind_is_known', sql`${table.kind} = 'check-mailbox'`)],
 )
 
+export const workerSign = pgTable('worker_sign', {
+  program: text('program').primaryKey(),
+  aliveAt: requiredTime('alive_at'),
+})
+
 export const spending = pgTable(
   'spending',
   {

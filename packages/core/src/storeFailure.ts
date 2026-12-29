@@ -11,6 +11,7 @@ export type TableName =
   | 'session'
   | 'sign_in_attempt'
   | 'job'
+  | 'worker_sign'
   | 'spending'
   | 'spending_of_everybody'
 
