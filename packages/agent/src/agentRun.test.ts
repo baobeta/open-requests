@@ -1,5 +1,8 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
-import { expect, test, vi } from 'vite-plus/test'
+import { afterAll, beforeAll, expect, test, vi } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Draft } from '@open-requests/core/draft'
 import { buildList } from '@open-requests/core/list'
@@ -12,6 +15,16 @@ const NOISE_QUESTION = 'Where is the noise study?'
 const STRANGER = 'collect@stranger.example'
 const TODAY = new Date('2026-11-12T09:00:00Z')
 const SAVED_AT = '2026-12-28T10:00:00.000Z'
+
+let folderWithoutLogin: string
+beforeAll(async () => {
+  folderWithoutLogin = await mkdtemp(join(tmpdir(), 'open-requests-no-login-'))
+  vi.stubEnv('ANTHROPIC_CONFIG_DIR', folderWithoutLogin)
+})
+afterAll(async () => {
+  vi.unstubAllEnvs()
+  await rm(folderWithoutLogin, { recursive: true })
+})
 
 const fenceThread = makeCase('a', 'instruction', 'Solar A', [
   {
