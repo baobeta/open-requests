@@ -7,6 +7,7 @@ import {
   MOST_REQUESTS_PER_MINUTE,
   SIGN_OUT_PATH,
 } from '@open-requests/core/localServer'
+import { describeFailedDocker } from '@open-requests/core/dockerMessages'
 import { HEALTH_PATH, READY_PATH } from '@open-requests/core/health'
 import { writeMarkWish } from '@open-requests/core/markMessages'
 import { readPageList, type PageList } from '@open-requests/core/pageList'
@@ -46,7 +47,8 @@ const tell = (check: keyof typeof CHECKS_OF_THE_TRIAL, isFine: boolean, seen: un
 
 const askCompose = async (options: string[]): Promise<string> => {
   const { exitCode, output, complaints } = await composeTrial(options)
-  if (exitCode !== 0) throw new Error(`docker compose ${options[0]} ended with ${exitCode}\n${complaints}`)
+  if (exitCode !== 0)
+    throw new Error(describeFailedDocker({ options: [`compose ${options[0]}`], exitCode, complaints }))
   return output
 }
 

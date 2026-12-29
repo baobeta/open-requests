@@ -3,6 +3,7 @@ import { open, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   describeBackup,
+  describeFailedBackup,
   describeWarnings,
   ENDING_OF_DUMP,
   ENDING_OF_RECORD,
@@ -49,7 +50,7 @@ await runCommand({
         nameOfNewContainer: CONTAINER,
         signal,
       })
-      if (exitCode !== 0) throw new Error(`The backup was not made\n${complaints}`)
+      if (exitCode !== 0) throw new Error(describeFailedBackup(complaints).reason)
       const { rowCounts, warnings } = separateRowCounts(complaints)
       if (warnings !== '') console.error(describeWarnings(warnings))
       if (rowCounts === null) throw new Error(UNREADABLE_ROW_COUNTS.reason)

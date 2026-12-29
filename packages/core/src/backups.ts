@@ -196,6 +196,8 @@ const countRows = (counts: RowCounts): string => {
   return `${countOf(rowCount, 'row')} in ${countOf(Object.keys(counts).length, 'table')}`
 }
 
+export const describeFailedBackup = (complaints: string): Failure => failed(`The backup was not made\n${complaints}`)
+
 export const describeWarnings = (warnings: string): string => `Postgres says:\n${warnings}`
 
 export const describeBackup = (path: string, counts: RowCounts): string =>

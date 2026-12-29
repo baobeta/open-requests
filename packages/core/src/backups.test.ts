@@ -5,7 +5,9 @@ import {
   compareRowCounts,
   describeBadChecksum,
   describeConnection,
+  describeFailedBackup,
   describeGoodBackup,
+  describeWarnings,
   findNewestBackup,
   findUnfinishedBackupAfter,
   isInsideOf,
@@ -172,6 +174,11 @@ test('the operator reads how old the checked backup is', () => {
   expect(describeGoodBackup({ name, path: `/backups/${name}.dump`, rowCounts: { a: 2 }, now })).toBe(
     `The backup /backups/${name}.dump can be restored. It was made 3 days ago. 2 rows in 1 table came back, the same as at the time of the backup`,
   )
+})
+
+test('the operator reads what Postgres says about a backup, whether it was made or not', () => {
+  expect(describeFailedBackup('some words')).toEqual(failed('The backup was not made\nsome words'))
+  expect(describeWarnings('some words')).toBe('Postgres says:\nsome words')
 })
 
 test.each([
