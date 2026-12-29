@@ -22,7 +22,7 @@ x-settings: &settings
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
   GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google-client-secret
   TOKEN_KEY_FILE: /run/secrets/token-key
-  DATABASE_URL_FILE: /run/secrets/database-url
+  DATABASE_URL_FILE: /run/secrets/program-database-url
   SIGN_IN_ADDRESSES: ${SIGN_IN_ADDRESSES:?}
   GMAIL_LABEL: ${GMAIL_LABEL:?}
   CHECK_EVERY_MINUTES: ${CHECK_EVERY_MINUTES:-}
@@ -45,7 +45,12 @@ services:
 
   database:
     image: postgres:17.12-bookworm
-    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/certificate/database.crt, -c, ssl_key_file=/key/database.key]
+    command:
+      - postgres
+      - -cssl=on
+      - -cssl_cert_file=/certificate/database.crt
+      - -cssl_key_file=/key/database.key
+      - -chba_file=/etc/postgresql/pg_hba.conf
     restart: unless-stopped
     security_opt: ['no-new-privileges:true']
     logging: *small-logs
@@ -59,6 +64,7 @@ services:
       - data:/var/lib/postgresql/data
       - certificate:/certificate:ro
       - key:/key:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     networks: [data]
     depends_on:
       certificate: { condition: service_completed_successfully }
@@ -82,18 +88,40 @@ services:
     depends_on:
       database: { condition: service_healthy }
 
+  rights:
+    image: postgres:17.12-bookworm
+    entrypoint: [sh, /giveRights.sh]
+    user: postgres
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging: *small-logs
+    environment:
+      PGHOST: database
+      PGUSER: open_requests
+      PGDATABASE: open_requests
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /certificate/database.crt
+    secrets: [database-password, program-password]
+    volumes:
+      - ./giveRights.sh:/giveRights.sh:ro
+      - certificate:/certificate:ro
+    networks: [data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   server:
     <<: [*safe-program, *server-image]
     environment:
       <<: *settings
       PUBLIC_ADDRESS: ${PUBLIC_ADDRESS:?}
       FIRM_DOMAIN: ${FIRM_DOMAIN:-}
-      TRUSTED_PROXY: uniquelocal
-    secrets: [database-url, google-client-secret, token-key]
+      TRUSTED_PROXY: ${FRONT_NETWORK:-10.213.47}.2
+    secrets: [program-database-url, google-client-secret, token-key]
     volumes: ['certificate:/certificate:ro']
     networks: [front, data]
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      rights: { condition: service_completed_successfully }
     healthcheck:
       test:
         - CMD
@@ -107,11 +135,11 @@ services:
   worker:
     <<: [*safe-program, *worker-image]
     environment: *settings
-    secrets: [database-url, google-client-secret, token-key]
+    secrets: [program-database-url, google-client-secret, token-key]
     volumes: ['certificate:/certificate:ro']
     networks: [outside, data]
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      rights: { condition: service_completed_successfully }
 
   proxy:
     <<: *safe-program
@@ -123,12 +151,15 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - proxy:/data
-    networks: [front]
+    networks:
+      front: { ipv4_address: '${FRONT_NETWORK:-10.213.47}.2' }
     depends_on:
       server: { condition: service_healthy }
 
 networks:
   front:
+    ipam:
+      config: [{ subnet: '${FRONT_NETWORK:-10.213.47}.0/24', ip_range: '${FRONT_NETWORK:-10.213.47}.128/25' }]
   outside:
   data:
     internal: true
@@ -144,6 +175,10 @@ secrets:
     file: ${SECRETS_FOLDER:?}/database-password
   database-url:
     file: ${SECRETS_FOLDER:?}/database-url
+  program-password:
+    file: ${SECRETS_FOLDER:?}/program-password
+  program-database-url:
+    file: ${SECRETS_FOLDER:?}/program-database-url
   google-client-secret:
     file: ${SECRETS_FOLDER:?}/google-client-secret
   token-key:

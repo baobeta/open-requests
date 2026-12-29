@@ -53,3 +53,6 @@ export const readPlaceOfInventedGoogle = (
   const listenAddress = environment.LISTEN_ADDRESS?.trim() || LOCAL_ADDRESS
   return { outcome: 'read', client: { clientId, clientSecret }, place: { listenAddress, port, publicAddress } }
 }
+
+export const describeTrialGoogle = (arrivalsAddress: string): string =>
+  `This Google is invented. To let a new email arrive, open ${arrivalsAddress}`

@@ -1,5 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import { chooseEnvironmentOfDocker } from '@open-requests/core/dockerEnvironment'
+import { describeFailedDocker, describeStayingContainer } from '@open-requests/core/dockerMessages'
 import { runProgram, type Finished, type RunOptions } from './runProgram.ts'
 
 const PAUSE_BETWEEN_TRIES_IN_MILLISECONDS = 200
@@ -11,7 +12,7 @@ export const runDocker = (options: string[], { added = {}, ...others }: DockerOp
 
 export const askDocker = async (options: string[], wishes: DockerOptions = {}): Promise<string> => {
   const { exitCode, output, complaints } = await runDocker(options, wishes)
-  if (exitCode !== 0) throw new Error(`docker ${options[0]} ended with ${exitCode}\n${complaints}`.trim())
+  if (exitCode !== 0) throw new Error(describeFailedDocker({ options, exitCode, complaints }))
   return output
 }
 
@@ -28,7 +29,6 @@ export const waitUntil = async (
 
 export const removeContainer = async (container: string): Promise<boolean> => {
   const { exitCode } = await runDocker(['rm', '--force', '--volumes', container])
-  if (exitCode !== 0)
-    console.error(`The container could not be removed. If it exists, remove it with: docker rm --force ${container}`)
+  if (exitCode !== 0) console.error(describeStayingContainer(container))
   return exitCode === 0
 }

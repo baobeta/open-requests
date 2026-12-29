@@ -10,12 +10,24 @@ import {
 import { HEALTH_PATH, READY_PATH } from '@open-requests/core/health'
 import { writeMarkWish } from '@open-requests/core/markMessages'
 import { readPageList, type PageList } from '@open-requests/core/pageList'
-import { findLeakedTexts, PORT_OF_INVENTED_GOOGLE } from '@open-requests/core/trial'
+import {
+  A_NEW_EMAIL_ARRIVED,
+  CHECKS_OF_THE_TRIAL,
+  describeCheckOfTrial,
+  describeEndOfTrial,
+  findLeakedTexts,
+  NEW_EMAIL_NOT_FOUND,
+  NO_EMAILS_AFTER_SIGN_IN,
+  PORT_OF_INVENTED_GOOGLE,
+  TRIAL_DOES_NOT_RUN,
+  USER_OF_THE_PROGRAMS,
+} from '@open-requests/core/trial'
 import { askDocker, waitUntil } from './docker.ts'
 import { runCommand } from './runCommand.ts'
 import { createTrialBrowser, type TrialBrowser } from './trialBrowser.ts'
 import { composeTrial, FOLDER_OF_SECRETS, isTrialReady } from './trialParts.ts'
-import { visitFromTwoAddresses } from './trialVisitors.ts'
+import { askAsProgram, readUsersOfDatabase } from './trialDatabase.ts'
+import { visitFromThreeAddresses } from './trialVisitors.ts'
 
 const ROOT_CERTIFICATE = '/data/caddy/pki/authorities/local/root.crt'
 const NEW_EMAILS = `http://127.0.0.1:${PORT_OF_INVENTED_GOOGLE}/arrivals?arrival=0`
@@ -27,8 +39,8 @@ const PROGRAMS = ['server', 'worker']
 
 const failedChecks: string[] = []
 
-const tell = (check: string, isFine: boolean, seen: unknown = ''): void => {
-  console.log(`${isFine ? 'ok    ' : 'FAILED'} ${check}${isFine ? '' : `, but it was ${JSON.stringify(seen)}`}`)
+const tell = (check: keyof typeof CHECKS_OF_THE_TRIAL, isFine: boolean, seen: unknown = ''): void => {
+  console.log(describeCheckOfTrial(CHECKS_OF_THE_TRIAL[check], { isFine, seen }))
   if (!isFine) failedChecks.push(check)
 }
 
@@ -46,31 +58,31 @@ const countNewThreads = (list: PageList | null): number =>
 
 const checkOpenRoutes = async (browser: TrialBrowser): Promise<void> => {
   const health = await browser.ask(HEALTH_PATH)
-  tell(`${HEALTH_PATH} answers 200`, health.status === 200, health)
+  tell('health', health.status === 200, health)
   const ready = await browser.ask(READY_PATH)
-  tell(`${READY_PATH} answers 200`, ready.status === 200, ready)
+  tell('ready', ready.status === 200, ready)
   const page = await browser.ask('/')
-  tell('the page is there', page.status === 200 && page.body.includes('<title>'), page.status)
-  tell('the security headers pass the proxy', page.headers['x-frame-options'] === 'DENY', page.headers)
+  tell('page', page.status === 200 && page.body.includes('<title>'), page.status)
+  tell('securityHeaders', page.headers['x-frame-options'] === 'DENY', page.headers)
   const kept = page.headers['strict-transport-security']
-  tell('localhost is not bound to https for a year', kept === undefined, kept)
+  tell('transportSecurity', kept === undefined, kept)
   const otherHost = await browser.ask('/', { headers: { host: 'localhost:1234' } })
-  tell('the page is not shown under another name', !otherHost.body.includes('<title>'), otherHost.status)
+  tell('otherName', !otherHost.body.includes('<title>'), otherHost.status)
   const list = await browser.ask(LIST_PATH)
-  tell('the list needs a sign-in', list.status === 401, list.status)
+  tell('listNeedsSignIn', list.status === 401, list.status)
 }
 
 const checkSignIn = async (browser: TrialBrowser, signal: AbortSignal): Promise<void> => {
   const answer = await browser.signInAs('Mia Berg, who is on the list')
   const session = answer.cookies.find((cookie) => cookie.startsWith('__Host-session=')) ?? ''
-  tell('the sign-in leads back to the page', answer.headers.location === '/', answer.headers.location)
-  tell('the session cookie is only for https and not for scripts', /; HttpOnly; Secure;/.test(session))
+  tell('signInLeadsBack', answer.headers.location === '/', answer.headers.location)
+  tell('sessionCookie', /; HttpOnly; Secure;/.test(session))
   await waitUntil(async () => ((await readList(browser))?.items.length ?? 0) > 0, {
     longestWait: LONGEST_FIRST_CHECK_IN_MILLISECONDS,
-    problem: 'The worker did not read the emails after the sign-in',
+    problem: NO_EMAILS_AFTER_SIGN_IN,
     signal,
   })
-  tell('the worker read the emails, and the page lists the questions', true)
+  tell('emailsRead', true)
 }
 
 const checkMark = async (browser: TrialBrowser): Promise<string> => {
@@ -78,48 +90,58 @@ const checkMark = async (browser: TrialBrowser): Promise<string> => {
   const { body } = writeMarkWish({ questionId: question?.id ?? '', mark: { kind: 'answered' }, seenVersion: 0 })
   const answer = await browser.change(MARKS_PATH, 'PUT', body)
   const marks = await browser.ask(MARKS_PATH)
-  tell('a mark is saved', answer.status === 200 && marks.body.includes('answered'), answer)
+  tell('mark', answer.status === 200 && marks.body.includes('answered'), answer)
   return question?.quote ?? ''
 }
 
 const checkNewEmail = async (browser: TrialBrowser, signal: AbortSignal): Promise<void> => {
   const before = countNewThreads(await readList(browser))
   await fetch(NEW_EMAILS, { method: 'POST', redirect: 'manual' })
-  console.log('A new email arrived. The next check of the worker finds it, which takes up to 6 minutes')
-  const arrivedAt = performance.now()
+  console.log(A_NEW_EMAIL_ARRIVED)
   await waitUntil(async () => countNewThreads(await readList(browser)) > before, {
     longestWait: LONGEST_WAIT_FOR_WORKER_IN_MILLISECONDS,
-    problem: 'The worker did not find the new email',
+    problem: NEW_EMAIL_NOT_FOUND,
     signal,
   })
-  tell(`the worker found the new email after ${Math.round((performance.now() - arrivedAt) / 1000)} seconds`, true)
+  tell('newEmail', true)
 }
 
 const checkLimits = async (): Promise<void> => {
   const allowed = MOST_REQUESTS_PER_MINUTE['sign-in']
-  const { first, second } = await visitFromTwoAddresses()
-  tell(`one address gets ${allowed} sign-ins in a minute, also with invented headers`, first[302] === allowed, first)
-  tell('another address behind the same proxy is not limited by that', second[302] === 1, second)
+  const { neighbour, first, second } = await visitFromThreeAddresses()
+  tell('limitOfOneAddress', first[302] === allowed, first)
+  tell('limitOfAnotherAddress', second[302] === 1, second)
+  tell('neighbourOfProxy', neighbour[302] === allowed, neighbour)
+}
+
+const checkDatabase = async (browser: TrialBrowser): Promise<void> => {
+  const encrypted = await askAsProgram('SELECT count(*) FROM person', 'require')
+  tell('encryptedConnection', encrypted.exitCode === 0 && encrypted.output === '1', encrypted)
+  const plain = await askAsProgram('SELECT 1', 'disable')
+  tell('plainConnection', plain.exitCode !== 0 && plain.complaints.includes('no encryption'), plain)
+  const user = await askAsProgram('CREATE ROLE intruder', 'require')
+  tell('newUser', user.complaints.includes('permission denied to create role'), user)
+  const table = await askAsProgram('CREATE TABLE intruder (id integer)', 'require')
+  tell('newTable', table.complaints.includes('permission denied for schema public'), table)
+  await browser.ask(READY_PATH)
+  const users = await readUsersOfDatabase()
+  tell('usersOfDatabase', users === USER_OF_THE_PROGRAMS, users)
 }
 
 const checkLogs = async (privateTexts: Record<string, string>): Promise<void> => {
   const leaked = findLeakedTexts(await askCompose(['logs', '--no-color']), privateTexts)
-  tell(
-    'no log of any container holds a secret, a cookie, a code, an address or a question',
-    leaked.length === 0,
-    leaked,
-  )
+  tell('logs', leaked.length === 0, leaked)
 }
 
 const checkStop = async (): Promise<void> => {
   const askedAt = performance.now()
   await askCompose(['stop', ...PROGRAMS])
   const duration = performance.now() - askedAt
-  tell('page and worker end before Docker loses patience', duration < PATIENCE_OF_DOCKER_IN_MILLISECONDS, duration)
+  tell('stopInTime', duration < PATIENCE_OF_DOCKER_IN_MILLISECONDS, duration)
   for (const program of PROGRAMS) {
     const container = await askCompose(['ps', '--all', '--quiet', program])
     const exitCode = await askDocker(['inspect', '--format', '{{.State.ExitCode}}', container])
-    tell(`${program} ends with 0`, exitCode === '0', exitCode)
+    tell('goodEnd', exitCode === '0', { program, exitCode })
   }
   await askCompose(['up', '--detach', '--wait'])
 }
@@ -143,7 +165,7 @@ const readPrivatePartsOf = (addresses: string[]): Record<string, string> =>
 
 await runCommand({
   run: async (signal) => {
-    if (!(await isTrialReady())) throw new Error('The trial does not run. Start it first with: vp run trial-up')
+    if (!(await isTrialReady())) throw new Error(TRIAL_DOES_NOT_RUN)
     const certificate = await askCompose(['exec', '--no-TTY', 'proxy', 'cat', ROOT_CERTIFICATE])
     const browser = createTrialBrowser(certificate)
     await checkOpenRoutes(browser)
@@ -151,14 +173,15 @@ await runCommand({
     const session = browser.cookies.get('__Host-session') ?? ''
     const question = await checkMark(browser)
     await checkLimits()
+    await checkDatabase(browser)
     await checkNewEmail(browser, signal)
     const signedOut = await browser.change(SIGN_OUT_PATH, 'POST')
-    tell('the sign-out ends the session', signedOut.status < 300 && !browser.cookies.has('__Host-session'), signedOut)
+    tell('signOut', signedOut.status < 300 && !browser.cookies.has('__Host-session'), signedOut)
     await browser.signInAs('Mia Berg, who is on the list')
     const deleted = await browser.change(ACCOUNT_PATH, 'DELETE')
-    tell('everything of a person can be deleted', deleted.status === 200, deleted)
+    tell('deletion', deleted.status === 200, deleted)
     const after = await browser.ask(LIST_PATH)
-    tell('after that the list needs a sign-in again', after.status === 401, after.status)
+    tell('listAfterDeletion', after.status === 401, after.status)
     await checkStop()
     await checkLogs({
       ...(await readSecrets()),
@@ -167,8 +190,8 @@ await runCommand({
       question,
       'the address of a person': 'mia@firm.example',
     })
-    tell(`${READY_PATH} answers 200 after the start`, await isTrialReady())
-    console.log(failedChecks.length === 0 ? 'The trial works' : `${failedChecks.length} checks failed`)
+    tell('readyAfterStart', await isTrialReady())
+    console.log(describeEndOfTrial(failedChecks.length))
     return failedChecks.length === 0 ? 0 : 1
   },
 })

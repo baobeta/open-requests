@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { chooseGoogle, readPlaceOfInventedGoogle } from './inventedGoogle.ts'
+import { describeTrialGoogle, chooseGoogle, readPlaceOfInventedGoogle } from './inventedGoogle.ts'
 
 test('the real Google is used when no invented one is set', () => {
   expect(chooseGoogle(null)).toEqual({})
@@ -43,3 +43,9 @@ test.each(['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'INVENTED_GOOGLE_ADDRESS'
     expect(JSON.stringify(read)).not.toContain('some-secret')
   },
 )
+
+test('whoever starts the invented Google reads that it is invented, and how a new email arrives', () => {
+  expect(describeTrialGoogle('http://invented-google.localhost:8090/arrivals')).toBe(
+    'This Google is invented. To let a new email arrive, open http://invented-google.localhost:8090/arrivals',
+  )
+})

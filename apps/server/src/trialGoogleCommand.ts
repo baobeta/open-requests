@@ -1,5 +1,5 @@
 import { fillInSecrets } from '@open-requests/core/secretFiles'
-import { readPlaceOfInventedGoogle } from '@open-requests/core/inventedGoogle'
+import { describeTrialGoogle, readPlaceOfInventedGoogle } from '@open-requests/core/inventedGoogle'
 import { readSecretFiles } from '@open-requests/store/readSecretFiles'
 import { stopOnSignal } from '@open-requests/sync/stopOnSignal'
 import { startTrialGoogle } from './trialGoogle.ts'
@@ -14,4 +14,4 @@ if (read.outcome === 'failed') {
 }
 const google = await startTrialGoogle(read.client, read.place)
 stopOnSignal(google.close)
-console.error(`This Google is invented. To let a new email arrive, open ${google.arrivalsAddress}`)
+console.error(describeTrialGoogle(google.arrivalsAddress))

@@ -28,16 +28,16 @@ open-requests logs --tail 20 server worker
 | `"problem":"worker"` | [The worker stopped](#the-worker-stopped) |
 | `"problem":"late-checks"` | [The checks are late](#the-checks-are-late) |
 | `"problem":"database"` | Run `open-requests logs --tail 20 database`. "No space left on device" means that [the database is full](#the-database-is-full). When `ps` does not show the database as running, start it with `open-requests up --detach --wait` |
-| `"problem":"migrations"` | The program is newer than the tables. See [A new version is installed](#a-new-version-is-installed), step 4 |
+| `"problem":"migrations"` | The program and the tables are not of the same version. The log of the server says which one is older. See [A new version is installed](#a-new-version-is-installed) |
 | No answer, or an answer with 502 | The page does not run. Run `open-requests up --detach --wait` |
 
-In `open-requests ps --all`, `database`, `server`, `worker` and `proxy` must be "Up". `certificate` and `migrate` must be "Exited (0)": they do their work once at each start. **"Restarting" means that a program ends again and again,** mostly because a setting is wrong. `up` does not tell you this. The log of that program names the setting.
+In `open-requests ps --all`, `database`, `server`, `worker` and `proxy` must be "Up". `certificate`, `migrate` and `rights` must be "Exited (0)": they do their work once at each start. **"Restarting" means that a program ends again and again,** mostly because a setting is wrong. `up` does not tell you this. The log of that program names the setting.
 
 The log never holds the text of an email, a name or an address. You can show it to somebody who helps you.
 
 ## The worker stopped
 
-**What you see:** `/readyz` answers 503 with `"problem":"worker"`, about two minutes after the worker stopped. People still see their earlier lists, but no new emails arrive.
+**What you see:** `/readyz` answers 503 with `"problem":"worker"`, about two minutes after the worker stopped. The same happens when the clock of the worker is more than two minutes ahead: then the log of the server says "in the future", and you correct the clock. People still see their earlier lists, but no new emails arrive.
 
 1. See why it stopped: `open-requests logs --tail 20 worker`. When a setting is wrong, the log names it. Correct it in `settings.env`.
 2. Start it: `open-requests up --detach --wait`
@@ -114,7 +114,26 @@ The token key seals the permission to read Gmail. Somebody who has the key **and
 
 When the key did not leak and you only want another one, steps 3 to 5 are enough, without the new client secret. Everybody must sign in again then too.
 
-**When the database password leaked:** the database takes no connections from outside of Docker, so the password alone opens nothing. Whoever could read the password file could read the token key beside it. So do the steps above.
+## A database password leaked
+
+Whoever could read a password file could read the token key beside it. **Then do [the steps for the token key](#the-token-key-leaked) too.**
+
+**Always change the password,** also when only the password leaked. Another computer cannot reach the database. But on a computer with Linux, every program on it can reach the containers, and with the password it can read all emails. Change both passwords at once:
+
+```bash
+cd ~/open-requests/secrets
+chmod u+w database-password program-password database-url program-database-url
+openssl rand -hex 24 > database-password
+openssl rand -hex 24 > program-password
+echo "postgres://open_requests:$(cat database-password)@database/open_requests?sslmode=verify-full&sslrootcert=/certificate/database.crt" > database-url
+echo "postgres://open_requests_program:$(cat program-password)@database/open_requests?sslmode=verify-full&sslrootcert=/certificate/database.crt" > program-database-url
+chmod 444 *
+cd -
+echo "alter role open_requests password '$(cat ~/open-requests/secrets/database-password)'" | open-requests exec -T database psql -U open_requests
+open-requests up --detach --wait --force-recreate migrate rights server worker
+```
+
+The line before the last must answer `ALTER ROLE`. Then ask `/readyz`. It answers 200 within a minute. Nobody must sign in again.
 
 ## A backup must be restored
 
@@ -152,4 +171,4 @@ The page cannot be used for some minutes. Tell people before.
 
 **When step 4 fails,** the tables stay as they were, because all changes are made together or not at all. Read `open-requests logs migrate`.
 
-**To go back to the old version** after the tables were changed, get the old version with `git checkout`, build it as in step 4, and [restore the backup](#a-backup-must-be-restored) of step 2. The old version cannot work with the new tables.
+**To go back to the old version** after the tables were changed, get the old version with `git checkout`, build it as in step 4, and [restore the backup](#a-backup-must-be-restored) of step 2. The old version refuses the new tables and does not start.

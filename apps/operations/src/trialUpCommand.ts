@@ -25,6 +25,7 @@ const makeFolderOfSecrets = async (): Promise<boolean> => {
 const writeSecrets = async (): Promise<void> => {
   const secrets = buildSecretsOfTrial({
     databasePassword: randomBytes(LENGTH_OF_SECRET_IN_BYTES).toString('hex'),
+    programPassword: randomBytes(LENGTH_OF_SECRET_IN_BYTES).toString('hex'),
     clientSecret: randomBytes(LENGTH_OF_SECRET_IN_BYTES).toString('hex'),
     tokenKey: randomBytes(LENGTH_OF_KEY_IN_BYTES).toString('base64'),
   })

@@ -439,14 +439,16 @@ mkdir -p ~/open-requests/secrets
 chmod 700 ~/open-requests ~/open-requests/secrets
 cd ~/open-requests/secrets
 openssl rand -hex 24 > database-password
+openssl rand -hex 24 > program-password
 echo "postgres://open_requests:$(cat database-password)@database/open_requests?sslmode=verify-full&sslrootcert=/certificate/database.crt" > database-url
+echo "postgres://open_requests_program:$(cat program-password)@database/open_requests?sslmode=verify-full&sslrootcert=/certificate/database.crt" > program-database-url
 openssl rand -base64 32 > token-key
 cat > google-client-secret
 chmod 444 *
 cd -
 ```
 
-The files are readable, because the programs in the containers run as another user. The folder is closed, so other users of the computer cannot reach them. **Keep a copy of `token-key` in a safe place, apart from the backups.**
+There are two passwords, because the database has two users. `open_requests` may do everything, and only the short steps at the start use it. `open_requests_program` can read and change the rows, and the page and the worker use only that one. The files are readable, because the programs in the containers run as another user. The folder is closed, so other users of the computer cannot reach them. **Keep a copy of `token-key` in a safe place, apart from the backups.**
 
 **2. Write the settings** into `~/open-requests/settings.env`. They mean the same as in [Your own Gmail](#your-own-gmail).
 
@@ -459,7 +461,7 @@ GMAIL_LABEL=Clients
 FIRM_DOMAIN=firm.example
 ```
 
-`CHECK_EVERY_MINUTES` and `KEEP_EMAILS_DAYS` can be added. For another port than 443, set `HTTPS_PORT=8443` and write the same port into `PUBLIC_ADDRESS`. `HTTPS_ON=127.0.0.1` lets only this computer open the page. A variable with the same name in your terminal wins over this file.
+`CHECK_EVERY_MINUTES` and `KEEP_EMAILS_DAYS` can be added. For another port than 443, set `HTTPS_PORT=8443` and write the same port into `PUBLIC_ADDRESS`. `HTTPS_ON=127.0.0.1` lets only this computer open the page. The network between Caddy and the page has the addresses `10.213.47.*`. When something else of yours has them already, choose others with the first three numbers: `FRONT_NETWORK=10.213.99`. A variable with the same name in your terminal wins over this file.
 
 **3. Start it,** in the root of this repository:
 
@@ -494,7 +496,7 @@ vp run backup-check
 - **Never keep the token key beside a backup.** Whoever has both can read the Gmail of everybody who signed in.
 - A database in a folder, without a server, has no such command. Stop the page and copy the folder.
 
-**What this does not have:** Claude is not connected here, so only the word rules check the emails. One computer runs everything, so the page is away while that computer is. The database user of the tool may do everything in its own database server.
+**What this does not have:** Claude is not connected here, so only the word rules check the emails. One computer runs everything, so the page is away while that computer is.
 
 ## Prepare replies
 
