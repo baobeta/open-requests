@@ -11,8 +11,8 @@ import { listKnownMigrations } from './migrate.ts'
 const LONGEST_TEST_IN_MILLISECONDS = 30_000
 const LONGEST_RUN_IN_MILLISECONDS = 20_000
 
-const migrate = async (address: string) => {
-  const program = spawn(process.execPath, ['src/migrateCommand.ts'], {
+const migrate = async (address: string, options: string[] = []) => {
+  const program = spawn(process.execPath, ['src/migrateCommand.ts', ...options], {
     timeout: LONGEST_RUN_IN_MILLISECONDS,
     killSignal: 'SIGKILL',
     env: { ...process.env, DATABASE_URL: address },
@@ -60,5 +60,15 @@ test(
     await rm(folder, { recursive: true })
     expect(run).toMatchObject({ exitCode: 0, complained: '' })
     expect(run.printed).toContain('updates itself')
+  },
+)
+
+test(
+  'in a container a missing Postgres server is an error, and not a reason to do nothing',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  async () => {
+    const run = await migrate('', ['--needs-server'])
+    expect(run).toMatchObject({ exitCode: 1, printed: '' })
+    expect(run.complained).toContain('needs a Postgres server in DATABASE_URL')
   },
 )

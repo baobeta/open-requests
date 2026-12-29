@@ -38,6 +38,7 @@ const readOptions = () =>
       mailbox: { type: 'string', default: DEFAULT_MAILBOX },
       finder: { type: 'string' },
       port: { type: 'string', default: String(DEFAULT_PORT) },
+      'needs-server': { type: 'boolean', default: false },
     },
   }).values
 
@@ -128,7 +129,11 @@ export const startPage = async (pageDirectory: string): Promise<void> => {
   const secretFiles = await readSecretFiles(process.env)
   const signIn =
     choice.mailbox === 'gmail'
-      ? readServerSettings(process.env, port, { wishedFinder: wish.finder, secretFiles })
+      ? readServerSettings(process.env, port, {
+          wishedFinder: wish.finder,
+          secretFiles,
+          needsServer: wish['needs-server'],
+        })
       : null
   if (signIn?.outcome === 'failed') stop(signIn.reason)
   giveKeyToLibraryOfClaude(process.env, secretFiles)

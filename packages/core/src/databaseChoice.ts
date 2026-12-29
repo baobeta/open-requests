@@ -44,3 +44,10 @@ export const chooseDatabase = (environment: Record<string, string | undefined>):
     'DATABASE_URL must start with postgres:// for a server or file:// for a folder. Without it the database is in data/database',
   )
 }
+
+export const CONTAINER_NEEDS_SERVER = failed(
+  'This program runs in a container and needs a Postgres server in DATABASE_URL or DATABASE_URL_FILE. A database in a folder would be lost together with the container',
+)
+
+export const expectServer = (choice: DatabaseChoice | Failure, refusal: Failure): DatabaseChoice | Failure =>
+  choice.outcome === 'chosen' && choice.kind !== 'postgres' ? refusal : choice

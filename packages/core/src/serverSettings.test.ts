@@ -305,6 +305,22 @@ describe('secrets in files', () => {
   })
 })
 
+describe('the page in a container', () => {
+  const readInContainer = (address: string | undefined) =>
+    readServerSettings({ ...complete, DATABASE_URL: address }, PORT, { needsServer: true })
+
+  test.each([undefined, '', 'file:///data/database'])(
+    'does not start with the database %s, because the emails would be lost with the container',
+    (address) => {
+      expect(readInContainer(address)).toEqual(failed('needs a Postgres server in DATABASE_URL'))
+    },
+  )
+
+  test('starts with a Postgres server', () => {
+    expect(readInContainer('postgres://localhost/requests')).toEqual({ outcome: 'read', settings })
+  })
+})
+
 describe('the worker', () => {
   const DATABASE_URL = 'postgres://some-user:some-password@127.0.0.1:5432/requests'
   const {

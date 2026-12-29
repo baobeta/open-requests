@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { findPriceOfModel, MODELS_WITH_PRICE, type AiFinder } from './aiSpending.ts'
 import type { Failure } from './commandResult.ts'
-import { chooseDatabase } from './databaseChoice.ts'
+import { chooseDatabase, CONTAINER_NEEDS_SERVER, expectServer } from './databaseChoice.ts'
 import { readFinderChoice } from './finder.ts'
 import { DAYS_OF_FETCHED_EMAILS, findLabelProblem } from './gmailFetch.ts'
 import type { GoogleClient } from './gmailSignIn.ts'
@@ -278,21 +278,18 @@ const describeSharedSettings = (read: z.output<typeof workerSchema>): WorkerSett
   keepEmailsDays: read.KEEP_EMAILS_DAYS,
 })
 
-const findDatabaseProblem = (environment: Environment): string | null => {
+const findDatabaseProblem = (environment: Environment, refusalWithoutServer: Failure | null): string | null => {
   const choice = chooseDatabase(environment)
-  return choice.outcome === 'failed' ? choice.reason : null
+  const decided = refusalWithoutServer === null ? choice : expectServer(choice, refusalWithoutServer)
+  return decided.outcome === 'failed' ? decided.reason : null
 }
 
-const findDatabaseProblemOfWorker = (environment: Environment): string | null => {
-  const choice = chooseDatabase(environment)
-  if (choice.outcome === 'failed') return choice.reason
-  return choice.kind === 'postgres' ? null : WORKER_NEEDS_SERVER
-}
+type StartOfPage = { wishedFinder?: string | undefined; secretFiles?: SecretFiles; needsServer?: boolean }
 
 export const readServerSettings = (
   environment: Environment,
   port: number,
-  { wishedFinder, secretFiles = {} }: { wishedFinder?: string | undefined; secretFiles?: SecretFiles } = {},
+  { wishedFinder, secretFiles = {}, needsServer = false }: StartOfPage = {},
 ): { outcome: 'read'; settings: ServerSettings } | Failure => {
   const filled = fillInSecrets(environment, secretFiles)
   const secrets = filled.problems
@@ -305,7 +302,9 @@ export const readServerSettings = (
     limitForEverybody: written.AI_LIMIT_PER_DAY ?? '',
     hasCredential: CREDENTIALS_OF_CLAUDE.some((name) => written[name] !== undefined || hasProblem(secrets, name)),
   })
-  const databaseProblem = findDatabaseProblem(written)
+  const databaseProblem = hasProblem(secrets, 'DATABASE_URL')
+    ? null
+    : findDatabaseProblem(written, needsServer ? CONTAINER_NEEDS_SERVER : null)
   if (!read.success || 'problem' in chosenFinder || databaseProblem !== null || secrets.length > 0)
     return describeProblems(read.error, {
       secrets,
@@ -333,7 +332,7 @@ export const readWorkerSettings = (
   const secrets = filled.problems
   const written = readWritten(filled.environment)
   const read = workerSchema.safeParse(written)
-  const databaseProblem = hasProblem(secrets, 'DATABASE_URL') ? null : findDatabaseProblemOfWorker(written)
+  const databaseProblem = hasProblem(secrets, 'DATABASE_URL') ? null : findDatabaseProblem(written, WORKER_NEEDS_SERVER)
   return read.success && databaseProblem === null && secrets.length === 0
     ? { outcome: 'read', settings: describeSharedSettings(read.data) }
     : describeProblems(read.error, { secrets, others: [databaseProblem] })

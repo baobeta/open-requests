@@ -132,6 +132,15 @@ test(
   },
 )
 
+test(
+  'the page in a container does not start without a Postgres server',
+  { timeout: LONGEST_TEST_IN_MILLISECONDS },
+  () => {
+    const answer = start(['--mailbox', 'gmail', '--needs-server'], { ...INVENTED_SETTINGS, DATABASE_URL: '' })
+    expectOneLine(answer, 'needs a Postgres server in DATABASE_URL')
+  },
+)
+
 const NO_SERVER_ANSWERS_HERE = 'postgres://some-user:some-password@127.0.0.1:1/nowhere'
 
 const findFreePort = async (): Promise<number> => {
