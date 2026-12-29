@@ -14,6 +14,7 @@
     "trial-up": "vp run @open-requests/operations#trial-up",
     "trial-check": "vp run @open-requests/operations#trial-check",
     "trial-down": "vp run @open-requests/operations#trial-down",
+    "backup-test": "vp run @open-requests/operations#backup-test",
     "cases": "vp run @open-requests/cli#cases",
     "score": "vp run @open-requests/cli#score",
     "list": "vp run @open-requests/cli#list",

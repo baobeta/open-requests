@@ -9,6 +9,7 @@
     "trial-up": "node src/trialUpCommand.ts",
     "trial-check": "node src/trialCheckCommand.ts",
     "trial-down": "node src/trialDownCommand.ts",
+    "backup-test": "vp test run --config backupTest.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vp test run"
   },

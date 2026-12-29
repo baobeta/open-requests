@@ -8,6 +8,7 @@ export type RunOptions = {
   shows?: 'nothing' | 'everything'
   outputFile?: number
   input?: string
+  inputFile?: number
   readOutput?: (part: Buffer) => void
   signal?: AbortSignal | undefined
 }
@@ -21,13 +22,16 @@ export const runProgram = (
     shows = 'nothing',
     outputFile,
     input = '',
+    inputFile,
     readOutput,
     signal,
   }: RunOptions = {},
 ): Promise<Finished> =>
   new Promise((resolve, reject) => {
     const isShown = shows === 'everything'
-    const stdio: StdioOptions = isShown ? ['ignore', 'inherit', 'inherit'] : ['pipe', outputFile ?? 'pipe', 'pipe']
+    const stdio: StdioOptions = isShown
+      ? ['ignore', 'inherit', 'inherit']
+      : [inputFile ?? 'pipe', outputFile ?? 'pipe', 'pipe']
     const program = spawn(command, options, {
       cwd: folder,
       env: environment,
