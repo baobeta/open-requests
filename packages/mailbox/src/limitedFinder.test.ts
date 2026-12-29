@@ -1,7 +1,7 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import type Anthropic from '@anthropic-ai/sdk'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
-import { AI_LIMIT_REACHED, type AiFinder } from '@open-requests/core/aiSpending'
+import { AI_LIMIT_REACHED, OTHERS_ARE_CHECKED_NOW, type AiFinder } from '@open-requests/core/aiSpending'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import {
   CLAUDE_DID_NOT_ANSWER,
@@ -12,7 +12,7 @@ import {
 } from '@open-requests/core/claudeCall'
 import { LONGEST_CONVERSATION_IN_BYTES } from '@open-requests/core/claudePrompt'
 import type { FinderAnswer } from '@open-requests/core/questions'
-import type { CostOfCheck, Spending } from '@open-requests/store/people'
+import type { CostOfCheck, HighestPrice, Spending } from '@open-requests/store/people'
 import { checkThreads } from './checkThreads.ts'
 import { breakOffWith, refuseWith, SECRET_WORDS, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
 import { createClaudeFinder, createFinderWithin, createFinderWithoutRetries } from './finders.ts'
@@ -72,6 +72,7 @@ type Parts = {
   usedTokens?: (typeof REAL_TOKENS)[]
   spentByOthers?: number
   makeFinder?: typeof createFinderWithoutRetries
+  openReservations?: Set<HighestPrice>
 }
 
 const prepare = ({
@@ -80,6 +81,7 @@ const prepare = ({
   usedTokens = [REAL_TOKENS],
   spentByOthers = 0,
   makeFinder,
+  openReservations = new Set(),
 }: Parts = {}) => {
   let now = new Date(`${TODAY}T23:00:00.000Z`)
   const reportedTokens: unknown[] = []
@@ -94,6 +96,7 @@ const prepare = ({
   const check = createLimitedFinder(makeFinder ?? fakeFinder, {
     aiFinder,
     spending: money.spending,
+    openReservations,
     readCurrentTime: () => now,
     reportFailure: (line) => reported.push(line),
   })(aiFinder.finder, (tokens) => reportedTokens.push(tokens))
@@ -174,6 +177,29 @@ test('Claude is asked again on the next day', async () => {
 test('Claude is not asked when all people together reached the limit of the day', async () => {
   const { check, askClaude } = prepare({ spentByOthers: aiFinder.centsPerDay - HIGHEST_CENTS + 1 })
   expect(await check(makeThread('a'))).toEqual(AI_LIMIT_REACHED)
+  expect(askClaude).not.toHaveBeenCalled()
+})
+
+test('a person who comes while others are checked is told to come back in a few minutes, not tomorrow', async () => {
+  const openReservations = new Set<HighestPrice>()
+  const answer = Promise.withResolvers<FinderAnswer>()
+  const other = prepare({ answer: () => answer.promise, openReservations })
+  const checkOfOther = other.check(makeThread('a'))
+  await vi.waitFor(() => expect(other.askClaude).toHaveBeenCalled())
+  const late = prepare({ spentByOthers: aiFinder.centsPerDay - 1, openReservations })
+  expect(await late.checkAll(3)).toEqual(Array.from({ length: 3 }, () => OTHERS_ARE_CHECKED_NOW))
+  expect(late.askClaude).not.toHaveBeenCalled()
+  answer.resolve(CHECKED)
+  await checkOfOther
+  expect(await late.check(makeThread('b'))).toEqual(AI_LIMIT_REACHED)
+})
+
+test('Claude is not asked when the sum of the day cannot be read after a refusal', async () => {
+  const { check, askClaude } = prepare({
+    spentByOthers: aiFinder.centsPerDay,
+    change: { readCents: async () => DISK_IS_FULL },
+  })
+  expect(await check(makeThread('a'))).toEqual(DISK_IS_FULL)
   expect(askClaude).not.toHaveBeenCalled()
 })
 

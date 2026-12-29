@@ -1,4 +1,4 @@
-import { AI_LIMIT_REACHED, nameDayOfSpending, type AiFinder, type TokensUsed } from '@open-requests/core/aiSpending'
+import { explainReachedLimit, nameDayOfSpending, type AiFinder, type TokensUsed } from '@open-requests/core/aiSpending'
 import {
   correctReservedPrice,
   decideAfterFailedCall,
@@ -15,6 +15,7 @@ import type { createFinder } from './finders.ts'
 export type AiBudget = {
   aiFinder: AiFinder
   spending: Spending
+  openReservations: Set<HighestPrice>
   readCurrentTime: () => Date
   reportFailure: (line: string) => void
 }
@@ -22,7 +23,7 @@ export type AiBudget = {
 export const createLimitedFinder =
   (
     makeFinder: typeof createFinder,
-    { aiFinder, spending, readCurrentTime, reportFailure }: AiBudget,
+    { aiFinder, spending, openReservations, readCurrentTime, reportFailure }: AiBudget,
   ): typeof createFinder =>
   (finderName, reportTokens) => {
     const runningCalls = new Set<Promise<FinderAnswer>>()
@@ -53,7 +54,11 @@ export const createLimitedFinder =
     }
 
     const run = (thread: Thread, reserved: HighestPrice): Promise<FinderAnswer> => {
-      const call = askWithReservation(thread, reserved).finally(() => runningCalls.delete(call))
+      openReservations.add(reserved)
+      const call = askWithReservation(thread, reserved).finally(() => {
+        openReservations.delete(reserved)
+        runningCalls.delete(call)
+      })
       runningCalls.add(call)
       return call
     }
@@ -67,7 +72,11 @@ export const createLimitedFinder =
       const reserved = await spending.reserve(price, aiFinder)
       if (reserved.outcome === 'reserved') return { answer: run(thread, price) }
       if (reserved.outcome === 'failed') return { answer: reserved }
-      if (callsBefore.length === 0) return { answer: AI_LIMIT_REACHED }
+      if (callsBefore.length === 0) {
+        const spent = await spending.readCents(price.day)
+        if (spent.outcome === 'failed') return { answer: spent }
+        return { answer: explainReachedLimit(price, spent, [...openReservations], aiFinder) }
+      }
       await Promise.race(callsBefore)
       return start(thread)
     }

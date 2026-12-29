@@ -7,7 +7,7 @@ import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { checkMailbox, type CheckParts } from '@open-requests/mailbox/checkMailbox'
 import { createFinderWithoutRetries } from '@open-requests/mailbox/finders'
 import { createLimitedFinder } from '@open-requests/mailbox/limitedFinder'
-import type { People } from '@open-requests/store/people'
+import type { HighestPrice, People } from '@open-requests/store/people'
 import type { ShownMailbox } from './pageServer.ts'
 import type { TakeTurn } from './turns.ts'
 
@@ -17,6 +17,7 @@ export type PersonMailboxParts = {
   readCurrentTime: () => Date
   reportFailure: (description: string) => void
   takeTurn: TakeTurn
+  openReservations: Set<HighestPrice>
   makeFinder?: typeof createFinderWithoutRetries
 }
 
@@ -28,6 +29,7 @@ export const openPersonMailbox = (
     readCurrentTime,
     reportFailure,
     takeTurn,
+    openReservations,
     makeFinder = createFinderWithoutRetries,
   }: PersonMailboxParts,
 ): ShownMailbox => {
@@ -77,7 +79,7 @@ export const openPersonMailbox = (
   }
 
   const checkWithAi = (aiFinder: AiFinder): ReturnType<ShownMailbox['readList']> => {
-    const budget = { aiFinder, spending: people.spendingOf(personId), readCurrentTime, reportFailure }
+    const budget = { aiFinder, spending: people.spendingOf(personId), openReservations, readCurrentTime, reportFailure }
     const limited = { ...checkParts, makeFinder: createLimitedFinder(makeFinder, budget) }
     return takeTurn(personId, () => checkWith(aiFinder.finder, limited))
   }

@@ -51,7 +51,7 @@ import { SESSION_COOKIE } from '@open-requests/core/session'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
 import type { createFinder } from '@open-requests/mailbox/finders'
 import type { Jobs } from '@open-requests/store/jobs'
-import type { People } from '@open-requests/store/people'
+import type { HighestPrice, People } from '@open-requests/store/people'
 import type { Store } from '@open-requests/store/store'
 import { createReport } from '@open-requests/sync/programLog'
 import type { Checks } from '@open-requests/sync/startChecks'
@@ -264,6 +264,7 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
   const sessions = createSessions(parts)
   const personChecks = createPersonChecks(parts)
   const takeTurn = createTurns()
+  const openReservations = new Set<HighestPrice>()
   const emailUse = describeEmailUse(settings)
   const people = new WeakMap<FastifyRequest, SignedInPerson>()
 
@@ -288,7 +289,12 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
     trustedProxies: settings.trustedProxies,
     findVisitor,
     openMailbox: (request) =>
-      openPersonMailbox(readPerson(request), { ...parts, reportFailure: createReport(request.log), takeTurn }),
+      openPersonMailbox(readPerson(request), {
+        ...parts,
+        reportFailure: createReport(request.log),
+        takeTurn,
+        openReservations,
+      }),
   })
   addHealthRoutes(server, { ...parts, readNextDue: parts.jobs.readNextDue })
   addSignInRoutes(server, { ...parts, sessions, personChecks })

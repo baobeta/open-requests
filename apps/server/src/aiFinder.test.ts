@@ -1,6 +1,11 @@
 import type { FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
-import { AI_LIMIT_REACHED, nameDayOfSpending, type AiFinder } from '@open-requests/core/aiSpending'
+import {
+  AI_LIMIT_REACHED,
+  OTHERS_ARE_CHECKED_NOW,
+  nameDayOfSpending,
+  type AiFinder,
+} from '@open-requests/core/aiSpending'
 import { CLAUDE_DID_NOT_ANSWER, CLAUDE_NOT_REACHED } from '@open-requests/core/claudeCall'
 import { DRAFTS_PATH, LIST_PATH } from '@open-requests/core/localServer'
 import type { FinderAnswer } from '@open-requests/core/questions'
@@ -9,7 +14,7 @@ import type { createFinder } from '@open-requests/mailbox/finders'
 import type { People } from '@open-requests/store/people'
 import type { Store } from '@open-requests/store/store'
 import { createTestBrowser } from './testBrowser.ts'
-import { mia, openTestWorld, readList, STARTED_AT, waitForFetch, type TestWorld } from './testWorld.ts'
+import { mia, openTestWorld, readList, STARTED_AT, tom, waitForFetch, type TestWorld } from './testWorld.ts'
 
 const aiFinder: AiFinder = {
   finder: 'claude-haiku-5-5',
@@ -63,6 +68,24 @@ test('when the limit of the day is reached the page names the conversation that 
   const list = await readList(browser)
   expect(list.notChecked).toMatchObject([{ reason: AI_LIMIT_REACHED.reason }])
   expect(askClaude).not.toHaveBeenCalled()
+  await server.close()
+})
+
+test('while another person is checked the page asks for some minutes of patience, and then the list is complete', async () => {
+  const answer = Promise.withResolvers<FinderAnswer>()
+  const onlyOneAtOnce = { ...aiFinder, centsPerDay: HIGHEST_CENTS + 1 }
+  const { browser, askClaude, server } = await signInWith(world.people, { aiFinder: onlyOneAtOnce })
+  askClaude.mockReturnValueOnce(answer.promise)
+  const listOfFirst = readList(browser)
+  await vi.waitFor(() => expect(askClaude).toHaveBeenCalledTimes(1))
+  world.google.behavior.account = tom
+  const second = createTestBrowser(server)
+  await second.signIn()
+  await waitForFetch(second)
+  expect((await readList(second)).notChecked).toMatchObject([{ reason: OTHERS_ARE_CHECKED_NOW.reason }])
+  answer.resolve({ outcome: 'checked', found: [] })
+  await listOfFirst
+  expect((await readList(second)).notChecked).toEqual([])
   await server.close()
 })
 

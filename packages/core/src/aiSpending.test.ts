@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
+  AI_LIMIT_REACHED,
   calculateCents,
   describeFinderOfPeople,
+  explainReachedLimit,
   findPriceOfModel,
   MODELS_WITH_PRICE,
+  OTHERS_ARE_CHECKED_NOW,
   nameDayOfSpending,
   type AiFinder,
 } from './aiSpending.ts'
@@ -19,6 +22,33 @@ describe('the limit of a paid finder', () => {
   test('starts again on the next day', () => {
     expect(nameDayOfSpending(new Date('2026-11-12T23:59:59.999Z'))).toBe('2026-11-12')
     expect(nameDayOfSpending(new Date('2026-11-13T00:00:00.000Z'))).toBe('2026-11-13')
+  })
+})
+
+describe('a price that does not fit into the limit', () => {
+  const DAY = '2026-11-12'
+  const wish = { day: DAY, cents: 4 }
+  const limits = { centsPerPersonAndDay: 20, centsPerDay: 50 }
+  const explain = (spent: { cents: number; centsOfEverybody: number }, open: { day: string; cents: number }[]) =>
+    explainReachedLimit(wish, spent, open, limits)
+
+  test('fits again in a few minutes when only the running checks of others take the place', () => {
+    const others = [
+      { day: DAY, cents: 20 },
+      { day: DAY, cents: 19 },
+    ]
+    expect(explain({ cents: 0, centsOfEverybody: 50 }, others)).toEqual(OTHERS_ARE_CHECKED_NOW)
+    expect(explain({ cents: 16, centsOfEverybody: 85 }, others)).toEqual(OTHERS_ARE_CHECKED_NOW)
+    expect(OTHERS_ARE_CHECKED_NOW.reason).not.toMatch(/tomorrow|limit/)
+  })
+
+  test.each([
+    ['nothing is running', { cents: 0, centsOfEverybody: 47 }, []],
+    ['too much is really spent', { cents: 0, centsOfEverybody: 50 }, [{ day: DAY, cents: 3 }]],
+    ['the running checks belong to another day', { cents: 0, centsOfEverybody: 50 }, [{ day: '2026-11-11', cents: 9 }]],
+    ['the person has nothing left', { cents: 17, centsOfEverybody: 50 }, [{ day: DAY, cents: 30 }]],
+  ])('has to wait for tomorrow when %s', (_name, spent, open) => {
+    expect(explain(spent, open)).toEqual(AI_LIMIT_REACHED)
   })
 })
 

@@ -36,6 +36,11 @@ export const AI_LIMIT_REACHED: Failure = {
     'The limit for checks with Claude is reached for today. This conversation is checked when you open the page tomorrow',
 }
 
+export const OTHERS_ARE_CHECKED_NOW: Failure = {
+  outcome: 'failed',
+  reason: 'Other conversations are being checked right now. Open the page again in a few minutes',
+}
+
 export const findPriceOfModel = (model: string): AiPrice | null => PRICES_OF_MODELS.get(model) ?? null
 
 export const calculateCents = ({ input, output }: TokensUsed, price: AiPrice): number => {
@@ -45,6 +50,20 @@ export const calculateCents = ({ input, output }: TokensUsed, price: AiPrice): n
 }
 
 export const nameDayOfSpending = (now: Date): string => now.toISOString().slice(0, LENGTH_OF_A_DAY)
+
+type CentsOfDay = { day: string; cents: number }
+
+export const explainReachedLimit = (
+  wish: CentsOfDay,
+  spent: SpentCents,
+  openReservations: CentsOfDay[],
+  { centsPerPersonAndDay, centsPerDay }: AiLimits,
+): Failure => {
+  const openCents = openReservations.filter(({ day }) => day === wish.day).reduce((sum, { cents }) => sum + cents, 0)
+  const fitsForPerson = spent.cents + wish.cents <= centsPerPersonAndDay
+  const fitsWithoutRunningChecks = spent.centsOfEverybody - openCents + wish.cents <= centsPerDay
+  return fitsForPerson && fitsWithoutRunningChecks ? OTHERS_ARE_CHECKED_NOW : AI_LIMIT_REACHED
+}
 
 export const describeFinderOfPeople = (aiFinder: AiFinder | null): string =>
   aiFinder === null
