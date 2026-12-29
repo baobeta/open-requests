@@ -180,3 +180,53 @@ Two independent re-reviews of the first fix round found 12 more items, none crit
 - **That 2,000 tokens are enough** for what Claude adds to a request, for example for the fixed form of the answer.
 - **That one token is never less than one byte.** The highest price depends on it.
 - **The prices.** They are written in the code and were not compared with a bill.
+
+## Third fix round
+
+An independent review of the second fix round found that the booked sum never passed a limit in any attack. It also found two medium and six low items. All are done.
+
+| Finding | What is different now |
+| --- | --- |
+| M1 | The core knows the two starts of the message that Anthropic sends when the spending limit of the account is reached. It stops the load, stores nothing and names the reason. The message itself reaches neither the log nor the browser |
+| M1, without a text | `judgeRefusals` blames a conversation for the answer 400 or 413 only when Claude answered a later one of the same load. Otherwise nothing is stored |
+| M2, stored | A call with an unknown outcome has its own sign, `isOutcomeUnknown`. It is stored for the same emails and the same day, with its own words on the page |
+| M2, time | The finder with a limit reads the answer as a stream. A call ends after 60 seconds of silence and after 3 minutes in any case |
+| L1 | The server knows which reservations are open. When only they take the place in the limit, the page says "Other conversations are being checked right now" instead of "tomorrow" |
+| L2 | The answers 408 and 504, the type `timeout_error`, the time limits of this tool and an error in the middle of a stream keep the reservation and stop the load |
+| L3 | Only whole numbers of tokens from zero up, in a finished answer, change the booking. A real price above the reserved one is counted and written into the log |
+| L4 | One flag, `needsClaude`. With `--finder rules` the page asks for no key and no limits, like the worker |
+| L5 | After a deletion during a call, the store answers `person-is-gone`, and the log says that the sum for everybody has the real price |
+| L6 | Tests for a missing number of tokens, for the day of the correction and for every price of every model. Each was seen to fail with the wrong change |
+| Small | The tests of the agent cannot find a login of Claude either |
+
+**Measured with an invented Claude**
+
+| Case | Result |
+| --- | --- |
+| One conversation without an answer, Sonnet, limit 50 cents, two lists and one load of replies | 1 request, 16.9 cents counted. Before: 43.7 |
+| A call that is never answered | Ends after 60.0 seconds, and the next load takes 6 milliseconds. Before: about 302 seconds |
+| 60 conversations when the spending limit at Anthropic is reached | 5 requests, nothing stored. After the limit was raised, the next load checked all 60. Before: 0 |
+| 60 conversations that are all refused with other words | 60 requests, nothing stored |
+
+**Decided differently from the brief**
+
+- **A refusal needs a later answer,** not only any answer of the same load. So a service that ends in the middle of a load blames no conversation either.
+- **Our own time limits also stop the load,** not only those that the server reports. Otherwise a person waits once for each group of five conversations.
+- **The answer is read without the check of the library.** With it, a cut answer would be an error, and its numbers of tokens would be lost.
+- **`score`, `list` and `start --finder claude-...` are unchanged.** They still read the answer in one piece and try again as the library does it.
+- **The worker needed no change for L4.** It already read only its own settings. Its test now also has a Claude model without a key and limits.
+
+**Open on purpose**
+
+- **A conversation that is refused and has no answered one after it** is sent again at every visit. This costs nothing, if refused requests are really free.
+- **Open reservations are known only inside one program.** With two page programs on one database, a person can still read "tomorrow" because of the other program. Nothing is stored for the day in that case, so opening the page again helps.
+- **A long answer that needs more than 3 minutes** is paid, not used, and tried again on the next day.
+- **Another 5xx answer, such as 500 or 502, is still booked as free.**
+- **If Anthropic changes the words of its spending limit,** the page no longer names the reason, but no conversation is blamed.
+
+**Never checked against the real Claude**
+
+- **That a refused request is not billed.**
+- **How fast real answers are,** and that a sign of life comes at least every 60 seconds while Claude thinks.
+- **That 2,000 extra tokens are enough** for what Claude adds to a request.
+- **The two messages about the spending limit.** They come from the brief, not from a real answer.
