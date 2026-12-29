@@ -13,8 +13,8 @@ import { LONGEST_CONVERSATION_IN_BYTES } from '@open-requests/core/claudePrompt'
 import type { FinderAnswer } from '@open-requests/core/questions'
 import type { CostOfCheck, Spending } from '@open-requests/store/people'
 import { checkThreads } from './checkThreads.ts'
-import { refuseWith, SECRET_WORDS, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
-import { createFinderWithoutRetries } from './finders.ts'
+import { breakOffWith, refuseWith, SECRET_WORDS, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
+import { createFinderWithin, createFinderWithoutRetries } from './finders.ts'
 import { createLimitedFinder } from './limitedFinder.ts'
 
 const { mia, anna } = inventedPeople
@@ -216,7 +216,8 @@ describe('a failed call of the real library', () => {
     await claude.close()
   })
 
-  const prepareLibrary = () => prepare({ makeFinder: createFinderWithoutRetries })
+  const prepareLibrary = (makeFinder = createFinderWithoutRetries) => prepare({ makeFinder })
+  const makeImpatientFinder = createFinderWithin({ longestSilence: 50, longestCall: 60_000 })
 
   test.each([400, 413])('with the answer %i costs nothing, and the other conversations are sent', async (status) => {
     claude.behavior.answer = refuseWith(status)
@@ -255,6 +256,22 @@ describe('a failed call of the real library', () => {
     expect(sumOf(TODAY)).toBe(0)
     expect(reported.length).toBeLessThanOrEqual(5)
     expect(reported).toContain('A conversation could not be checked (ECONNREFUSED)')
+  })
+
+  test.each([
+    ['the server says 408', refuseWith(408), '408'],
+    ['the server says 504', refuseWith(504), '504'],
+    ['the server calls it a timeout', refuseWith(500, SECRET_WORDS, 'timeout_error'), '500'],
+    ['Claude reports an error after the answer began', breakOffWith('overloaded_error'), 'unknown cause'],
+    ['nobody answers', 'silence' as const, 'no answer in time'],
+  ])('because %s stays counted, and the rest of this load is not sent', async (_name, answer, cause) => {
+    claude.behavior.answer = answer
+    const { check, checkAll, sumOf, reported } = prepareLibrary(makeImpatientFinder)
+    expect(await check(makeThread('a'))).toEqual(CLAUDE_DID_NOT_ANSWER)
+    expect(await checkAll(20)).toEqual(Array.from({ length: 20 }, () => CLAUDE_NOT_REACHED))
+    expect(claude.askedCount()).toBe(1)
+    expect(sumOf(TODAY)).toBe(HIGHEST_CENTS)
+    expect(reported).toEqual([`A conversation could not be checked (${cause})`])
   })
 
   test('that breaks off stays counted with the highest possible price', async () => {

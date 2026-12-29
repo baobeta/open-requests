@@ -65,6 +65,11 @@ const STARTS_OF_SPENDING_LIMIT_MESSAGE = [
 
 const STATUSES_ABOUT_THE_CONVERSATION = [400, 413]
 
+export const NO_ANSWER_IN_TIME = 'no answer in time'
+
+const STATUSES_OF_A_TIMEOUT = [408, 504]
+const TYPE_OF_A_TIMEOUT = 'timeout_error'
+
 const CAUSES_BEFORE_ANYTHING_IS_SENT = [
   'ECONNREFUSED',
   'ENOTFOUND',
@@ -92,16 +97,24 @@ export const planCall = (
 
 const failedCallSchema = z.object({
   status: z.number().nullable().catch(null),
+  type: z.string().nullable().catch(null),
   apiMessage: z.string().nullable().catch(null),
 })
 
 export const readFailedCall = (error: unknown, cause: string): FailedCall => {
   const { data } = failedCallSchema.safeParse(error)
-  return { status: data?.status ?? null, cause, message: data?.apiMessage ?? null }
+  return { status: data?.status ?? null, cause, type: data?.type ?? null, message: data?.apiMessage ?? null }
 }
 
 const isAboutSpendingLimit = ({ message }: FailedCall): boolean =>
   message !== null && STARTS_OF_SPENDING_LIMIT_MESSAGE.some((start) => message.startsWith(start))
+
+const isTimeout = ({ status, cause, type }: FailedCall): boolean =>
+  cause === NO_ANSWER_IN_TIME ||
+  type === TYPE_OF_A_TIMEOUT ||
+  (status !== null && STATUSES_OF_A_TIMEOUT.includes(status))
+
+const isBrokenOffByClaude = ({ status, type }: FailedCall): boolean => status === null && type !== null
 
 const stopLoad = (answer: FailedAnswer): AfterFailedCall => ({
   isReservationKept: false,
@@ -111,6 +124,8 @@ const stopLoad = (answer: FailedAnswer): AfterFailedCall => ({
 
 export const decideAfterFailedCall = (failedCall: FailedCall): AfterFailedCall => {
   const { status, cause } = failedCall
+  if (isTimeout(failedCall) || isBrokenOffByClaude(failedCall))
+    return { isReservationKept: true, answer: CLAUDE_DID_NOT_ANSWER, answerForTheRest: CLAUDE_NOT_REACHED }
   if (status !== null && isAboutSpendingLimit(failedCall)) return stopLoad(SPENDING_LIMIT_AT_ANTHROPIC)
   if (status !== null && STATUSES_ABOUT_THE_CONVERSATION.includes(status))
     return { isReservationKept: false, answer: CONVERSATION_REFUSED, answerForTheRest: null }

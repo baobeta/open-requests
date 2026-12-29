@@ -9,6 +9,7 @@ import {
   correctReservedPrice,
   decideAfterFailedCall,
   judgeRefusals,
+  NO_ANSWER_IN_TIME,
   planCall,
   PRICE_ABOVE_LIMIT,
   readFailedCall,
@@ -78,9 +79,10 @@ describe('before a conversation is sent to Claude', () => {
   )
 })
 
-const failedWith = (status: number | null, change: { cause?: string; message?: string } = {}) => ({
+const failedWith = (status: number | null, change: { cause?: string; type?: string; message?: string } = {}) => ({
   status,
   cause: 'unknown cause',
+  type: null,
   message: null,
   ...change,
 })
@@ -98,7 +100,7 @@ describe('after a call that failed', () => {
     },
   )
 
-  test.each([401, 402, 403, 404, 408, 429, 500, 503, 529])(
+  test.each([401, 402, 403, 404, 429, 500, 503, 529])(
     'the answer %i belongs to the service: free, and nothing else is sent now',
     (status) => {
       expect(decideAfterFailedCall(failedWith(status))).toEqual({
@@ -130,6 +132,22 @@ describe('after a call that failed', () => {
       })
     },
   )
+})
+
+describe('when time ran out or Claude broke off while it answered', () => {
+  test.each([
+    ['the server says so with 408', failedWith(408)],
+    ['the server says so with 504', failedWith(504)],
+    ['the server says so in words, whatever the number is', failedWith(500, { type: 'timeout_error' })],
+    ['the time limit of this tool is over', failedWith(null, { cause: NO_ANSWER_IN_TIME })],
+    ['Claude reports an error after the answer began', failedWith(null, { type: 'overloaded_error' })],
+  ])('the highest possible price stays and nothing else is sent now: %s', (_name, failedCall) => {
+    expect(decideAfterFailedCall(failedCall)).toEqual({
+      isReservationKept: true,
+      answer: CLAUDE_DID_NOT_ANSWER,
+      answerForTheRest: CLAUDE_NOT_REACHED,
+    })
+  })
 })
 
 describe('when the spending limit at Anthropic is reached', () => {
@@ -183,10 +201,15 @@ describe('a refusal is blamed on the conversation only when Claude answered a la
 
 describe('an error of the library', () => {
   test('becomes plain values, and what is missing or strange is left out', () => {
-    const error = Object.assign(new Error('400 Too much'), { status: 400, apiMessage: 'Too much' })
-    expect(readFailedCall(error, 'unknown cause')).toEqual({ status: 400, cause: 'unknown cause', message: 'Too much' })
-    const strange = Object.assign(new Error('Strange'), { status: '400', apiMessage: 7 })
-    expect(readFailedCall(strange, 'EPIPE')).toEqual({ status: null, cause: 'EPIPE', message: null })
+    const parts = { status: 400, type: 'invalid_request_error', apiMessage: 'Too much' }
+    expect(readFailedCall(Object.assign(new Error('400 Too much'), parts), 'unknown cause')).toEqual({
+      status: 400,
+      cause: 'unknown cause',
+      type: 'invalid_request_error',
+      message: 'Too much',
+    })
+    const strange = Object.assign(new Error('Strange'), { status: '400', type: 7, apiMessage: 7 })
+    expect(readFailedCall(strange, 'EPIPE')).toEqual(failedWith(null, { cause: 'EPIPE' }))
     expect(readFailedCall('only a text', 'unknown cause')).toEqual(failedWith(null))
   })
 })

@@ -9,7 +9,7 @@ import type { CheckedAnswer, FinderAnswer, ThreadResult } from './questions.ts'
 import { readableRows, storedTimeSchema } from './storedRows.ts'
 import { countOf } from './wording.ts'
 
-export type FailedCall = { status: number | null; cause: string; message: string | null }
+export type FailedCall = { status: number | null; cause: string; type: string | null; message: string | null }
 
 export type HashedThread = { thread: Thread; contentHash: string }
 

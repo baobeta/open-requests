@@ -69,9 +69,16 @@ export const listStreamEvents = ({ reply }: { reply: Reply }): StreamEvent[] => 
 
 export const SECRET_WORDS = 'Secret words of the server'
 
-export const refuseWith = (status: number, message = SECRET_WORDS): Answer => ({
+const describeError = (type: string, message: string) => ({ type: 'error', error: { type, message } })
+
+export const refuseWith = (status: number, message = SECRET_WORDS, type = 'invented_error'): Answer => ({
   status,
-  body: { type: 'error', error: { type: 'invented_error', message } },
+  body: describeError(type, message),
+})
+
+export const breakOffWith = (type: string): Answer => ({
+  events: [...listStreamEvents(NO_QUESTIONS).slice(0, 1), describeError(type, SECRET_WORDS)],
+  afterwards: 'end',
 })
 
 const writeEvent = (response: ServerResponse, event: StreamEvent): boolean =>
