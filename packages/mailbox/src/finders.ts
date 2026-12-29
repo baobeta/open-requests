@@ -14,18 +14,29 @@ import { findWithWordRules } from '@open-requests/core/wordRules'
 import type { QuestionFinder } from './checkThreads.ts'
 
 const THINKING_EFFORT = 'medium'
+const LONGEST_SILENCE_IN_MILLISECONDS = 60_000
+const LONGEST_CALL_IN_MILLISECONDS = 180_000
 
 type ReportTokens = (tokens: TokensUsed) => void
 
+type AskClaude = (request: Anthropic.MessageCreateParamsNonStreaming) => Promise<Anthropic.Message>
+
+type TimeLimits = { longestSilence: number; longestCall: number }
+
+const describeAnswerFormat = (): Anthropic.JSONOutputFormat => {
+  const { type, schema } = zodOutputFormat(claudeAnswerSchema)
+  return { type, schema }
+}
+
 export const createClaudeFinder =
-  (client: Pick<Anthropic, 'messages'>, model: string, reportTokens: ReportTokens): QuestionFinder =>
+  (askClaude: AskClaude, model: string, reportTokens: ReportTokens): QuestionFinder =>
   async (thread) => {
-    const response = await client.messages.create({
+    const response = await askClaude({
       model,
       max_tokens: LONGEST_REPLY_IN_TOKENS,
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: describeThread(thread) }],
-      output_config: { effort: THINKING_EFFORT, format: zodOutputFormat(claudeAnswerSchema) },
+      output_config: { effort: THINKING_EFFORT, format: describeAnswerFormat() },
     })
     reportTokens({ input: response.usage.input_tokens, output: response.usage.output_tokens })
     const text = response.content.find((block) => block.type === 'text')?.text
@@ -39,7 +50,7 @@ const preparedFinder: QuestionFinder = async ({ id }) => prepareAnswer(id)
 type MakeFinder = (finderName: string, reportTokens: ReportTokens) => QuestionFinder
 
 const createFinderWith =
-  (createClient: () => Anthropic): MakeFinder =>
+  (prepareToAsk: () => AskClaude): MakeFinder =>
   (finderName, reportTokens) => {
     const choice = readFinderChoice(finderName)
     switch (choice.kind) {
@@ -48,12 +59,29 @@ const createFinderWith =
       case 'rules':
         return wordRulesFinder
       case 'claude':
-        return createClaudeFinder(createClient(), choice.model, reportTokens)
+        return createClaudeFinder(prepareToAsk(), choice.model, reportTokens)
       case 'unknown':
         throw new Error(describeUnknownFinder(choice))
     }
   }
 
-export const createFinder = createFinderWith(() => new Anthropic())
+export const createFinder = createFinderWith(() => {
+  const client = new Anthropic()
+  return (request) => client.messages.create(request)
+})
 
-export const createFinderWithoutRetries = createFinderWith(() => new Anthropic({ maxRetries: 0, logLevel: 'off' }))
+export const createFinderWithin = ({ longestSilence, longestCall }: TimeLimits): MakeFinder =>
+  createFinderWith(() => {
+    const client = new Anthropic({
+      maxRetries: 0,
+      logLevel: 'off',
+      timeout: longestSilence,
+      streamIdleTimeout: longestSilence,
+    })
+    return (request) => client.messages.stream(request, { signal: AbortSignal.timeout(longestCall) }).finalMessage()
+  })
+
+export const createFinderWithoutRetries = createFinderWithin({
+  longestSilence: LONGEST_SILENCE_IN_MILLISECONDS,
+  longestCall: LONGEST_CALL_IN_MILLISECONDS,
+})

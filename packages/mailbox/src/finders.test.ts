@@ -3,8 +3,8 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import { CLAUDE_INSTRUCTIONS_VERSION } from '@open-requests/core/claudePrompt'
-import { refuseWith, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
-import { createClaudeFinder, createFinder, createFinderWithoutRetries } from './finders.ts'
+import { listStreamEvents, refuseWith, replyWith, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
+import { createClaudeFinder, createFinder, createFinderWithin, createFinderWithoutRetries } from './finders.ts'
 
 const { mia, anna } = inventedPeople
 const { thread } = makeCase('x', 'direct', 'Visit', [
@@ -13,29 +13,30 @@ const { thread } = makeCase('x', 'direct', 'Visit', [
 const question = { emailId: 'x-1', quote: 'When is the visit?', status: 'open' }
 const claudeQuestion = { ...question, answer: null }
 
-const fakeClient = (stopReason: string, text: string) => {
-  const create = vi.fn(async () => ({
-    stop_reason: stopReason,
-    content: [
-      { type: 'thinking', thinking: '' },
-      { type: 'text', text },
-    ],
-    usage: { input_tokens: 900, output_tokens: 80 },
-  }))
-  return { create, client: { messages: { create } } as unknown as Pick<Anthropic, 'messages'> }
-}
+const createFakeAsk = (stopReason: string, text: string) =>
+  vi.fn(
+    async () =>
+      ({
+        stop_reason: stopReason,
+        content: [
+          { type: 'thinking', thinking: '' },
+          { type: 'text', text },
+        ],
+        usage: { input_tokens: 900, output_tokens: 80 },
+      }) as unknown as Anthropic.Message,
+  )
 
 test('sends the thread to the chosen model and returns its questions', async () => {
-  const { client, create } = fakeClient('end_turn', JSON.stringify({ questions: [claudeQuestion] }))
-  const answer = await createClaudeFinder(client, 'some-model', vi.fn())(thread)
+  const askClaude = createFakeAsk('end_turn', JSON.stringify({ questions: [claudeQuestion] }))
+  const answer = await createClaudeFinder(askClaude, 'some-model', vi.fn())(thread)
   expect(answer).toEqual({ outcome: 'checked', found: [question] })
-  expect(create).toHaveBeenCalledWith(expect.objectContaining({ model: 'some-model' }))
+  expect(askClaude).toHaveBeenCalledWith(expect.objectContaining({ model: 'some-model' }))
 })
 
 test('a change to what Claude is sent needs a new CLAUDE_INSTRUCTIONS_VERSION, so that old results are not used', async () => {
-  const { client, create } = fakeClient('end_turn', '{}')
-  await createClaudeFinder(client, 'some-model', vi.fn())(thread)
-  const fingerprint = createHash('sha256').update(JSON.stringify(create.mock.lastCall)).digest('hex')
+  const askClaude = createFakeAsk('end_turn', '{}')
+  await createClaudeFinder(askClaude, 'some-model', vi.fn())(thread)
+  const fingerprint = createHash('sha256').update(JSON.stringify(askClaude.mock.lastCall)).digest('hex')
   expect({ version: CLAUDE_INSTRUCTIONS_VERSION, fingerprint }).toEqual({
     version: 1,
     fingerprint: '73fe66fb2b2ae0560f65cc8334469b7e882efa59f5ac75a5cf160ff4947a7a68',
@@ -44,22 +45,84 @@ test('a change to what Claude is sent needs a new CLAUDE_INSTRUCTIONS_VERSION, s
 
 test('counts the tokens of a reply that was cut off', async () => {
   const reportTokens = vi.fn()
-  const { client } = fakeClient('max_tokens', '{"questions": [')
-  const answer = await createClaudeFinder(client, 'some-model', reportTokens)(thread)
+  const askClaude = createFakeAsk('max_tokens', '{"questions": [')
+  const answer = await createClaudeFinder(askClaude, 'some-model', reportTokens)(thread)
   expect(answer.outcome).toBe('failed')
   expect(reportTokens).toHaveBeenCalledWith({ input: 900, output: 80 })
 })
 
-describe('a request that Claude refused for a moment', () => {
-  let claude: FakeClaude
-  beforeEach(async () => {
-    claude = await startFakeClaude()
-    claude.behavior.answer = refuseWith(529)
-    for (const [name, value] of Object.entries(claude.environment)) vi.stubEnv(name, value)
+let claude: FakeClaude
+beforeEach(async () => {
+  claude = await startFakeClaude()
+  for (const [name, value] of Object.entries(claude.environment)) vi.stubEnv(name, value)
+})
+afterEach(async () => {
+  vi.unstubAllEnvs()
+  await claude.close()
+})
+
+describe('an answer that arrives piece by piece', () => {
+  const REPLY = replyWith(JSON.stringify({ questions: [claudeQuestion] }))
+  const HALF = listStreamEvents(REPLY).slice(0, 6)
+  const check = async (makeFinder = createFinderWithoutRetries) => {
+    const reportTokens = vi.fn()
+    const checked = makeFinder('claude-invented', reportTokens)(thread)
+    return { answer: await checked.catch(() => 'no answer'), reported: reportTokens.mock.calls }
+  }
+
+  test('is read like a whole one, with the same numbers of tokens and the same request', async () => {
+    claude.behavior.answer = REPLY
+    const whole = await check(createFinder)
+    const { stream: _isWhole, ...wholeRequest } = claude.readLastRequest()
+    const streamed = await check()
+    const { stream, ...streamedRequest } = claude.readLastRequest()
+    expect(stream).toBe(true)
+    expect(streamedRequest).toEqual(wholeRequest)
+    expect(streamed).toEqual({
+      answer: { outcome: 'checked', found: [question] },
+      reported: [[{ input: 900, output: 80 }]],
+    })
+    expect(streamed).toEqual(whole)
   })
-  afterEach(async () => {
-    vi.unstubAllEnvs()
-    await claude.close()
+
+  test.each([
+    ['was cut off by its longest length', replyWith('{"questions": [', 'max_tokens')],
+    ['is not in the agreed form', replyWith('{"questions": 7}')],
+  ])('still tells what it cost when it %s', async (_name, reply) => {
+    claude.behavior.answer = reply
+    expect(await check()).toEqual({
+      answer: expect.objectContaining({ outcome: 'failed', isPaid: true }),
+      reported: [[{ input: 900, output: 80 }]],
+    })
+  })
+
+  test.each(['cut-connection', 'end'] as const)(
+    'and stops halfway (%s) is not used, and its first numbers are not taken for the price',
+    async (afterwards) => {
+      claude.behavior.answer = { events: HALF, afterwards }
+      expect(await check()).toEqual({ answer: 'no answer', reported: [] })
+    },
+  )
+
+  test.each<[string, FakeClaude['behavior']['answer']]>([
+    ['never begins', 'silence'],
+    ['falls silent halfway', { events: HALF, afterwards: 'silence' }],
+  ])('and %s is given up after a short time', async (_name, answer) => {
+    claude.behavior.answer = answer
+    const makeFinder = createFinderWithin({ longestSilence: 50, longestCall: 60_000 })
+    expect(await check(makeFinder)).toEqual({ answer: 'no answer', reported: [] })
+  })
+
+  test('and never ends is given up although it still gives signs of life', async () => {
+    claude.behavior.answer = { events: HALF, afterwards: 'only-signs-of-life' }
+    const makeFinder = createFinderWithin({ longestSilence: 60_000, longestCall: 100 })
+    expect(await check(makeFinder)).toEqual({ answer: 'no answer', reported: [] })
+  })
+})
+
+describe('a request that Claude refused for a moment', () => {
+  beforeEach(() => {
+    claude.behavior.answer = refuseWith(529)
   })
 
   test('is not sent and paid again behind the back of the limit', async () => {

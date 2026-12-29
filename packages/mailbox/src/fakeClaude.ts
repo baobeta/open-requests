@@ -1,31 +1,70 @@
 import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
-import { createServer } from 'node:http'
+import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 export const INVENTED_KEY = 'invented-key'
 
-type Answer = { status: number; body: object } | 'cut-connection'
+type Reply = {
+  type: 'message'
+  role: 'assistant'
+  stop_reason: string
+  content: { type: 'text'; text: string }[]
+  usage: { input_tokens: number; output_tokens: number }
+}
+
+type StreamEvent = { type: string } & Record<string, unknown>
+
+type BrokenStream = { events: StreamEvent[]; afterwards: 'end' | 'cut-connection' | 'silence' | 'only-signs-of-life' }
+
+type Answer = { status: number; body: object } | { reply: Reply } | BrokenStream | 'cut-connection' | 'silence'
 
 export type FakeClaude = {
   behavior: { answer: Answer }
   askedCount: () => number
+  readLastRequest: () => Record<string, unknown>
   environment: Record<string, string>
   stopListening: () => Promise<void>
   close: () => Promise<void>
 }
 
-export const NO_QUESTIONS: Answer = {
-  status: 200,
-  body: {
+export const replyWith = (text: string, stopReason = 'end_turn'): { reply: Reply } => ({
+  reply: {
     type: 'message',
     role: 'assistant',
-    stop_reason: 'end_turn',
-    content: [{ type: 'text', text: '{"questions": []}' }],
+    stop_reason: stopReason,
+    content: [{ type: 'text', text }],
     usage: { input_tokens: 900, output_tokens: 80 },
   },
+})
+
+export const NO_QUESTIONS = replyWith('{"questions": []}')
+
+const SIGN_OF_LIFE: StreamEvent = { type: 'ping' }
+const PAUSE_BETWEEN_SIGNS_OF_LIFE_IN_MILLISECONDS = 10
+const TOKENS_WRITTEN_AT_THE_START = 1
+const SOME_LETTERS = /.{1,5}/gs
+
+export const listStreamEvents = ({ reply }: { reply: Reply }): StreamEvent[] => {
+  const { content, usage, stop_reason } = reply
+  const usageAtTheStart = { ...usage, output_tokens: TOKENS_WRITTEN_AT_THE_START }
+  return [
+    { type: 'message_start', message: { ...reply, content: [], stop_reason: null, usage: usageAtTheStart } },
+    SIGN_OF_LIFE,
+    ...content.flatMap(({ text }, index) => [
+      { type: 'content_block_start', index, content_block: { type: 'text', text: '' } },
+      ...(text.match(SOME_LETTERS) ?? []).map((piece) => ({
+        type: 'content_block_delta',
+        index,
+        delta: { type: 'text_delta', text: piece },
+      })),
+      { type: 'content_block_stop', index },
+    ]),
+    { type: 'message_delta', delta: { stop_reason }, usage: { output_tokens: usage.output_tokens } },
+    { type: 'message_stop' },
+  ]
 }
 
 export const SECRET_WORDS = 'Secret words of the server'
@@ -35,22 +74,43 @@ export const refuseWith = (status: number, message = SECRET_WORDS): Answer => ({
   body: { type: 'error', error: { type: 'invented_error', message } },
 })
 
+const writeEvent = (response: ServerResponse, event: StreamEvent): boolean =>
+  response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+
+const stream = (response: ServerResponse, { events, afterwards }: BrokenStream): void => {
+  response.writeHead(200, { 'content-type': 'text/event-stream' })
+  for (const event of events) writeEvent(response, event)
+  if (afterwards === 'end') response.end()
+  if (afterwards === 'cut-connection') response.write('', () => response.destroy())
+  if (afterwards === 'only-signs-of-life') {
+    const signs = setInterval(() => writeEvent(response, SIGN_OF_LIFE), PAUSE_BETWEEN_SIGNS_OF_LIFE_IN_MILLISECONDS)
+    response.once('close', () => clearInterval(signs))
+  }
+}
+
 const TRY_AGAIN_AT_ONCE = { 'retry-after-ms': '1' }
 
 export const startFakeClaude = async (): Promise<FakeClaude> => {
   const folderWithoutLogin = await mkdtemp(join(tmpdir(), 'open-requests-no-login-'))
   const behavior: FakeClaude['behavior'] = { answer: NO_QUESTIONS }
   let askedCount = 0
+  let lastRequest: Record<string, unknown> = {}
   const server = createServer(async (request, response) => {
-    await request.resume().toArray()
+    const sent = await request.toArray()
+    lastRequest = JSON.parse(Buffer.concat(sent).toString()) as Record<string, unknown>
     askedCount += 1
     const { answer } = behavior
     if (answer === 'cut-connection') {
       request.socket.destroy()
       return
     }
-    response.writeHead(answer.status, { 'content-type': 'application/json', ...TRY_AGAIN_AT_ONCE })
-    response.end(JSON.stringify(answer.body))
+    if (answer === 'silence') return
+    if ('events' in answer) return stream(response, answer)
+    if ('reply' in answer && lastRequest.stream === true)
+      return stream(response, { events: listStreamEvents(answer), afterwards: 'end' })
+    const { status, body } = 'reply' in answer ? { status: 200, body: answer.reply } : answer
+    response.writeHead(status, { 'content-type': 'application/json', ...TRY_AGAIN_AT_ONCE })
+    response.end(JSON.stringify(body))
   }).listen(0, '127.0.0.1')
   await once(server, 'listening')
   const { port } = server.address() as AddressInfo
@@ -63,6 +123,7 @@ export const startFakeClaude = async (): Promise<FakeClaude> => {
   return {
     behavior,
     askedCount: () => askedCount,
+    readLastRequest: () => lastRequest,
     environment: {
       ANTHROPIC_API_KEY: INVENTED_KEY,
       ANTHROPIC_AUTH_TOKEN: '',
