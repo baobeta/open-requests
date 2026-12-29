@@ -131,7 +131,7 @@ describe('the real command with a sign-in', { timeout: LONGEST_TEST_IN_MILLISECO
     const code = `import { startPage } from './src/startPage.ts'; await startPage(${JSON.stringify(folder)})`
     const options = ['--mailbox', mailbox, '--finder', 'rules', '--port', String(port)]
     return spawn(process.execPath, ['--input-type=module', '--eval', code, '--', ...options], {
-      env: chooseEnvironment({ ...INVENTED_SETTINGS, ...PAID_FINDER, DATABASE_URL: address }),
+      env: chooseEnvironment({ ...INVENTED_SETTINGS, FINDER: PAID_FINDER.FINDER, DATABASE_URL: address }),
       timeout: LONGEST_RUN_IN_MILLISECONDS,
       killSignal: 'SIGKILL',
     })

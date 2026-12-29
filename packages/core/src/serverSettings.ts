@@ -122,14 +122,22 @@ const PROBLEM_OF_MISSING_CREDENTIAL = 'A Claude model in FINDER needs ANTHROPIC_
 
 const PROBLEM_OF_FINDER = 'FINDER must be rules or the name of a Claude model'
 
-type AiSettings = { finder: string; limitForPerson: string; limitForEverybody: string; hasCredential: boolean }
+type AiSettings = {
+  needsClaude: boolean
+  finder: string
+  limitForPerson: string
+  limitForEverybody: string
+  hasCredential: boolean
+}
 
 const readAiFinder = ({
+  needsClaude,
   finder,
   limitForPerson,
   limitForEverybody,
   hasCredential,
 }: AiSettings): { aiFinder: AiFinder | null } | { problem: string } => {
+  if (!needsClaude) return { aiFinder: null }
   const { kind } = readFinderChoice(finder)
   if (finder !== '' && kind !== 'rules' && kind !== 'claude') return { problem: PROBLEM_OF_FINDER }
   const centsPerPersonAndDay = readWholeNumber(
@@ -304,12 +312,12 @@ export const readServerSettings = (
     ...written,
     TOKEN_KEY: chooseKey(written, tokenKeyFile),
   })
-  const isFreeFinderWished = wishedFinder === FREE_FINDER
   const chosenFinder = readAiFinder({
+    needsClaude: wishedFinder !== FREE_FINDER,
     finder: written.FINDER ?? '',
     limitForPerson: written.AI_LIMIT_PER_PERSON_AND_DAY ?? '',
     limitForEverybody: written.AI_LIMIT_PER_DAY ?? '',
-    hasCredential: isFreeFinderWished || CREDENTIALS_OF_CLAUDE.some((name) => written[name] !== undefined),
+    hasCredential: CREDENTIALS_OF_CLAUDE.some((name) => written[name] !== undefined),
   })
   const databaseProblem = findDatabaseProblem(environment)
   if (!read.success || 'problem' in chosenFinder || databaseProblem !== null)
@@ -322,7 +330,7 @@ export const readServerSettings = (
       publicAddress: data.PUBLIC_ADDRESS,
       firmDomain: data.FIRM_DOMAIN || null,
       trustedProxies: data.TRUSTED_PROXY,
-      aiFinder: isFreeFinderWished ? null : chosenFinder.aiFinder,
+      aiFinder: chosenFinder.aiFinder,
     },
   }
 }

@@ -390,6 +390,20 @@ describe('the finder for the emails of people', () => {
     expect(readServerSettings(paid, PORT, { wishedFinder: undefined })).toMatchObject(chosen)
   })
 
+  test.each<[string, Record<string, string>]>([
+    ['no limits and no key', { FINDER: 'claude-haiku-5-5' }],
+    ['a wrong limit', { FINDER: 'claude-haiku-5-5', AI_LIMIT_PER_DAY: 'much' }],
+    ['an unknown model', { FINDER: 'claude-invented' }],
+  ])('needs nothing where Claude is never called, in the page and in the worker alike: %s', (_name, change) => {
+    const environment = { ...complete, DATABASE_URL: 'postgres://user:word@127.0.0.1:5432/requests', ...change }
+    expect(readServerSettings(environment, PORT)).toMatchObject({ outcome: 'failed' })
+    expect(readWorkerSettings(environment)).toMatchObject({ outcome: 'read' })
+    expect(readServerSettings(environment, PORT, { wishedFinder: 'rules' })).toMatchObject({
+      outcome: 'read',
+      settings: { aiFinder: null },
+    })
+  })
+
   test('is refused without a key for Claude, because then no conversation could be checked', () => {
     const paid = { ...complete, FINDER: 'claude-haiku-5-5', ...limits }
     const missing = failed('^A Claude model in FINDER needs ANTHROPIC_API_KEY')
