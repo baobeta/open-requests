@@ -253,6 +253,18 @@ The page cannot be used for some minutes. Tell people before.
 1. Stop the programs that write: `open-requests stop server worker`
 2. Make a backup and check it: `vp run backup`, then `vp run backup-check`
 3. Get the new version: `git pull`, then `vp install`
+
+   **An older setup has no files `program-password` and `program-database-url`.** The new version needs both and does not start without them. When `ls ~/open-requests/secrets` does not show them, make them once. The other secrets stay as they are:
+
+   ```bash
+   cd ~/open-requests/secrets
+   openssl rand -hex 24 > program-password
+   echo "postgres://open_requests_program:$(cat program-password)@database/open_requests?sslmode=verify-full&sslrootcert=/certificate/database.crt" > program-database-url
+   chmod 444 program-password program-database-url
+   cd -
+   ```
+
+   The next step gives this new user of the database its rights. What the two users are for is in [Set it up](#set-it-up), step 1.
 4. Build and start it: `open-requests up --build --detach --wait`. The tables are changed first, and the page and the worker start only when that worked.
 5. See what happened to the tables: `open-requests logs migrate`. The last line says that the database is up to date.
 6. Ask `/readyz`. It answers 200.
