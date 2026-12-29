@@ -218,10 +218,10 @@ echo "postgres://open_requests_program:$(cat program-password)@database/open_req
 chmod 444 *
 cd -
 echo "alter role open_requests password '$(cat ~/open-requests/secrets/database-password)'" | open-requests exec -T database psql -U open_requests
-open-requests up --detach --wait --force-recreate migrate rights server worker
+open-requests up --detach --wait --force-recreate database migrate rights server worker
 ```
 
-The line before the last must answer `ALTER ROLE`. Then ask `/readyz`. It answers 200 within a minute. Nobody must sign in again.
+The last line also starts the database again. That ends every connection that was opened with the old password, because a changed password alone does not end them. The line before the last must answer `ALTER ROLE`. Then ask `/readyz`. It answers 200 within a minute. Nobody must sign in again.
 
 ### A backup must be restored
 

@@ -99,7 +99,7 @@ sequenceDiagram
   Server->>DB: Store the mark
 ```
 
-**Running it for a team.** Claude can check the threads, but the files in `deploy/` do not connect it yet. There, only the free word rules check them. The details are in [Run it for a team](docs/operations.md).
+**Running it for a team.** In this setup only the free word rules check the threads. Claude is not connected there yet. The details are in [Run it for a team](docs/operations.md).
 
 ```mermaid
 flowchart LR
@@ -112,7 +112,6 @@ flowchart LR
   end
   S -->|sign-in| Google[("Google")]
   W -->|read threads| Google
-  S -->|new threads only| Claude[("Claude")]
 ```
 
 ## What is in which folder
