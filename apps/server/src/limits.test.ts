@@ -1,5 +1,7 @@
+import { get } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import type { FastifyInstance } from 'fastify'
-import { afterEach, beforeEach, describe, expect, test } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { READY_PATH } from '@open-requests/core/health'
 import {
   FETCH_PATH,
@@ -7,11 +9,14 @@ import {
   MARKS_PATH,
   MOST_REQUESTS_PER_MINUTE,
   SECURITY_HEADERS,
+  SESSION_PATH,
   SIGN_IN_PATH,
 } from '@open-requests/core/localServer'
-import { openTestWorld, type TestWorld } from './testWorld.ts'
+import { startServer } from './pageServer.ts'
+import { mia, openTestWorld, SESSION, type TestWorld } from './testWorld.ts'
 
 const PROXY = '10.0.0.7'
+const REQUESTS_OF_A_SIGN_IN = 2
 const LONGEST_TEST = { timeout: 30_000 }
 
 let world: TestWorld
@@ -20,9 +25,13 @@ beforeEach(async () => {
 })
 afterEach(() => world.close())
 
-type Visit = { method?: 'GET' | 'POST' | 'PUT'; from?: string; forwardedFor?: string }
+type Visit = { method?: 'GET' | 'POST' | 'PUT'; from?: string; forwardedFor?: string; cookie?: string }
 
-const visit = (server: FastifyInstance, url: string, { method = 'GET', from = '10.0.0.1', forwardedFor }: Visit = {}) =>
+const visit = (
+  server: FastifyInstance,
+  url: string,
+  { method = 'GET', from = '10.0.0.1', forwardedFor, cookie }: Visit = {},
+) =>
   server.inject({
     url,
     method,
@@ -32,6 +41,7 @@ const visit = (server: FastifyInstance, url: string, { method = 'GET', from = '1
       origin: 'http://127.0.0.1:4310',
       'content-type': 'application/json',
       ...(forwardedFor && { 'x-forwarded-for': forwardedFor }),
+      ...(cookie && { cookie }),
     },
   })
 
@@ -74,11 +84,71 @@ test('too many changes from one address are refused before the database is asked
   expect((await visit(server, SIGN_IN_PATH)).statusCode).toBe(302)
 })
 
+test('an address that waits as long as the refusal says gets in again, and not sooner', LONGEST_TEST, async () => {
+  const { server } = world
+  await server.ready()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    const most = MOST_REQUESTS_PER_MINUTE.health
+    expect(await visitOften(most, () => visit(server, READY_PATH))).toEqual(new Set([200]))
+    vi.advanceTimersByTime(59_000)
+    expect((await visit(server, READY_PATH)).statusCode).toBe(429)
+    vi.advanceTimersByTime(1_001)
+    expect((await visit(server, READY_PATH)).statusCode).toBe(200)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('the question whether the page is ready has its own limit', LONGEST_TEST, async () => {
   const { server } = world
   expect(await visitOften(MOST_REQUESTS_PER_MINUTE.health, () => visit(server, READY_PATH))).toEqual(new Set([200]))
   expect((await visit(server, READY_PATH)).statusCode).toBe(429)
 })
+
+test('another way to write the address of the sign-in does not get around its limit', LONGEST_TEST, async () => {
+  const { browser } = await world.signInAs(mia)
+  const cookie = `${SESSION}=${browser.cookies.get(SESSION)}`
+  const { server } = world
+  const most = MOST_REQUESTS_PER_MINUTE['sign-in']
+  expect(await visitOften(most, () => visit(server, '/api/sign%2Din', { cookie }))).toEqual(new Set([302]))
+  expect((await visit(server, '/api/sign%2Din', { cookie })).statusCode).toBe(429)
+  expect((await visit(server, SIGN_IN_PATH)).statusCode).toBe(429)
+  await startServer(server, 0)
+  const { port } = server.server.address() as AddressInfo
+  const askWithWholeAddress = () =>
+    new Promise<number | undefined>((resolve, reject) => {
+      const path = `http://127.0.0.1:4310${SIGN_IN_PATH}`
+      get({ port, host: '127.0.0.1', path, headers: { host: '127.0.0.1:4310', cookie } }, (response) =>
+        resolve(response.resume().statusCode),
+      ).on('error', reject)
+    })
+  for (let count = REQUESTS_OF_A_SIGN_IN; count < most; count += 1) expect(await askWithWholeAddress()).toBe(302)
+  expect(await askWithWholeAddress()).toBe(429)
+})
+
+test(
+  'invented sessions from one address are refused after a while, before the database is asked',
+  LONGEST_TEST,
+  async () => {
+    const { browser } = await world.signInAs(mia)
+    const known = `${SESSION}=${browser.cookies.get(SESSION)}`
+    const most = MOST_REQUESTS_PER_MINUTE['unknown-session']
+    const readSession = vi.spyOn(world.people, 'readSession')
+    const { server } = world
+    expect(await visitOften(most, () => visit(server, LIST_PATH, { cookie: known }))).toEqual(new Set([200]))
+    let count = 0
+    const guess = (path: string) => visit(server, path, { cookie: `${SESSION}=guess-${(count += 1)}` })
+    expect(await visitOften(most / 2, () => guess(LIST_PATH))).toEqual(new Set([401]))
+    expect(await visitOften(most / 2, () => guess(SESSION_PATH))).toEqual(new Set([200]))
+    readSession.mockClear()
+    expect((await guess(LIST_PATH)).statusCode).toBe(429)
+    expect((await guess(SESSION_PATH)).statusCode).toBe(429)
+    expect(readSession).not.toHaveBeenCalled()
+    expect((await visit(server, LIST_PATH, { cookie: known, from: '10.0.0.2' })).statusCode).toBe(200)
+    expect((await visit(server, '/')).statusCode).toBe(200)
+  },
+)
 
 describe('the address of a visitor', LONGEST_TEST, () => {
   const most = MOST_REQUESTS_PER_MINUTE['sign-in']

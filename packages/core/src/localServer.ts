@@ -67,11 +67,22 @@ export const buildSecurityHeaders = (publicAddress: string | null): Record<strin
   return scheme === 'https' && !LOCAL_HOST.test(host) ? { ...SECURITY_HEADERS, ...STAYS_WITH_HTTPS } : SECURITY_HEADERS
 }
 
-export const MOST_REQUESTS_PER_MINUTE = { 'sign-in': 60, change: 300, health: 120 }
+export const LIMIT_FOR_UNKNOWN_SESSIONS = 'unknown-session'
+
+export const MOST_REQUESTS_PER_MINUTE = {
+  'sign-in': 60,
+  change: 300,
+  health: 120,
+  [LIMIT_FOR_UNKNOWN_SESSIONS]: 600,
+}
 
 export type LimitName = keyof typeof MOST_REQUESTS_PER_MINUTE
 
-export type CountedRequest = Pick<PageRequest, 'method' | 'path'> & { answersStartedSignIn: boolean }
+export type CountedRequest = Pick<PageRequest, 'method' | 'path'> & {
+  route: string | undefined
+  answersStartedSignIn: boolean
+  hasSessionCookie: boolean
+}
 
 export type PageRequest = {
   method: string
@@ -129,11 +140,18 @@ export const needsSession = (address: string): boolean => {
   return !PATHS_WITHOUT_SESSION.includes(path) && !FILE_OF_THE_PAGE.test(path)
 }
 
-export const chooseLimit = ({ method, path, answersStartedSignIn }: CountedRequest): LimitName | null => {
+export const chooseLimit = ({
+  method,
+  path,
+  route,
+  answersStartedSignIn,
+  hasSessionCookie,
+}: CountedRequest): LimitName | null => {
   if (!READING_METHODS.includes(method)) return 'change'
-  const wanted = readPath(path)
-  if (wanted === SIGN_IN_PATH || (wanted === SIGN_IN_ANSWER_PATH && answersStartedSignIn)) return 'sign-in'
-  return wanted === READY_PATH ? 'health' : null
+  if (route === SIGN_IN_PATH || (route === SIGN_IN_ANSWER_PATH && answersStartedSignIn)) return 'sign-in'
+  if (route === READY_PATH) return 'health'
+  const asksDatabaseForSession = hasSessionCookie && (route === SESSION_PATH || needsSession(path))
+  return asksDatabaseForSession ? LIMIT_FOR_UNKNOWN_SESSIONS : null
 }
 
 const isOpenToOtherPages = (address: string): boolean => {

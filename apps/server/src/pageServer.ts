@@ -55,7 +55,7 @@ import type { HighestPrice, People } from '@open-requests/store/people'
 import type { Store } from '@open-requests/store/store'
 import { createReport } from '@open-requests/sync/programLog'
 import type { Checks } from '@open-requests/sync/startChecks'
-import { addAddressLimits } from './addressLimits.ts'
+import { addAddressLimits, type VisitorQuestions } from './addressLimits.ts'
 import { deletePerson } from './deletePerson.ts'
 import { nameError, type ServerError } from './errorNames.ts'
 import { addHealthRoutes, type HealthParts } from './healthRoutes.ts'
@@ -102,7 +102,7 @@ type Access = {
   trustedProxies: string[]
   findVisitor: (request: FastifyRequest) => Promise<{ outcome: 'known' } | RefusedVisitor | Failure>
   openMailbox: (request: FastifyRequest) => ShownMailbox
-  answersStartedSignIn: (request: FastifyRequest) => boolean
+  visitorQuestions: VisitorQuestions
 }
 
 const LONGEST_WAIT_FOR_ANSWERS_IN_MILLISECONDS = 3_000
@@ -111,6 +111,11 @@ const NO_CHECKS: Pick<HealthParts, 'readNextDue' | 'readSignOfLife' | 'settings'
   readNextDue: async () => ({ outcome: 'read', nextDueAt: null }),
   readSignOfLife: null,
   settings: { checkEveryMinutes: 0 },
+}
+const NOBODY_SIGNS_IN: VisitorQuestions = {
+  answersStartedSignIn: () => false,
+  hasSessionCookie: () => false,
+  hasKnownSession: () => false,
 }
 const NOBODY_KNOWN = 'A mailbox was asked for without a session'
 
@@ -152,7 +157,7 @@ const refuseAfterFailure = async (
 
 const createServer = (
   { pageDirectory, readCurrentTime, log }: CommonParts,
-  { publicAddress, trustedProxies, findVisitor, openMailbox, answersStartedSignIn }: Access,
+  { publicAddress, trustedProxies, findVisitor, openMailbox, visitorQuestions }: Access,
 ): FastifyInstance => {
   const describeSignIn = (hasSession: boolean): SignInState | null =>
     publicAddress === null ? null : { publicAddress, hasSession }
@@ -186,7 +191,7 @@ const createServer = (
     logAnswerWithoutRoute(log, request, status)
   })
   server.register(fastifyCookie)
-  const findSecondsToWait = addAddressLimits(server, answersStartedSignIn)
+  const findSecondsToWait = addAddressLimits(server, visitorQuestions)
   const securityHeaders = buildSecurityHeaders(publicAddress)
   server.addHook('onRequest', async (request, reply) => {
     reply.headers(securityHeaders)
@@ -260,7 +265,7 @@ export const createPageServer = ({ list, ...parts }: PageServerParts): FastifyIn
     trustedProxies: [],
     findVisitor: async () => ({ outcome: 'known' }),
     openMailbox: () => mailbox,
-    answersStartedSignIn: () => false,
+    visitorQuestions: NOBODY_SIGNS_IN,
   })
   addHealthRoutes(server, { ...parts, ...NO_CHECKS })
   server.get(SESSION_PATH, async () => NO_SIGN_IN_NEEDED)
@@ -303,7 +308,11 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
         takeTurn,
         openReservations,
       }),
-    answersStartedSignIn: (request) => findStartedSignIn(request, settings) !== null,
+    visitorQuestions: {
+      answersStartedSignIn: (request) => findStartedSignIn(request, settings) !== null,
+      hasSessionCookie: sessions.hasCookie,
+      hasKnownSession: sessions.isKnown,
+    },
   })
   addHealthRoutes(server, {
     ...parts,

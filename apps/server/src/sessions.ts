@@ -17,6 +17,8 @@ export type SessionParts = {
 export type Visitor = { outcome: 'known'; person: SignedInPerson } | { outcome: 'no-session' }
 
 export type Sessions = {
+  hasCookie: (request: FastifyRequest) => boolean
+  isKnown: (request: FastifyRequest) => boolean
   findVisitor: (request: FastifyRequest) => Promise<Visitor | Failure>
   start: (reply: FastifyReply, personId: string) => Promise<Saved | Failure>
   end: (request: FastifyRequest, reply: FastifyReply) => Promise<Saved | Failure>
@@ -31,33 +33,39 @@ const readTokenHash = ({ cookies }: FastifyRequest): string | null => {
   return token ? hashSecret(token) : null
 }
 
-export const createSessions = ({ people, settings, readCurrentTime }: SessionParts): Sessions => ({
-  findVisitor: async (request) => {
-    const tokenHash = readTokenHash(request)
-    if (tokenHash === null) return NO_VISITOR
-    const visit = await people.readSession(tokenHash)
-    if (visit.outcome === 'failed') return visit
-    if (visit.outcome === 'missing') return NO_VISITOR
-    const now = readCurrentTime()
-    const decision = decideVisit(visit, settings, now)
-    if (decision.outcome === 'ended') {
+export const createSessions = ({ people, settings, readCurrentTime }: SessionParts): Sessions => {
+  const requestsWithKnownSession = new WeakSet<FastifyRequest>()
+  return {
+    hasCookie: (request) => readTokenHash(request) !== null,
+    isKnown: (request) => requestsWithKnownSession.has(request),
+    findVisitor: async (request) => {
+      const tokenHash = readTokenHash(request)
+      if (tokenHash === null) return NO_VISITOR
+      const visit = await people.readSession(tokenHash)
+      if (visit.outcome === 'failed') return visit
+      if (visit.outcome === 'missing') return NO_VISITOR
+      requestsWithKnownSession.add(request)
+      const now = readCurrentTime()
+      const decision = decideVisit(visit, settings, now)
+      if (decision.outcome === 'ended') {
+        const ended = await people.endSession(tokenHash)
+        return ended.outcome === 'failed' ? ended : NO_VISITOR
+      }
+      const used = decision.mustWriteUse ? await people.touchSession(tokenHash, now.toISOString()) : SAVED
+      return used.outcome === 'failed' ? used : { outcome: 'known', person: visit.person }
+    },
+    start: async (reply, personId) => {
+      const token = randomBytes(TOKEN_LENGTH_IN_BYTES).toString('base64url')
+      const started = await people.startSession(personId, hashSecret(token), readCurrentTime().toISOString())
+      if (started.outcome === 'saved') reply.setCookie(SESSION_COOKIE.name, token, SESSION_COOKIE.attributes)
+      return started
+    },
+    end: async (request, reply) => {
+      const tokenHash = readTokenHash(request)
+      if (tokenHash === null) return SAVED
       const ended = await people.endSession(tokenHash)
-      return ended.outcome === 'failed' ? ended : NO_VISITOR
-    }
-    const used = decision.mustWriteUse ? await people.touchSession(tokenHash, now.toISOString()) : SAVED
-    return used.outcome === 'failed' ? used : { outcome: 'known', person: visit.person }
-  },
-  start: async (reply, personId) => {
-    const token = randomBytes(TOKEN_LENGTH_IN_BYTES).toString('base64url')
-    const started = await people.startSession(personId, hashSecret(token), readCurrentTime().toISOString())
-    if (started.outcome === 'saved') reply.setCookie(SESSION_COOKIE.name, token, SESSION_COOKIE.attributes)
-    return started
-  },
-  end: async (request, reply) => {
-    const tokenHash = readTokenHash(request)
-    if (tokenHash === null) return SAVED
-    const ended = await people.endSession(tokenHash)
-    if (ended.outcome === 'saved') reply.clearCookie(SESSION_COOKIE.name, SESSION_COOKIE.attributes)
-    return ended
-  },
-})
+      if (ended.outcome === 'saved') reply.clearCookie(SESSION_COOKIE.name, SESSION_COOKIE.attributes)
+      return ended
+    },
+  }
+}

@@ -125,13 +125,31 @@ describe('a limit for each address', () => {
     ['the list', 'GET', LIST_PATH, null],
     ['a question whether the page runs', 'GET', HEALTH_PATH, null],
   ])('%s', (_name, method, path, limit) => {
-    expect(chooseLimit({ method, path, answersStartedSignIn: true })).toBe(limit)
+    const request = { method, path, route: path.split('?')[0], answersStartedSignIn: true, hasSessionCookie: false }
+    expect(chooseLimit(request)).toBe(limit)
+  })
+
+  test('goes by the route that answers, and not by how the address was written', () => {
+    const facts = { method: 'GET', answersStartedSignIn: false, hasSessionCookie: true }
+    for (const path of ['/api/sign%2Din', `http://127.0.0.1:4310${SIGN_IN_PATH}`])
+      expect(chooseLimit({ ...facts, path, route: SIGN_IN_PATH })).toBe('sign-in')
+  })
+
+  test.each([
+    ['the list', LIST_PATH, LIST_PATH, 'unknown-session'],
+    ['the question who is signed in', SESSION_PATH, SESSION_PATH, 'unknown-session'],
+    ['an address that does not exist', '/api/unknown', undefined, 'unknown-session'],
+    ['the page', '/', '/*', null],
+  ])('counts a cookie of a session at %s, because the database must look for it', (_name, path, route, limit) => {
+    const request = { method: 'GET', path, route, answersStartedSignIn: false }
+    expect(chooseLimit({ ...request, hasSessionCookie: true })).toBe(limit)
+    expect(chooseLimit({ ...request, hasSessionCookie: false })).toBeNull()
   })
 
   test('does not count an answer that belongs to no sign-in, because a page of somebody else can cause it', () => {
-    const answer = { method: 'GET', path: `${SIGN_IN_ANSWER_PATH}?code=some-code` }
-    expect(chooseLimit({ ...answer, answersStartedSignIn: false })).toBeNull()
-    expect(chooseLimit({ ...answer, path: SIGN_IN_PATH, answersStartedSignIn: false })).toBe('sign-in')
+    const answer = { method: 'GET', path: SIGN_IN_ANSWER_PATH, answersStartedSignIn: false, hasSessionCookie: false }
+    expect(chooseLimit({ ...answer, route: SIGN_IN_ANSWER_PATH })).toBeNull()
+    expect(chooseLimit({ ...answer, route: SIGN_IN_PATH })).toBe('sign-in')
   })
 
   test('lets a whole office behind one address work', () => {
