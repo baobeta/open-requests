@@ -40,6 +40,7 @@ One address can send only so many requests in a minute. Then it gets the answer 
 | Sign-in. One sign-in needs two to four | 60 |
 | Changes, such as a mark, "Check for new email" or a deletion | 300 |
 | `/readyz` | 120 |
+| Requests with a session that the page does not know | 600 |
 
 An office behind one address shares these numbers. To change them, edit `MOST_REQUESTS_PER_MINUTE` in `packages/core/src/localServer.ts`. The page counts in its own memory, so a new start begins at zero.
 
