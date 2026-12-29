@@ -1,5 +1,5 @@
 import { afterAll, expect, test, vi } from 'vite-plus/test'
-import { CONVERSATION_REFUSED, CONVERSATION_TOO_LONG } from '@open-requests/core/claudeCall'
+import { CONVERSATION_REFUSED, CONVERSATION_TOO_LONG, REFUSED_FOR_UNKNOWN_REASON } from '@open-requests/core/claudeCall'
 import { CLAUDE_INSTRUCTIONS_VERSION } from '@open-requests/core/claudePrompt'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Thread } from '@open-requests/core/mail'
@@ -184,6 +184,21 @@ test.each<[string, FailedAnswer, string[]]>([
   expect(second.checked).toMatchObject({ list: { notChecked: [{ threadId: 'a', reason: failure.reason }] } })
   const tomorrow = { readCurrentTime: () => new Date('2026-12-29T10:00:00Z') }
   expect((await prepareCheck(store, findOneQuestion, tomorrow).check()).checkedIds).toEqual(askedTomorrow)
+})
+
+test('when Claude refuses every conversation, all are sent again the next time', async () => {
+  const store = createNewStore()
+  const refused = await prepareCheck(store, async () => CONVERSATION_REFUSED).check()
+  const { reason } = REFUSED_FOR_UNKNOWN_REASON
+  expect(refused.checked).toMatchObject({ list: { notChecked: [{ reason }, { reason }, { reason }] } })
+  expect((await prepareCheck(store).check()).checkedIds).toEqual(['c', 'a', 'b'])
+})
+
+test('when Claude refuses everything from some moment on, only the answers before it are kept', async () => {
+  const store = createNewStore()
+  const answer: QuestionFinder = async (thread) => (thread.id === 'c' ? findOneQuestion(thread) : CONVERSATION_REFUSED)
+  await prepareCheck(store, answer).check()
+  expect((await prepareCheck(store).check()).checkedIds).toEqual(['a', 'b'])
 })
 
 test('a failure that would not come again is not stored', async () => {

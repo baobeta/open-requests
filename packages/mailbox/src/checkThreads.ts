@@ -1,7 +1,7 @@
 import type { Thread } from '@open-requests/core/mail'
 import type { FinderAnswer, ThreadResult } from '@open-requests/core/questions'
 import { reportFailedCheck, THREAD_NOT_CHECKED } from '@open-requests/core/threadChecks'
-import { readFailedCall } from './failedCall.ts'
+import { describeFailedCall } from './failedCall.ts'
 
 export type QuestionFinder = (thread: Thread) => Promise<FinderAnswer>
 
@@ -17,7 +17,7 @@ const checkThread = async (
   try {
     return { thread, answer: await findQuestions(thread) }
   } catch (error) {
-    reportFailure(reportFailedCheck(readFailedCall(error)))
+    reportFailure(reportFailedCheck(describeFailedCall(error)))
     return { thread, answer: THREAD_NOT_CHECKED }
   }
 }

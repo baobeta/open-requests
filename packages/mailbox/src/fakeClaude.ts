@@ -28,9 +28,11 @@ export const NO_QUESTIONS: Answer = {
   },
 }
 
-export const refuseWith = (status: number): Answer => ({
+export const SECRET_WORDS = 'Secret words of the server'
+
+export const refuseWith = (status: number, message = SECRET_WORDS): Answer => ({
   status,
-  body: { type: 'error', error: { type: 'invented_error', message: 'Secret words of the server' } },
+  body: { type: 'error', error: { type: 'invented_error', message } },
 })
 
 const TRY_AGAIN_AT_ONCE = { 'retry-after-ms': '1' }

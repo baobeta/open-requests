@@ -7,11 +7,16 @@ import {
   CONVERSATION_TOO_LONG,
   correctReservedPrice,
   decideAfterFailedCall,
+  judgeRefusals,
   planCall,
   PRICE_ABOVE_LIMIT,
+  readFailedCall,
+  REFUSED_FOR_UNKNOWN_REASON,
+  SPENDING_LIMIT_AT_ANTHROPIC,
 } from './claudeCall.ts'
+import type { FinderAnswer } from './questions.ts'
 import { countBytes, describeThread, LONGEST_CONVERSATION_IN_BYTES, LONGEST_REPLY_IN_TOKENS } from './claudePrompt.ts'
-import { THREAD_NOT_CHECKED } from './threadChecks.ts'
+import { mustStore, THREAD_NOT_CHECKED } from './threadChecks.ts'
 
 const { mia, anna } = inventedPeople
 const makeThread = (body: string) =>
@@ -72,14 +77,21 @@ describe('before a conversation is sent to Claude', () => {
   )
 })
 
+const failedWith = (status: number | null, change: { cause?: string; message?: string } = {}) => ({
+  status,
+  cause: 'unknown cause',
+  message: null,
+  ...change,
+})
+
 describe('after a call that failed', () => {
   test.each([400, 413])(
     'the answer %i belongs to the conversation: free, kept for today, and the others go on',
     (status) => {
-      expect(decideAfterFailedCall({ status, cause: 'unknown cause' })).toEqual({
+      expect(decideAfterFailedCall(failedWith(status))).toEqual({
         isReservationKept: false,
-        isClaudeReachable: true,
         answer: CONVERSATION_REFUSED,
+        answerForTheRest: null,
       })
       expect(CONVERSATION_REFUSED).toMatchObject({ isRefused: true })
     },
@@ -88,10 +100,10 @@ describe('after a call that failed', () => {
   test.each([401, 402, 403, 404, 408, 429, 500, 503, 529])(
     'the answer %i belongs to the service: free, and nothing else is sent now',
     (status) => {
-      expect(decideAfterFailedCall({ status, cause: 'unknown cause' })).toEqual({
+      expect(decideAfterFailedCall(failedWith(status))).toEqual({
         isReservationKept: false,
-        isClaudeReachable: false,
         answer: CLAUDE_NOT_REACHED,
+        answerForTheRest: CLAUDE_NOT_REACHED,
       })
     },
   )
@@ -99,10 +111,10 @@ describe('after a call that failed', () => {
   test.each(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'SELF_SIGNED_CERT_IN_CHAIN'])(
     'without a connection nothing was sent, so nothing is paid: %s',
     (cause) => {
-      expect(decideAfterFailedCall({ status: null, cause })).toEqual({
+      expect(decideAfterFailedCall(failedWith(null, { cause }))).toEqual({
         isReservationKept: false,
-        isClaudeReachable: false,
         answer: CLAUDE_NOT_REACHED,
+        answerForTheRest: CLAUDE_NOT_REACHED,
       })
     },
   )
@@ -110,13 +122,72 @@ describe('after a call that failed', () => {
   test.each(['unknown cause', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_SOCKET', 'EPIPE'])(
     'when it is not known what Claude did, the highest possible price stays: %s',
     (cause) => {
-      expect(decideAfterFailedCall({ status: null, cause })).toEqual({
+      expect(decideAfterFailedCall(failedWith(null, { cause }))).toEqual({
         isReservationKept: true,
-        isClaudeReachable: true,
         answer: THREAD_NOT_CHECKED,
+        answerForTheRest: null,
       })
     },
   )
+})
+
+describe('when the spending limit at Anthropic is reached', () => {
+  test.each([
+    'You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
+    'You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
+  ])('no conversation is blamed, nothing is stored, and the page names the reason: %s', (message) => {
+    expect(decideAfterFailedCall(failedWith(400, { message }))).toEqual({
+      isReservationKept: false,
+      answer: SPENDING_LIMIT_AT_ANTHROPIC,
+      answerForTheRest: SPENDING_LIMIT_AT_ANTHROPIC,
+    })
+    expect(SPENDING_LIMIT_AT_ANTHROPIC.reason).toContain('spending limit at Anthropic')
+    expect(mustStore(SPENDING_LIMIT_AT_ANTHROPIC)).toBe(false)
+  })
+
+  test('other words, also when they come later in the message, still belong to the conversation', () => {
+    const message = 'messages.0: "You have reached your specified API usage limits" is not allowed'
+    expect(decideAfterFailedCall(failedWith(400, { message })).answer).toEqual(CONVERSATION_REFUSED)
+  })
+})
+
+describe('a refusal is blamed on the conversation only when Claude answered a later one', () => {
+  const CHECKED: FinderAnswer = { outcome: 'checked', found: [] }
+  const PAID: FinderAnswer = { outcome: 'failed', reason: 'Wrong format', isPaid: true }
+  const judge = (answers: FinderAnswer[]) =>
+    judgeRefusals(answers.map((answer) => ({ thread: makeThread('When is the visit?'), answer }))).map(
+      ({ answer }) => answer,
+    )
+
+  test.each([
+    ['nothing was answered', [CONVERSATION_REFUSED, CONVERSATION_REFUSED]],
+    ['the only conversation was refused', [CONVERSATION_REFUSED]],
+    ['the service ended in the middle of the visit', [CHECKED, CONVERSATION_REFUSED, CLAUDE_NOT_REACHED]],
+  ])('not when %s', (_name, answers) => {
+    const judged = judge(answers)
+    expect(judged).toEqual(
+      answers.map((answer) => (answer === CONVERSATION_REFUSED ? REFUSED_FOR_UNKNOWN_REASON : answer)),
+    )
+    expect(mustStore(REFUSED_FOR_UNKNOWN_REASON)).toBe(false)
+  })
+
+  test.each([
+    ['a good answer', CHECKED],
+    ['an answer that cost money and cannot be used', PAID],
+  ])('and %s to a later one shows it', (_name, later) => {
+    const answers = [CONVERSATION_REFUSED, later]
+    expect(judge(answers)).toEqual(answers)
+  })
+})
+
+describe('an error of the library', () => {
+  test('becomes plain values, and what is missing or strange is left out', () => {
+    const error = Object.assign(new Error('400 Too much'), { status: 400, apiMessage: 'Too much' })
+    expect(readFailedCall(error, 'unknown cause')).toEqual({ status: 400, cause: 'unknown cause', message: 'Too much' })
+    const strange = Object.assign(new Error('Strange'), { status: '400', apiMessage: 7 })
+    expect(readFailedCall(strange, 'EPIPE')).toEqual({ status: null, cause: 'EPIPE', message: null })
+    expect(readFailedCall('only a text', 'unknown cause')).toEqual(failedWith(null))
+  })
 })
 
 describe('the reserved price', () => {

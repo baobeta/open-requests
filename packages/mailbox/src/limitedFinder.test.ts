@@ -2,13 +2,18 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { AI_LIMIT_REACHED, type AiFinder } from '@open-requests/core/aiSpending'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
-import { CLAUDE_NOT_REACHED, CONVERSATION_REFUSED, CONVERSATION_TOO_LONG } from '@open-requests/core/claudeCall'
+import {
+  CLAUDE_NOT_REACHED,
+  CONVERSATION_REFUSED,
+  CONVERSATION_TOO_LONG,
+  SPENDING_LIMIT_AT_ANTHROPIC,
+} from '@open-requests/core/claudeCall'
 import { LONGEST_CONVERSATION_IN_BYTES } from '@open-requests/core/claudePrompt'
 import type { FinderAnswer } from '@open-requests/core/questions'
 import { THREAD_NOT_CHECKED } from '@open-requests/core/threadChecks'
 import type { CostOfCheck, Spending } from '@open-requests/store/people'
 import { checkThreads } from './checkThreads.ts'
-import { refuseWith, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
+import { refuseWith, SECRET_WORDS, startFakeClaude, type FakeClaude } from './fakeClaude.ts'
 import { createFinderWithoutRetries } from './finders.ts'
 import { createLimitedFinder } from './limitedFinder.ts'
 
@@ -220,6 +225,15 @@ describe('a failed call of the real library', () => {
     expect(claude.askedCount()).toBe(7)
     expect(sumOf(TODAY)).toBe(0)
     expect(reported.join()).not.toContain('Secret words')
+  })
+
+  test('because the spending limit at Anthropic is reached stops this load, and its words stay out of the log', async () => {
+    claude.behavior.answer = refuseWith(400, `You have reached your specified API usage limits. ${SECRET_WORDS}`)
+    const { checkAll, sumOf, reported } = prepareLibrary()
+    expect(await checkAll(60)).toEqual(Array.from({ length: 60 }, () => SPENDING_LIMIT_AT_ANTHROPIC))
+    expect(claude.askedCount()).toBeLessThanOrEqual(5)
+    expect(sumOf(TODAY)).toBe(0)
+    expect(reported.join()).not.toMatch(/Secret words|You have reached/)
   })
 
   test.each([401, 403, 429, 500, 529])(

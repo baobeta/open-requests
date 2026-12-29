@@ -1,13 +1,18 @@
+import { z } from 'zod'
 import { calculateCents, type AiFinder, type AiPrice, type TokensUsed } from './aiSpending.ts'
 import { countBytes, countMostTokens, describeThread, LONGEST_CONVERSATION_IN_BYTES } from './claudePrompt.ts'
 import type { Failure } from './commandResult.ts'
 import type { Thread } from './mail.ts'
-import type { FailedAnswer } from './questions.ts'
-import { THREAD_NOT_CHECKED, type FailedCall } from './threadChecks.ts'
+import type { FailedAnswer, FinderAnswer, ThreadResult } from './questions.ts'
+import { isRefusal, THREAD_NOT_CHECKED, type FailedCall } from './threadChecks.ts'
 
 export type CallPlan = { outcome: 'may-ask'; highestCents: number } | FailedAnswer
 
-export type AfterFailedCall = { isReservationKept: boolean; isClaudeReachable: boolean; answer: FailedAnswer }
+export type AfterFailedCall = {
+  isReservationKept: boolean
+  answer: FailedAnswer
+  answerForTheRest: FailedAnswer | null
+}
 
 export const CONVERSATION_TOO_LONG: FailedAnswer = {
   outcome: 'failed',
@@ -33,6 +38,23 @@ export const CLAUDE_NOT_REACHED: FailedAnswer = {
   reason:
     'Claude could not be reached, so this conversation was not checked. Open the page again in some minutes to try once more',
 }
+
+export const REFUSED_FOR_UNKNOWN_REASON: FailedAnswer = {
+  outcome: 'failed',
+  reason:
+    'Claude refused this conversation and answered no later one, so the reason may be another one than its content. It is sent again when you open the page the next time',
+}
+
+export const SPENDING_LIMIT_AT_ANTHROPIC: FailedAnswer = {
+  outcome: 'failed',
+  reason:
+    'The spending limit at Anthropic is reached, so this conversation was not checked. Tell the person who runs this tool. It is sent again when you open the page after the limit is raised',
+}
+
+const STARTS_OF_SPENDING_LIMIT_MESSAGE = [
+  'You have reached your specified API usage limits',
+  'You have reached your specified workspace API usage limits',
+]
 
 const STATUSES_ABOUT_THE_CONVERSATION = [400, 413]
 
@@ -61,13 +83,41 @@ export const planCall = (
     : { outcome: 'may-ask', highestCents }
 }
 
-export const decideAfterFailedCall = ({ status, cause }: FailedCall): AfterFailedCall => {
-  if (status !== null && STATUSES_ABOUT_THE_CONVERSATION.includes(status))
-    return { isReservationKept: false, isClaudeReachable: true, answer: CONVERSATION_REFUSED }
-  if (status !== null || CAUSES_BEFORE_ANYTHING_IS_SENT.includes(cause))
-    return { isReservationKept: false, isClaudeReachable: false, answer: CLAUDE_NOT_REACHED }
-  return { isReservationKept: true, isClaudeReachable: true, answer: THREAD_NOT_CHECKED }
+const failedCallSchema = z.object({
+  status: z.number().nullable().catch(null),
+  apiMessage: z.string().nullable().catch(null),
+})
+
+export const readFailedCall = (error: unknown, cause: string): FailedCall => {
+  const { data } = failedCallSchema.safeParse(error)
+  return { status: data?.status ?? null, cause, message: data?.apiMessage ?? null }
 }
+
+const isAboutSpendingLimit = ({ message }: FailedCall): boolean =>
+  message !== null && STARTS_OF_SPENDING_LIMIT_MESSAGE.some((start) => message.startsWith(start))
+
+const stopLoad = (answer: FailedAnswer): AfterFailedCall => ({
+  isReservationKept: false,
+  answer,
+  answerForTheRest: answer,
+})
+
+export const decideAfterFailedCall = (failedCall: FailedCall): AfterFailedCall => {
+  const { status, cause } = failedCall
+  if (status !== null && isAboutSpendingLimit(failedCall)) return stopLoad(SPENDING_LIMIT_AT_ANTHROPIC)
+  if (status !== null && STATUSES_ABOUT_THE_CONVERSATION.includes(status))
+    return { isReservationKept: false, answer: CONVERSATION_REFUSED, answerForTheRest: null }
+  if (status !== null || CAUSES_BEFORE_ANYTHING_IS_SENT.includes(cause)) return stopLoad(CLAUDE_NOT_REACHED)
+  return { isReservationKept: true, answer: THREAD_NOT_CHECKED, answerForTheRest: null }
+}
+
+const isAnsweredByClaude = (answer: FinderAnswer): boolean => answer.outcome === 'checked' || answer.isPaid === true
+
+export const judgeRefusals = (results: ThreadResult[]): ThreadResult[] =>
+  results.map((result, position) => {
+    const isServiceWorking = results.slice(position + 1).some(({ answer }) => isAnsweredByClaude(answer))
+    return isRefusal(result.answer) && !isServiceWorking ? { ...result, answer: REFUSED_FOR_UNKNOWN_REASON } : result
+  })
 
 type EndedCall = { highestCents: number; tokens: TokensUsed | undefined; isReservationKept: boolean }
 

@@ -9,7 +9,7 @@ import type { CheckedAnswer, FinderAnswer, ThreadResult } from './questions.ts'
 import { readableRows, storedTimeSchema } from './storedRows.ts'
 import { countOf } from './wording.ts'
 
-export type FailedCall = { status: number | null; cause: string }
+export type FailedCall = { status: number | null; cause: string; message: string | null }
 
 export type HashedThread = { thread: Thread; contentHash: string }
 
@@ -49,6 +49,8 @@ export const listHashedText = ({ emails }: Thread): string =>
 
 export const nameStoredFinder = (choice: FinderChoice): string | null =>
   choice.kind === 'claude' ? `${choice.model}@${CLAUDE_INSTRUCTIONS_VERSION}` : null
+
+export const isRefusal = (answer: FinderAnswer): boolean => answer.outcome === 'failed' && answer.isRefused === true
 
 export const mustStore = (answer: FinderAnswer): answer is StoredAnswer =>
   answer.outcome === 'checked' ||
@@ -102,7 +104,7 @@ export const THREAD_NOT_CHECKED: Failure = {
   reason: 'This conversation could not be checked. Open the page again in some minutes to try once more',
 }
 
-export const reportFailedCheck = ({ status, cause }: FailedCall): string =>
+export const reportFailedCheck = ({ status, cause }: Pick<FailedCall, 'status' | 'cause'>): string =>
   `A conversation could not be checked (${status ?? cause})`
 
 const storedThreadSchema = z.object({ thread: threadSchema, contentHash: z.string(), fetchedAt: storedTimeSchema })

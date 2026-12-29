@@ -1,14 +1,17 @@
 import type { Failure } from '@open-requests/core/commandResult'
 import type { FinderChoice } from '@open-requests/core/finder'
 import type { Thread } from '@open-requests/core/mail'
+import { judgeRefusals } from '@open-requests/core/claudeCall'
 import type { ThreadResult } from '@open-requests/core/questions'
 import {
   chooseThreadsToCheck,
   describeReusedChecks,
   describeUnsavedChecks,
+  isRefusal,
   mustStore,
   nameStoredFinder,
   sortLikeThreads,
+  type StoredAnswer,
 } from '@open-requests/core/threadChecks'
 import type { Store } from '@open-requests/store/store'
 import { hashThread } from '@open-requests/store/hashes'
@@ -43,6 +46,16 @@ export const checkOnlyNewThreads = async (
   log(describeReusedChecks(known.length, toCheck.length))
 
   const reasonsNotSaved: string[] = []
+  const save = async (thread: Thread, result: StoredAnswer): Promise<void> => {
+    const saved = await store.saveCheck({
+      threadId: thread.id,
+      finder: storedFinder,
+      contentHash: hashThread(thread),
+      result,
+      checkedAt: readCurrentTime().toISOString(),
+    })
+    if (saved.outcome === 'failed') reasonsNotSaved.push(saved.reason)
+  }
   const checkOnce: QuestionFinder = async (thread) => {
     const latest = await store.readChecks(storedFinder)
     if (latest.outcome === 'failed') return latest
@@ -55,18 +68,11 @@ export const checkOnlyNewThreads = async (
     const [checkedByOther] = checkedByOthers
     if (checkedByOther) return checkedByOther.answer
     const result = await findQuestions(thread)
-    if (!mustStore(result)) return result
-    const saved = await store.saveCheck({
-      threadId: thread.id,
-      finder: storedFinder,
-      contentHash: hashThread(thread),
-      result,
-      checkedAt: readCurrentTime().toISOString(),
-    })
-    if (saved.outcome === 'failed') reasonsNotSaved.push(saved.reason)
+    if (mustStore(result) && !isRefusal(result)) await save(thread, result)
     return result
   }
-  const newResults = await checkThreads(toCheck, checkOnce, reportFailure)
+  const newResults = judgeRefusals(await checkThreads(toCheck, checkOnce, reportFailure))
+  for (const { thread, answer } of newResults) if (mustStore(answer) && isRefusal(answer)) await save(thread, answer)
   const [firstReason] = reasonsNotSaved
   if (firstReason !== undefined) log(describeUnsavedChecks(reasonsNotSaved.length, firstReason))
   return { outcome: 'checked', results: sortLikeThreads([...known, ...newResults], threads) }
