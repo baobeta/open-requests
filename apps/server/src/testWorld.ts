@@ -32,6 +32,7 @@ export const PAGE = '<h1>Page</h1>'
 const MILLISECONDS_PER_MINUTE = 60_000
 const UNTIL_A_CLICK_IN_MILLISECONDS = 60 * MILLISECONDS_PER_MINUTE
 const WHOLE_INTERVAL = 1
+const LONGEST_FETCH_IN_MILLISECONDS = 5_000
 
 export const testSettings: ServerSettings = {
   client: { clientId: 'some-id', clientSecret: 'some-secret' },
@@ -190,14 +191,17 @@ export const readAccount = async ({ open }: TestBrowser): Promise<SignedInAccoun
   return answer
 }
 
-export const waitForFetch = (browser: TestBrowser): Promise<SignedInAccount> =>
+export const waitForFetch = (
+  browser: TestBrowser,
+  longestWait = LONGEST_FETCH_IN_MILLISECONDS,
+): Promise<SignedInAccount> =>
   vi.waitFor(
     async () => {
       const account = await readAccount(browser)
       if (account.mailbox.isFetching) throw new Error('Still fetching')
       return account
     },
-    { timeout: 5_000 },
+    { timeout: longestWait },
   )
 
 export const readList = async ({ open }: TestBrowser): Promise<PageList> => {

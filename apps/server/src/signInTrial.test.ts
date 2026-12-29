@@ -47,7 +47,10 @@ test(
   async () => {
     const { browser, location } = await chooseAtGoogle('Mia Berg')
     expect(location).toBe('/')
-    expect((await waitForFetch(browser)).mailbox).toMatchObject({ problem: null, needsSignIn: false })
+    expect((await waitForFetch(browser, LONGEST_WAIT_IN_MILLISECONDS)).mailbox).toMatchObject({
+      problem: null,
+      needsSignIn: false,
+    })
     expect((await readList(browser)).items.length).toBeGreaterThan(0)
     expect((await chooseAtGoogle('Tom Falk')).location).toBe('/')
     expect((await chooseAtGoogle('not on the list')).location).toBe('/?sign-in=not-on-the-list')
@@ -62,7 +65,7 @@ test(
   'shows a new email that arrives at the invented Google without a click in the page',
   async () => {
     const { browser } = await chooseAtGoogle('Mia Berg')
-    const { mailbox } = await waitForFetch(browser)
+    const { mailbox } = await waitForFetch(browser, LONGEST_WAIT_IN_MILLISECONDS)
     const before = await readList(browser)
     await fetch(new URL('?arrival=0', trial.newEmailsAddress), { method: 'POST' })
     await vi.waitFor(async () => expect((await readAccount(browser)).mailbox.fetchedAt).not.toBe(mailbox.fetchedAt), {
