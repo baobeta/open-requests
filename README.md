@@ -70,7 +70,7 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run agent-score --set unseen` | Does the same with the requests `w` and `x` in `apps/cli/unseen/`, which nobody used while building the agent. Without these files, the command says which one is missing and costs nothing. After a change to the agent because of them, they are no longer unseen | **Paid** |
 | `vp run mcp` | Starts the MCP server. Claude Code or Claude Desktop normally does this for you | Free |
 | `vp run cases` | Prints the invented emails and their known answers | Free |
-| `vp run verify` | Checks format and lint, compiles every package and runs all tests. Run it before every commit | Free |
+| `vp run verify` | Checks format and lint, compiles every package and runs all tests. It does not check the format of Markdown files. Run it before every commit | Free |
 | `vp run store-check` | Tests the database code with a real Postgres server in a container. Needs Docker. Run it before you commit a change to `packages/store` | Free |
 | `vp run image-check` | Builds the two container images with marked secrets lying around, and searches every layer for them. Also checks that the programs run without rights and refuse to start without a database server. Needs Docker | Free |
 | `vp run trial-up` | Starts everything a team needs in containers, with an invented Google and invented secrets: https://localhost:8443. Uses the ports 8443 and 8090 of this computer. Needs Docker. See [Run it for a team](#run-it-for-a-team) | Free |
@@ -80,7 +80,7 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run backup-check` | Restores the newest backup into a temporary database, compares its checksum and the number of rows, and says how old it is. Needs Docker | Free |
 | `vp run after-restore` | Ends the sessions that came back with a restored backup. See [When something goes wrong](docs/operations.md#a-backup-must-be-restored). Needs Docker | Free |
 | `vp run backup-test` | Tests the commands for backups with a real Postgres server in a container. Needs Docker | Free |
-| `vp check --fix` | Formats the files and applies the safe lint fixes | Free |
+| `vp check --fix` | Formats the files, except Markdown, and applies the safe lint fixes | Free |
 
 A commit hook formats and lints the files you stage. `vp install` sets it up. It does not run the tests, so `vp run verify` stays your job.
 
