@@ -69,7 +69,9 @@ services:
       start_interval: 1s
 
   migrate:
-    <<: [*safe-program, *worker-image]
+    <<: *safe-program
+    image: open-requests-worker:${VERSION:-latest}
+    pull_policy: never
     command: [packages/store/src/migrateCommand.ts, --needs-server]
     restart: 'no'
     environment:
