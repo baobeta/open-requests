@@ -411,6 +411,12 @@ test.each([
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) expect(answer).toContain(`${name}: ${value}`)
 })
 
+test('listens on the address that the settings name, as a container needs it', async () => {
+  const server = build()
+  expect(await startServer(server, 0, '0.0.0.0')).toEqual({ outcome: 'started' })
+  expect(server.addresses()).toMatchObject([{ address: '0.0.0.0' }])
+})
+
 test('reports a busy port instead of crashing', async () => {
   const server = build()
   await startServer(server, 0)

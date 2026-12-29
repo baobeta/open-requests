@@ -329,9 +329,13 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
 
 export type StartOutcome = { outcome: 'started' } | { outcome: 'failed'; reason: string }
 
-export const startServer = async (server: FastifyInstance, port: number): Promise<StartOutcome> => {
+export const startServer = async (
+  server: FastifyInstance,
+  port: number,
+  listenAddress = LOCAL_ADDRESS,
+): Promise<StartOutcome> => {
   try {
-    await server.listen({ port, host: LOCAL_ADDRESS })
+    await server.listen({ port, host: listenAddress })
     return { outcome: 'started' }
   } catch (error) {
     return { outcome: 'failed', reason: nameError(error) }

@@ -22,6 +22,7 @@ const { anna } = inventedPeople
 export const testSettings: ServerSettings = {
   client: { clientId: 'some-id', clientSecret: 'some-secret' },
   publicAddress: 'http://127.0.0.1:4310',
+  listenAddress: '127.0.0.1',
   tokenKey: Buffer.alloc(KEY_LENGTH_IN_BYTES, 1).toString('base64'),
   tokenKeyBefore: null,
   signInAddresses: ['mia@mail.example', 'tom@mail.example'],

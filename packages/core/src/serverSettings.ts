@@ -12,6 +12,7 @@ import { FREE_FINDER } from './mailboxChoice.ts'
 export type ServerSettings = {
   client: GoogleClient
   publicAddress: string
+  listenAddress: string
   tokenKey: string
   tokenKeyBefore: string | null
   signInAddresses: string[]
@@ -23,7 +24,10 @@ export type ServerSettings = {
   aiFinder: AiFinder | null
 }
 
-export type WorkerSettings = Omit<ServerSettings, 'publicAddress' | 'firmDomain' | 'trustedProxies' | 'aiFinder'>
+export type WorkerSettings = Omit<
+  ServerSettings,
+  'publicAddress' | 'listenAddress' | 'firmDomain' | 'trustedProxies' | 'aiFinder'
+>
 
 export type SettingFile = { outcome: 'read'; text: string } | Failure
 
@@ -93,6 +97,10 @@ const isSmallNetwork = (text: string): boolean =>
 
 const isProxy = (text: string): boolean =>
   NAMES_OF_NETWORKS.includes(text) || ipAddressSchema.safeParse(text).success || isSmallNetwork(text)
+
+const EVERY_ADDRESS_OF_THIS_COMPUTER = '0.0.0.0'
+
+const PROBLEM_OF_LISTEN_ADDRESS = `LISTEN_ADDRESS must be one IP address of this computer and nothing else, or ${EVERY_ADDRESS_OF_THIS_COMPUTER} for all of them. Without it, only programs on this computer can open the page`
 
 const LOWEST_AI_LIMIT_IN_CENTS = 1
 const HIGHEST_AI_LIMIT_FOR_A_PERSON_IN_CENTS = 1_000
@@ -253,6 +261,7 @@ const pageSchema = z.object({
   TRUSTED_PROXY: optionalText
     .transform(readList)
     .refine((proxies) => proxies.every(isProxy), { error: PROBLEM_OF_TRUSTED_PROXY }),
+  LISTEN_ADDRESS: z.union([z.ipv4(), z.ipv6()], { error: PROBLEM_OF_LISTEN_ADDRESS }).default(LOCAL_ADDRESS),
 })
 
 const readWritten = (environment: Environment): Environment =>
@@ -328,6 +337,7 @@ export const readServerSettings = (
     settings: {
       ...describeSharedSettings(data),
       publicAddress: data.PUBLIC_ADDRESS,
+      listenAddress: data.LISTEN_ADDRESS,
       firmDomain: data.FIRM_DOMAIN || null,
       trustedProxies: data.TRUSTED_PROXY,
       aiFinder: chosenFinder.aiFinder,

@@ -37,6 +37,7 @@ const LONGEST_FETCH_IN_MILLISECONDS = 5_000
 export const testSettings: ServerSettings = {
   client: { clientId: 'some-id', clientSecret: 'some-secret' },
   publicAddress: PUBLIC_ADDRESS,
+  listenAddress: '127.0.0.1',
   tokenKey: Buffer.alloc(32, 1).toString('base64'),
   tokenKeyBefore: null,
   signInAddresses: ['mia@mail.example', 'tom@mail.example'],

@@ -17,6 +17,7 @@ const complete = {
 const settings = {
   client: { clientId: 'some-id', clientSecret: SECRET },
   publicAddress: 'http://127.0.0.1:4310',
+  listenAddress: '127.0.0.1',
   tokenKey: KEY,
   tokenKeyBefore: null,
   signInAddresses: ['mia@firm.example'],
@@ -55,12 +56,14 @@ test('the settings that are not required are read too, without spaces around the
     CHECK_EVERY_MINUTES: ' 60 ',
     KEEP_EMAILS_DAYS: ' 120 ',
     TRUSTED_PROXY: ' 10.0.0.7 , loopback ',
+    LISTEN_ADDRESS: ' 0.0.0.0 ',
   }
   expect(readServerSettings(environment, PORT)).toEqual({
     outcome: 'read',
     settings: {
       ...settings,
       publicAddress: 'https://requests.firm.example',
+      listenAddress: '0.0.0.0',
       tokenKeyBefore: EARLIER_KEY,
       signInAddresses: ['mia@firm.example', 'tom@firm.example'],
       firmDomain: 'firm.example',
@@ -131,6 +134,22 @@ describe('the public address', () => {
   ])('is refused %s', (_name, address) => {
     expect(readServerSettings({ ...complete, PUBLIC_ADDRESS: address }, PORT)).toEqual(failed('^PUBLIC_ADDRESS'))
   })
+})
+
+describe('the address on which the page listens', () => {
+  test.each(['0.0.0.0', '::', '::1', '10.0.0.7'])('can be %s', (address) => {
+    expect(readServerSettings({ ...complete, LISTEN_ADDRESS: address }, PORT)).toMatchObject({
+      settings: { listenAddress: address },
+    })
+  })
+
+  test.each(['everywhere', 'localhost', '*', '0.0.0.0:4310', '10.0.0.0/8', '256.0.0.1'])(
+    'cannot be "%s"',
+    (address) => {
+      const reason = readReason({ LISTEN_ADDRESS: address })
+      expect(reason).toMatch(/^LISTEN_ADDRESS must be one IP address.*0\.0\.0\.0/)
+    },
+  )
 })
 
 describe('the keys', () => {
@@ -247,10 +266,24 @@ describe('the key in a file', () => {
 
 describe('the worker', () => {
   const DATABASE_URL = 'postgres://some-user:some-password@127.0.0.1:5432/requests'
-  const { publicAddress: _address, firmDomain: _domain, aiFinder: _finder, trustedProxies: _proxies, ...own } = settings
+  const {
+    publicAddress: _address,
+    listenAddress: _listen,
+    firmDomain: _domain,
+    aiFinder: _finder,
+    trustedProxies: _proxies,
+    ...own
+  } = settings
 
   test('reads only the settings that it uses', () => {
-    const environment = { ...complete, DATABASE_URL, PUBLIC_ADDRESS: 'wrong', FINDER: 'wrong', TRUSTED_PROXY: 'wrong' }
+    const environment = {
+      ...complete,
+      DATABASE_URL,
+      PUBLIC_ADDRESS: 'wrong',
+      FINDER: 'wrong',
+      TRUSTED_PROXY: 'wrong',
+      LISTEN_ADDRESS: 'wrong',
+    }
     expect(readWorkerSettings(environment)).toEqual({ outcome: 'read', settings: own })
   })
 

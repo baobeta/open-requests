@@ -53,10 +53,12 @@ const report = createReport(log)
 
 const readCurrentTime = (): Date => new Date()
 
-const startOrStop = async (server: FastifyInstance, port: number, address: string): Promise<void> => {
-  const start = await startServer(server, port)
+type Address = { port: number; listenAddress: string; publicAddress: string }
+
+const startOrStop = async (server: FastifyInstance, { port, listenAddress, publicAddress }: Address): Promise<void> => {
+  const start = await startServer(server, port, listenAddress)
   if (start.outcome === 'failed') stop(describeStartFailure(start.reason, port))
-  console.error(`Open ${address}\nPress Control and C to stop`)
+  console.error(`Open ${publicAddress}\nPress Control and C to stop`)
 }
 
 const startWithSignIn = async (pageDirectory: string, port: number, settings: ServerSettings): Promise<void> => {
@@ -72,7 +74,7 @@ const startWithSignIn = async (pageDirectory: string, port: number, settings: Se
     longestPause: LONGEST_PAUSE_OF_CHECKS_IN_MILLISECONDS,
     log,
   })
-  await startOrStop(page.server, port, settings.publicAddress)
+  await startOrStop(page.server, { ...settings, port })
   const missingProgram = page.startChecks()
   if (missingProgram !== null) console.error(missingProgram)
   console.error(describeFinderOfPeople(settings.aiFinder))
@@ -97,7 +99,11 @@ const startWithoutSignIn = async (pageDirectory: string, port: number, finder: s
     roles: inventedMailbox.roles,
     log,
   })
-  await startOrStop(server, port, `http://${LOCAL_ADDRESS}:${port}`)
+  await startOrStop(server, {
+    port,
+    listenAddress: LOCAL_ADDRESS,
+    publicAddress: `http://${LOCAL_ADDRESS}:${port}`,
+  })
   stopOnSignal(async () => {
     await stopServer(server)
     await close()
