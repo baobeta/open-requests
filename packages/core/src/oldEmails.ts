@@ -9,6 +9,8 @@ export type KeepRule = Pick<ServerSettings, 'keepEmailsDays'> & { now: Date }
 export type KeptThread = { threadId: string; content: unknown; fetchedAt: string; lastEmailAt: string | null }
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60_000
+const PAUSE_BETWEEN_REMOVALS_IN_MILLISECONDS = MILLISECONDS_PER_DAY
+const PAUSE_AFTER_FAILED_REMOVAL_IN_MILLISECONDS = 60_000
 const DAYS_SURELY_LISTED = DAYS_OF_FETCHED_EMAILS - 1
 
 const findLastTime = ({ content, fetchedAt, lastEmailAt }: KeptThread): number => {
@@ -46,6 +48,9 @@ export const forgetThreads = (lastFetch: FetchOfPerson, removedIds: string[]): F
   ...lastFetch,
   threadIds: lastFetch.threadIds.filter((id) => !removedIds.includes(id)),
 })
+
+export const chooseRemovalPause = (outcome: 'removed' | 'failed'): number =>
+  outcome === 'failed' ? PAUSE_AFTER_FAILED_REMOVAL_IN_MILLISECONDS : PAUSE_BETWEEN_REMOVALS_IN_MILLISECONDS
 
 export const describeKeptEmails = (keepEmailsDays: number): string =>
   `A conversation is deleted here ${countOf(keepEmailsDays, 'day')} after its last email. While its last email is less than ${countOf(DAYS_SURELY_LISTED, 'day')} old, it also leaves when you delete it in Gmail or take its label away.`

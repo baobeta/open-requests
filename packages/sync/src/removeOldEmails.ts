@@ -1,6 +1,7 @@
 import { reportTracesLeft } from '@open-requests/core/accountMessages'
 import type { Failure } from '@open-requests/core/commandResult'
 import { reportLostDatabase } from '@open-requests/core/mailboxCheck'
+import { chooseRemovalPause } from '@open-requests/core/oldEmails'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { nameCause } from '@open-requests/store/errorCause'
 import type { People } from '@open-requests/store/people'
@@ -10,9 +11,6 @@ export type RemovalParts = Pick<WorkerParts, 'readCurrentTime' | 'pause' | 'repo
   people: Pick<People, 'removeOldThreads' | 'removeTraces'>
   settings: Pick<ServerSettings, 'keepEmailsDays'>
 }
-
-const PAUSE_BETWEEN_REMOVALS_IN_MILLISECONDS = 24 * 60 * 60_000
-const PAUSE_AFTER_FAILURE_IN_MILLISECONDS = 60_000
 
 const describeError = (error: unknown): Failure => ({ outcome: 'failed', reason: nameCause(error) })
 
@@ -24,13 +22,13 @@ export const keepRemovingOldEmails = async (parts: RemovalParts): Promise<void> 
     const removed = await people.removeOldThreads({ keepEmailsDays, now: readCurrentTime() }).catch(describeError)
     if (removed.outcome === 'failed') {
       report(reportLostDatabase('remove-old-emails', removed))
-      return PAUSE_AFTER_FAILURE_IN_MILLISECONDS
+      return chooseRemovalPause(removed.outcome)
     }
     if (removed.count > 0) {
       const cleaned = await people.removeTraces().catch(describeError)
       if (cleaned.outcome === 'failed') report(reportTracesLeft(cleaned.reason))
     }
-    return PAUSE_BETWEEN_REMOVALS_IN_MILLISECONDS
+    return chooseRemovalPause(removed.outcome)
   }
 
   while (!signal.aborted) {

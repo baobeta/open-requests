@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vite-plus/test'
 import type { Email, Thread } from './mail.ts'
-import { describeKeptEmails, findOldThreadIds, forgetThreads, sortOutUnlisted } from './oldEmails.ts'
+import {
+  chooseRemovalPause,
+  describeKeptEmails,
+  findOldThreadIds,
+  forgetThreads,
+  sortOutUnlisted,
+} from './oldEmails.ts'
 import type { FetchOfPerson } from './people.ts'
 
 const NOW = new Date('2026-11-20T09:00:00.000Z')
@@ -125,6 +131,11 @@ test('a list without the old conversations is still complete, and nothing else i
   }
   expect(forgetThreads(lastFetch, ['a', 'c'])).toEqual({ ...lastFetch, threadIds: ['b'] })
   expect(lastFetch.threadIds).toEqual(['b', 'a', 'c'])
+})
+
+test('old conversations are looked for once a day, and again after a minute when the database did not answer', () => {
+  expect(chooseRemovalPause('removed')).toBe(24 * 60 * 60_000)
+  expect(chooseRemovalPause('failed')).toBe(60_000)
 })
 
 test('a person reads how long emails are kept', () => {
