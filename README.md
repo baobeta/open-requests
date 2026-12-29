@@ -65,6 +65,12 @@ Run them in the root of the repository. Options follow the name of the command, 
 | `vp run verify` | Checks format and lint, compiles every package and runs all tests. Run it before every commit | Free |
 | `vp run store-check` | Tests the database code with a real Postgres server in a container. Needs Docker. Run it before you commit a change to `packages/store` | Free |
 | `vp run image-check` | Builds the two container images with marked secrets lying around, and searches every layer for them. Also checks that the programs run without rights and refuse to start without a database server. Needs Docker | Free |
+| `vp run trial-up` | Starts everything a team needs in containers, with an invented Google and invented secrets: https://localhost:8443. Uses the ports 8443 and 8090 of this computer. Needs Docker. See [Run it for a team](#run-it-for-a-team) | Free |
+| `vp run trial-check` | Goes through the running trial like a person: signs in, marks, waits for a new email, deletes, stops and starts. Takes up to 8 minutes | Free |
+| `vp run trial-down` | Removes the trial with its database, images and secrets | Free |
+| `vp run backup` | Writes a compressed backup of the Postgres database into `BACKUP_FOLDER`. Needs Docker | Free |
+| `vp run backup-check` | Restores the newest backup into a temporary database and compares the number of rows. Needs Docker | Free |
+| `vp run backup-test` | Tests both backup commands with a real Postgres server in a container. Needs Docker | Free |
 | `vp check --fix` | Formats the files and applies the safe lint fixes | Free |
 
 A commit hook formats and lints the files you stage. `vp install` sets it up. It does not run the tests, so `vp run verify` stays your job.
@@ -97,7 +103,7 @@ If the page says "Your choices are not saved", it also says why. They stay on th
 1. The mailbox hands over threads in one fixed format.
 2. A finder lists the questions in each thread: prepared answers, word rules or Claude.
 3. Fixed rules check that each quote is really in an email from outside the firm, find the project and count the days.
-4. The server gives the list to the page. It makes the list of the invented emails once, when it starts, and the list of a signed-in person from the database each time the page asks. It reads the saved drafts again each time the page loads. It only answers on this computer. Without a sign-in, the only thing that the page can change is the mark of a listed question, such as "answered". With a sign-in, the emails are fetched in the background, and the page can also ask for new emails, sign out and delete the data of the person who is signed in.
+4. The server gives the list to the page. It makes the list of the invented emails once, when it starts, and the list of a signed-in person from the database each time the page asks. It reads the saved drafts again each time the page loads. Without `LISTEN_ADDRESS` it only answers on this computer. Without a sign-in, the only thing that the page can change is the mark of a listed question, such as "answered". With a sign-in, the emails are fetched in the background, and the page can also ask for new emails, sign out and delete the data of the person who is signed in.
 
 | Folder | Job |
 | --- | --- |
@@ -113,6 +119,8 @@ If the page says "Your choices are not saved", it also says why. They stay on th
 | `apps/worker/` | Runs the checks in the background as its own program, for a Postgres server |
 | `apps/cli/` | The commands of the terminal, their saved `results/` and the `unseen/` test sets |
 | `apps/mcp/` | Starts the MCP server |
+| `apps/operations/` | The commands that need Docker: the checks of the images and of the database, the trial and the backups |
+| `deploy/` | The settings of Docker Compose and Caddy for a team |
 | `tooling/code-rules/` | The test that checks the code rules |
 
 The repository is one workspace. pnpm links the packages, and Vite+ runs their tasks. A package is used as `@open-requests/<name>/<file>`, and nothing is built except the page.
@@ -260,7 +268,7 @@ The emails of each person are checked every 15 minutes, or as often as `CHECK_EV
 **What you should know**
 
 - **It only reads.** The permission does not allow this tool to send, change or delete an email.
-- **The Gmail permission is sealed with `TOKEN_KEY`, but the emails are not encrypted.** They are readable text in the database. Everybody who can open the database can read the emails of all people. Everybody who has the database and the `.env` file can also read their Gmail.
+- **The Gmail permission is sealed with `TOKEN_KEY`, but the emails are not encrypted.** They are readable text in the database. Everybody who can open the database can read the emails of all people. Everybody who has the database and the key can also read their Gmail.
 - **To change the key,** make a new one for `TOKEN_KEY`, put the old one into `TOKEN_KEY_BEFORE` and start the page again. The permission of a person is sealed with the new key when their emails are checked the next time. Remove `TOKEN_KEY_BEFORE` when that has happened for everybody. A person whose emails were not checked in the meantime must sign in again.
 - **If somebody else may have seen the key,** a new key alone does not help: with a copy of the database, the old key still opens the old Gmail permissions, and Google still accepts them. Do this in this order, and change the key last:
   1. Everybody who signed in chooses "Delete my emails and sign out". Whoever cannot do that removes the app in [their Google Account](https://myaccount.google.com/linkedapps). Only this ends the permission at Google.
@@ -290,7 +298,93 @@ This deletes the data of all people, and all drafts and choices. To delete only 
    truncate table thread, thread_check, draft, mark, person, gmail_connection, session, sign_in_attempt, job, worker_sign, spending, spending_of_everybody;
    ```
 3. Everybody who signed in removes the app in [their Google Account](https://myaccount.google.com/linkedapps), because this way does not withdraw the permission at Google.
-4. Backups of `data/` or of the server still have the emails. Delete them too.
+4. Backups of `data/` or of the server, and the files in `BACKUP_FOLDER`, still have the emails. Delete them too.
+
+If you [run it for a team](#run-it-for-a-team), the database, the certificates and the containers go with `docker compose --env-file ~/open-requests/settings.env --file deploy/compose.yaml down --volumes`. Do step 3 before, and delete the backups.
+
+## Run it for a team
+
+This starts everything on one computer with Docker: the page, the worker, a Postgres database, and Caddy, which gives the page its HTTPS address. Only Caddy can be reached from outside.
+
+**Look at it first.** Nothing in the trial is real, and it needs no settings:
+
+```bash
+vp run trial-up
+vp run trial-check
+vp run trial-down
+```
+
+Open https://localhost:8443 after the first command. The browser warns once, because the certificate was made on this computer. The invented Google is at port 8090. The first start takes some minutes, and Docker needs about 2 GB of free room. `trial-check` can take 8 minutes and deletes the data of the invented people. `trial-down` removes the containers, the database, the images and the invented secrets.
+
+**Before you use it with real people,** go through [Before real email is used](#before-real-email-is-used). You need:
+
+- A computer with Docker, and with Node 24 and Vite+ for the backups.
+- A name for the page under a real domain, such as `requests.firm.example`, that leads to this computer. Google accepts no invented ending such as `.internal`.
+- A Google client from [Your own Gmail](#your-own-gmail), steps 1 to 6. The redirect URI is `https://requests.firm.example/api/sign-in/answer`.
+
+**1. Make the secrets,** in a folder outside of this repository. The command `cat` waits: paste the client secret of Google, press Enter, then Control and D.
+
+```bash
+mkdir -p ~/open-requests/secrets
+chmod 700 ~/open-requests ~/open-requests/secrets
+cd ~/open-requests/secrets
+openssl rand -hex 24 > database-password
+echo "postgres://open_requests:$(cat database-password)@database/open_requests?sslmode=verify-full&sslrootcert=/certificate/database.crt" > database-url
+openssl rand -base64 32 > token-key
+cat > google-client-secret
+chmod 444 *
+cd -
+```
+
+The files are readable, because the programs in the containers run as another user. The folder is closed, so other users of the computer cannot reach them. **Keep a copy of `token-key` in a safe place, apart from the backups.**
+
+**2. Write the settings** into `~/open-requests/settings.env`. They mean the same as in [Your own Gmail](#your-own-gmail).
+
+```bash
+PUBLIC_ADDRESS=https://requests.firm.example
+SECRETS_FOLDER=/home/you/open-requests/secrets
+GOOGLE_CLIENT_ID=the-client-id-from-google
+SIGN_IN_ADDRESSES=mia@firm.example,tom@firm.example
+GMAIL_LABEL=Clients
+FIRM_DOMAIN=firm.example
+```
+
+`CHECK_EVERY_MINUTES` and `KEEP_EMAILS_DAYS` can be added. For another port than 443, set `HTTPS_PORT=8443` and write the same port into `PUBLIC_ADDRESS`. `HTTPS_ON=127.0.0.1` lets only this computer open the page. A variable with the same name in your terminal wins over this file.
+
+**3. Start it,** in the root of this repository:
+
+```bash
+docker compose --env-file ~/open-requests/settings.env --file deploy/compose.yaml up --build --detach --wait
+curl https://requests.firm.example/readyz
+```
+
+The answer is `{"isReady":true,"oldestDueCheckInSeconds":null}`. Then sign in yourself first.
+
+**The certificate:** Caddy gets it by itself from a public authority. For that, port 443 must be reachable from the internet under this name. This was not tried yet. For a page that only your own network can reach, add your own certificate with [`tls`](https://caddyserver.com/docs/caddyfile/directives/tls) in `deploy/Caddyfile`.
+
+**4. Let a program watch `/readyz`** and call somebody when it does not answer 200. It also notices when the worker stands still. What to do then is in [When something goes wrong](docs/operations.md), together with updates, a full database and a leaked key.
+
+**5. Make a backup every day.**
+
+```bash
+export BACKUP_FOLDER=/var/backups/open-requests DATABASE_CONTAINER=open-requests-database-1
+vp run backup
+vp run backup-check
+```
+
+`backup-check` restores the newest backup into a new database without a network, compares the number of rows in each table, and removes that database again.
+
+| Setting | What it is |
+| --- | --- |
+| `BACKUP_FOLDER` | The full path of a folder outside of this repository. Only your user can open the files |
+| `DATABASE_CONTAINER` | The container with the database. For a Postgres server without a container, leave it out and set `DATABASE_URL` or `DATABASE_URL_FILE` |
+
+- **A backup holds the text of emails, and it is not encrypted.** Keep it on an encrypted disk.
+- **It also holds emails that were deleted since,** by a person or because they were old, until you delete the backup. The tool never deletes a backup. Decide for how long you keep them.
+- **Never keep the token key beside a backup.** Whoever has both can read the Gmail of everybody who signed in.
+- A database in a folder, without a server, has no such command. Stop the page and copy the folder.
+
+**What this does not have:** Claude is not connected here, so only the word rules check the emails. One computer runs everything, so the page is away while that computer is. The database user of the tool may do everything in its own database server.
 
 ## Prepare replies
 
@@ -385,10 +479,13 @@ Prepared answers only know the invented emails. For any other email they report 
 - [ ] The agent passes its test in [its plan](docs/plans/2026-12-27-open-requests-agent.md). Repeat it after every change to its instructions or model.
 - [ ] It is agreed who may see the list and the drafts, and how long emails, results, drafts and saved choices are kept. `KEEP_EMAILS_DAYS` fits to that. It deletes only emails and results. Nothing deletes the choices, the address and the sealed permission of a person who stopped signing in: see [Delete everything](#delete-everything).
 - [ ] The disk of every computer with `data/` is encrypted, and so is the disk of the Postgres server. This tool only seals the Gmail permissions. Emails, addresses, drafts, choices and results are readable text in `data/database` or on the server. The folder `data/mail` of an earlier version is deleted.
-- [ ] Backups of `data/` and of the server are encrypted too, and the same people may open them.
-- [ ] `TOKEN_KEY` is kept apart from the database and from its backups. Whoever has the database and the `.env` file can read the Gmail of everybody who signed in.
+- [ ] Backups of `data/` and of the server are encrypted too, and the same people may open them. `vp run backup` does not encrypt: the disk with `BACKUP_FOLDER` must be.
+- [ ] It is agreed for how long backups are kept, and somebody deletes the old ones. A backup still holds the emails that people deleted.
+- [ ] A backup was made and `vp run backup-check` said that it can be restored.
+- [ ] `TOKEN_KEY` is kept apart from the database and from its backups. For a team this is the file `token-key`, and only the person who runs the tool can open its folder. Whoever has the database and the key can read the Gmail of everybody who signed in.
 - [ ] Google has verified the project, or the firm runs it as an internal app of its own Google Workspace. In Testing, only the test users can sign in, and the permission ends after 7 days.
-- [ ] It is known who can read the database. In `data/database` it is your user account and the administrators of the computer. On a server it is everybody who can open that database. While the page runs, every user of the same computer can open it. With `--mailbox gmail` it asks for a sign-in, but at an address with `http` this does not protect you from other users of the same computer: a program of theirs can receive the cookie of your session and read your list with it. So nobody else uses the computer. Without `--mailbox gmail` there is no sign-in, and the page shows only invented emails.
+- [ ] It is known who can read the database. In `data/database` it is your user account and the administrators of the computer. On a server it is everybody who can open that database. While the page runs, every user of the same computer can open it. With `--mailbox gmail` it asks for a sign-in, but at an address with `http` this does not protect you from other users of the same computer: a program of theirs can receive the cookie of your session and read your list with it. So nobody else uses the computer, or the page has an address with `https`, as in [Run it for a team](#run-it-for-a-team). Without `--mailbox gmail` there is no sign-in, and the page shows only invented emails.
+- [ ] For a team, somebody watches `/readyz` and has read [When something goes wrong](docs/operations.md). Whoever may use Docker on that computer can read all emails, so it is known who that is.
 - [ ] The folder of the database is not in a shared or synchronized folder, such as a network drive or a cloud folder.
 - [ ] No real email, name, address or key is in this repository, in tests or in `apps/cli/results/`. `vp run score` and `vp run agent-score` write texts to `apps/cli/results/`, so never use them with real email.
 - [ ] The setting `FIRM_DOMAIN` is the firm's real email domain. Without it, every colleague counts as outside.
