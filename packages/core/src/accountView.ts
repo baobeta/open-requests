@@ -93,6 +93,7 @@ const describeAge = (time: string, now: Date): string => {
 
 const NOT_CHECKED_IN_BACKGROUND = 'Your emails are not checked until you sign in again.'
 const NOBODY_CHECKS_IN_BACKGROUND = 'Your emails are not checked in the background at the moment.'
+const NOBODY_DELETES_OLD_EMAILS = 'Old conversations are not deleted either until the checks go on.'
 const CHECKS_STOPPED = 'The checks in the background have stopped.'
 const AFTER_THE_PROBLEM = `After that, choose “${CHECK_FOR_NEW_EMAIL}”, and the checks go on.`
 const AFTER_A_SIGN_IN = 'Sign out and sign in again, and they go on.'
@@ -106,6 +107,12 @@ const describeChecks = ({ needsSignIn, isPlanned, problem }: MailboxState, email
   return problem === null
     ? `${CHECKS_STOPPED} ${AFTER_A_SIGN_IN}`
     : `${CHECKS_STOPPED} ${endWithFullStop(problem)} ${AFTER_THE_PROBLEM}`
+}
+
+const describeBackground = (mailbox: MailboxState, emailUse: EmailUse): string => {
+  const isAnybodyAtWork = mailbox.needsSignIn || mailbox.problem !== CHECK_NOT_STARTED
+  const kept = isAnybodyAtWork ? describeKeptEmails(emailUse.keepEmailsDays) : NOBODY_DELETES_OLD_EMAILS
+  return `${describeChecks(mailbox, emailUse)} ${kept}`
 }
 
 const describeStatus = ({ isFetching, fetchedAt }: MailboxState, now: Date): string => {
@@ -181,7 +188,7 @@ export const buildAccountView = ({ answer, isAnswered, isDeleting, message }: Ac
     personId,
     address,
     status: describeStatus(mailbox, now),
-    background: `${describeChecks(mailbox, emailUse)} ${describeKeptEmails(emailUse.keepEmailsDays)}`,
+    background: describeBackground(mailbox, emailUse),
     isFetching: mailbox.isFetching,
     isDeleting,
     canFetch: !mailbox.isFetching && !mailbox.needsSignIn,

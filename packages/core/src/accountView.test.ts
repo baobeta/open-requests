@@ -244,7 +244,7 @@ describe('what the page shows about the sign-in', () => {
     expect(seeMailbox({ problem: CHECK_NOT_STARTED })).toMatchObject({
       account: {
         background:
-          'Your emails are not checked in the background at the moment. Fetched emails stay stored here until you delete them.',
+          'Your emails are not checked in the background at the moment. Old conversations are not deleted either until the checks go on.',
       },
     })
   })
