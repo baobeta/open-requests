@@ -82,7 +82,7 @@ That is why I would put our own work into 1 + 2, and buy a tool for 3 + 4.
 2. **Days 3–8: compare three options** on the same past requests:
    - Outlook reminders and a shared list
    - a ready-made tool
-   - a small prototype that lists each open question, its project, the days waiting and who owes the next step
+   - the prototype below, which lists each open question, its project, the days waiting and who owes the next step. It is built, but it cannot read the firm's past emails yet
 3. **Days 9–10: decide.** Use the cheapest option that finds at least 95% of the open requests with under 20% false alarms. For a firm of 10, do not buy one that needs the €39 team plan, because it does not pay back in the first year. Build only if the first two fail, the prototype passes, and at least about 35 project managers would use it. If nothing fits, start with 3 + 4.
 
 **The prototype** only reads email. AI lists each question with its exact words, fixed rules check the quote and count the days, and the project manager closes each item. It never sends anything.
@@ -104,6 +104,27 @@ That is why I would put our own work into 1 + 2, and buy a tool for 3 + 4.
 - **The wording is not yet reliable.** In the first test, only 59 of 72 drafts could be sent as written, mostly because one rule was too strict. After a fix, 70 of 72 could, and none was harmful.
 - **By its own pass mark, the second test still failed,** because of one number written in another spelling. I report it as not passed.
 - **AI agents judged the drafts, not people.**
+
+## What the prototype can do now
+
+On 29 December 2026 it is a small application, still tested only on invented emails.
+
+- **It has a database.** Emails, results and choices stay after a restart.
+- **People sign in with Google,** and each sees only their own mailbox. The tool may only read, and reads only one Gmail label.
+- **It checks for new email in the background.** A note on the page says when a new question has arrived.
+- **Paid AI has a spending limit** a day, for each person and for everybody together.
+- **Somebody else can run it.** It has containers, HTTPS, health routes, a backup with a restore check, and an operator's guide.
+
+**How it was checked:** the last recorded run had 5,964 automatic tests, and all passed. The database, the sign-in and the background checks each had an independent code review and security review, by AI agents and not by people. The findings were fixed, or are written down as open. The review of the last phase, running it for a team, is not recorded yet. The trials used an invented Google.
+
+**What was not done:**
+
+- It never ran against real Google or real client emails, and its costs were never compared with a real Claude bill.
+- It is not in a cloud and has no real domain. Google's verification for reading Gmail is still open.
+- It cannot read Outlook. For real emails it has no projects and no prepared replies yet.
+- A hosted app for a team is my assumption. I confirmed it with no user.
+
+**Where to look:** the code is at https://github.com/baobeta/open-requests. With Node 24 and Vite+, run `vp install` once, then `vp run start`. This shows the invented emails without any account. A demo video of 1 min 45 s exists, but it is not in the repository.
 
 ## Limits
 
