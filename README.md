@@ -106,6 +106,107 @@ On a smaller screen the left side becomes a bar at the top. On a phone the open 
 
 If the page says "Your choices are not saved", it also says why. They stay on the screen, and the page tries again with your next choice. If a finder quotes a question with other words after a restart, the question counts as new and appears again.
 
+## Architecture and flow
+
+**Who decides and who does.** Every arrow points towards the core, which has no side effects.
+
+```mermaid
+flowchart TB
+  subgraph Programs["Programs (apps/)"]
+    web["web: the page (Vue)"]
+    server["server: page, data, sign-in (Fastify)"]
+    worker["worker: background checks"]
+    cli["cli: terminal commands"]
+    mcp["mcp: MCP server"]
+  end
+
+  subgraph Shell["Shell: does things (packages/)"]
+    gmail["gmail: Google sign-in, read threads"]
+    sync["sync: check mailboxes that are due"]
+    mailbox["mailbox: check threads with a finder"]
+    agent["agent: prepare replies"]
+    store["store: database (Drizzle)"]
+  end
+
+  subgraph Core["Core: only decides, no side effects"]
+    core["core: rules, scoring, page state, texts"]
+    cases["cases: invented emails and known answers"]
+  end
+
+  subgraph Outside["Outside systems"]
+    G[("Gmail")]
+    C[("Claude")]
+    DB[("Postgres or folder database")]
+  end
+
+  web -->|HTTP| server
+  server --> sync
+  server --> mailbox
+  worker --> sync
+  cli --> mailbox
+  cli --> agent
+  mcp --> agent
+  sync --> gmail
+  sync --> store
+  mailbox --> store
+  agent --> mailbox
+  gmail --> G
+  mailbox --> C
+  agent --> C
+  store --> DB
+  Shell --> Core
+  Programs --> Core
+```
+
+**From an email to a reply.** The spending limits and the failure paths are left out here.
+
+```mermaid
+sequenceDiagram
+  actor Person
+  participant Page
+  participant Server
+  participant Worker as Worker (background)
+  participant Gmail
+  participant Finder as Finder (rules or Claude)
+  participant Core as Core rules
+  participant DB as Database
+
+  Person->>Page: Sign in with Google (read-only, one label)
+  Page->>Server: Start sign-in
+  Server->>DB: Save the sealed permission
+  loop Every few minutes
+    Worker->>Gmail: Which threads changed?
+    Gmail-->>Worker: Threads with the label
+    Worker->>DB: Save the emails
+  end
+  Page->>Server: Give me my list
+  Server->>DB: Read threads and saved results
+  Server->>Finder: Which questions are in the new threads?
+  Finder-->>Server: Questions, each with a quote
+  Server->>Core: Check quotes, find the project, count the days
+  Core-->>Server: Open questions, longest wait first
+  Server-->>Page: The list
+  Person->>Page: Copy the reply, or mark as waiting
+  Page->>Server: Save the mark
+  Server->>DB: Store the mark
+```
+
+**Running it for a team.** The details are in [Run it for a team](#run-it-for-a-team).
+
+```mermaid
+flowchart LR
+  B["Browser"] -->|HTTPS| Caddy
+  subgraph Compose["Docker Compose"]
+    Caddy --> S["server"]
+    M["migrate (runs once)"] --> P[("Postgres")]
+    S --> P
+    W["worker"] --> P
+  end
+  S -->|sign-in| Google[("Google")]
+  W -->|read threads| Google
+  S -->|new threads only| Claude[("Claude")]
+```
+
 ## How it works
 
 1. The mailbox hands over threads in one fixed format.
