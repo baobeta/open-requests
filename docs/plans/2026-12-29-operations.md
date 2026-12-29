@@ -162,7 +162,7 @@ Tasks 8 to 11 are built. Everything was tested with the invented Google, invente
 - `docker compose stop` ends the page and the worker with 0 within 10 seconds.
 - No log of any container holds a secret, a cookie, a code, an address or a question.
 
-**Looked at in Chrome through Caddy:** the sign-in and the list at 1440, the list at 1024 and at 500. A new question appeared by itself in the open page. The console of the page was empty. `Strict-Transport-Security` was seen with `curl` at a name that is not `localhost`.
+**Looked at in Chrome through Caddy:** the sign-in and the list at 1440, the list at 1024 and at 500. A new question appeared by itself in the open page. The console of the page was empty. This was before the last changes to the paid checks were joined. After them, only `vp run trial-check` went through the page again. `Strict-Transport-Security` was seen with `curl` at a name that is not `localhost`.
 
 **What differs from the plan**
 

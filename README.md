@@ -314,7 +314,7 @@ vp run trial-check
 vp run trial-down
 ```
 
-Open https://localhost:8443 after the first command. The browser warns once, because the certificate was made on this computer. The invented Google is at port 8090. The first start takes some minutes, and Docker needs about 2 GB of free room. `trial-check` can take 8 minutes and deletes the data of the invented people. `trial-down` removes the containers, the database, the images and the invented secrets.
+Open https://localhost:8443 after the first command. The browser warns once, because the certificate was made on this computer. The invented Google is at port 8090. The first start takes some minutes, and Docker needs about 3 GB of free room. When it says "No space left on device", the disk of Docker is full: remove images there that you do not need. `trial-check` can take 8 minutes and deletes the data of the invented people. `trial-down` removes the containers, the database, the images and the invented secrets.
 
 **Before you use it with real people,** go through [Before real email is used](#before-real-email-is-used). You need:
 
