@@ -71,6 +71,8 @@ export const MOST_REQUESTS_PER_MINUTE = { 'sign-in': 60, change: 300, health: 12
 
 export type LimitName = keyof typeof MOST_REQUESTS_PER_MINUTE
 
+export type CountedRequest = Pick<PageRequest, 'method' | 'path'> & { answersStartedSignIn: boolean }
+
 export type PageRequest = {
   method: string
   path: string
@@ -127,10 +129,10 @@ export const needsSession = (address: string): boolean => {
   return !PATHS_WITHOUT_SESSION.includes(path) && !FILE_OF_THE_PAGE.test(path)
 }
 
-export const chooseLimit = ({ method, path }: Pick<PageRequest, 'method' | 'path'>): LimitName | null => {
+export const chooseLimit = ({ method, path, answersStartedSignIn }: CountedRequest): LimitName | null => {
   if (!READING_METHODS.includes(method)) return 'change'
   const wanted = readPath(path)
-  if (PATHS_OF_SIGN_IN.includes(wanted)) return 'sign-in'
+  if (wanted === SIGN_IN_PATH || (wanted === SIGN_IN_ANSWER_PATH && answersStartedSignIn)) return 'sign-in'
   return wanted === READY_PATH ? 'health' : null
 }
 

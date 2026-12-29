@@ -4,7 +4,6 @@ import { reportLostDatabase } from '@open-requests/core/mailboxCheck'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import { ATTEMPT_COOKIE } from '@open-requests/core/session'
 import {
-  belongsToThisBrowser,
   decideWithoutToken,
   describeRefusedAddress,
   describeWithdrawal,
@@ -16,16 +15,17 @@ import {
   type Refused,
 } from '@open-requests/core/signIn'
 import type { GoogleSignIn } from '@open-requests/gmail/googleClient'
-import { hashSecret } from '@open-requests/store/hashes'
 import type { NewToken, People, SavedToken } from '@open-requests/store/people'
+import { sealAttempt } from '@open-requests/store/sealedAttempt'
 import { openToken, sealToken } from '@open-requests/store/sealedToken'
 import { createReport, type Report } from '@open-requests/sync/programLog'
 import type { PersonChecks } from './personChecks.ts'
 import type { Sessions } from './sessions.ts'
+import { createTakeOnce, findStartedSignIn } from './startedSignIns.ts'
 
 export type SignInParts = {
   google: Pick<GoogleSignIn, 'start' | 'finish' | 'revokeAccess'>
-  people: Pick<People, 'saveAttempt' | 'takeAttempt' | 'signIn' | 'requireSignIn'>
+  people: Pick<People, 'signIn' | 'requireSignIn'>
   settings: Pick<ServerSettings, 'tokenKey' | 'tokenKeyBefore'>
   sessions: Sessions
   personChecks: Pick<PersonChecks, 'planAfterSignIn'>
@@ -41,6 +41,8 @@ export const addSignInRoutes = (
   server: FastifyInstance,
   { google, people, settings, sessions, personChecks, readCurrentTime }: SignInParts,
 ): void => {
+  const takeOnce = createTakeOnce()
+
   const reportFor = ({ request }: FastifyReply): Report => createReport(request.log)
 
   const refuseSignIn = (reply: FastifyReply, refused: Refused): FastifyReply => {
@@ -58,27 +60,21 @@ export const addSignInRoutes = (
 
   const goToGoogle = async (reply: FastifyReply, asksForPermission: boolean): Promise<FastifyReply> => {
     const { address, state, nonce, codeVerifier } = await google.start(asksForPermission)
-    const saved = await people.saveAttempt({
-      stateHash: hashSecret(state),
-      codeVerifier,
-      nonce,
-      askedForPermission: asksForPermission,
-      createdAt: readCurrentTime().toISOString(),
-    })
-    if (saved.outcome === 'failed') return refuseSignIn(reply, refuseAfterFailure(saved.reason))
-    return reply.setCookie(ATTEMPT_COOKIE.name, state, ATTEMPT_COOKIE.attributes).redirect(address)
+    const createdAt = readCurrentTime().toISOString()
+    const attempt = { state, codeVerifier, nonce, askedForPermission: asksForPermission, createdAt }
+    const sealed = sealAttempt(attempt, settings.tokenKey)
+    return reply.setCookie(ATTEMPT_COOKIE.name, sealed, ATTEMPT_COOKIE.attributes).redirect(address)
   }
 
   server.get(SIGN_IN_PATH, WITHOUT_HEADERS_ONLY, (_request, reply) => goToGoogle(reply, false))
 
   server.get(SIGN_IN_ANSWER_PATH, WITHOUT_HEADERS_ONLY, async (request, reply) => {
-    const { [ATTEMPT_COOKIE.name]: stateInCookie = '' } = request.cookies
-    const answer = readAnswerQuery(request.query, stateInCookie)
-    const taken = belongsToThisBrowser(answer) ? await people.takeAttempt(hashSecret(stateInCookie)) : null
-    if (taken !== null) reply.clearCookie(ATTEMPT_COOKIE.name, ATTEMPT_COOKIE.attributes)
-    if (taken?.outcome === 'failed') return refuseSignIn(reply, refuseAfterFailure(taken.reason))
+    const started = findStartedSignIn(request, settings)
+    if (started !== null) reply.clearCookie(ATTEMPT_COOKIE.name, ATTEMPT_COOKIE.attributes)
 
-    const read = readSignInAnswer(answer, taken?.outcome === 'taken' ? taken.attempt : null, readCurrentTime())
+    const now = readCurrentTime()
+    const attempt = started !== null && takeOnce(started, now) ? started : null
+    const read = readSignInAnswer(readAnswerQuery(request.query), attempt, now)
     if (read.outcome === 'refused') return refuseSignIn(reply, read)
     const finished = await google.finish(read.code, read.attempt)
     if (finished.outcome === 'refused') return refuseAndRemember(reply, finished)
@@ -102,8 +98,8 @@ export const addSignInRoutes = (
 
     const ended = await sessions.end(request, reply)
     if (ended.outcome === 'failed') return refuseAfterGrant(ended.reason)
-    const started = await sessions.start(reply, signedIn.person.personId)
-    if (started.outcome === 'failed') return refuseAfterGrant(started.reason)
+    const begun = await sessions.start(reply, signedIn.person.personId)
+    if (begun.outcome === 'failed') return refuseAfterGrant(begun.reason)
     const planned = await personChecks.planAfterSignIn(signedIn.person.personId)
     if (planned.outcome === 'failed') reportFor(reply)(reportLostDatabase('plan-checks', planned))
     return reply.redirect(PAGE)

@@ -50,6 +50,13 @@
       "when": 1798504864070,
       "tag": "0006_sign_of_the_worker",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798512397184,
+      "tag": "0007_keep_started_sign_ins_in_the_browser",
+      "breakpoints": true
     }
   ]
 }

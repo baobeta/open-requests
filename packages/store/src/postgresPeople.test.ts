@@ -80,7 +80,7 @@ test('a database that cannot be opened is a failure and not an error', async () 
   const people = createPeople(database)
   const failed = { outcome: 'failed', reason: 'The database could not be opened (ECONNREFUSED)' }
   expect(await people.readSession('some-hash')).toEqual(failed)
-  expect(await people.takeAttempt('some-hash')).toEqual(failed)
+  expect(await people.endSession('some-hash')).toEqual(failed)
   expect(await people.deletePerson('some-person')).toEqual(failed)
   expect(await people.removeTraces()).toEqual({ outcome: 'saved' })
   await database.close()

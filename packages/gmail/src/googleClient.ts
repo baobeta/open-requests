@@ -10,7 +10,7 @@ import {
   type GoogleProblem,
 } from '@open-requests/core/googleProblem'
 import { parseJson } from '@open-requests/core/json'
-import type { GoogleIdentity, SignInAttempt } from '@open-requests/core/people'
+import type { GoogleIdentity } from '@open-requests/core/people'
 import type { ServerSettings } from '@open-requests/core/serverSettings'
 import {
   buildSignInWish,
@@ -25,6 +25,7 @@ import {
   type Refused,
   type Withdrawal,
 } from '@open-requests/core/signIn'
+import type { SignInAttempt } from '@open-requests/core/signInAttempt'
 
 export type StartedGoogleSignIn = { address: string; state: string } & Pick<SignInAttempt, 'nonce' | 'codeVerifier'>
 

@@ -1,11 +1,10 @@
-import { LONGEST_SIGN_IN_IN_MINUTES } from './gmailSignIn.ts'
 import type { SignedInPerson, StoredSession } from './people.ts'
 import type { ServerSettings } from './serverSettings.ts'
 import { decideSignIn } from './signIn.ts'
 
 export type SessionDecision = { outcome: 'valid'; mustWriteUse: boolean } | { outcome: 'ended' }
 
-export type LimitsOfEnded = { lastUseOfSession: string; startOfSession: string; startOfAttempt: string }
+export type LimitsOfEnded = { lastUseOfSession: string; startOfSession: string }
 
 export type Cookie = {
   name: string
@@ -14,7 +13,6 @@ export type Cookie = {
 
 export const LONGEST_TIME_WITHOUT_USE_IN_MINUTES = 60
 export const LONGEST_SESSION_IN_MINUTES = 8 * 60
-export const MOST_STARTED_SIGN_INS = 1000
 
 const LIFE_OF_ATTEMPT_COOKIE_IN_MINUTES = 60
 const SHORTEST_TIME_BETWEEN_WRITES_IN_MINUTES = 1
@@ -47,7 +45,6 @@ const subtractMinutes = (now: Date, minutes: number): string =>
 export const findLimitsOfEnded = (now: Date): LimitsOfEnded => ({
   lastUseOfSession: subtractMinutes(now, LONGEST_TIME_WITHOUT_USE_IN_MINUTES),
   startOfSession: subtractMinutes(now, LONGEST_SESSION_IN_MINUTES),
-  startOfAttempt: subtractMinutes(now, LONGEST_SIGN_IN_IN_MINUTES),
 })
 
 const describeCookie = (name: string, lifetimeInMinutes: number): Cookie => ({

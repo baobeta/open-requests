@@ -46,7 +46,6 @@ test('what counts as ended can be found by its times', () => {
   expect(findLimitsOfEnded(new Date(at('17:00:00')))).toEqual({
     lastUseOfSession: at('16:00:00'),
     startOfSession: at('09:00:00'),
-    startOfAttempt: at('16:55:00'),
   })
 })
 

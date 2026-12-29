@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { SIGN_IN_REFUSALS, type SignInRefusal } from './accountView.ts'
-import type { SignInAttempt } from './people.ts'
 import {
-  belongsToThisBrowser,
   buildSignInWish,
   decideSignIn,
   decideWithoutToken,
@@ -19,6 +17,7 @@ import {
   type Refused,
   type SignInAnswer,
 } from './signIn.ts'
+import type { SignInAttempt } from './signInAttempt.ts'
 
 const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
 const STARTED_AT = '2026-11-12T09:00:00.000Z'
@@ -26,7 +25,7 @@ const IN_TIME = new Date('2026-11-12T09:05:00.000Z')
 const TOO_LATE = new Date('2026-11-12T09:05:00.001Z')
 
 const attempt: SignInAttempt = {
-  stateHash: 'some-hash',
+  state: 'some-state',
   codeVerifier: 'some-verifier',
   nonce: 'some-nonce',
   askedForPermission: false,
@@ -54,7 +53,7 @@ describe('the request to Google', () => {
 })
 
 describe('the answer that comes back from Google', () => {
-  const answer: SignInAnswer = { state: 'some-state', stateInCookie: 'some-state', code: 'some-code', error: null }
+  const answer: SignInAnswer = { state: 'some-state', code: 'some-code', error: null }
 
   test('gives the code within 5 minutes', () => {
     expect(readSignInAnswer(answer, attempt, IN_TIME)).toEqual({ outcome: 'code', code: 'some-code', attempt })
@@ -70,19 +69,11 @@ describe('the answer that comes back from Google', () => {
     expect(readSignInAnswer(refusedByPerson, attempt, IN_TIME)).toEqual(refused('refused-by-person'))
   })
 
-  test.each<[string, Partial<SignInAnswer>]>([
-    ['a wrong state', { state: 'other-state' }],
-    ['no state', { state: null }],
-    ['a state but no cookie', { stateInCookie: null }],
-    ['neither a state nor a cookie', { state: null, stateInCookie: null }],
-    ['an empty state and an empty cookie', { state: '', stateInCookie: '' }],
-    ['the cookie of another sign-in', { stateInCookie: 'other-state' }],
-    ['neither a code nor an error', { code: null }],
-  ])('is refused with %s', (_name, change) => {
-    expect(readSignInAnswer({ ...answer, ...change }, attempt, IN_TIME)).toEqual(refused('other-sign-in'))
+  test('is refused with neither a code nor an error', () => {
+    expect(readSignInAnswer({ ...answer, code: null }, attempt, IN_TIME)).toEqual(refused('other-sign-in'))
   })
 
-  test('is refused when nobody started this sign-in, or when it was used before', () => {
+  test('is refused when this browser did not start the sign-in, or when it was used before', () => {
     expect(readSignInAnswer(answer, null, IN_TIME)).toEqual(refused('other-sign-in'))
   })
 
@@ -98,7 +89,7 @@ describe('the answer that comes back from Google', () => {
 
   test('is not believed about a refusal when it belongs to another sign-in', () => {
     const forged = { ...answer, code: null, error: 'access_denied', state: 'other-state' }
-    expect(readSignInAnswer(forged, attempt, IN_TIME)).toEqual(refused('other-sign-in'))
+    expect(readSignInAnswer(forged, null, IN_TIME)).toEqual(refused('other-sign-in'))
   })
 })
 
@@ -228,31 +219,17 @@ describe('the permission that Google gives', () => {
 })
 
 describe('the answer of Google in the address', () => {
-  test('is read with the state that the browser kept', () => {
-    expect(readAnswerQuery({ state: 'a', code: 'b', scope: 'c' }, 'a')).toEqual({
+  test('is read without what nobody asked for', () => {
+    expect(readAnswerQuery({ state: 'a', code: 'b', scope: 'c' })).toEqual({ state: 'a', code: 'b', error: null })
+    expect(readAnswerQuery({ state: 'a', error: 'access_denied' })).toEqual({
       state: 'a',
-      stateInCookie: 'a',
-      code: 'b',
-      error: null,
-    })
-    expect(readAnswerQuery({ state: 'a', error: 'access_denied' }, undefined)).toEqual({
-      state: 'a',
-      stateInCookie: null,
       code: null,
       error: 'access_denied',
     })
   })
 
   test.each([{ state: ['a', 'a'], code: ['b'] }, {}, null])('has no value that is not one text: %o', (query) => {
-    expect(readAnswerQuery(query, 'a')).toEqual({ state: null, stateInCookie: 'a', code: null, error: null })
-  })
-
-  test('belongs to this browser only with the same state', () => {
-    const answer = { code: 'b', error: null }
-    expect(belongsToThisBrowser({ ...answer, state: 'a', stateInCookie: 'a' })).toBe(true)
-    expect(belongsToThisBrowser({ ...answer, state: 'a', stateInCookie: 'b' })).toBe(false)
-    expect(belongsToThisBrowser({ ...answer, state: null, stateInCookie: null })).toBe(false)
-    expect(belongsToThisBrowser({ ...answer, state: '', stateInCookie: '' })).toBe(false)
+    expect(readAnswerQuery(query)).toEqual({ state: null, code: null, error: null })
   })
 })
 

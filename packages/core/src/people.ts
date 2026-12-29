@@ -9,14 +9,6 @@ export type KnownPerson = SignedInPerson & { lastSignedInAt: string }
 
 export type StoredSession = { createdAt: string; lastUsedAt: string }
 
-export type SignInAttempt = {
-  stateHash: string
-  codeVerifier: string
-  nonce: string
-  askedForPermission: boolean
-  createdAt: string
-}
-
 export type FetchOfPerson = {
   fetchedAt: string
   query: string

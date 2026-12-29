@@ -64,6 +64,7 @@ import { openPersonMailbox } from './personMailbox.ts'
 import { logAnswerWithoutRoute, makeRequestId, OneLinePerRequest, UNKNOWN_ADDRESS } from './requestLog.ts'
 import { createSessions } from './sessions.ts'
 import { addSignInRoutes } from './signInRoutes.ts'
+import { findStartedSignIn } from './startedSignIns.ts'
 import { createTurns } from './turns.ts'
 
 export type ShownMailbox = {
@@ -101,6 +102,7 @@ type Access = {
   trustedProxies: string[]
   findVisitor: (request: FastifyRequest) => Promise<{ outcome: 'known' } | RefusedVisitor | Failure>
   openMailbox: (request: FastifyRequest) => ShownMailbox
+  answersStartedSignIn: (request: FastifyRequest) => boolean
 }
 
 const LONGEST_WAIT_FOR_ANSWERS_IN_MILLISECONDS = 3_000
@@ -150,7 +152,7 @@ const refuseAfterFailure = async (
 
 const createServer = (
   { pageDirectory, readCurrentTime, log }: CommonParts,
-  { publicAddress, trustedProxies, findVisitor, openMailbox }: Access,
+  { publicAddress, trustedProxies, findVisitor, openMailbox, answersStartedSignIn }: Access,
 ): FastifyInstance => {
   const describeSignIn = (hasSession: boolean): SignInState | null =>
     publicAddress === null ? null : { publicAddress, hasSession }
@@ -184,7 +186,7 @@ const createServer = (
     logAnswerWithoutRoute(log, request, status)
   })
   server.register(fastifyCookie)
-  const findSecondsToWait = addAddressLimits(server)
+  const findSecondsToWait = addAddressLimits(server, answersStartedSignIn)
   const securityHeaders = buildSecurityHeaders(publicAddress)
   server.addHook('onRequest', async (request, reply) => {
     reply.headers(securityHeaders)
@@ -258,6 +260,7 @@ export const createPageServer = ({ list, ...parts }: PageServerParts): FastifyIn
     trustedProxies: [],
     findVisitor: async () => ({ outcome: 'known' }),
     openMailbox: () => mailbox,
+    answersStartedSignIn: () => false,
   })
   addHealthRoutes(server, { ...parts, ...NO_CHECKS })
   server.get(SESSION_PATH, async () => NO_SIGN_IN_NEEDED)
@@ -300,6 +303,7 @@ export const createPageServerWithSignIn = (parts: PageServerWithSignInParts): Fa
         takeTurn,
         openReservations,
       }),
+    answersStartedSignIn: (request) => findStartedSignIn(request, settings) !== null,
   })
   addHealthRoutes(server, {
     ...parts,

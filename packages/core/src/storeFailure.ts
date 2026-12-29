@@ -9,7 +9,6 @@ export type TableName =
   | 'person'
   | 'gmail_connection'
   | 'session'
-  | 'sign_in_attempt'
   | 'job'
   | 'worker_sign'
   | 'spending'

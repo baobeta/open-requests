@@ -4,8 +4,7 @@ import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 import { inventedPeople, makeCase } from '@open-requests/core/case'
 import type { Draft } from '@open-requests/core/draft'
 import type { MarkChange } from '@open-requests/core/markChange'
-import type { FetchOfPerson, SignInAttempt } from '@open-requests/core/people'
-import { MOST_STARTED_SIGN_INS } from '@open-requests/core/session'
+import type { FetchOfPerson } from '@open-requests/core/people'
 import { hashThread } from './hashes.ts'
 import type { Database, Queries } from './openDatabase.ts'
 import type { NewToken, People, SavedToken } from './people.ts'
@@ -19,7 +18,6 @@ import {
   mark as markTable,
   person as personTable,
   session as sessionTable,
-  signInAttempt as attemptTable,
   spending as spendingTable,
   spendingOfEverybody,
   thread as threadTable,
@@ -31,8 +29,6 @@ const PEOPLE_AT_ONCE = 8
 const ROUNDS_OF_A_RACE = 20
 const EARLIER = '2026-11-12T09:00:00.000Z'
 const LATER = '2026-11-12T09:05:00.000Z'
-const MUCH_LATER = '2026-11-12T09:05:00.001Z'
-const MUCH_LATER_THAN_ALL = '2026-11-12T09:06:00.000Z'
 const ONE_HOUR_LATER = '2026-11-12T10:00:00.000Z'
 const EIGHT_HOURS_LATER = '2026-11-12T17:00:00.000Z'
 const SHORTLY_BEFORE_THAT = '2026-11-12T16:59:00.000Z'
@@ -69,15 +65,6 @@ const NEVER_CHECKED = { historyId: null, fullFetchAt: null }
 
 const sealFor = (token: string): NewToken => ({ seal: (personId) => `${token} of ${personId}` })
 const SAVED_TOKEN: SavedToken = { canOpen: () => true }
-
-const makeAttempt = (settings: Partial<SignInAttempt> = {}): SignInAttempt => ({
-  stateHash: randomUUID(),
-  codeVerifier: 'some-verifier',
-  nonce: 'some-nonce',
-  askedForPermission: false,
-  createdAt: EARLIER,
-  ...settings,
-})
 
 export const testPeople = (
   name: string,
@@ -379,59 +366,6 @@ export const testPeople = (
       expect(await people.requireSignIn(randomUUID())).toEqual({ outcome: 'missing' })
     })
 
-    test('a started sign-in can be taken once', async () => {
-      const attempt = makeAttempt({ askedForPermission: true })
-      expect(await people.saveAttempt(attempt)).toEqual({ outcome: 'saved' })
-      expect(await people.takeAttempt(randomUUID())).toEqual({ outcome: 'missing' })
-      expect(await people.takeAttempt(attempt.stateHash)).toEqual({ outcome: 'taken', attempt })
-      expect(await people.takeAttempt(attempt.stateHash)).toEqual({ outcome: 'missing' })
-    })
-
-    test('of many answers for the same sign-in at the same time only one gets it', async () => {
-      const attempt = makeAttempt()
-      await people.saveAttempt(attempt)
-      const taken = await Promise.all(
-        Array.from({ length: PEOPLE_AT_ONCE }, (_, index) =>
-          (index % 2 === 0 ? people : peopleOfOther).takeAttempt(attempt.stateHash),
-        ),
-      )
-      expect(taken.filter(({ outcome }) => outcome === 'taken')).toHaveLength(1)
-      expect(taken.filter(({ outcome }) => outcome === 'missing')).toHaveLength(PEOPLE_AT_ONCE - 1)
-    })
-
-    test('a new sign-in removes those that nobody finished within 5 minutes, and no others', async () => {
-      const old = makeAttempt()
-      const recent = makeAttempt({ createdAt: LATER })
-      await people.saveAttempt(old)
-      await people.saveAttempt(recent)
-      const readHashes = () =>
-        askDatabase(async (queries) => (await queries.select().from(attemptTable)).map(({ stateHash }) => stateHash))
-      expect(await readHashes()).toEqual(expect.arrayContaining([old.stateHash, recent.stateHash]))
-      const newest = makeAttempt({ createdAt: MUCH_LATER })
-      await people.saveAttempt(newest)
-      const hashes = await readHashes()
-      expect(hashes).toEqual(expect.arrayContaining([recent.stateHash, newest.stateHash]))
-      expect(hashes).not.toContain(old.stateHash)
-    })
-
-    test('many started sign-ins do not fill the database: the oldest make room for the new one', async () => {
-      const startedLongAgo = Array.from({ length: MOST_STARTED_SIGN_INS }, (_, index) => ({
-        ...makeAttempt(),
-        createdAt: new Date(Date.parse(LATER) + index),
-      }))
-      await askDatabase(async (queries) => {
-        await queries.delete(attemptTable)
-        await queries.insert(attemptTable).values(startedLongAgo)
-      })
-      const newest = makeAttempt({ createdAt: MUCH_LATER_THAN_ALL })
-      expect(await people.saveAttempt(newest)).toEqual({ outcome: 'saved' })
-      const left = await askDatabase(async (queries) => queries.select().from(attemptTable))
-      const hashes = new Set(left.map(({ stateHash }) => stateHash))
-      expect(hashes.size).toBe(MOST_STARTED_SIGN_INS)
-      expect(hashes.has(newest.stateHash)).toBe(true)
-      expect(startedLongAgo.filter(({ stateHash }) => !hashes.has(stateHash))).toEqual([startedLongAgo[0]])
-    })
-
     test('a session is read back with its person, and not after it ended', async () => {
       const subject = randomUUID()
       const personId = await signInAs(subject, 'mia@firm.example')
@@ -468,21 +402,16 @@ export const testPeople = (
     const readSessionHashes = () =>
       askDatabase(async (queries) => (await queries.select().from(sessionTable)).map(({ tokenHash }) => tokenHash))
 
-    test.each([
-      ['a new sign-in starts', (now: string) => people.saveAttempt(makeAttempt({ createdAt: now }))],
-      ['somebody is signed in', async (now: string) => people.startSession(await signInSomebody(), randomUUID(), now)],
-    ])('when %s, ended sessions and old attempts are removed, and no others', async (_name, act) => {
+    test('when somebody is signed in, ended sessions are removed, and no others', async () => {
+      const act = async (now: string) => people.startSession(await signInSomebody(), randomUUID(), now)
       const personId = await signInSomebody()
       const [unused, old, valid] = [randomUUID(), randomUUID(), randomUUID()]
       await people.startSession(personId, old, EARLIER)
       await people.touchSession(old, SHORTLY_BEFORE_THAT)
       await people.startSession(personId, unused, EARLIER)
-      const attempt = makeAttempt()
-      await people.saveAttempt(attempt)
       await act(ONE_HOUR_LATER)
       expect(await readSessionHashes()).not.toContain(unused)
       expect(await readSessionHashes()).toContain(old)
-      expect(await people.takeAttempt(attempt.stateHash)).toEqual({ outcome: 'missing' })
       await people.startSession(personId, valid, SHORTLY_BEFORE_THAT)
       await act(EIGHT_HOURS_LATER)
       expect(await readSessionHashes()).not.toContain(old)

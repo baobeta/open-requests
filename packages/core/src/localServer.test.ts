@@ -125,7 +125,13 @@ describe('a limit for each address', () => {
     ['the list', 'GET', LIST_PATH, null],
     ['a question whether the page runs', 'GET', HEALTH_PATH, null],
   ])('%s', (_name, method, path, limit) => {
-    expect(chooseLimit({ method, path })).toBe(limit)
+    expect(chooseLimit({ method, path, answersStartedSignIn: true })).toBe(limit)
+  })
+
+  test('does not count an answer that belongs to no sign-in, because a page of somebody else can cause it', () => {
+    const answer = { method: 'GET', path: `${SIGN_IN_ANSWER_PATH}?code=some-code` }
+    expect(chooseLimit({ ...answer, answersStartedSignIn: false })).toBeNull()
+    expect(chooseLimit({ ...answer, path: SIGN_IN_PATH, answersStartedSignIn: false })).toBe('sign-in')
   })
 
   test('lets a whole office behind one address work', () => {

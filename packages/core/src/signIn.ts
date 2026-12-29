@@ -6,16 +6,12 @@ import {
   type SignInRefusal,
 } from './accountView.ts'
 import { isSameAddress } from './addresses.ts'
-import {
-  GMAIL_READ_ONLY_SCOPE,
-  LONGEST_SIGN_IN_IN_MINUTES,
-  PERMISSIONS_AT_GOOGLE,
-  readGrantParts,
-} from './gmailSignIn.ts'
+import { GMAIL_READ_ONLY_SCOPE, PERMISSIONS_AT_GOOGLE, readGrantParts } from './gmailSignIn.ts'
 import { SIGN_IN_ANSWER_PATH } from './localServer.ts'
 import { nameCauseAtGoogle, type GoogleProblem } from './googleProblem.ts'
-import type { GoogleIdentity, SignInAttempt } from './people.ts'
+import type { GoogleIdentity } from './people.ts'
 import type { ServerSettings } from './serverSettings.ts'
+import { isWithinLongestSignIn, type SignInAttempt } from './signInAttempt.ts'
 
 export type SignInSecrets = { state: string; nonce: string; codeChallenge: string }
 
@@ -23,7 +19,6 @@ export type SignInWish = SignInSecrets & { redirectAddress: string; scopes: stri
 
 export type SignInAnswer = {
   state: string | null
-  stateInCookie: string | null
   code: string | null
   error: string | null
 }
@@ -44,7 +39,6 @@ const PERMISSION_STAYS = `the permission stays at Google until the person remove
 const SCOPES = ['openid', 'email', GMAIL_READ_ONLY_SCOPE]
 const REFUSED_BY_PERSON = 'access_denied'
 const ONLY_ASCII = /^[!-~]+$/
-const LONGEST_SIGN_IN_IN_MILLISECONDS = LONGEST_SIGN_IN_IN_MINUTES * 60_000
 
 const refuse = (refusal: SignInRefusal): Refused => ({ outcome: 'refused', refusal })
 
@@ -69,25 +63,15 @@ const answerQuerySchema = z
   .object({ state: textSchema.default(null), code: textSchema.default(null), error: textSchema.default(null) })
   .catch({ state: null, code: null, error: null })
 
-export const readAnswerQuery = (query: unknown, stateInCookie: string | undefined): SignInAnswer => ({
-  ...answerQuerySchema.parse(query),
-  stateInCookie: stateInCookie ?? null,
-})
-
-export const belongsToThisBrowser = ({ state, stateInCookie }: SignInAnswer): boolean =>
-  Boolean(state) && state === stateInCookie
-
-const isInTime = ({ createdAt }: SignInAttempt, now: Date): boolean =>
-  now.getTime() - Date.parse(createdAt) <= LONGEST_SIGN_IN_IN_MILLISECONDS
+export const readAnswerQuery = (query: unknown): SignInAnswer => answerQuerySchema.parse(query)
 
 export const readSignInAnswer = (
-  answer: SignInAnswer,
+  { code, error }: Pick<SignInAnswer, 'code' | 'error'>,
   attempt: SignInAttempt | null,
   now: Date,
 ): { outcome: 'code'; code: string; attempt: SignInAttempt } | Refused => {
-  const { code, error } = answer
-  if (attempt === null || !belongsToThisBrowser(answer)) return refuse('other-sign-in')
-  if (!isInTime(attempt, now)) return refuse('too-late')
+  if (attempt === null) return refuse('other-sign-in')
+  if (!isWithinLongestSignIn(attempt.createdAt, now)) return refuse('too-late')
   if (error !== null) return refuse(error === REFUSED_BY_PERSON ? 'refused-by-person' : 'google-problem')
   return code ? { outcome: 'code', code, attempt } : refuse('other-sign-in')
 }

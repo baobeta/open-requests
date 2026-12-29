@@ -6,7 +6,6 @@ import type {
   GoogleIdentity,
   KnownPerson,
   SignedInPerson,
-  SignInAttempt,
   StoredSession,
   TokenChange,
 } from '@open-requests/core/people'
@@ -33,8 +32,6 @@ export type Spending = {
 }
 
 export type People = {
-  saveAttempt: (attempt: SignInAttempt) => Promise<Saved | Failure>
-  takeAttempt: (stateHash: string) => Promise<{ outcome: 'taken'; attempt: SignInAttempt } | Missing | Failure>
   signIn: (
     identity: Pick<GoogleIdentity, 'subject' | 'address'>,
     token: NewToken | SavedToken,

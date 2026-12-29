@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, inArray, lt, lte, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import { nameMailboxOf, readFetchOfPerson, type GmailConnection } from '@open-requests/core/people'
-import { findLimitsOfEnded, MOST_STARTED_SIGN_INS } from '@open-requests/core/session'
+import { findLimitsOfEnded } from '@open-requests/core/session'
 import { readThreadRows } from '@open-requests/core/threadChecks'
 import { createTableQueries } from './askTable.ts'
 import { removeOldThreads, selectThreads } from './mailboxRows.ts'
@@ -9,7 +9,7 @@ import type { Database, Queries } from './openDatabase.ts'
 import type { People } from './people.ts'
 import { createSpending } from './postgresSpending.ts'
 import { createStore } from './postgresStore.ts'
-import { draft, gmailConnection, mark, person, session, signInAttempt, thread } from './tables.ts'
+import { draft, gmailConnection, mark, person, session, thread } from './tables.ts'
 
 const SAVED = { outcome: 'saved' } as const
 const MISSING = { outcome: 'missing' } as const
@@ -54,40 +54,17 @@ const readMailboxRow = ([found]: { connection: ConnectionRow; threads: unknown[]
       }
     : MISSING
 
-const removeEnded = async (queries: Queries, now: Date): Promise<void> => {
-  const { startOfAttempt, startOfSession, lastUseOfSession } = findLimitsOfEnded(now)
-  await queries.delete(signInAttempt).where(lt(signInAttempt.createdAt, new Date(startOfAttempt)))
+const removeEndedSessions = async (queries: Queries, now: Date): Promise<void> => {
+  const { startOfSession, lastUseOfSession } = findLimitsOfEnded(now)
   await queries
     .delete(session)
     .where(or(lte(session.createdAt, new Date(startOfSession)), lte(session.lastUsedAt, new Date(lastUseOfSession))))
-}
-
-const makeRoomForAttempt = async (queries: Queries): Promise<void> => {
-  const tooMany = queries
-    .select({ stateHash: signInAttempt.stateHash })
-    .from(signInAttempt)
-    .orderBy(desc(signInAttempt.createdAt))
-    .offset(MOST_STARTED_SIGN_INS - 1)
-  await queries.delete(signInAttempt).where(inArray(signInAttempt.stateHash, tooMany))
 }
 
 export const createPeople = (database: Database): People => {
   const { ask, readTable } = createTableQueries(database)
 
   return {
-    saveAttempt: ({ createdAt, ...attempt }) =>
-      ask('sign_in_attempt', async (queries) => {
-        const startedAt = new Date(createdAt)
-        await removeEnded(queries, startedAt)
-        await makeRoomForAttempt(queries)
-        await queries.insert(signInAttempt).values({ ...attempt, createdAt: startedAt })
-        return SAVED
-      }),
-    takeAttempt: (stateHash) =>
-      ask('sign_in_attempt', async (queries) => {
-        const [taken] = await queries.delete(signInAttempt).where(eq(signInAttempt.stateHash, stateHash)).returning()
-        return taken ? { outcome: 'taken', attempt: { ...taken, createdAt: taken.createdAt.toISOString() } } : MISSING
-      }),
     signIn: ({ subject, address }, token, now) =>
       ask('person', (queries) =>
         queries.transaction(async (transaction) => {
@@ -121,7 +98,7 @@ export const createPeople = (database: Database): People => {
     startSession: (personId, tokenHash, now) =>
       ask('session', async (queries) => {
         const startedAt = new Date(now)
-        await removeEnded(queries, startedAt)
+        await removeEndedSessions(queries, startedAt)
         await queries.insert(session).values({ tokenHash, personId, createdAt: startedAt, lastUsedAt: startedAt })
         return SAVED
       }),

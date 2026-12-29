@@ -88,7 +88,6 @@ describe('a sign-in', () => {
   })
 
   test('cannot be started by a page of somebody else', async () => {
-    const saveAttempt = vi.spyOn(people, 'saveAttempt')
     const askAs = (fetchSite: string) =>
       world.server.inject({
         url: SIGN_IN_PATH,
@@ -98,7 +97,6 @@ describe('a sign-in', () => {
       const answer = await askAs(fetchSite)
       expect(answer).toMatchObject({ statusCode: 403, cookies: [] })
     }
-    expect(saveAttempt).not.toHaveBeenCalled()
     expect(await askAs('same-origin')).toMatchObject({ statusCode: 302 })
   })
 
@@ -232,8 +230,6 @@ describe('somebody who may not sign in', () => {
   })
 
   test.each([
-    ['saveAttempt', 0, ''],
-    ['takeAttempt', 0, ''],
     ['signIn', 1, ''],
     ['endSession', 1, '&permission=ended'],
     ['startSession', 1, '&permission=ended'],

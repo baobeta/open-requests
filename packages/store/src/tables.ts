@@ -150,11 +150,3 @@ export const session = pgTable('session', {
   createdAt: requiredTime('created_at'),
   lastUsedAt: requiredTime('last_used_at'),
 })
-
-export const signInAttempt = pgTable('sign_in_attempt', {
-  stateHash: text('state_hash').primaryKey(),
-  codeVerifier: text('code_verifier').notNull(),
-  nonce: text('nonce').notNull(),
-  askedForPermission: boolean('asked_for_permission').notNull(),
-  createdAt: requiredTime('created_at'),
-})

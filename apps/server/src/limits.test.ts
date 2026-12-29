@@ -7,7 +7,6 @@ import {
   MARKS_PATH,
   MOST_REQUESTS_PER_MINUTE,
   SECURITY_HEADERS,
-  SIGN_IN_ANSWER_PATH,
   SIGN_IN_PATH,
 } from '@open-requests/core/localServer'
 import { openTestWorld, type TestWorld } from './testWorld.ts'
@@ -48,8 +47,7 @@ test(
   async () => {
     const { server } = world
     const most = MOST_REQUESTS_PER_MINUTE['sign-in']
-    expect(await visitOften(most - 1, () => visit(server, SIGN_IN_PATH))).toEqual(new Set([302]))
-    expect((await visit(server, `${SIGN_IN_ANSWER_PATH}?code=some-code`)).statusCode).toBe(302)
+    expect(await visitOften(most, () => visit(server, SIGN_IN_PATH))).toEqual(new Set([302]))
     const refused = await visit(server, SIGN_IN_PATH)
     expect(refused).toMatchObject({
       statusCode: 429,
